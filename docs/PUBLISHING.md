@@ -10,7 +10,7 @@ Releases use [Changesets](https://github.com/changesets/changesets) and npm [tru
 
 `vp run release:dry-run` runs the same build and checks and lists what `vp pm publish` would publish, without publishing or tagging.
 
-Every job in the release workflow first waits on `verify-lockfile`, so nothing runs unless `.github/workflows/actions.lock` verifies.
+Every action in the release workflow is pinned to a full commit SHA.
 
 ## A new package
 
