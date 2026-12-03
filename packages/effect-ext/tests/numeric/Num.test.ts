@@ -5,7 +5,8 @@ import * as Result from "effect/Result";
 import * as fc from "fast-check";
 import * as Integer from "@thomasfosterau/effect-ext/Integer";
 import * as Num from "@thomasfosterau/effect-ext/Num";
-import * as Ratio from "@thomasfosterau/effect-ext/Ratio";
+import * as Rational from "effect/Rational";
+import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt";
 import { U8 } from "@thomasfosterau/effect-ext/U8";
 import { U64 } from "@thomasfosterau/effect-ext/U64";
 import { DomainError } from "@thomasfosterau/effect-ext/ArithmeticError";
@@ -27,7 +28,11 @@ describe("Num", () => {
     expect(Num.isPositive(Num.bigint)(1n)).toBe(true);
     expect(Num.isNegative(Num.number)(-1)).toBe(true);
     expect(Num.clamp(Num.number.Order, 0, 10)(11)).toBe(10);
-    expect(Ratio.toString(Num.sum(Ratio.Field)([Ratio.make(1, 2), Ratio.make(1, 3)]))).toBe("5/6");
+    expect(
+      Rational.format(
+        Num.sum(RationalExt.Field)([Rational.makeUnsafe(1n, 2n), Rational.makeUnsafe(1n, 3n)]),
+      ),
+    ).toBe("5/6");
   });
   it("instances", () => {
     expect(Num.number.signum(-3)).toBe(-1);

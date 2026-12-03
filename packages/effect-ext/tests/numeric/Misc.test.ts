@@ -4,21 +4,14 @@ import * as ArithmeticError from "@thomasfosterau/effect-ext/ArithmeticError";
 import * as Complex from "@thomasfosterau/effect-ext/Complex";
 import * as Float from "@thomasfosterau/effect-ext/Float";
 import { I8 } from "@thomasfosterau/effect-ext/I8";
-import * as Ratio from "@thomasfosterau/effect-ext/Ratio";
 import { U8 } from "@thomasfosterau/effect-ext/U8";
 import { getFailure } from "./helpers.ts";
 
 describe("value objects", () => {
   it("are pipeable and inspectable", () => {
-    const r = Ratio.make(1, 2).pipe(Ratio.add(Ratio.make(1, 4)));
-    expect(Ratio.toString(r)).toBe("3/4");
-    expect(inspect(r)).toBe("3/4");
-    expect(JSON.stringify(r)).toBe('{"_id":"Ratio","numer":"3","denom":"4"}');
     const z = Complex.make(1, -0).pipe(Complex.scale(2));
     expect(inspect(z)).toBe("2-0i");
     expect(JSON.stringify(z)).toBe('{"_id":"Complex","re":2,"im":0}');
-    expect(Ratio.isRatio(r)).toBe(true);
-    expect(Ratio.isRatio({})).toBe(false);
     expect(Complex.isComplex(z)).toBe(true);
   });
 });

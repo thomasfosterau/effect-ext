@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Num from "@thomasfosterau/effect-ext/Num";
 import * as Range from "@thomasfosterau/effect-ext/Range";
-import * as Ratio from "@thomasfosterau/effect-ext/Ratio";
+import * as Rational from "effect/Rational";
+import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt";
 import { DomainError } from "@thomasfosterau/effect-ext/ArithmeticError";
 
 describe("Range", () => {
@@ -14,8 +15,10 @@ describe("Range", () => {
     expect([...Range.range(Num.number)(3, 0)]).toEqual([]);
     expect(() => [...Range.rangeStep(Num.number)(0, 1, 0)]).toThrow(DomainError);
     expect(
-      [...Range.rangeInclusive(Ratio.Field)(Ratio.zero, Ratio.make(2))].map(Ratio.toString),
-    ).toEqual(["0", "1", "2"]);
+      [
+        ...Range.rangeInclusive(RationalExt.Field)(RationalExt.Field.zero, Rational.fromBigInt(2n)),
+      ].map(Rational.format),
+    ).toEqual(["0/1", "1/1", "2/1"]);
     expect([...Range.linspace(0, 1, 5)]).toEqual([0, 0.25, 0.5, 0.75, 1]);
     expect([...Range.linspace(2, 3, 1)]).toEqual([2]);
   });

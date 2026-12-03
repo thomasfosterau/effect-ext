@@ -12,28 +12,28 @@ catalog:
   "@cloudflare/workers-types": ^5.20261125.1
   # The Effect line: `effect` and every `@effect/*` runtime package below share
   # one exact version (Dependabot's `effect` group).
-  "@effect/ai-anthropic": 4.1.5
-  "@effect/ai-cloudflare": 4.1.5
+  "@effect/ai-anthropic": 4.2.0
+  "@effect/ai-cloudflare": 4.2.0
   # Depends on `effect` itself, so it never runs ahead of the `effect` pin.
-  "@effect/docgen": 4.1.5
+  "@effect/docgen": 4.2.0
   "@effect/language-service": ^0.87.5
-  "@effect/platform-browser": 4.1.5
-  "@effect/platform-node": 4.1.5
+  "@effect/platform-browser": 4.2.0
+  "@effect/platform-node": 4.2.0
   # Transitive only (via @effect/platform-node), pinned through `overrides` so
   # it can't float ahead of `effect`. No manifest names it: bump it by hand.
-  "@effect/platform-node-shared": 4.1.5
+  "@effect/platform-node-shared": 4.2.0
   # `effect-tsgo patch` (the `prepare` script) supports only the TypeScript /
   # oxlint / tsrs versions in the `components` table of
   # node_modules/@effect/tsgo/dist/effect-tsgo.cjs, and fails `pnpm install`
   # on anything else: check it before moving this, `@typescript/native` or
   # `vite-plus`.
   "@effect/tsgo": 0.73.4
-  "@effect/vitest": 4.1.5
+  "@effect/vitest": 4.2.0
   "@enfect/oxlint": 0.10.0
   "@thomasfosterau/effect-parse": ^0.6.2
   "@types/node": ^26.6.11
   "@vitest/coverage-istanbul": 5.1.1
-  effect: 4.1.5
+  effect: 4.2.0
   fallow: 3.48.0
   fast-check: ^4.11.0
   # TS7 has no JS API yet: JS-API consumers (the language service, docgen)
@@ -46,10 +46,10 @@ catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vitest: 5.1.1
 
-# Peer ranges of the published packages. `effect` is `^4.0.5` (Har and Warc
-# redact query parameters through `UrlParams.CurrentRedactedNames`, first in
-# 4.0.5) unless a package's own dependency needs more, in a catalog of its own
-# that says why.
+# Peer ranges of the published packages. `effect` is `^4.2.0` everywhere:
+# effect-ext builds on 4.2's `effect/ai` `TranscriptionModel` and
+# `PathFilter`-based `FileSystem.glob`, and the rest move with it so a project
+# needs one Effect line. Other peers are in a catalog of their own that says why.
 catalogs:
   peers:
     "@effect/ai-anthropic": ^4.0.0
@@ -57,22 +57,23 @@ catalogs:
     "@effect/platform-node": ^4.0.0
     # Each 0.x minor in the union passed the gates.
     "@thomasfosterau/effect-parse": ^0.4.1 || ^0.5.0 || ^0.6.0
-    effect: ^4.0.5
+    effect: ^4.2.0
   # effect-ai-cloudflare: AI Gateway routing (`gatewayId`) first shipped in
-  # @effect/ai-cloudflare 4.0.6, which peers on `effect ^4.0.6`.
+  # @effect/ai-cloudflare 4.0.6.
   ai-cloudflare-peers:
     "@effect/ai-cloudflare": ^4.0.6
-    effect: ^4.0.6
+    effect: ^4.2.0
   # The four first-party providers: Effect 4.1 changed `AiError`'s request
-  # details and `Response` metadata, so they can't support 4.0 and 4.1 at once.
+  # details and `Response` metadata, and ElevenLabs implements 4.2's
+  # `effect/ai` `TranscriptionModel`.
   ai-4-1-peers:
-    effect: ^4.1.0
+    effect: ^4.2.0
   # The effect-platform-* packages: BrowserFileSystem needs FileSystem's
   # DirectoryEntry and lstat, and SpeechSynthesis `Semaphore.takeScoped`,
   # all first in Effect 4.1.0.
   platform-peers:
     "@effect/platform-browser": ^4.1.0
-    effect: ^4.1.0
+    effect: ^4.2.0
 
 overrides:
   # Security floor on a transitive dev dependency (GHSA-g3hv-75wg-m249); drop

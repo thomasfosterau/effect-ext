@@ -8,7 +8,7 @@ A first-party [Effect](https://effect.website) AI provider for **Cohere**'s v2 A
 pnpm add @thomasfosterau/effect-ai-cohere @thomasfosterau/effect-ext effect
 ```
 
-`effect` (`^4.1.0`) is a peer dependency: it must be a single copy across your app. `@thomasfosterau/effect-ext` is a dependency; add it yourself to import the `RerankerModel` / `ClassifierModel` tags.
+`effect` (`^4.2.0`) is a peer dependency: it must be a single copy across your app. `@thomasfosterau/effect-ext` is a dependency; add it yourself to import the `RerankerModel` / `ClassifierModel` tags.
 
 ## Example
 

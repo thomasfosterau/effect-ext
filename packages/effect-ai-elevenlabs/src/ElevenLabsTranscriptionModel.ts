@@ -1,29 +1,29 @@
 /**
  * `ElevenLabsTranscriptionModel` — the ElevenLabs implementation of
- * `effect-ext`'s `TranscriptionModel` service (speech-to-text) over Scribe.
- * It accepts audio as bytes or a stream, uploads it as `multipart/form-data`,
- * and maps the Scribe transcript into the neutral response: the full text,
- * per-word segment timestamps, and the detected language. The latest word end
- * is reported as `usage.durationSeconds`.
- *
- * Scribe is a whole-file endpoint, so a streamed input is drained to a `Blob`
- * before upload — the only audio buffered anywhere in this package, and bounded
- * by the caller's own input.
+ * `effect/ai`'s `TranscriptionModel` service (speech-to-text) over Scribe.
+ * A recording's bytes (or base64 text) are uploaded as `multipart/form-data`;
+ * a URL recording is passed as `cloud_storage_url` for Scribe to fetch. The
+ * Scribe transcript maps into the neutral response: the full text, per-word
+ * segment timestamps, the detected language, and the latest word end as the
+ * duration. Scribe has no live endpoint, so `transcribeLive` is unsupported.
  *
  * @module ElevenLabsTranscriptionModel
  *
  * @copyright Thomas Foster
  */
 
-import * as TranscriptionModel from "@thomasfosterau/effect-ext/TranscriptionModel";
 import * as Arr from "effect/Array";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as P from "effect/Predicate";
+import * as Result from "effect/Result";
+import { AiError, TranscriptionModel } from "effect/ai";
+import * as Base64 from "effect/encoding/Base64";
 import { ElevenLabsClient } from "./ElevenLabsClient";
-import { collectBytes, toBlob } from "./internal/audio";
+import { toBlob } from "./internal/audio";
 import { optionalField } from "./internal/fields";
 import type * as Wire from "./internal/wire";
 
@@ -50,25 +50,22 @@ export interface Settings {
   readonly tagAudioEvents?: boolean;
 }
 
-/** One spoken word's span in the transcript. */
-interface Segment {
-  readonly text: string;
-  readonly start: number;
-  readonly end: number;
-}
-
 /**
  * A token as a segment: only spoken words carry meaningful segment offsets, so
  * `spacing` / `audio_event` tokens and any word missing a timestamp pair map
  * to `None`.
  */
-const toSegment = (word: Wire.TranscriptWord): Option.Option<Segment> =>
+const toSegment = (word: Wire.TranscriptWord): Option.Option<TranscriptionModel.Segment> =>
   (P.isNullish(word.type) || word.type === "word") && P.isNumber(word.start) && P.isNumber(word.end)
-    ? Option.some({ text: word.text ?? "", start: word.start, end: word.end })
+    ? Option.some({
+        text: word.text ?? "",
+        start: Duration.seconds(word.start),
+        end: Duration.seconds(word.end),
+      })
     : Option.none();
 
 /** The latest end offset any token reports: the transcript's duration. */
-const latestEnd = (words: ReadonlyArray<Wire.TranscriptWord>): Option.Option<number> =>
+const latestEnd = (words: ReadonlyArray<Wire.TranscriptWord>): Option.Option<Duration.Duration> =>
   Arr.match(
     Arr.filter(
       Arr.map(words, (word) => word.end),
@@ -76,7 +73,7 @@ const latestEnd = (words: ReadonlyArray<Wire.TranscriptWord>): Option.Option<num
     ),
     {
       onEmpty: () => Option.none(),
-      onNonEmpty: (ends) => Option.some(Arr.max(ends, Order.Number)),
+      onNonEmpty: (ends) => Option.some(Duration.seconds(Arr.max(ends, Order.Number))),
     },
   );
 
@@ -84,22 +81,50 @@ const latestEnd = (words: ReadonlyArray<Wire.TranscriptWord>): Option.Option<num
 const mapTranscript = (body: Wire.SpeechToTextResponse): TranscriptionModel.ProviderResponse => {
   const words = body.words ?? [];
   const segments = Arr.getSomes(Arr.map(words, toSegment));
+  const duration = latestEnd(words);
   return {
     text: body.text ?? "",
-    segments: Option.liftPredicate(segments, Arr.isReadonlyArrayNonEmpty),
-    language: Option.fromNullishOr(body.language_code),
-    usage: { durationSeconds: latestEnd(words) },
+    ...optionalField("segments", Option.liftPredicate(segments, Arr.isReadonlyArrayNonEmpty)),
+    ...optionalField("language", Option.fromNullishOr(body.language_code)),
+    ...optionalField("duration", duration),
+    ...optionalField(
+      "usage",
+      Option.map(duration, (audioDuration) => ({ audioDuration })),
+    ),
   };
 };
 
+const invalidAudio = (description: string): AiError.AiError =>
+  AiError.make({
+    module: "ElevenLabsTranscriptionModel",
+    method: "transcribe",
+    reason: new AiError.InvalidUserInputError({ description }),
+  });
+
+/** The form field that carries a recording: an upload, or a URL Scribe fetches. */
+const audioField = (
+  audio: TranscriptionModel.Recording,
+): Effect.Effect<Pick<Wire.SpeechToTextForm, "file" | "cloud_storage_url">, AiError.AiError> => {
+  if (audio.data instanceof URL) {
+    return Effect.succeed({ cloud_storage_url: audio.data.href });
+  }
+  if (audio.data instanceof Uint8Array) {
+    return Effect.succeed({ file: toBlob(audio.data, audio.mediaType) });
+  }
+  return Result.match(Base64.decode(audio.data), {
+    onFailure: () => Effect.fail(invalidAudio("Recording data is not valid base64")),
+    onSuccess: (bytes) => Effect.succeed({ file: toBlob(bytes, audio.mediaType) }),
+  });
+};
+
 /**
- * Constructs a `TranscriptionModel.Service` backed by {@link ElevenLabsClient}.
+ * Constructs a `TranscriptionModel` service backed by {@link ElevenLabsClient}.
  *
  * @see {@link layer} for providing the service as a `Layer`
  */
 export const make = (
   settings?: Settings,
-): Effect.Effect<TranscriptionModel.Service, never, ElevenLabsClient> =>
+): Effect.Effect<TranscriptionModel.TranscriptionModel, never, ElevenLabsClient> =>
   Effect.gen(function* () {
     const client = yield* ElevenLabsClient;
     const config = settings ?? {};
@@ -107,9 +132,9 @@ export const make = (
     return yield* TranscriptionModel.make({
       transcribe: (options) =>
         Effect.gen(function* () {
-          const bytes = yield* collectBytes(options.audio);
+          const audio = yield* audioField(options.audio);
           const form: Wire.SpeechToTextForm = {
-            file: toBlob(bytes, options.mediaType),
+            ...audio,
             model_id: config.modelId ?? DEFAULT_MODEL_ID,
             ...optionalField(
               "language_code",

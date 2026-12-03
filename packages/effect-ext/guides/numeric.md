@@ -2,7 +2,7 @@
 
 Rust-style numeric types, modelled on Rust's primitive integers and the [`num`](https://github.com/rust-num/num) crates: fixed-width integers `I8` ... `I128`, `U8` ... `U128` (and any width you define) with strict, checked, wrapping, saturating and overflowing arithmetic, clamped ranges, floats with IEEE 754 total ordering, exact rationals, complex numbers and `num-traits` style type classes. These were `effect-numeric`.
 
-Numeric types modelled on Rust's primitive integers and its [`num`](https://github.com/rust-num/num) crates. Rust's documented semantics are the spec. Everything is Effect-native: values are `Brand`ed, failures are `Schema.TaggedError`s carried in `Result` / `Option` (lift them with `Effect.fromResult`), every type ships a `Schema`, `Order` and `Equivalence`, value objects implement `Equal` / `Hash`, and every binary operation is dual. The barrel re-exports each integer module and `F32` as its one value (`import { U8 } from "@thomasfosterau/effect-ext"`) and the rest as namespaces; each is also its own subpath (`@thomasfosterau/effect-ext/U8`, `@thomasfosterau/effect-ext/Ratio`, …).
+Numeric types modelled on Rust's primitive integers and its [`num`](https://github.com/rust-num/num) crates. Rust's documented semantics are the spec. Everything is Effect-native: values are `Brand`ed, failures are `Schema.TaggedError`s carried in `Result` / `Option` (lift them with `Effect.fromResult`), every type ships a `Schema`, `Order` and `Equivalence`, value objects implement `Equal` / `Hash`, and every binary operation is dual. The barrel re-exports each integer module and `F32` as its one value (`import { U8 } from "@thomasfosterau/effect-ext"`) and the rest as namespaces; each is also its own subpath (`@thomasfosterau/effect-ext/U8`, `@thomasfosterau/effect-ext/RationalExt`, …).
 
 ## Fixed-width integers
 
@@ -138,19 +138,19 @@ Float.Finite.mul(Float.Finite(1e300), Float.Finite(1e300)); // Option.none()
 Float.NotNaN.option(NaN); // Option.none()
 ```
 
-## Ratio and Complex
+## Rationals and Complex
+
+Exact rationals are Effect's own `Rational`. `RationalExt` adds what it lacks: rounding to integers (`floor`, `ceil`, `trunc`, `round`, `fract`), best approximations with a bounded denominator (`approximate`, `limitDenominator`), decimal parsing and formatting (`parse`, `toFixed`), `recip`, `mediant`, and the `Field` instance generic code takes.
 
 ```ts
-import { Equal, pipe } from "effect";
+import { Rational } from "effect";
 import * as Complex from "@thomasfosterau/effect-ext/Complex";
-import * as Ratio from "@thomasfosterau/effect-ext/Ratio";
+import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt";
 
-const third = Ratio.make(1, 3);
-pipe(third, Ratio.add(Ratio.make(1, 6)), Ratio.toString); // "1/2"
-Equal.equals(Ratio.make(2, 4), Ratio.make(1, 2)); // true
-Ratio.approximate(Math.PI, 1000n); // Option.some(355/113)
-Ratio.fromNumber(0.1); // Option.some(3602879701896397/36028797018963968), the double's exact value
-Ratio.toFixed(Ratio.make(2, 3), 4); // "0.6667"
+RationalExt.approximate(Math.PI, 1000n); // Option.some(355/113)
+RationalExt.parse("1.5e-3"); // Option.some(3/2000)
+RationalExt.toFixed(Rational.makeUnsafe(2n, 3n), 4); // "0.6667"
+RationalExt.round(Rational.makeUnsafe(-5n, 2n)); // -3n, halves away from zero
 
 const z = Complex.make(3, 4);
 Complex.abs(z); // 5
@@ -172,20 +172,24 @@ Complex.toString(Complex.mul(z, Complex.i)); // "-4+3i"
 | `Saturating.SaturatingOps`   | `SaturatingAdd`, `SaturatingMul`, …   |
 | `Overflowing.OverflowingOps` | `OverflowingAdd`, `OverflowingMul`, … |
 
-Instances: `Num.number`, `Num.bigint`, `Wrapping.*`, `Saturating.*`, `Float.F64`, `F32`, `Ratio.Field`, `Complex.Field`. Every `FixedInt` module implements the `*Ops` type classes directly.
+Instances: `Num.number`, `Num.bigint`, `Wrapping.*`, `Saturating.*`, `Float.F64`, `F32`, `RationalExt.Field` (over Effect's `Rational`), `Complex.Field`. Every `FixedInt` module implements the `*Ops` type classes directly.
 
 ```ts
 import * as Integer from "@thomasfosterau/effect-ext/Integer";
 import * as Num from "@thomasfosterau/effect-ext/Num";
 import * as Range from "@thomasfosterau/effect-ext/Range";
-import * as Ratio from "@thomasfosterau/effect-ext/Ratio";
+import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt";
+import { Rational } from "effect";
 
 const mean =
   <A>(N: Num.Fractional<A>, fromCount: (n: number) => A) =>
   (xs: ReadonlyArray<A>) =>
     N.div(Num.sum(N)(xs), fromCount(xs.length));
 
-mean(Ratio.Field, Ratio.fromInteger)([Ratio.make(1), Ratio.make(2)]); // 3/2
+mean(RationalExt.Field, (n) => Rational.fromBigInt(BigInt(n)))([
+  Rational.fromBigInt(1n),
+  Rational.fromBigInt(2n),
+]); // 3/2
 
 Integer.extendedGcd(Num.bigint)(240n, 46n); // { gcd: 2n, x: -9n, y: 47n }
 Integer.divFloor(Num.bigint)(-7n, 2n); // -4n

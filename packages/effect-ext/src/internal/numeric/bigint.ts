@@ -222,7 +222,7 @@ export const isPrime = (n: bigint): boolean => {
 /**
  * The last two continued-fraction convergents `p0/q0`, `p1/q1` of `n/d`
  * (`d > 0`) whose denominators stay at most `maxDenominator`, as used by
- * `Ratio.limitDenominator`. `floorDiv` is floor division. @internal
+ * `RationalExt.limitDenominator`. `floorDiv` is floor division. @internal
  */
 export const convergents = (
   n0: bigint,

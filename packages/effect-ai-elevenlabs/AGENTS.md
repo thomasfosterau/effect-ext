@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-ai-elevenlabs
 
-A first-party provider over the ElevenLabs API: `ElevenLabsClient` (text-to-speech, streaming text-to-speech, Scribe speech-to-text, speech-to-speech) and the `effect-ext` `SpeechModel`, `TranscriptionModel` and `VoiceConversionModel` over it. Shaped like `effect-ai-mistral`.
+A first-party provider over the ElevenLabs API: `ElevenLabsClient` (text-to-speech, streaming text-to-speech, Scribe speech-to-text, speech-to-speech) and, over it, `effect/ai`'s `TranscriptionModel` and the `effect-ext` `SpeechModel` and `VoiceConversionModel`. Shaped like `effect-ai-mistral`.
 
 ## Boundary
 

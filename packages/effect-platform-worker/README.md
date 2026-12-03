@@ -11,7 +11,7 @@
 pnpm add @thomasfosterau/effect-platform-worker effect
 ```
 
-`effect` (`^4.0.0`) is a peer dependency: keep a single copy in your app. `@thomasfosterau/effect-platform-worker-shared` comes with it.
+`effect` (`^4.2.0`) is a peer dependency: keep a single copy in your app. `@thomasfosterau/effect-platform-worker-shared` comes with it.
 
 ## Example
 

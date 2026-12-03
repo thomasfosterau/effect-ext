@@ -48,7 +48,7 @@ const coverageFloors = {
 
 /** effect-ext's AI abstractions; the same list as `aiModules` in its vite.config.ts. */
 const aiModuleFiles =
-  "packages/effect-ext/src/{ClassifierModel,Dictation,ImageModel,ModerationModel,RerankerModel,Speaker,SpeechModel,TranscriptionModel,VoiceConversionModel}.ts";
+  "packages/effect-ext/src/{ClassifierModel,Dictation,ImageModel,ModerationModel,RerankerModel,Speaker,SpeechModel,VoiceConversionModel}.ts";
 
 /** The AI providers, and effect-ext's AI abstractions, evals toolkit and their tests. */
 const aiPackages = [
@@ -584,6 +584,14 @@ export default defineConfig({
           "effect/no-unknown-parameters": "off",
           // `effect/workers`' `Transferable` (the transfer-list collector)
           // is marked unstable throughout Effect 4.
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
+      // `RationalExt` extends `effect/Rational`, which Effect marks unstable
+      // throughout; every call into it would otherwise warn.
+      {
+        files: ["packages/effect-ext/src/RationalExt.ts"],
+        rules: {
           "effecttsgo/unstable-api-usage": "off",
         },
       },

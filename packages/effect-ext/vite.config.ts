@@ -18,7 +18,6 @@ const aiModules = [
   "RerankerModel",
   "Speaker",
   "SpeechModel",
-  "TranscriptionModel",
   "VoiceConversionModel",
 ];
 
@@ -127,7 +126,7 @@ export default distExportsPackageConfig({
     "Query",
     "QueryParams",
     "Range",
-    "Ratio",
+    "RationalExt",
     "Rfc3339",
     "Rfc9557",
     "Robots",

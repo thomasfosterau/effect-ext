@@ -3,9 +3,10 @@
  * parsing rules, serialising and the `rel` queries.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { Headers } from "effect/http";
 import { LinkHeader } from "@thomasfosterau/effect-ext/UriTemplate";
 
 describe("LinkHeader.parse — RFC 8288 §3.5", () => {
@@ -164,5 +165,53 @@ describe("LinkHeader.LinkHeaderFromString", () => {
     expect(Schema.encodeSync(LinkHeader.LinkHeaderFromString)(links)).toBe(
       "<https://example.org/>; rel=up",
     );
+  });
+});
+
+describe("LinkHeader and effect/http Headers.Link", () => {
+  it("reads what Headers.parseLink returns into typed members", () => {
+    const [raw] = Headers.parseLink(
+      '</b>; rel="next http://example.net/Rel"; anchor="/a"; type="text/html"; media=print; title*=UTF-8\'en\'%C2%A3; hreflang=en; foo=bar',
+    );
+    assert(raw !== undefined);
+    const link = LinkHeader.fromHeadersLink(raw);
+    expect(link.target).toBe("/b");
+    expect(link.anchor).toStrictEqual(Option.some("/a"));
+    expect(link.type).toStrictEqual(Option.some("text/html"));
+    expect(link.media).toStrictEqual(Option.some("print"));
+    expect(link.title).toStrictEqual(Option.some("£"));
+    expect(link.titleStar).toStrictEqual(Option.none());
+    expect(link.hreflang).toStrictEqual(["en"]);
+    expect(link.params).toStrictEqual([["foo", "bar"]]);
+    expect(LinkHeader.hasRel(link, "next")).toBe(true);
+  });
+
+  it("writes a Headers.Link that Headers.formatLink round-trips", () => {
+    const link = LinkHeader.make("/c", {
+      rel: "prev",
+      title: "plain",
+      titleStar: "décoré",
+      hreflang: ["en", "fr"],
+      params: [
+        ["foo", "1"],
+        ["foo", "2"],
+      ],
+    });
+    const raw = LinkHeader.toHeadersLink(link);
+    expect(raw).toStrictEqual({
+      target: "/c",
+      rel: ["prev"],
+      params: { title: "décoré", hreflang: "en", foo: "1" },
+    });
+    const [back] = Headers.parseLink(Headers.formatLink([raw]));
+    expect(back?.params).toStrictEqual(raw.params);
+  });
+
+  it("leaves absent members out", () => {
+    expect(LinkHeader.toHeadersLink(LinkHeader.make("/d"))).toStrictEqual({
+      target: "/d",
+      rel: [],
+      params: {},
+    });
   });
 });

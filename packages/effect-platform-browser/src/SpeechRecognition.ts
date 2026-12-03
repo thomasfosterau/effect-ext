@@ -4,7 +4,7 @@
  *
  * The platform listens only to the live microphone, and some engines send
  * the audio to a remote service unless `processLocally` is set. It cannot
- * transcribe audio bytes, so effect-ext's `TranscriptionModel` is not
+ * transcribe audio bytes, so `effect/ai`'s `TranscriptionModel` is not
  * something it can stand in for.
  *
  * @since 0.1.0

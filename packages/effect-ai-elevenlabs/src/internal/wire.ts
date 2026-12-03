@@ -50,14 +50,17 @@ export interface TextToSpeechRequest {
 // ── Speech-to-text form (multipart/form-data) ─────────────────────────
 
 /**
- * The `multipart/form-data` fields of a `/v1/speech-to-text` request. `file`
- * is the source audio; the remaining fields tune Scribe. Sent as a
+ * The `multipart/form-data` fields of a `/v1/speech-to-text` request. The
+ * source audio is exactly one of `file` (uploaded bytes) or
+ * `cloud_storage_url` (an HTTPS URL Scribe fetches); the remaining fields tune
+ * Scribe. Sent as a
  * `FormData` body — `Blob`/primitive values are appended directly, and an
  * absent field is an omitted key. A type alias rather than an interface, so
  * it is assignable to `HttpBody.FormDataInput`'s index signature.
  */
 export type SpeechToTextForm = {
-  readonly file: Blob;
+  readonly file?: Blob;
+  readonly cloud_storage_url?: string;
   readonly model_id: string;
   readonly language_code?: string;
   readonly timestamps_granularity?: string;

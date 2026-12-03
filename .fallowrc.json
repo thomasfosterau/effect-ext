@@ -199,7 +199,7 @@
       "exports": ["make", "layer", "Options", "contramap"]
     },
     {
-      "file": "packages/effect-ext/src/{ClassifierModel,Dictation,ImageModel,ModerationModel,RerankerModel,Speaker,SpeechModel,TranscriptionModel,VoiceConversionModel}.ts",
+      "file": "packages/effect-ext/src/{ClassifierModel,Dictation,ImageModel,ModerationModel,RerankerModel,Speaker,SpeechModel,VoiceConversionModel}.ts",
       "exports": ["make", "layer", "Options", "contramap"]
     },
     {

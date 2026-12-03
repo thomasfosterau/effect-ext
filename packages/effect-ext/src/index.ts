@@ -13,7 +13,7 @@
  * RFC 9557, ISO 8601 durations, POSIX TZ, cron, RFC 5545 `RRULE`, IANA
  * zone names, TZif), and the provider-neutral AI service abstractions
  * `effect/ai` lacks (`RerankerModel`, `ClassifierModel`, `SpeechModel`,
- * `TranscriptionModel`, `ImageModel`, `ModerationModel`,
+ * `ImageModel`, `ModerationModel`,
  * `VoiceConversionModel`, `Speaker`, `Dictation`). The LLM evaluation toolkit is its own barrel,
  * `@thomasfosterau/effect-ext/evals`, and not re-exported here. Each module
  * is also its own entry point
@@ -362,11 +362,12 @@ export * as QueryParams from "./QueryParams.ts";
 export * as Range from "./Range.ts";
 
 /**
- * Exact rational numbers.
+ * What Effect's `Rational` lacks: rounding, bounded approximation, decimal
+ * parsing and formatting, and a `Num` field instance.
  *
- * @since 0.1.0
+ * @since 0.5.0
  */
-export * as Ratio from "./Ratio.ts";
+export * as RationalExt from "./RationalExt.ts";
 
 /**
  * The provider-neutral reranker service: documents reordered by relevance to a query.
@@ -430,13 +431,6 @@ export * as StringBuf from "./StringBuf.ts";
  * @since 0.1.0
  */
 export * as StructOfArrays from "./StructOfArrays.ts";
-
-/**
- * The provider-neutral speech-to-text service, with optional segments.
- *
- * @since 0.1.0
- */
-export * as TranscriptionModel from "./TranscriptionModel.ts";
 
 /**
  * The update tri-state: field schemas and readers.
