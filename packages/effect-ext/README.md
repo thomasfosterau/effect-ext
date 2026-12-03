@@ -10,7 +10,7 @@ Experimental extensions to the [Effect](https://effect.website) standard library
 pnpm add @thomasfosterau/effect-ext effect
 ```
 
-`effect` (`^4.0.5`) is a peer dependency: it must be a single copy across your app. Optional peers, each needed only by the subpaths that import it (those subpaths are not on the root barrel, so importing it never needs a peer you did not install):
+`effect` (`^4.2.0`) is a peer dependency: it must be a single copy across your app. Optional peers, each needed only by the subpaths that import it (those subpaths are not on the root barrel, so importing it never needs a peer you did not install):
 
 - `@thomasfosterau/effect-parse` `^0.4.1 || ^0.5.0 || ^0.6.0`: `Robots` and the eight time modules.
 - `@effect/platform-node` `^4.0.0`: the `effect-evals` CLI only.
@@ -122,7 +122,7 @@ Guide: [numeric](https://github.com/thomasfosterau/effect-ext/blob/trunk/package
 | `Wrapping`, `Saturating`, `Checked`, `Overflowing` | The arithmetic strategies as type classes, with an instance per standard integer type. |
 | `Clamped` | Numbers constrained to `[min, max]` at the type level. |
 | `Float`, `F32` | The `Float` type class, `F64`, IEEE 754 total ordering, `NotNaN` / `Finite`; single precision floats. |
-| `Ratio` | Exact rationals over `bigint`. |
+| `RationalExt` | What Effect's `Rational` lacks: rounding, bounded approximation, decimal parsing and formatting, and a `Num` field instance. |
 | `Complex` | Complex numbers over doubles. |
 | `Num` | `num-traits` style type classes, generic `sum` / `product` / `pow`, and instances. |
 | `Integer` | `num-integer` algorithms: `gcd`, `lcm`, floored division, roots, `binomial`, `modPow`, `isPrime`. |
@@ -150,7 +150,7 @@ Guide: [ai](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/eff
 
 | Subpath | What it is |
 | --- | --- |
-| `RerankerModel`, `ClassifierModel`, `SpeechModel`, `TranscriptionModel`, `ImageModel`, `ModerationModel`, `VoiceConversionModel` | The provider-neutral AI service abstractions `effect/ai` lacks, each shaped like its `EmbeddingModel`. |
+| `RerankerModel`, `ClassifierModel`, `SpeechModel`, `ImageModel`, `ModerationModel`, `VoiceConversionModel` | The provider-neutral AI service abstractions `effect/ai` lacks, each shaped like its `EmbeddingModel`. Speech-to-text is `effect/ai`'s own `TranscriptionModel`. |
 | `Speaker`, `Dictation` | Speech said out loud on the device and live speech to text, whoever provides them (the browser's own engines through `@thomasfosterau/effect-platform-browser`'s `LiveSpeech`, or a `SpeechModel` with an audio sink). |
 
 ### Evals

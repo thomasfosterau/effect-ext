@@ -8,7 +8,7 @@ An [Effect](https://effect.website) AI provider for **Voyage AI**: an `effect/ai
 pnpm add @thomasfosterau/effect-ai-voyage @thomasfosterau/effect-ext effect
 ```
 
-`effect` (`^4.1.0`) is a peer dependency: it must be a single copy across your app. `@thomasfosterau/effect-ext` is a dependency; add it yourself to import the `RerankerModel` tag.
+`effect` (`^4.2.0`) is a peer dependency: it must be a single copy across your app. `@thomasfosterau/effect-ext` is a dependency; add it yourself to import the `RerankerModel` tag.
 
 ## Example
 

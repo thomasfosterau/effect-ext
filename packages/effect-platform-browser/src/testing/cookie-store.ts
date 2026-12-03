@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect";
 import * as Cookies from "effect/http/Cookies";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
 import {
   CookieStore,
   type CookieStoreLike,
@@ -202,7 +201,7 @@ export const make = (options?: Options): Fixture => {
 
   /** Stores each cookie of a `Set-Cookie` header, as `document.cookie` does. */
   const fromHeader = (header: string): void =>
-    Arr.forEach(R.values(Cookies.fromSetCookie(header).cookies), (parsed) =>
+    Arr.forEach(Cookies.fromSetCookie(header).cookies, (parsed) =>
       store.store({
         name: parsed.name,
         value: parsed.valueEncoded,

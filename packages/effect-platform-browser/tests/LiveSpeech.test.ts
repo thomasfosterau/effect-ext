@@ -141,12 +141,12 @@ describe("LiveSpeech.dictationFromRecognition", () => {
       );
       const [session] = yield* c.sessions;
       expect({
-        heard: heard.map((reading) => [reading.index, reading.text, reading.isFinal]),
+        heard: heard.map((reading) => [reading.id, reading.text, reading.final]),
         lang: session?.lang,
         continuous: session?.continuous,
         interim: session?.interimResults,
       }).toStrictEqual({
-        heard: [[0, "turn on the lights", true]],
+        heard: [["0", "turn on the lights", true]],
         lang: "en-AU",
         continuous: true,
         interim: false,
@@ -162,7 +162,7 @@ describe("LiveSpeech.dictationFromRecognition", () => {
       const heard = yield* Stream.runCollect(
         Stream.take(Dictation.listen({ interimResults: true }), 2),
       );
-      expect(heard.map((reading) => reading.isFinal)).toStrictEqual([false, true]);
+      expect(heard.map((reading) => reading.final)).toStrictEqual([false, true]);
     }).pipe(Effect.provide(recognition())),
   );
 

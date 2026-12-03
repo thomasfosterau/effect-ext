@@ -8,7 +8,7 @@ An [Effect](https://effect.website) AI provider for **Mistral**: the `LanguageMo
 pnpm add @thomasfosterau/effect-ai-mistral effect
 ```
 
-`effect` (`^4.1.0`) is a peer dependency: it must be a single copy across your app.
+`effect` (`^4.2.0`) is a peer dependency: it must be a single copy across your app.
 
 ## Example
 

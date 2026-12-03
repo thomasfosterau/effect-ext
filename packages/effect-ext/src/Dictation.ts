@@ -1,9 +1,11 @@
 /**
  * Defines the provider-neutral service for live speech to text.
  *
- * `Dictation` listens to the user as they speak and streams what it hears,
- * where `TranscriptionModel` transcribes audio the caller already has. A
- * browser's own recogniser implements it. Failures are `AiError` values.
+ * `Dictation` listens to the user as they speak and streams what it hears as
+ * `effect/ai` `TranscriptionModel.SegmentUpdate`s, the updates
+ * `TranscriptionModel.transcribeLive` emits for audio the caller supplies. A
+ * browser's own recogniser, which hears the microphone itself, implements it.
+ * Failures are `AiError` values.
  *
  * @since 0.5.0
  */
@@ -12,35 +14,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { AiError } from "effect/ai";
-
-/**
- * One reading of a phrase. A phrase is read again (`isFinal: false`) until a
- * final reading settles it; `index` numbers the phrase within the session,
- * so a later reading with the same `index` replaces an earlier one.
- *
- * @example
- * ```ts
- * import { Dictation } from "@thomasfosterau/effect-ext"
- *
- * const reading = new Dictation.Transcript({ index: 0, text: "turn on", isFinal: false })
- * console.log(reading.isFinal) // false
- * ```
- *
- * @category models
- *
- * @since 0.5.0
- */
-export class Transcript extends Schema.Class<Transcript, { readonly brand: unique symbol }>(
-  "@thomasfosterau/effect-ext/Dictation/Transcript",
-)({
-  /** The phrase's number within the session, from 0. */
-  index: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  /** What was heard. */
-  text: Schema.String,
-  /** Whether this reading is the phrase's last. */
-  isFinal: Schema.Boolean,
-}) {}
+import { AiError, type TranscriptionModel } from "effect/ai";
 
 /**
  * Caller-facing options for one listening session.
@@ -69,7 +43,9 @@ export interface ProviderOptions {
 }
 
 /**
- * Provider reading contract, consumed by {@link make}.
+ * Provider reading contract, consumed by {@link make}. A phrase is read again
+ * (`isFinal: false`) until a final reading settles it; `index` numbers the
+ * phrase within the session, from 0.
  *
  * @category models
  *
@@ -84,15 +60,18 @@ export interface ProviderTranscript {
 /**
  * Defines the service interface for live speech to text.
  *
- * - `listen` — listens until the provider's session ends, as its readings.
- *   Ending the stream early stops listening.
+ * - `listen` — listens until the provider's session ends, as segment
+ *   updates: one segment per phrase, its `id` the phrase's index. Ending the
+ *   stream early stops listening.
  *
  * @category models
  *
  * @since 0.5.0
  */
 export interface Service {
-  readonly listen: (options?: ListenOptions) => Stream.Stream<Transcript, AiError.AiError>;
+  readonly listen: (
+    options?: ListenOptions,
+  ) => Stream.Stream<TranscriptionModel.SegmentUpdate, AiError.AiError>;
 }
 
 /**
@@ -114,10 +93,18 @@ export class Dictation extends Context.Service<Dictation, Service>()(
   "@thomasfosterau/effect-ext/Dictation",
 ) {}
 
-const decodeTranscript = (
+const PhraseIndex = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+const toSegmentUpdate = (
   reading: ProviderTranscript,
-): Effect.Effect<Transcript, AiError.AiError> =>
-  Schema.decodeEffect(Transcript)(reading).pipe(
+): Effect.Effect<TranscriptionModel.SegmentUpdate, AiError.AiError> =>
+  Schema.decodeEffect(PhraseIndex)(reading.index).pipe(
+    Effect.map((index): TranscriptionModel.SegmentUpdate => ({
+      _tag: "SegmentUpdate",
+      id: String(index),
+      text: reading.text,
+      final: reading.isFinal,
+    })),
     Effect.mapError((issue) =>
       AiError.make({
         module: "Dictation",
@@ -134,8 +121,9 @@ const decodeTranscript = (
  *
  * **Details**
  *
- * Each reading becomes a {@link Transcript}; one whose `index` is not a
- * whole number from 0 fails the stream with `AiError.InvalidOutputError`.
+ * Each reading becomes a `TranscriptionModel.SegmentUpdate` whose `id` is the
+ * phrase's index; one whose `index` is not a whole number from 0 fails the
+ * stream with `AiError.InvalidOutputError`.
  * Interim readings reach the caller only when `interimResults` is set,
  * whatever the provider sends. Each session runs in a `Dictation.listen`
  * span.
@@ -175,7 +163,7 @@ export const make = (params: {
       listen: (options = {}) =>
         params.listen(options).pipe(
           Stream.filter((reading) => reading.isFinal || options.interimResults === true),
-          Stream.mapEffect(decodeTranscript),
+          Stream.mapEffect(toSegmentUpdate),
           Stream.withSpan("Dictation.listen"),
         ),
     }),
@@ -206,5 +194,5 @@ export const make = (params: {
  */
 export const listen = (
   options?: ListenOptions,
-): Stream.Stream<Transcript, AiError.AiError, Dictation> =>
+): Stream.Stream<TranscriptionModel.SegmentUpdate, AiError.AiError, Dictation> =>
   Stream.unwrap(Effect.map(Dictation, (dictation) => dictation.listen(options)));

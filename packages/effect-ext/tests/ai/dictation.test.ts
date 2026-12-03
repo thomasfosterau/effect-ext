@@ -8,7 +8,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { AiError } from "effect/ai";
+import { AiError, type TranscriptionModel } from "effect/ai";
 import * as Dictation from "@thomasfosterau/effect-ext/Dictation";
 import { expectFailureInstanceOf } from "./helpers/effect";
 
@@ -30,7 +30,7 @@ const makeStub = (readings: ReadonlyArray<Dictation.ProviderTranscript> = READIN
     return { dictation, calls };
   });
 
-const texts = <R>(stream: Stream.Stream<Dictation.Transcript, AiError.AiError, R>) =>
+const texts = <R>(stream: Stream.Stream<TranscriptionModel.SegmentUpdate, AiError.AiError, R>) =>
   Effect.map(Stream.runCollect(stream), (readings) => readings.map((reading) => reading.text));
 
 describe("Dictation", () => {
@@ -42,18 +42,17 @@ describe("Dictation", () => {
     }),
   );
 
-  it.effect("reports interim readings when asked, as Transcripts", () =>
+  it.effect("reports interim readings when asked, as segment updates keyed by phrase", () =>
     Effect.gen(function* () {
       const { dictation, calls } = yield* makeStub();
       const readings = yield* Stream.runCollect(
         dictation.listen({ language: "en-AU", interimResults: true }),
       );
-      expect(readings.map((reading) => [reading.index, reading.text, reading.isFinal])).toEqual([
-        [0, "turn on", false],
-        [0, "turn on the lights", true],
-        [1, "please", true],
+      expect(readings).toStrictEqual([
+        { _tag: "SegmentUpdate", id: "0", text: "turn on", final: false },
+        { _tag: "SegmentUpdate", id: "0", text: "turn on the lights", final: true },
+        { _tag: "SegmentUpdate", id: "1", text: "please", final: true },
       ]);
-      expect(readings[0]).toBeInstanceOf(Dictation.Transcript);
       expect(calls).toEqual([{ language: "en-AU", interimResults: true }]);
     }),
   );

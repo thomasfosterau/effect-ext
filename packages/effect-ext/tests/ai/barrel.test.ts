@@ -19,7 +19,6 @@ const EXTENSION_ONLY = [
   "RerankerModel",
   "ClassifierModel",
   "SpeechModel",
-  "TranscriptionModel",
   "ImageModel",
   "ModerationModel",
   "VoiceConversionModel",

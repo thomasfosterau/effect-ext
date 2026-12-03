@@ -3,7 +3,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
 import * as Option from "effect/Option";
 import { pipe } from "effect/Function";
 import * as Result from "effect/Result";
@@ -19,7 +18,8 @@ import * as Integer from "@thomasfosterau/effect-ext/Integer";
 import * as Num from "@thomasfosterau/effect-ext/Num";
 import * as Overflowing from "@thomasfosterau/effect-ext/Overflowing";
 import * as Range from "@thomasfosterau/effect-ext/Range";
-import * as Ratio from "@thomasfosterau/effect-ext/Ratio";
+import * as Rational from "effect/Rational";
+import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt";
 import * as Saturating from "@thomasfosterau/effect-ext/Saturating";
 import { U8 } from "@thomasfosterau/effect-ext/U8";
 import { U64 } from "@thomasfosterau/effect-ext/U64";
@@ -100,14 +100,12 @@ describe("numeric guide", () => {
     expect(Float.NotNaN.option(Number.NaN)).toEqual(Option.none());
   });
 
-  it("ratio and complex", () => {
-    const third = Ratio.make(1, 3);
-    expect(pipe(third, Ratio.add(Ratio.make(1, 6)), Ratio.toString)).toBe("1/2");
-    expect(Eq.equals(Ratio.make(2, 4), Ratio.make(1, 2))).toBe(true);
-    expect(Option.map(Ratio.approximate(Math.PI, 1000n), Ratio.toString)).toEqual(
+  it("rational and complex", () => {
+    expect(Option.map(RationalExt.approximate(Math.PI, 1000n), Rational.format)).toEqual(
       Option.some("355/113"),
     );
-    expect(Ratio.toFixed(Ratio.make(2, 3), 4)).toBe("0.6667");
+    expect(RationalExt.toFixed(Rational.makeUnsafe(2n, 3n), 4)).toBe("0.6667");
+    expect(Option.map(RationalExt.parse("1.5e-3"), Rational.format)).toEqual(Option.some("3/2000"));
     const z = Complex.make(3, 4);
     expect(Complex.abs(z)).toBe(5);
     expect(Complex.toString(Complex.mul(z, Complex.i))).toBe("-4+3i");
@@ -115,7 +113,12 @@ describe("numeric guide", () => {
 
   it("generic code", () => {
     expect(
-      Ratio.toString(mean(Ratio.Field, Ratio.fromInteger)([Ratio.make(1), Ratio.make(2)])),
+      Rational.format(
+        mean(RationalExt.Field, (n) => Rational.fromBigInt(BigInt(n)))([
+          Rational.fromBigInt(1n),
+          Rational.fromBigInt(2n),
+        ]),
+      ),
     ).toBe("3/2");
     expect(Integer.extendedGcd(Num.bigint)(240n, 46n)).toEqual({ gcd: 2n, x: -9n, y: 47n });
     expect(Integer.divFloor(Num.bigint)(-7n, 2n)).toBe(-4n);

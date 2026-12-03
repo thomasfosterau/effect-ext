@@ -23,8 +23,26 @@ export class GlobError extends Schema.TaggedError<GlobError, { readonly brand: u
   },
 ) {}
 
-/** Never searched: dependencies and git internals (dot-directories are skipped already). */
-const EXCLUDE = ["**/node_modules", "**/.git"];
+/** Never searched: dependencies and git internals, pruned rather than listed. */
+const EXCLUDE = ["!**/node_modules", "!**/.git"];
+
+const isLiteralSegment = (segment: string): boolean => !/[*?[\]{}!\\]/u.test(segment);
+
+/**
+ * Splits `pattern` (resolved against `cwd`) into the deepest literal directory
+ * and the root-relative rest, since `FileSystem.glob` only takes relative
+ * patterns beside exclusions.
+ */
+const rooted = (path: Path.Path, cwd: string, pattern: string) => {
+  const absolute = path.resolve(cwd, pattern);
+  const { root } = path.parse(absolute);
+  const segments = Arr.filter(absolute.slice(root.length).split(/[\\/]/u), (s) => s !== "");
+  const literal = Arr.takeWhile(Arr.dropRight(segments, 1), isLiteralSegment);
+  return {
+    root: path.join(root, ...literal),
+    pattern: Arr.join(Arr.drop(segments, literal.length), "/"),
+  };
+};
 
 /**
  * Resolves every file matching any of `patterns` (relative to `cwd`,
@@ -40,11 +58,13 @@ export const findEvalFiles = (
     const path = yield* Path.Path;
     const matches = yield* Effect.forEach(
       patterns,
-      (pattern) => fs.glob(pattern, { root: cwd, exclude: EXCLUDE }),
+      (pattern) => {
+        const at = rooted(path, cwd, pattern);
+        return Effect.map(fs.glob([at.pattern, ...EXCLUDE], { root: at.root }), (found) =>
+          Arr.map(found, (match) => path.resolve(at.root, match)),
+        );
+      },
       { concurrency: "unbounded" },
     ).pipe(Effect.mapError((cause) => new GlobError({ patterns: [...patterns], cause })));
-    return Arr.sort(
-      Arr.dedupe(Arr.map(Arr.flatten(matches), (match) => path.resolve(cwd, match))),
-      Order.String,
-    );
+    return Arr.sort(Arr.dedupe(Arr.flatten(matches)), Order.String);
   });

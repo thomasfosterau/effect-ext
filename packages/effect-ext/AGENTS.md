@@ -27,7 +27,7 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **Every module-level value built by a call is `/* @__PURE__ */`** (`FixedInt.make(...)`, `buildFloat(...)`, `refined(...)`, the `Wrapping.*` / `Saturating.*` / `Checked.*` / `Overflowing.*` instances): `"sideEffects": false` depends on it, and a new one must be annotated too.
 - **Fallible operations return `Result` / `Option`**, synchronously; there is no service or layer. **Type-class instances are total**: where an operation is undefined (integer division by zero) they throw a `DivisionByZeroError`, mirroring a Rust panic, and the concrete modules offer the `Result` / `Option` form. An argument no operation accepts (a zero step, a fractional exponent, an invalid width) throws a `DomainError`, never a bare `RangeError`.
 - **Binary operations are dual**, built with `Num.operator` (`Function.dual(2, f)`); a new one is an `Operator<Self, That, Out>`.
-- **Values are branded** (`number & Brand.Brand<"U8">`). Brand casts go only through `src/internal/numeric/brand.ts` (its lint allowances are scoped to that file). Value objects (`Ratio`, `Complex`) extend `internal/numeric/value.ts`'s `Value` and implement `Equal` / `Hash`; a `Ratio` is always reduced with a positive denominator.
+- **Values are branded** (`number & Brand.Brand<"U8">`). Brand casts go only through `src/internal/numeric/brand.ts` (its lint allowances are scoped to that file). Value objects (`Complex`) extend `internal/numeric/value.ts`'s `Value` and implement `Equal` / `Hash`. Exact rationals are Effect's `Rational`; `RationalExt` only adds functions and the `Field` instance over it, never a second rational type.
 - **Loops live only in `src/internal/numeric/`** (and the binary-data record kernel): the scalar kernels (Euclid, Newton, square-and-multiply, Miller–Rabin, continued fractions, the lazy range generators), where `effect/imperative-loops` is off. Collection code elsewhere uses `Arr` combinators.
 - **Arithmetic laws are fast-check properties** against a `bigint` reference.
 
@@ -35,7 +35,7 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 
 - **Strategy** — what an operation does on overflow: strict (`Result`), checked (`Option`), wrapping, saturating or overflowing (`[value, overflowed]`); one prefix each.
 - **Prim** — `FixedInt`'s primitive table for one representation (`numberPrim`, `bigintPrim`): the raw operations every width is built from.
-- **Instance** — a type-class value (`Wrapping.U8`, `Num.bigint`, `Ratio.Field`) that generic code (`Num.sum`, `Integer.gcd`) takes as its first argument.
+- **Instance** — a type-class value (`Wrapping.U8`, `Num.bigint`, `RationalExt.Field`) that generic code (`Num.sum`, `Integer.gcd`) takes as its first argument.
 
 ## Time invariants
 
@@ -292,18 +292,18 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 
 They follow the AI provider conventions (extensionless relative imports, the scoped lint relaxations in the root `vite.config.ts`), but their option members follow the package rule: options-object settings are `x?: T`, and `ProviderResponse` fields and response-model fields a provider may not report are `Option.Option<T>` (`Schema.OptionFromOptionalKey` in the `Schema.Class` models), required, never optional; their exports carry `@since` the effect-ext release they first ship in (0.1.0; 0.5.0 for `Speaker` and `Dictation`). Their tests are `tests/ai/`.
 
-The provider-neutral half of the AI family: the AI service abstractions `effect/ai` lacks (`RerankerModel`, `ClassifierModel`, `SpeechModel`, `TranscriptionModel`, `ImageModel`, `ModerationModel`, `VoiceConversionModel`, and the on-device `Speaker` and `Dictation`), each written as if it could merge into `effect/ai`. No HTTP, no provider code.
+The provider-neutral half of the AI family: the AI service abstractions `effect/ai` lacks (`RerankerModel`, `ClassifierModel`, `SpeechModel`, `ImageModel`, `ModerationModel`, `VoiceConversionModel`, and the on-device `Speaker` and `Dictation`; speech-to-text is `effect/ai`'s own `TranscriptionModel`), each written as if it could merge into `effect/ai`. No HTTP, no provider code.
 
 ### Boundary
 
-The nine `src/<Module>.ts` files (`aiModules` in `vite.config.ts`, `aiModuleFiles` in the root one). They import `effect` only, never another effect-ext module; the provider packages (`effect-ai-cohere`, `-voyage`, `-elevenlabs`) and `effect-ai-cloudflare` import them by subpath. Each is a subpath export and a namespace on the `.` barrel. A new module adds its `exports` entry, its name to `aiModules` (and the root `aiModuleFiles`, the coverage glob and `.fallowrc.json`'s `ignoreExports` list), its barrel line and a section in the README table.
+The eight `src/<Module>.ts` files (`aiModules` in `vite.config.ts`, `aiModuleFiles` in the root one). They import `effect` only, never another effect-ext module; the provider packages (`effect-ai-cohere`, `-voyage`, `-elevenlabs`) and `effect-ai-cloudflare` import them by subpath. Each is a subpath export and a namespace on the `.` barrel. A new module adds its `exports` entry, its name to `aiModules` (and the root `aiModuleFiles`, the coverage glob and `.fallowrc.json`'s `ignoreExports` list), its barrel line and a section in the README table.
 
 ### Invariants
 
 - **Every module mirrors `effect/ai`'s `EmbeddingModel`**: a `Context.Service` tag keyed `@thomasfosterau/effect-ext/<Module>`, a `Service` interface, caller `*Options` vs normalised `ProviderOptions` / `ProviderResponse`, `Schema.Class` response and usage models, and a `make(...)` that validates the provider's result and wraps each operation in `Effect.withSpan("<Module>.<operation>")`. `RerankerModel.ts` is the reference.
-- **Operations fail only with `AiError`.** A provider result that breaks the contract (an out-of-range or duplicate rerank index, a missing classification, a label outside the caller's set, a moderation score outside `[0, 1]`, empty audio, a segment with `end < start`, a dictation reading with a negative or fractional `index`) fails with an `AiError` whose reason is `InvalidOutputError`, never a defect.
+- **Operations fail only with `AiError`.** A provider result that breaks the contract (an out-of-range or duplicate rerank index, a missing classification, a label outside the caller's set, a moderation score outside `[0, 1]`, empty audio, a dictation reading with a negative or fractional `index`) fails with an `AiError` whose reason is `InvalidOutputError`, never a defect.
 - **Empty input never reaches the provider**: `rerank` with no documents, `classify` / `moderate` with no inputs return an empty response without calling it, and `Speaker.say` with blank text succeeds without calling it.
-- **`Speaker` and `Dictation` are the on-device pair.** They play and hear live audio, so their results are effects and streams rather than `Schema.Class` responses (a `Dictation` `Transcript` is one); the browser adapters live in `effect-platform-browser`'s `LiveSpeech`, which depends on this package.
+- **`Speaker` and `Dictation` are the on-device pair.** They play and hear live audio, so their results are effects and streams rather than `Schema.Class` responses (`Dictation` streams `effect/ai` `TranscriptionModel.SegmentUpdate`s, one segment per phrase); the browser adapters live in `effect-platform-browser`'s `LiveSpeech`, which depends on this package.
 - **`fromLanguageModel` adapters reuse `make`.** `ClassifierModel.fromLanguageModel` and `ModerationModel.fromLanguageModel` prompt through `LanguageModel.generateObject` and feed the decoded value through the same `make` validation as a native provider.
 - **No upstream re-export.** The barrel does not re-export `effect/ai`, and `tests/ai/barrel.test.ts` pins that no abstraction's name exists upstream. One that ever does is the signal to adopt upstream and drop the local module.
 

@@ -6,13 +6,14 @@
  *
  * @example
  * ```ts
+ * import { Rational } from "effect"
  * import * as Num from "@thomasfosterau/effect-ext/Num"
  * import * as Range from "@thomasfosterau/effect-ext/Range"
- * import * as Ratio from "@thomasfosterau/effect-ext/Ratio"
+ * import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt"
  *
  * Array.from(Range.range(Num.number)(0, 3))                 // [0, 1, 2]
  * Array.from(Range.rangeStep(Num.bigint)(10n, 0n, -3n))     // [10n, 7n, 4n, 1n]
- * Array.from(Range.rangeInclusive(Ratio.Field)(Ratio.zero, Ratio.make(2)))
+ * Array.from(Range.rangeInclusive(RationalExt.Field)(RationalExt.Field.zero, Rational.makeUnsafe(2n, 1n)))
  * ```
  *
  * @since 0.1.0

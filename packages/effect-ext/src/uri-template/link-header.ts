@@ -9,9 +9,18 @@
  * rest still parse), a parameter that may appear only once keeps its first
  * occurrence, and `title*` is decoded from its RFC 8187 extended value.
  *
+ * Effect 4.2's `Headers.parseLink` / `Headers.formatLink` (and
+ * `Schema.LinkHeaderFromString`) read the same header into an untyped
+ * `Headers.Link`: every relation type lowercased, one value per parameter,
+ * targets as written. This module keeps typed members, every `hreflang`,
+ * case-sensitive extension relation types and base resolution;
+ * {@link fromHeadersLink} and {@link toHeadersLink} convert between the two.
+ *
  * @since 0.1.0
  */
 import * as Arr from "effect/Array";
+import type * as Headers from "effect/http/Headers";
+import * as R from "effect/Record";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -356,3 +365,84 @@ export const LinkHeaderFromString: Schema.Codec<ReadonlyArray<Link>, string> = S
     }),
   ),
 );
+
+const TYPED_PARAMS = ["anchor", "type", "media", "title", "hreflang"] as const;
+
+const isTypedParam = (name: string): boolean => Arr.contains(TYPED_PARAMS, name);
+
+/**
+ * A {@link Link} from Effect's `Headers.Link` (what `Headers.parseLink` and
+ * `HttpClientResponse.links` return). Its `title` is already decoded from
+ * `title*`, so `titleStar` is `None`.
+ *
+ * @example
+ * ```ts
+ * import { Headers } from "effect/http"
+ * import { LinkHeader } from "@thomasfosterau/effect-ext/UriTemplate"
+ *
+ * const [next] = Headers.parseLink('</items?page=2>; rel="next"; hreflang=en')
+ * if (next !== undefined) console.log(LinkHeader.fromHeadersLink(next).hreflang) // ["en"]
+ * ```
+ *
+ * @since 0.5.0
+ * @category conversions
+ */
+export const fromHeadersLink = (link: Headers.Link): Link => {
+  const param = (name: string) => Option.fromUndefinedOr(link.params[name]);
+  return {
+    target: link.target,
+    rel: Arr.dedupe(Arr.map(link.rel, normaliseRel)),
+    anchor: param("anchor"),
+    type: param("type"),
+    media: param("media"),
+    title: param("title"),
+    titleStar: Option.none(),
+    hreflang: Option.toArray(param("hreflang")),
+    params: Arr.filter(R.toEntries(link.params), ([name]) => !isTypedParam(name)),
+  };
+};
+
+/**
+ * Effect's `Headers.Link` from a {@link Link}, for `Headers.formatLink`. That
+ * shape holds one value per parameter, so only the first `hreflang` and the
+ * first of a repeated parameter survive; the decoded `title*` wins over
+ * `title`.
+ *
+ * @example
+ * ```ts
+ * import { Headers } from "effect/http"
+ * import { LinkHeader } from "@thomasfosterau/effect-ext/UriTemplate"
+ *
+ * const link = LinkHeader.make("/items?page=3", { rel: "next" })
+ * console.log(Headers.formatLink([LinkHeader.toHeadersLink(link)])) // '</items?page=3>; rel="next"'
+ * ```
+ *
+ * @since 0.5.0
+ * @category conversions
+ */
+export const toHeadersLink = (link: Link): Headers.Link => {
+  const typed: ReadonlyArray<readonly [string, Option.Option<string>]> = [
+    ["anchor", link.anchor],
+    ["type", link.type],
+    ["media", link.media],
+    [
+      "title",
+      Option.orElse(
+        Option.map(link.titleStar, (star) => star.value),
+        () => link.title,
+      ),
+    ],
+    ["hreflang", Arr.head(link.hreflang)],
+  ];
+  const present = Arr.getSomes(
+    Arr.map(typed, ([name, value]) =>
+      Option.map(value, (v): readonly [string, string] => [name, v]),
+    ),
+  );
+  const params = Arr.reduce(
+    [...present, ...link.params],
+    R.empty<string, string>(),
+    (acc, [name, value]) => (R.has(acc, name) ? acc : R.set(acc, name, value)),
+  );
+  return { target: link.target, rel: link.rel, params };
+};

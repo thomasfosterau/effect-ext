@@ -298,9 +298,9 @@
       "types": "./dist/Range.d.ts",
       "default": "./dist/Range.js"
     },
-    "./Ratio": {
-      "types": "./dist/Ratio.d.ts",
-      "default": "./dist/Ratio.js"
+    "./RationalExt": {
+      "types": "./dist/RationalExt.d.ts",
+      "default": "./dist/RationalExt.js"
     },
     "./RerankerModel": {
       "types": "./dist/RerankerModel.d.ts",
@@ -353,10 +353,6 @@
     "./StructOfArrays": {
       "types": "./dist/StructOfArrays.d.ts",
       "default": "./dist/StructOfArrays.js"
-    },
-    "./TranscriptionModel": {
-      "types": "./dist/TranscriptionModel.d.ts",
-      "default": "./dist/TranscriptionModel.js"
     },
     "./TriState": {
       "types": "./dist/TriState.d.ts",

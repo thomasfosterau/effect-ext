@@ -1,14 +1,14 @@
 /**
  * A custom Effect AI provider for ElevenLabs — the audio leg of the
  * `@thomasfosterau/effect-ai-*` family. Effect ships no ElevenLabs package, so
- * this package implements `effect-ext`'s audio abstractions directly against
- * the ElevenLabs API:
+ * this package implements `effect/ai`'s `TranscriptionModel` and
+ * `effect-ext`'s other audio abstractions directly against the ElevenLabs API:
  *
  * - {@link ElevenLabsClient} — the low-level HTTP client (binary and streaming
  *   audio, multipart uploads), with all failures mapped to `AiError`.
  * - {@link ElevenLabsSpeechModel} — `SpeechModel` (text-to-speech): one-shot
  *   bytes and a backpressured, interruption-safe streaming surface.
- * - {@link ElevenLabsTranscriptionModel} — `TranscriptionModel` over Scribe
+ * - {@link ElevenLabsTranscriptionModel} — `effect/ai`'s `TranscriptionModel` over Scribe
  *   (speech-to-text) with per-word segment timestamps and language detection.
  * - {@link ElevenLabsVoiceConversionModel} — `VoiceConversionModel`
  *   (speech-to-speech).

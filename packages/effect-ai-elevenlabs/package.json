@@ -1,7 +1,7 @@
 {
   "name": "@thomasfosterau/effect-ai-elevenlabs",
   "version": "0.5.3",
-  "description": "Effect AI provider for ElevenLabs — SpeechModel (TTS, one-shot + streaming), TranscriptionModel (Scribe STT), and VoiceConversionModel (speech-to-speech).",
+  "description": "Effect AI provider for ElevenLabs — SpeechModel (TTS, one-shot + streaming), effect/ai TranscriptionModel (Scribe STT), and VoiceConversionModel (speech-to-speech).",
   "keywords": [
     "ai",
     "effect",

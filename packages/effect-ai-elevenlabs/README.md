@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-ai-elevenlabs
 
-An [Effect](https://effect.website) AI provider for **ElevenLabs**: the `SpeechModel` (text-to-speech, one-shot and backpressured streaming), `TranscriptionModel` (Scribe speech-to-text) and `VoiceConversionModel` (speech-to-speech) abstractions from [`@thomasfosterau/effect-ext`](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ext). Its `apiUrl` option repoints the client at a proxy or a routing layer such as `@thomasfosterau/effect-ai-cloudflare` (BYOK).
+An [Effect](https://effect.website) AI provider for **ElevenLabs**: `effect/ai`'s `TranscriptionModel` (Scribe speech-to-text), and the `SpeechModel` (text-to-speech, one-shot and backpressured streaming) and `VoiceConversionModel` (speech-to-speech) abstractions from [`@thomasfosterau/effect-ext`](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ext). Its `apiUrl` option repoints the client at a proxy or a routing layer such as `@thomasfosterau/effect-ai-cloudflare` (BYOK).
 
 ## Install
 
@@ -8,7 +8,7 @@ An [Effect](https://effect.website) AI provider for **ElevenLabs**: the `SpeechM
 pnpm add @thomasfosterau/effect-ai-elevenlabs @thomasfosterau/effect-ext effect
 ```
 
-`effect` (`^4.1.0`) is a peer dependency: it must be a single copy across your app. `@thomasfosterau/effect-ext` is a dependency, listed above because you import the service tags (`SpeechModel`, …) from it.
+`effect` (`^4.2.0`) is a peer dependency: it must be a single copy across your app. `@thomasfosterau/effect-ext` is a dependency, listed above because you import the service tags (`SpeechModel`, …) from it.
 
 ## Example
 
@@ -37,7 +37,7 @@ const speak = Effect.flatMap(SpeechModel.SpeechModel, (model) =>
 | --- | --- |
 | `ElevenLabsClient` | The HTTP client service (`make` / `layer` / `layerConfig`); the key is sent as the `xi-api-key` header. |
 | `ElevenLabsSpeechModel` | The `SpeechModel` layer: `generate` for the full audio, `stream` for audio chunks. |
-| `ElevenLabsTranscriptionModel` | The `TranscriptionModel` layer over Scribe, with word timestamps and detected language. |
+| `ElevenLabsTranscriptionModel` | `effect/ai`'s `TranscriptionModel` layer over Scribe, with word timestamps and detected language. A recording is uploaded, or a URL passed for Scribe to fetch; there is no live transcription. |
 | `ElevenLabsVoiceConversionModel` | The `VoiceConversionModel` layer (speech-to-speech). |
 
 Every failure leaves the provider as an `AiError`. Per-export detail is in the [source doc comments](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ai-elevenlabs/src).

@@ -39,12 +39,13 @@ import * as BoundedEntry from "@thomasfosterau/effect-ext/Bounded";
 import { Langtag, Mime, Sitemap, UriTemplate, Web } from "@thomasfosterau/effect-ext";
 import * as Robots from "@thomasfosterau/effect-ext/Robots";
 import * as Negotiate from "@thomasfosterau/effect-ext/Negotiate";
-import { Ratio, U8, U64 } from "@thomasfosterau/effect-ext";
+import { RationalExt, U8, U64 } from "@thomasfosterau/effect-ext";
 import { I8 } from "@thomasfosterau/effect-ext/I8";
 import * as Rfc3339 from "@thomasfosterau/effect-ext/Rfc3339";
 import * as CronExpression from "@thomasfosterau/effect-ext/CronExpression";
 import type * as Cron from "effect/Cron";
 import type * as DateTime from "effect/DateTime";
+import type * as Rational from "effect/Rational";
 
 type Assert<T extends true> = T;
 type Equals<A, B> =
@@ -239,7 +240,7 @@ export type Checks = [
   Assert<Equals<ReturnType<typeof U64.make>, U64>>,
   Assert<Not<Equals<U64, bigint>>>,
   Assert<Equals<ReturnType<typeof U8.checkedAdd>, Option.Option<U8>>>,
-  Assert<Equals<ReturnType<typeof Ratio.make>, Ratio.Ratio>>,
+  Assert<Equals<ReturnType<typeof RationalExt.fract>, Rational.Rational>>,
   Assert<Equals<Effect.Success<ReturnType<typeof Rfc3339.parse>>, DateTime.DateTime>>,
   Assert<Equals<Effect.Success<ReturnType<typeof CronExpression.parse>>, Cron.Cron>>,
 ];

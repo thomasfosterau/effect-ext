@@ -20,10 +20,11 @@
  */
 
 import { assert, describe, expect, layer } from "@effect/vitest";
-import { SpeechModel, TranscriptionModel, VoiceConversionModel } from "@thomasfosterau/effect-ext";
+import { SpeechModel, VoiceConversionModel } from "@thomasfosterau/effect-ext";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Fiber from "effect/Fiber";
@@ -31,7 +32,7 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { AiError } from "effect/ai";
+import { AiError, TranscriptionModel } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import {
   ElevenLabsClient,
@@ -457,14 +458,18 @@ const scribeResponse = (over?: Record<string, Schema.Json>) => ({
   ...over,
 });
 
+const recording = (data: Uint8Array | string | URL, mediaType = "audio/mpeg") => ({
+  audio: { mediaType, data },
+});
+
 layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
   t.effect("uploads audio as multipart and maps the transcript, segments and language", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() => jsonResponse(scribeResponse()));
 
-      const response = yield* Effect.flatMap(TranscriptionModel.TranscriptionModel, (model) =>
-        model.transcribe({ audio: bytes(1, 2, 3), mediaType: "audio/mpeg" }),
-      ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+      const response = yield* TranscriptionModel.transcribe(recording(bytes(1, 2, 3))).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
 
       expect(calls[0]?.url).toBe("https://api.elevenlabs.io/v1/speech-to-text");
       expect(calls[0]?.apiKey).toEqual(Option.some("test-key"));
@@ -474,23 +479,24 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
 
       const form = yield* readBody(() => firstRequest(calls).formData());
       expect(form.get("model_id")).toBe("scribe_v1");
-      expect(form.get("file")).toBeInstanceOf(Blob);
+      const file = form.get("file");
+      assert.instanceOf(file, Blob);
+      expect(file.type).toBe("audio/mpeg");
       // Options left undefined are omitted, never sent as the string "undefined".
+      expect(form.has("cloud_storage_url")).toBe(false);
       expect(form.has("language_code")).toBe(false);
       expect(form.has("timestamps_granularity")).toBe(false);
       expect(form.has("diarize")).toBe(false);
       expect(form.has("tag_audio_events")).toBe(false);
 
       expect(response.text).toBe("hello world");
-      expect(response.language).toStrictEqual(Option.some("en"));
+      expect(response.language).toBe("en");
       // Only spoken `word` tokens become segments (the spacing token is dropped).
-      expect(
-        Option.map(response.segments, (segments) => segments.map((segment) => segment.text)),
-      ).toStrictEqual(Option.some(["hello", "world"]));
-      expect(Option.map(response.segments, (segments) => segments[0])).toMatchObject(
-        Option.some({ start: 0, end: 0.5 }),
-      );
-      expect(response.usage.durationSeconds).toStrictEqual(Option.some(1.0));
+      expect(response.segments?.map((segment) => segment.text)).toStrictEqual(["hello", "world"]);
+      expect(response.segments?.[0]?.start).toStrictEqual(Duration.zero);
+      expect(response.segments?.[0]?.end).toStrictEqual(Duration.millis(500));
+      expect(response.duration).toStrictEqual(Duration.seconds(1));
+      expect(response.usage.audioDuration).toStrictEqual(Duration.seconds(1));
     }),
   );
 
@@ -506,25 +512,24 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
         }),
       );
 
-      const response = yield* Effect.flatMap(TranscriptionModel.TranscriptionModel, (model) =>
-        model.transcribe({ audio: bytes(1) }),
-      ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+      const response = yield* TranscriptionModel.transcribe(recording(bytes(1))).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
 
       expect(response.text).toBe("hi");
-      expect(response.segments).toStrictEqual(Option.none());
-      expect(response.usage.durationSeconds).toStrictEqual(Option.none());
+      expect(response.segments).toBeUndefined();
+      expect(response.duration).toBeUndefined();
+      expect(response.usage.audioDuration).toBeUndefined();
     }),
   );
 
-  t.effect("collects a streamed audio input into the upload", () =>
+  t.effect("decodes a base64 recording into the upload", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() => jsonResponse(scribeResponse()));
 
-      const audio = Stream.fromIterable([bytes(1, 2), bytes(3, 4)]);
-
-      yield* Effect.flatMap(TranscriptionModel.TranscriptionModel, (model) =>
-        model.transcribe({ audio, language: "fr" }),
-      ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+      yield* TranscriptionModel.transcribe({ ...recording("AQIDBA=="), language: "fr" }).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
 
       const form = yield* readBody(() => firstRequest(calls).formData());
       const file = form.get("file");
@@ -534,6 +539,50 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
       ]);
       // The per-call language overrides the model default.
       expect(form.get("language_code")).toBe("fr");
+    }),
+  );
+
+  t.effect("passes a URL recording as cloud_storage_url, uploading no file", () =>
+    Effect.gen(function* () {
+      const { calls, fetch } = makeFetch(() => jsonResponse(scribeResponse()));
+
+      yield* TranscriptionModel.transcribe(
+        recording(new URL("https://storage.example/call.mp3")),
+      ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+      const form = yield* readBody(() => firstRequest(calls).formData());
+      expect(form.get("cloud_storage_url")).toBe("https://storage.example/call.mp3");
+      expect(form.has("file")).toBe(false);
+    }),
+  );
+
+  t.effect("refuses invalid base64 with an InvalidUserInputError, before any request", () =>
+    Effect.gen(function* () {
+      const { calls, fetch } = makeFetch(() => jsonResponse(scribeResponse()));
+
+      const error = yield* expectFailureInstanceOf(
+        TranscriptionModel.transcribe(recording("not base64!")).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        ),
+        AiError.AiError,
+      );
+      expect(error.reason._tag).toBe("InvalidUserInputError");
+      expect(calls).toHaveLength(0);
+    }),
+  );
+
+  t.effect("fails transcribeLive, which Scribe does not offer", () =>
+    Effect.gen(function* () {
+      const error = yield* expectFailureInstanceOf(
+        Stream.runDrain(
+          TranscriptionModel.transcribeLive({
+            audio: Stream.empty,
+            format: { encoding: "pcm16", sampleRate: 16000, channels: 1 },
+          }),
+        ),
+        AiError.AiError,
+      );
+      expect(error.reason._tag).toBe("InvalidUserInputError");
     }),
   );
 
@@ -548,9 +597,9 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
       );
 
       const error = yield* expectFailureInstanceOf(
-        Effect.flatMap(TranscriptionModel.TranscriptionModel, (model) =>
-          model.transcribe({ audio: bytes(1) }),
-        ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+        TranscriptionModel.transcribe(recording(bytes(1))).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        ),
         AiError.AiError,
       );
       expect(error.reason._tag).toBe("InvalidOutputError");
@@ -562,9 +611,9 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
       const { fetch } = makeFetch(() => jsonResponse({ text: 42 }));
 
       const error = yield* expectFailureInstanceOf(
-        Effect.flatMap(TranscriptionModel.TranscriptionModel, (model) =>
-          model.transcribe({ audio: bytes(1) }),
-        ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+        TranscriptionModel.transcribe(recording(bytes(1))).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        ),
         AiError.AiError,
       );
       expect(error.reason._tag).toBe("InvalidOutputError");
@@ -576,9 +625,9 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
       const { fetch } = makeFetch(() => jsonResponse({ detail: "bad audio" }, 422));
 
       yield* expectFailureInstanceOf(
-        Effect.flatMap(TranscriptionModel.TranscriptionModel, (model) =>
-          model.transcribe({ audio: bytes(1) }),
-        ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+        TranscriptionModel.transcribe(recording(bytes(1))).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        ),
         AiError.AiError,
       );
     }),
@@ -613,6 +662,26 @@ describe("ElevenLabsVoiceConversionModel.convert", () => {
 
         expect(Array.from(response.audio)).toEqual([5, 6, 7]);
         expect(response.mediaType).toBe("audio/mpeg");
+      }),
+    );
+
+    t.effect("collects a streamed source into one upload", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() => audioResponse(bytes(5)));
+
+        yield* Effect.flatMap(VoiceConversionModel.VoiceConversionModel, (model) =>
+          model.convert({
+            audio: Stream.fromIterable([bytes(1, 2), bytes(3, 4)]),
+            targetVoice: "target_voice",
+          }),
+        ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        const form = yield* readBody(() => firstRequest(calls).formData());
+        const audio = form.get("audio");
+        assert.instanceOf(audio, Blob);
+        expect(Array.from(new Uint8Array(yield* readBody(() => audio.arrayBuffer())))).toEqual([
+          1, 2, 3, 4,
+        ]);
       }),
     );
   });
