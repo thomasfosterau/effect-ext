@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // The generated code imports effect-ext's `SocketApi`; the tests import
+    // it from `src/`, as the providers' tests do (vite.package.ts).
+    "paths": {
+      "@thomasfosterau/effect-ext": ["../effect-ext/src/index.ts"],
+      "@thomasfosterau/effect-ext/*": ["../effect-ext/src/*.ts"]
+    }
+  },
+  "include": ["src"]
+}

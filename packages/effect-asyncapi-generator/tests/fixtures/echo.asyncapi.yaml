@@ -1,0 +1,29 @@
+asyncapi: 3.1.0
+info:
+  title: Echo
+  version: 1.0.0
+channels:
+  echo:
+    address: /echo
+    messages:
+      Text:
+        payload:
+          type: string
+      Binary:
+        payload:
+          schemaFormat: application/vnd.google.protobuf;version=3
+          schema: "message Binary {}"
+operations:
+  receiveText:
+    action: receive
+    channel:
+      $ref: "#/channels/echo"
+    messages:
+      - $ref: "#/channels/echo/messages/Text"
+  sendText:
+    action: send
+    channel:
+      $ref: "#/channels/echo"
+    messages:
+      - $ref: "#/channels/echo/messages/Text"
+      - $ref: "#/channels/echo/messages/Binary"

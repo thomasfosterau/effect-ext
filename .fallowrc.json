@@ -14,6 +14,9 @@
     "packages/effect-ext/src/evals/cli/main.ts",
     "packages/effect-ext/src/evals/cli/loader.mjs",
     "packages/effect-ext/bin/effect-evals.js",
+    "packages/effect-asyncapi-generator/src/[A-Z]*.ts",
+    "packages/effect-asyncapi-generator/src/bin.ts",
+    "packages/effect-asyncapi-generator/bin/asyncapigen.js",
     "packages/effect-ext/tests/evals/fixtures/**",
     "**/vite.config.ts",
     "vite.package.ts",
@@ -100,6 +103,10 @@
       {
         "name": "browser",
         "patterns": ["packages/effect-platform-browser/**"]
+      },
+      {
+        "name": "asyncapi-generator",
+        "patterns": ["packages/effect-asyncapi-generator/**"]
       }
     ],
     "rules": [
@@ -146,6 +153,10 @@
       {
         "from": "browser",
         "allow": ["worker-shared", "effect-ext"]
+      },
+      {
+        "from": "asyncapi-generator",
+        "allow": ["effect-ext"]
       }
     ]
   },

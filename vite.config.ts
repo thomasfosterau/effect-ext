@@ -18,6 +18,7 @@ import { coverageFloor as workerSharedFloor } from "./packages/effect-platform-w
 import { coverageFloor as workerFloor } from "./packages/effect-platform-worker/vite.config.ts";
 import { coverageFloor as serviceWorkerFloor } from "./packages/effect-platform-service-worker/vite.config.ts";
 import { coverageFloor as browserFloor } from "./packages/effect-platform-browser/vite.config.ts";
+import { coverageFloor as asyncApiGeneratorFloor } from "./packages/effect-asyncapi-generator/vite.config.ts";
 import {
   coverageFloor as effectExtFloor,
   coverageGlobFloors as effectExtGlobFloors,
@@ -38,6 +39,7 @@ const coverageFloors = {
   "packages/effect-platform-worker/src/**": workerFloor,
   "packages/effect-platform-service-worker/src/**": serviceWorkerFloor,
   "packages/effect-platform-browser/src/**": browserFloor,
+  "packages/effect-asyncapi-generator/src/**": asyncApiGeneratorFloor,
   ...Object.fromEntries(
     Object.entries(effectExtGlobFloors).map(([glob, floor]) => [
       `packages/effect-ext/${glob}`,
@@ -58,6 +60,10 @@ const aiPackages = [
   "packages/effect-ext/bin/**",
   "packages/effect-ext/tests/{ai,evals}/**",
 ];
+
+// `asyncapigen` output pinned by `toMatchFileSnapshot`: generated code, not
+// written to this repository's style.
+const generatorSnapshots = "packages/effect-asyncapi-generator/tests/fixtures/*.ts";
 
 /** effect-ext's web-platform modules and their tests. */
 const webDirs = "{css,encoding,json-feed,langtag,mime,observability,uri-template,web}";
@@ -102,6 +108,7 @@ const packageNames = [
   "@thomasfosterau/effect-platform-worker",
   "@thomasfosterau/effect-platform-service-worker",
   "@thomasfosterau/effect-platform-browser",
+  "@thomasfosterau/effect-asyncapi-generator",
 ];
 
 export default defineConfig({
@@ -111,8 +118,15 @@ export default defineConfig({
   },
   fmt: {
     // CHANGELOG.md files are written by `changeset version` and never
-    // hand-edited, so the formatter leaves them as Changesets wrote them.
-    ignorePatterns: ["**/dist/**", "packages/*/docs/**", "**/coverage/**", "**/CHANGELOG.md"],
+    // hand-edited, so the formatter leaves them as Changesets wrote them;
+    // the generator's fixtures are file snapshots of its output, byte for byte.
+    ignorePatterns: [
+      "**/dist/**",
+      "packages/*/docs/**",
+      "**/coverage/**",
+      "**/CHANGELOG.md",
+      generatorSnapshots,
+    ],
     overrides: [
       {
         files: ["**/*.md"],
@@ -123,7 +137,13 @@ export default defineConfig({
     ],
   },
   lint: {
-    ignorePatterns: ["**/dist/**", "**/docs/**", "**/coverage/**", "**/node_modules/**"],
+    ignorePatterns: [
+      "**/dist/**",
+      "**/docs/**",
+      "**/coverage/**",
+      "**/node_modules/**",
+      generatorSnapshots,
+    ],
     extends: [recommended, effect.configs.recommended],
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "vitest", "jsdoc"],
     categories: {
@@ -342,6 +362,7 @@ export default defineConfig({
           "scripts/**",
           "packages/effect-ext/bench/**",
           "packages/effect-ext/bin/**",
+          "packages/effect-asyncapi-generator/bin/**",
           "packages/effect-ext/src/evals/cli/loader.mjs",
           "packages/effect-ext/tests/evals/fixtures/loader/**",
         ],
@@ -523,11 +544,16 @@ export default defineConfig({
       },
       {
         // Wire and row shapes: Cohere's and Mistral's chat APIs send an
-        // explicit `content: null` beside tool calls, and `Sitemap.FeedEntry`
-        // is the SQL row a nullable column produces.
+        // explicit `content: null` beside tool calls, `Sitemap.FeedEntry`
+        // is the SQL row a nullable column produces, and AsyncAPI 3 spells a
+        // channel with no fixed address `address: null` (the AsyncAPI suites
+        // read a document's optional members as the wire shape spells them).
         files: [
           "packages/effect-ai-{cohere,mistral}/src/internal/wire.ts",
           "packages/effect-ext/src/Sitemap.ts",
+          "packages/effect-ext/src/AsyncApi.ts",
+          "packages/effect-ext/tests/asyncapi/AsyncApi.test.ts",
+          "packages/effect-asyncapi-generator/tests/AsyncApiGenerator.test.ts",
         ],
         rules: { "effect/prefer-option-over-null": "off" },
       },
@@ -724,6 +750,29 @@ export default defineConfig({
         rules: {
           "effect/no-unknown-parameters": "off",
           "effect/no-unknown-returns": "off",
+        },
+      },
+      // AsyncAPI: `effect/Codegen` and `effect/SchemaRepresentation` are
+      // experimental, and `effect/rpc`, `effect/socket` and `effect/unstable/cli`
+      // unstable, throughout Effect 4; they are what these modules build on.
+      // An AsyncAPI document is open JSON: its extension and `bindings`
+      // dictionaries hold whatever a protocol defines, and the generator's
+      // reader (and the suites' reference checks) walk an unparsed document
+      // node by node, so `unknown` values are the input these functions parse.
+      {
+        files: [
+          "packages/effect-ext/src/{AsyncApi,SocketApi}.ts",
+          "packages/effect-ext/src/internal/asyncapi/**",
+          "packages/effect-asyncapi-generator/src/**",
+          "packages/effect-ext/tests/asyncapi/**",
+          "packages/effect-asyncapi-generator/tests/**",
+        ],
+        rules: {
+          "effecttsgo/experimental-api-usage": "off",
+          "effecttsgo/unstable-api-usage": "off",
+          "effect/no-unknown-parameters": "off",
+          "effect/no-unknown-returns": "off",
+          "effect/no-unsafe-dictionary-type": "off",
         },
       },
       // `Dataflow` runs a graph whose nodes hold records and keys of any type:

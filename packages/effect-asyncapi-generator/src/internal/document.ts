@@ -1,0 +1,293 @@
+import * as Arr from "effect/Array";
+import type * as JsonSchema from "effect/JsonSchema";
+import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
+import * as R from "effect/Record";
+import * as Schema from "effect/Schema";
+
+/** A document the generator cannot read; its message says where and why. */
+export class DocumentError extends Schema.TaggedError<
+  DocumentError,
+  { readonly brand: unique symbol }
+>()("DocumentError", { message: Schema.String }) {}
+
+type JsonObject = { readonly [key: string]: unknown };
+
+/** One message, as the generator emits it: a name and a payload schema. */
+export interface MessageModel {
+  readonly name: string;
+  readonly payload: JsonSchema.JsonSchema;
+  readonly description: Option.Option<string>;
+}
+
+/** One channel and the messages each side sends on it. */
+export interface ChannelModel {
+  readonly id: string;
+  readonly address: Option.Option<string>;
+  readonly description: Option.Option<string>;
+  /** What the application receives: the messages a client sends. */
+  readonly received: ReadonlyArray<MessageModel>;
+  /** What the application sends. */
+  readonly sent: ReadonlyArray<MessageModel>;
+}
+
+/** An operation carrying `x-effect-rpc`. */
+export interface RpcModel {
+  readonly tag: string;
+  readonly stream: boolean;
+  readonly payload: Option.Option<JsonSchema.JsonSchema>;
+  readonly success: Option.Option<JsonSchema.JsonSchema>;
+  readonly error: Option.Option<JsonSchema.JsonSchema>;
+  readonly description: Option.Option<string>;
+}
+
+/** What the generator reads out of an AsyncAPI 3 document. */
+export interface DocumentModel {
+  readonly title: string;
+  readonly description: Option.Option<string>;
+  readonly schemas: Readonly<Record<string, JsonSchema.JsonSchema>>;
+  readonly messages: ReadonlyArray<MessageModel>;
+  readonly channels: ReadonlyArray<ChannelModel>;
+  readonly rpcs: ReadonlyArray<RpcModel>;
+  readonly warnings: ReadonlyArray<string>;
+}
+
+const fail = (message: string): never => {
+  throw new DocumentError({ message });
+};
+
+const isJsonObject = (u: unknown): u is JsonObject => P.isObject(u);
+
+const stringMember = (object: JsonObject, key: string): Option.Option<string> =>
+  Option.filter(R.get(object, key), P.isString);
+
+const objectMember = (object: JsonObject, key: string): Option.Option<JsonObject> =>
+  Option.filter(R.get(object, key), isJsonObject);
+
+const recordMember = (object: JsonObject, key: string): ReadonlyArray<readonly [string, unknown]> =>
+  Option.match(objectMember(object, key), {
+    onNone: () => [],
+    onSome: (record) => R.toEntries(record),
+  });
+
+const arrayMember = (object: JsonObject, key: string): ReadonlyArray<unknown> =>
+  Option.match(R.get(object, key), {
+    onNone: () => [],
+    onSome: (value) => (Arr.isArray(value) ? value : []),
+  });
+
+const decodePointer = (segment: string): string =>
+  decodeURIComponent(segment).replace(/~1/g, "/").replace(/~0/g, "~");
+
+const encodePointer = (segment: string): string => segment.replace(/~/g, "~0").replace(/\//g, "~1");
+
+/** Follows a local JSON Pointer reference (`#/a/b`) through the document. */
+const follow = (document: JsonObject, $ref: string): unknown => {
+  if (!$ref.startsWith("#/")) fail(`${$ref}: only references within the document are supported`);
+  const root: unknown = document;
+  return Arr.reduce($ref.slice(2).split("/"), root, (node, segment) =>
+    isJsonObject(node) && Object.hasOwn(node, decodePointer(segment))
+      ? node[decodePointer(segment)]
+      : fail(`${$ref}: the reference does not resolve`),
+  );
+};
+
+const isReference = (u: unknown): u is { readonly $ref: string } =>
+  isJsonObject(u) && P.isString(u.$ref);
+
+/** A resolved value and the JSON Pointer it was found at. */
+interface Located {
+  readonly value: unknown;
+  readonly pointer: string;
+}
+
+/**
+ * Resolves references until a value that is not one, keeping where it was
+ * found: a value reached by several references resolves to one pointer.
+ */
+const locate = (
+  document: JsonObject,
+  value: unknown,
+  pointer: string,
+  seen: ReadonlyArray<string> = [],
+): Located => {
+  if (!isReference(value)) return { value, pointer };
+  if (Arr.contains(seen, value.$ref)) fail(`${value.$ref}: the reference is circular`);
+  return locate(document, follow(document, value.$ref), value.$ref, Arr.append(seen, value.$ref));
+};
+
+const resolve = (document: JsonObject, value: unknown): unknown =>
+  locate(document, value, "#").value;
+
+const componentsSchemasPrefix = "#/components/schemas/";
+
+/** The `schemaFormat`s whose schema is AsyncAPI's own dialect or JSON Schema Draft 07. */
+const supportedSchemaFormat =
+  /^application\/(vnd\.aai\.asyncapi(\+json|\+yaml)?|schema\+(json|yaml))(;version=[\w.-]+)?$/;
+
+/**
+ * A payload's JSON Schema. References into `components.schemas` stay
+ * references (they become named declarations); other references resolve.
+ */
+const payloadSchema = (
+  document: JsonObject,
+  value: unknown,
+  where: string,
+  warn: (warning: string) => void,
+): JsonSchema.JsonSchema => {
+  if (value === undefined) return {};
+  if (isReference(value) && value.$ref.startsWith(componentsSchemasPrefix))
+    return { $ref: value.$ref };
+  const resolved = resolve(document, value);
+  if (P.isBoolean(resolved)) return resolved ? {} : { not: {} };
+  if (!isJsonObject(resolved)) return fail(`${where}: the schema is not an object`);
+  const format = stringMember(resolved, "schemaFormat");
+  if (Option.isNone(format)) return resolved;
+  if (!supportedSchemaFormat.test(format.value)) {
+    warn(
+      `${where}: schemaFormat ${format.value} is not supported; the payload is typed as unknown`,
+    );
+    return {};
+  }
+  return payloadSchema(
+    document,
+    R.get(resolved, "schema").pipe(Option.getOrUndefined),
+    where,
+    warn,
+  );
+};
+
+/**
+ * Reads an AsyncAPI 3 document (already parsed from JSON or YAML). Throws a
+ * {@link DocumentError} for anything it cannot read.
+ */
+export const readDocument = (input: unknown): DocumentModel => {
+  if (!isJsonObject(input)) return fail("the document is not an object");
+  const document = input;
+  const version = stringMember(document, "asyncapi");
+  if (Option.isNone(version)) return fail("the document has no `asyncapi` version");
+  if (!version.value.startsWith("3.")) {
+    return fail(
+      `AsyncAPI ${version.value} is not supported: convert it to 3.x first (for example with \`asyncapi convert\`)`,
+    );
+  }
+  const info = objectMember(document, "info");
+  const warnings: Array<string> = [];
+  const warn = (warning: string) => {
+    warnings.push(warning);
+  };
+
+  const components = Option.getOrElse(objectMember(document, "components"), () => ({}));
+  const schemas = R.fromEntries(
+    Arr.map(recordMember(components, "schemas"), ([key, value]) => [
+      key,
+      payloadSchema(document, value, `components.schemas.${key}`, warn),
+    ]),
+  );
+
+  // Messages by where they resolve to, so a message reached through a
+  // channel, an operation and `components.messages` is emitted once.
+  const messages: Record<string, MessageModel> = {};
+  const message = (value: unknown, key: string, pointer: string): MessageModel => {
+    const located = locate(document, value, pointer);
+    return Option.getOrElse(R.get(messages, located.pointer), () => {
+      const resolved = located.value;
+      if (!isJsonObject(resolved)) return fail(`message ${key}: the message is not an object`);
+      const model: MessageModel = {
+        name: Option.getOrElse(stringMember(resolved, "name"), () => key),
+        payload: payloadSchema(
+          document,
+          Option.getOrUndefined(R.get(resolved, "payload")),
+          `message ${key}`,
+          warn,
+        ),
+        description: Option.orElse(stringMember(resolved, "description"), () =>
+          stringMember(resolved, "summary"),
+        ),
+      };
+      messages[located.pointer] = model;
+      return model;
+    });
+  };
+  Arr.forEach(recordMember(components, "messages"), ([key, value]) =>
+    message(value, key, `#/components/messages/${encodePointer(key)}`),
+  );
+
+  interface ChannelState {
+    readonly id: string;
+    readonly channel: JsonObject;
+    readonly received: Array<MessageModel>;
+    readonly sent: Array<MessageModel>;
+  }
+  const channels: Record<string, ChannelState> = {};
+  Arr.forEach(recordMember(document, "channels"), ([id, value]) => {
+    const located = locate(document, value, `#/channels/${encodePointer(id)}`);
+    const channel = located.value;
+    if (!isJsonObject(channel)) return fail(`channel ${id}: the channel is not an object`);
+    Arr.forEach(recordMember(channel, "messages"), ([key, message_]) =>
+      message(message_, key, `${located.pointer}/messages/${encodePointer(key)}`),
+    );
+    channels[located.pointer] = { id, channel, received: [], sent: [] };
+    return undefined;
+  });
+
+  const rpcs: Array<RpcModel> = [];
+  Arr.forEach(recordMember(document, "operations"), ([id, value]) => {
+    const operation = resolve(document, value);
+    if (!isJsonObject(operation)) return fail(`operation ${id}: the operation is not an object`);
+    const action = stringMember(operation, "action");
+    const channelPointer = locate(
+      document,
+      Option.getOrUndefined(R.get(operation, "channel")),
+      `#/operations/${encodePointer(id)}/channel`,
+    ).pointer;
+    const state = Option.getOrElse(R.get(channels, channelPointer), () =>
+      fail(`operation ${id}: its channel is not one of the document's channels`),
+    );
+    const operationMessages = Arr.map(arrayMember(operation, "messages"), (value_, i) =>
+      message(value_, `${id}.${i}`, `#/operations/${encodePointer(id)}/messages/${i}`),
+    );
+    const side = Option.contains(action, "send") ? state.sent : state.received;
+    Arr.forEach(operationMessages, (model) => {
+      if (!Arr.contains(side, model)) side.push(model);
+    });
+    Option.map(objectMember(operation, "x-effect-rpc"), (rpc) => {
+      const schema = (key: string) =>
+        Option.map(objectMember(rpc, key), (js) =>
+          payloadSchema(document, js, `operation ${id} x-effect-rpc.${key}`, warn),
+        );
+      rpcs.push({
+        tag: Option.getOrElse(stringMember(rpc, "tag"), () => id),
+        stream: Option.contains(R.get(rpc, "stream"), true),
+        payload: schema("payload"),
+        success: schema("success"),
+        error: schema("error"),
+        description: Option.orElse(stringMember(operation, "description"), () =>
+          stringMember(operation, "summary"),
+        ),
+      });
+    });
+    return undefined;
+  });
+
+  return {
+    title: Option.getOrElse(
+      Option.flatMap(info, (i) => stringMember(i, "title")),
+      () => "AsyncApi",
+    ),
+    description: Option.flatMap(info, (i) => stringMember(i, "description")),
+    schemas,
+    messages: R.values(messages),
+    channels: Arr.map(R.values(channels), ({ id, channel, received, sent }) => ({
+      id,
+      address: stringMember(channel, "address"),
+      description: Option.orElse(stringMember(channel, "description"), () =>
+        stringMember(channel, "summary"),
+      ),
+      received,
+      sent,
+    })),
+    rpcs,
+    warnings,
+  };
+};

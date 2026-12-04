@@ -52,6 +52,14 @@ export * as ArithmeticError from "./ArithmeticError.ts";
 export * as Ast from "./Ast.ts";
 
 /**
+ * AsyncAPI 3 documents for Effect RPC groups served over sockets and for
+ * `SocketApi` endpoints.
+ *
+ * @since 0.5.0
+ */
+export * as AsyncApi from "./AsyncApi.ts";
+
+/**
  * An Atom (RFC 4287) feed, rendered and served.
  *
  * @since 0.1.0
@@ -412,6 +420,14 @@ export * as Sitemap from "./Sitemap.ts";
  * @since 0.5.0
  */
 export * as Speaker from "./Speaker.ts";
+
+/**
+ * Typed message contracts for socket endpoints, and typed connections over
+ * an Effect `Socket`.
+ *
+ * @since 0.5.0
+ */
+export * as SocketApi from "./SocketApi.ts";
 
 /**
  * The provider-neutral text-to-speech service (one-shot and streaming).

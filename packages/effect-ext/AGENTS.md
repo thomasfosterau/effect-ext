@@ -344,3 +344,14 @@ Everything under `src/evals/` (one subpath per module under `./evals/`, listed i
 - **Metric** — `{ name, scorer, threshold }`, the unit the runner executes; a **trial** is one end-to-end run of the task and every metric for a case.
 - **Eval file** — a `*.eval.ts` default-exporting `{ suites, layer, options? }` (`EvalFile.EvalFile`).
 - **Retrieval port** — the consumer-supplied `{ id, retrieve(query, { limit, golden }) }` a retrieval suite measures; its `id` is part of the cache key, and `golden` is the case (a `RetrievalGolden` or a richer golden extending it) for per-case narrowing.
+
+## AsyncAPI
+
+`AsyncApi` describes Effect contracts as AsyncAPI 3 documents, as `effect/http`'s `OpenApi` does for `HttpApi`; `SocketApi` is the contract for a plain socket endpoint, and its typed connections over an Effect `Socket`. `@thomasfosterau/effect-asyncapi-generator` reads the documents back into source. Their tests are `tests/asyncapi/`.
+
+### Invariants
+
+- **The document describes the wire.** Every payload is the JSON Schema of `Schema.toCodecJson` of its schema, which is also what `SocketApi`'s connections send; a class's encoded side takes the class's name (`User`, not `UserEncoded`) unless the key is taken. Shared schemas are compiled together into one `components.schemas`, and structurally equal definitions are merged.
+- **`fromRpcGroup` describes Effect RPC's JSON protocol**, not an abstraction of it: per RPC a `Request`, an `Exit` and (streams) a `Chunk` message, correlated by request id, and the control messages (`Ack` only when something streams, `Interrupt`, `Eof`, `Ping`/`Pong`, `Defect`). `x-effect-rpc` on each operation carries the tag, stream flag and payload / success / error schemas, which is what the generator rebuilds an `RpcGroup` from.
+- **A clean close (code 1000) ends a `SocketApi` connection's stream**; any other close or undecodable message fails it.
+- **Every reference in a generated document resolves within it** (`tests/asyncapi/AsyncApi.test.ts` checks them all).
