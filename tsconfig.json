@@ -12,6 +12,7 @@
     { "path": "packages/effect-platform-worker" },
     { "path": "packages/effect-platform-service-worker" },
     { "path": "packages/effect-platform-browser" },
+    { "path": "packages/effect-asyncapi-generator" },
     { "path": "tests/dist-consumer" }
   ]
 }

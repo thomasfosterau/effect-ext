@@ -1,0 +1,74 @@
+{
+  "name": "@thomasfosterau/effect-asyncapi-generator",
+  "version": "0.0.0",
+  "description": "Generate Effect Schema types, effect-ext SocketApi contracts and Effect RpcGroups from AsyncAPI 3 documents, with the asyncapigen CLI.",
+  "keywords": [
+    "asyncapi",
+    "codegen",
+    "effect",
+    "rpc",
+    "websocket"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-asyncapi-generator#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-ext/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thomasfosterau/effect-ext.git",
+    "directory": "packages/effect-asyncapi-generator"
+  },
+  "bin": {
+    "asyncapigen": "./bin/asyncapigen.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "src",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./AsyncApiGenerator": "./src/AsyncApiGenerator.ts",
+    "./Cli": "./src/Cli.ts"
+  },
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./AsyncApiGenerator": {
+        "types": "./dist/AsyncApiGenerator.d.ts",
+        "import": "./dist/AsyncApiGenerator.js"
+      },
+      "./Cli": {
+        "types": "./dist/Cli.d.ts",
+        "import": "./dist/Cli.js"
+      }
+    },
+    "access": "public"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-ext": "workspace:*",
+    "@vitest/coverage-istanbul": "catalog:",
+    "effect": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@effect/platform-node": "catalog:peers",
+    "effect": "catalog:peers"
+  }
+}
