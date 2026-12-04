@@ -69,6 +69,17 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **Paths reach nested structs; relationships are `Exists`.** A dotted field path descends through structs (and `Option`s of them), never arrays; `run` reads it as SQL reads a nullable column. A related record is reached only through `Exists`, which `run` resolves with `resolve` (`embedded` by default). In `QueryParams.decode`, a path whose first segment names a declared relationship becomes an `Exists`, which is how the brackets dialect spells one; it prints an `Exists` only over a single test.
 - **A dialect only reads and writes strings.** `QueryParams.decode` does what every dialect shares: aliases, unknown-field refusal, decoding each value through its field's `toCodecStringTree`, and the caller's `maxLimit` (no default cap). `decode(encode(query))` is the identity for every query a dialect can spell; the tests pin it.
 
+## Dataflow invariants
+
+`Dataflow` maintains `Query`s (and joins, aggregates and loops) incrementally, in the style of Differential Dataflow and DBSP; it imports `Query` and nothing else from the package. Its Z-sets and the sorted-window kernel are `src/internal/dataflow/zset.ts`.
+
+- **The law is the spec.** For every operator, the changes a dataflow returns, summed over every step, equal the operator run from scratch over the inputs as they then stand (`Query.run` for `where` / `query`); `tests/Dataflow.test.ts` checks it as a property over random batches. A new operator gets a reference and a place in that law.
+- **Only changes leave a step**, consolidated: a record at most once, never with a zero `diff`. A batch is simultaneous, so an insert and a retraction of one record cancel.
+- **Records and keys compare with `Equal`** (structurally for plain objects), so they are immutable once inserted. Graph nodes compare by identity.
+- **The graph is a description; state belongs to a run.** Building collections runs nothing; each `make` instantiates fresh operator state, so one graph can back many dataflows (and `stream` makes one per stream run).
+- **`iterate` recomputes its fixed point per step, semi-naively, only when one of its inputs changed**, and emits the difference from the last one. That is DBSP's nested-loop evaluation, not Differential Dataflow's partially ordered timestamps (which would also reuse work across steps); moving to those is an implementation change, not an API one.
+- **A window keeps ties in arrival order**, as `Query.run` keeps input order; the window's output is a multiset, so a record moving inside it emits nothing.
+
 ## Web-platform modules
 
 ### Web, Net, Observability, Negotiate

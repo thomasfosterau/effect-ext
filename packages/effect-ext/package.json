@@ -142,6 +142,10 @@
       "types": "./dist/Css.d.ts",
       "default": "./dist/Css.js"
     },
+    "./Dataflow": {
+      "types": "./dist/Dataflow.d.ts",
+      "default": "./dist/Dataflow.js"
+    },
     "./Dictation": {
       "types": "./dist/Dictation.d.ts",
       "default": "./dist/Dictation.js"

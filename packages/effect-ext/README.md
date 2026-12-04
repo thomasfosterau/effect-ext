@@ -63,6 +63,7 @@ Guide: [schema](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages
 | --- | --- |
 | `TriState` | Partial-update fields that keep "absent" and "cleared" apart, and their readers. |
 | `Query` | LINQ-style queries as data: typed filters and sort keys, an in-memory runner, and codecs that accept them from a client. |
+| `Dataflow` | Incremental queries in the style of Differential Dataflow: `map`, `where` and windowed `query` over `Query`s, `join`, `reduce`, `count`, `distinct` and `iterate`, each step returning only the changes to its outputs. |
 | `QueryParams` | `Query`s from and to URL query strings in pluggable dialects: JSON:API-style brackets, OData, or your own. |
 | `Issues` | `SchemaIssue` trees to RFC 6901 JSON Pointers. |
 | `Bounded` | Bounded pagination and id-list codecs. |

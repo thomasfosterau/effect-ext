@@ -355,6 +355,15 @@ export * as Query from "./Query.ts";
 export * as QueryParams from "./QueryParams.ts";
 
 /**
+ * Incremental queries in the style of Differential Dataflow: collections of
+ * `[record, diff]` updates whose operators, `Query` filters and windows
+ * included, propagate only what changed.
+ *
+ * @since 0.5.0
+ */
+export * as Dataflow from "./Dataflow.ts";
+
+/**
  * Numeric ranges (`num-iter`).
  *
  * @since 0.1.0
