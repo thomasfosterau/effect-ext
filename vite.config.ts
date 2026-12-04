@@ -726,6 +726,20 @@ export default defineConfig({
           "effect/no-unknown-returns": "off",
         },
       },
+      // `Dataflow` runs a graph whose nodes hold records and keys of any type:
+      // the typed operators erase them into the graph once (each assertion
+      // says so), and the engine and its Z-sets only compare and hash them.
+      {
+        files: [
+          "packages/effect-ext/src/Dataflow.ts",
+          "packages/effect-ext/src/internal/dataflow/zset.ts",
+        ],
+        rules: {
+          "effect/no-unknown-parameters": "off",
+          "effect/no-unknown-returns": "off",
+          "effect/casting-awareness": "off",
+        },
+      },
       // `bytesEqual`, `compareBytes` and the short-ASCII decoder behind `Str`
       // and `StringBuf`: equality, `Order` and `toString` run per key in a
       // parser, and a callback per byte (`every`, `findIndex`) costs several

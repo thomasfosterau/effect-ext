@@ -90,6 +90,7 @@ export default distExportsPackageConfig({
     "Complex",
     "CronExpression",
     "Css",
+    "Dataflow",
     "Encoding",
     "EncodingBig5",
     "EncodingEucKr",
