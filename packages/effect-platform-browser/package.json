@@ -5,6 +5,7 @@
   "keywords": [
     "bluetooth",
     "browser",
+    "dom",
     "effect",
     "notifications",
     "push",
@@ -41,6 +42,8 @@
     "./Browser": "./src/Browser.ts",
     "./BrowserTesting": "./src/BrowserTesting.ts",
     "./Credentials": "./src/Credentials.ts",
+    "./Document": "./src/Document.ts",
+    "./DomEvents": "./src/DomEvents.ts",
     "./DomObservers": "./src/DomObservers.ts",
     "./FileDrop": "./src/FileDrop.ts",
     "./FilePicker": "./src/FilePicker.ts",
@@ -101,6 +104,14 @@
       "./Credentials": {
         "types": "./dist/Credentials.d.ts",
         "import": "./dist/Credentials.js"
+      },
+      "./Document": {
+        "types": "./dist/Document.d.ts",
+        "import": "./dist/Document.js"
+      },
+      "./DomEvents": {
+        "types": "./dist/DomEvents.d.ts",
+        "import": "./dist/DomEvents.js"
       },
       "./DomObservers": {
         "types": "./dist/DomObservers.d.ts",

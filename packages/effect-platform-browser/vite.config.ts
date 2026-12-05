@@ -20,6 +20,8 @@ export default packageConfig({
     Browser: "src/Browser.ts",
     BrowserTesting: "src/BrowserTesting.ts",
     Credentials: "src/Credentials.ts",
+    Document: "src/Document.ts",
+    DomEvents: "src/DomEvents.ts",
     DomObservers: "src/DomObservers.ts",
     Fullscreen: "src/Fullscreen.ts",
     IdleDetection: "src/IdleDetection.ts",

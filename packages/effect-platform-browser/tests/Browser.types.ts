@@ -15,6 +15,8 @@ import type * as Stream from "effect/Stream";
 import {
   Battery,
   Broadcast,
+  Document,
+  DomEvents,
   Fullscreen,
   IdleDetection,
   Locks,
@@ -164,3 +166,36 @@ export type BrowserChecks = [
     Equals<Stream.Services<Navigator.Navigator["Service"]["onLineChanges"]>, never>
   >,
 ];
+
+// The real `document` and its elements fit the `Document` service's slices.
+export const documentFits = (document: globalThis.Document): Document.DocumentLike => document;
+// `DomEvents` types an event by its target's event map, and `Event` past it.
+declare const button: HTMLButtonElement;
+declare const player: HTMLVideoElement;
+export const clicks = DomEvents.events(button, "click");
+export type ClickIsPointer = Assert<Equals<typeof clicks, Stream.Stream<PointerEvent>>>;
+export const resize = DomEvents.events(globalThis.window, "resize");
+export type ResizeIsUi = Assert<Equals<typeof resize, Stream.Stream<UIEvent>>>;
+export const playing = DomEvents.next(player, "playing");
+export type PlayingIsEvent = Assert<Equals<typeof playing, Effect.Effect<Event>>>;
+export const custom = DomEvents.events(button, "my-event");
+export type CustomIsEvent = Assert<Equals<typeof custom, Stream.Stream<Event>>>;
+export const keys = Document.events("keydown");
+export type KeysAreKeyboard = Assert<
+  Equals<typeof keys, Stream.Stream<KeyboardEvent, never, Document.Document>>
+>;
+// `instanceOf` narrows a query to the DOM class.
+export const email = Document.querySelector("#email", Document.instanceOf(HTMLInputElement));
+export type EmailIsInput = Assert<
+  Equals<
+    typeof email,
+    Effect.Effect<
+      Option.Option<Document.ElementLike & HTMLInputElement>,
+      Document.DocumentError,
+      Document.Document
+    >
+  >
+>;
+// A refinement must start from `ElementLike`.
+// @ts-expect-error -- a refinement over `Element` does not fit.
+export const wrongRefinement = Document.querySelector("p", (e: Element): e is HTMLElement => true);

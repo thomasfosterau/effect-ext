@@ -25,6 +25,16 @@ export * as Browser from "./Browser.ts";
 export * as Credentials from "./Credentials.ts";
 
 /**
+ * @since 0.2.0
+ */
+export * as Document from "./Document.ts";
+
+/**
+ * @since 0.2.0
+ */
+export * as DomEvents from "./DomEvents.ts";
+
+/**
  * @since 0.1.0
  */
 export * as DomObservers from "./DomObservers.ts";

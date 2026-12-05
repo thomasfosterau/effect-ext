@@ -12,6 +12,7 @@ import * as TestBroadcast from "./broadcast.ts";
 import * as TestClipboard from "./clipboard.ts";
 import * as TestCookieStore from "./cookie-store.ts";
 import * as TestCredentials from "./credentials.ts";
+import * as TestDocument from "./document.ts";
 import * as TestDomObservers from "./dom-observers.ts";
 import * as TestEventSource from "./event-source.ts";
 import * as TestFilePicker from "./file-picker.ts";
@@ -70,6 +71,7 @@ export const layer = Layer.mergeAll(
   TestClipboard.layer(),
   TestCookieStore.layer(),
   TestCredentials.layer(),
+  TestDocument.layer(),
   TestDomObservers.layer(),
   TestEventSource.layer(),
   TestFilePicker.layer(),

@@ -14,6 +14,9 @@
  *
  * - `TestLocks` — a lock manager following the Web Locks request algorithm;
  *   share one between layers to model several tabs.
+ * - `TestDocument` — a document with simple selector matching, with a
+ *   `Control` that adds elements, moves focus, advances the ready state
+ *   and dispatches events.
  * - `TestDomObservers` — intersection, resize and mutation observers.
  * - `TestNavigation` — a session history behind the Navigation API or the
  *   `history` fallback, with a `Control` that follows links and presses
@@ -76,6 +79,7 @@ export * as TestBroadcast from "./testing/broadcast.ts";
 export * as TestClipboard from "./testing/clipboard.ts";
 export * as TestCookieStore from "./testing/cookie-store.ts";
 export * as TestCredentials from "./testing/credentials.ts";
+export * as TestDocument from "./testing/document.ts";
 export * as TestDomObservers from "./testing/dom-observers.ts";
 export * as TestEventSource from "./testing/event-source.ts";
 export * as TestFileDrop from "./testing/file-drop.ts";

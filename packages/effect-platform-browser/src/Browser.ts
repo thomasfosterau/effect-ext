@@ -13,6 +13,7 @@ import * as Battery from "./Battery.ts";
 import * as Bluetooth from "./Bluetooth.ts";
 import * as Broadcast from "./Broadcast.ts";
 import * as Credentials from "./Credentials.ts";
+import * as Document from "./Document.ts";
 import * as DomObservers from "./DomObservers.ts";
 import * as FilePicker from "./FilePicker.ts";
 import * as Frames from "./Frames.ts";
@@ -33,7 +34,7 @@ import * as WakeLock from "./WakeLock.ts";
 
 /**
  * Every live service this package defines (`AudioOutput`, `Battery`, `Bluetooth`, `Broadcast`,
- * `Credentials`, `DomObservers`, `FilePicker`, `Frames`, `Fullscreen`, `IdleDetection`, `InstalledApp`, `Locks`, `MediaDevices`, `MediaQuery`, `Navigation`, `Navigator`,
+ * `Credentials`, `Document`, `DomObservers`, `FilePicker`, `Frames`, `Fullscreen`, `IdleDetection`, `InstalledApp`, `Locks`, `MediaDevices`, `MediaQuery`, `Navigation`, `Navigator`,
  * `Notifications`, `PageVisibility`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `WakeLock`) and the
  * `@effect/platform-browser` `Clipboard`, `Geolocation` and `Permissions`
  * services, over the ambient globals. Each degrades where its API is
@@ -63,6 +64,7 @@ export const layer: Layer.Layer<
   | Bluetooth.Bluetooth
   | Broadcast.Broadcast
   | Credentials.Credentials
+  | Document.Document
   | DomObservers.DomObservers
   | FilePicker.FilePicker
   | Frames.Frames
@@ -89,6 +91,7 @@ export const layer: Layer.Layer<
   Bluetooth.layer,
   Broadcast.layer,
   Credentials.layer,
+  Document.layer,
   DomObservers.layer,
   FilePicker.layer,
   Frames.layer,
