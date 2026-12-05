@@ -43,7 +43,7 @@ export interface Canvas {
  * @category services
  */
 export class GpuCanvas extends Context.Service<GpuCanvas, Canvas>()(
-  "@thomasfosterau/effect-platform-webgpu/GpuCanvas",
+  "@thomasfosterau/effect-platform-worker-shared/GpuCanvas",
 ) {}
 
 const isGpuContext = (context: unknown): context is GPUCanvasContext =>

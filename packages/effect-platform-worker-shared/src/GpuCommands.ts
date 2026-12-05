@@ -20,7 +20,7 @@ import { GpuDevice } from "./Gpu.ts";
  * @category services
  */
 export class Encoder extends Context.Service<Encoder, GPUCommandEncoder>()(
-  "@thomasfosterau/effect-platform-webgpu/Encoder",
+  "@thomasfosterau/effect-platform-worker-shared/Encoder",
 ) {}
 
 /**

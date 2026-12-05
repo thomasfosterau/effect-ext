@@ -35,7 +35,7 @@ import {
  * @category context
  */
 export const Navigator: Context.Reference<Option.Option<GPU>> = /*#__PURE__*/ Context.Reference(
-  "@thomasfosterau/effect-platform-webgpu/Gpu/Navigator",
+  "@thomasfosterau/effect-platform-worker-shared/Gpu/Navigator",
   {
     defaultValue: () =>
       Option.flatMap(Option.fromUndefinedOr(globalThis.navigator), (navigator) =>
@@ -51,7 +51,7 @@ export const Navigator: Context.Reference<Option.Option<GPU>> = /*#__PURE__*/ Co
  * @category services
  */
 export class GpuAdapter extends Context.Service<GpuAdapter, GPUAdapter>()(
-  "@thomasfosterau/effect-platform-webgpu/GpuAdapter",
+  "@thomasfosterau/effect-platform-worker-shared/GpuAdapter",
 ) {}
 
 /**
@@ -62,7 +62,7 @@ export class GpuAdapter extends Context.Service<GpuAdapter, GPUAdapter>()(
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
- * import { GpuAdapter, layerAdapter } from "@thomasfosterau/effect-platform-webgpu/Gpu"
+ * import { GpuAdapter, layerAdapter } from "@thomasfosterau/effect-platform-worker-shared/Gpu"
  *
  * const program = Effect.flip(Effect.provide(GpuAdapter.useSync((adapter) => adapter), layerAdapter()))
  * Effect.runPromise(program).then((error) => console.log(error._tag))
@@ -113,7 +113,7 @@ export interface Device {
  * @category services
  */
 export class GpuDevice extends Context.Service<GpuDevice, Device>()(
-  "@thomasfosterau/effect-platform-webgpu/GpuDevice",
+  "@thomasfosterau/effect-platform-worker-shared/GpuDevice",
 ) {}
 
 /**
@@ -229,7 +229,7 @@ export const retryOnLost = <A, E, R, LE, LR>(
  * @category context
  */
 export const ErrorScopes: Context.Reference<boolean> = /*#__PURE__*/ Context.Reference(
-  "@thomasfosterau/effect-platform-webgpu/Gpu/ErrorScopes",
+  "@thomasfosterau/effect-platform-worker-shared/Gpu/ErrorScopes",
   { defaultValue: () => true },
 );
 

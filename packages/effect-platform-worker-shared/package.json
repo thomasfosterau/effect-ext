@@ -7,12 +7,14 @@
     "cookies",
     "effect",
     "eventsource",
+    "gpu",
     "hid",
     "scheduler",
     "serial",
     "server-sent-events",
     "usb",
     "web-worker",
+    "webgpu",
     "worker"
   ],
   "homepage": "https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-platform-worker-shared#readme",
@@ -48,7 +50,15 @@
     "./Performance": "./src/Performance.ts",
     "./TaskScheduler": "./src/TaskScheduler.ts",
     "./BrowserFileSystem": "./src/BrowserFileSystem.ts",
-    "./MemoryFileSystemHandle": "./src/MemoryFileSystemHandle.ts"
+    "./MemoryFileSystemHandle": "./src/MemoryFileSystemHandle.ts",
+    "./Gpu": "./src/Gpu.ts",
+    "./GpuBuffer": "./src/GpuBuffer.ts",
+    "./GpuCanvas": "./src/GpuCanvas.ts",
+    "./GpuCommands": "./src/GpuCommands.ts",
+    "./GpuError": "./src/GpuError.ts",
+    "./GpuPipeline": "./src/GpuPipeline.ts",
+    "./GpuResource": "./src/GpuResource.ts",
+    "./GpuTesting": "./src/GpuTesting.ts"
   },
   "publishConfig": {
     "main": "./dist/index.js",
@@ -110,6 +120,38 @@
       "./MemoryFileSystemHandle": {
         "types": "./dist/MemoryFileSystemHandle.d.ts",
         "import": "./dist/MemoryFileSystemHandle.js"
+      },
+      "./Gpu": {
+        "types": "./dist/Gpu.d.ts",
+        "import": "./dist/Gpu.js"
+      },
+      "./GpuBuffer": {
+        "types": "./dist/GpuBuffer.d.ts",
+        "import": "./dist/GpuBuffer.js"
+      },
+      "./GpuCanvas": {
+        "types": "./dist/GpuCanvas.d.ts",
+        "import": "./dist/GpuCanvas.js"
+      },
+      "./GpuCommands": {
+        "types": "./dist/GpuCommands.d.ts",
+        "import": "./dist/GpuCommands.js"
+      },
+      "./GpuError": {
+        "types": "./dist/GpuError.d.ts",
+        "import": "./dist/GpuError.js"
+      },
+      "./GpuPipeline": {
+        "types": "./dist/GpuPipeline.d.ts",
+        "import": "./dist/GpuPipeline.js"
+      },
+      "./GpuResource": {
+        "types": "./dist/GpuResource.d.ts",
+        "import": "./dist/GpuResource.js"
+      },
+      "./GpuTesting": {
+        "types": "./dist/GpuTesting.d.ts",
+        "import": "./dist/GpuTesting.js"
       }
     },
     "access": "public"

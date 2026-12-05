@@ -106,10 +106,6 @@
         "patterns": ["packages/effect-platform-browser/**"]
       },
       {
-        "name": "webgpu",
-        "patterns": ["packages/effect-platform-webgpu/**"]
-      },
-      {
         "name": "asyncapi-generator",
         "patterns": ["packages/effect-asyncapi-generator/**"]
       }
@@ -158,10 +154,6 @@
       {
         "from": "browser",
         "allow": ["worker-shared", "effect-ext"]
-      },
-      {
-        "from": "webgpu",
-        "allow": ["effect-ext"]
       },
       {
         "from": "asyncapi-generator",

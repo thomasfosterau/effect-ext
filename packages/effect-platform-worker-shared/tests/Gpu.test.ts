@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Layout from "@thomasfosterau/effect-ext/Layout";
 import {
   Gpu,
   GpuBuffer,
@@ -8,8 +7,8 @@ import {
   GpuError,
   GpuPipeline,
   GpuResource,
-} from "@thomasfosterau/effect-platform-webgpu";
-import * as GpuTesting from "@thomasfosterau/effect-platform-webgpu/GpuTesting";
+} from "@thomasfosterau/effect-platform-worker-shared";
+import * as GpuTesting from "@thomasfosterau/effect-platform-worker-shared/GpuTesting";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -404,9 +403,27 @@ describe("GpuCommands", () => {
   );
 });
 
-const Particle = Layout.struct({
-  position: Layout.vector(Layout.f32, 3),
-  speed: Layout.f32,
+/** WGSL `struct Particle { position: vec3f, speed: f32 }`, as effect-ext's `Layout` encodes it. */
+const Particle: GpuBuffer.LayoutLike<{
+  readonly position: ReadonlyArray<number>;
+  readonly speed: number;
+}> = {
+  size: 16,
+  read: (view, at) => ({
+    position: Arr.map([0, 4, 8], (k) => view.getFloat32(at + k, true)),
+    speed: view.getFloat32(at + 12, true),
+  }),
+  write: (view, at, { position, speed }) => {
+    Arr.forEach(position, (v, k) => view.setFloat32(at + 4 * k, v, true));
+    view.setFloat32(at + 12, speed, true);
+  },
+};
+
+const scalar = (size: 1 | 4): GpuBuffer.LayoutLike<number> => ({
+  size,
+  read: (view, at) => (size === 1 ? view.getUint8(at) : view.getUint32(at, true)),
+  write: (view, at, value) =>
+    size === 1 ? view.setUint8(at, value) : view.setUint32(at, value, true),
 });
 
 describe("GpuBuffer", () => {
@@ -418,7 +435,7 @@ describe("GpuBuffer", () => {
       ]),
     );
     expect(Array.from(bytes)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(GpuBuffer.encode(Layout.u8, [1]).byteLength).toBe(4);
+    expect(GpuBuffer.encode(scalar(1), [1]).byteLength).toBe(4);
   });
 
   it.effect("writes through the queue and reads back through a staging buffer", () =>
@@ -479,7 +496,7 @@ describe("GpuBuffer", () => {
       const error = yield* Effect.flip(
         Effect.scoped(
           Effect.flatMap(GpuBuffer.make({ label: "out", size: 4, usage: 0 }), (source) =>
-            GpuBuffer.read("out", source, Layout.u32),
+            GpuBuffer.read("out", source, scalar(4)),
           ),
         ),
       ).pipe(Effect.provide(fake.layer));

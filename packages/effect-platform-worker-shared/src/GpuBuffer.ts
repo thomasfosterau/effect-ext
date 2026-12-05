@@ -1,11 +1,10 @@
 /**
- * GPU buffers as scoped resources, written and read through effect-ext
- * `Layout`s, so one layout describes the bytes on both sides. Use
- * `Layout.vector`, `Layout.matrix` and `Layout.wgslIssues` to match WGSL.
+ * GPU buffers as scoped resources, written and read through a layout, so one
+ * layout describes the bytes on both sides. An effect-ext `Layout` is one:
+ * `Layout.vector`, `Layout.matrix` and `Layout.wgslIssues` match WGSL.
  *
  * @since 0.1.0
  */
-import type * as Layout from "@thomasfosterau/effect-ext/Layout";
 import * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
 import { type CreateError, MapError } from "./GpuError.ts";
@@ -89,15 +88,39 @@ export const fromData = (
   );
 
 /**
+ * How a value sits in bytes: its `size`, and how to `read` and `write` it at
+ * a byte offset. Structural, so an effect-ext `Layout` fits without this
+ * package depending on effect-ext.
+ *
+ * @since 0.1.0
+ * @category models
+ */
+export interface LayoutLike<A> {
+  readonly size: number;
+  read(view: DataView, byteOffset: number): A;
+  write(view: DataView, byteOffset: number, value: A): void;
+}
+
+/**
  * Encodes `values` with `layout`, one every `layout.size` bytes, as the
  * GPU reads them.
  *
  * @example
  * ```ts
- * import * as Layout from "@thomasfosterau/effect-ext/Layout"
- * import { encode } from "@thomasfosterau/effect-platform-webgpu/GpuBuffer"
+ * import { encode, type LayoutLike } from "@thomasfosterau/effect-platform-worker-shared/GpuBuffer"
  *
- * const Light = Layout.struct({ direction: Layout.vector(Layout.f32, 3), intensity: Layout.f32 })
+ * // WGSL `struct Light { direction: vec3f, intensity: f32 }`: 16 bytes.
+ * const Light: LayoutLike<{ direction: [number, number, number]; intensity: number }> = {
+ *   size: 16,
+ *   read: (view, at) => ({
+ *     direction: [0, 4, 8].map((k) => view.getFloat32(at + k, true)) as [number, number, number],
+ *     intensity: view.getFloat32(at + 12, true),
+ *   }),
+ *   write: (view, at, { direction, intensity }) => {
+ *     direction.forEach((v, k) => view.setFloat32(at + 4 * k, v, true))
+ *     view.setFloat32(at + 12, intensity, true)
+ *   },
+ * }
  * const bytes = encode(Light, [{ direction: [0, 1, 0], intensity: 2 }])
  * console.log(bytes.byteLength, new Float32Array(bytes)[3])
  * // → 16 2
@@ -106,7 +129,7 @@ export const fromData = (
  * @since 0.1.0
  * @category encoding
  */
-export const encode = <A>(layout: Layout.Layout<A>, values: ReadonlyArray<A>): ArrayBuffer => {
+export const encode = <A>(layout: LayoutLike<A>, values: ReadonlyArray<A>): ArrayBuffer => {
   const data = new ArrayBuffer(align4(layout.size * values.length));
   const view = new DataView(data);
   values.forEach((value, i) => layout.write(view, i * layout.size, value));
@@ -122,7 +145,7 @@ export const encode = <A>(layout: Layout.Layout<A>, values: ReadonlyArray<A>): A
  */
 export const write = <A>(
   buffer: GPUBuffer,
-  layout: Layout.Layout<A>,
+  layout: LayoutLike<A>,
   values: ReadonlyArray<A>,
   options?: { readonly offset?: number },
 ): Effect.Effect<void, never, GpuDevice> =>
@@ -143,7 +166,7 @@ export const write = <A>(
 export const read = <A>(
   label: string,
   source: GPUBuffer,
-  layout: Layout.Layout<A>,
+  layout: LayoutLike<A>,
   options?: { readonly count?: number; readonly offset?: number },
 ): Effect.Effect<Array<A>, CreateError | MapError, GpuDevice> =>
   Effect.scoped(
