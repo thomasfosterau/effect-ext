@@ -14,9 +14,6 @@
  *
  * - `TestLocks` — a lock manager following the Web Locks request algorithm;
  *   share one between layers to model several tabs.
- * - `TestDocument` — a document with simple selector matching, with a
- *   `Control` that adds elements, moves focus, advances the ready state
- *   and dispatches events.
  * - `TestDomObservers` — intersection, resize and mutation observers.
  * - `TestNavigation` — a session history behind the Navigation API or the
  *   `history` fallback, with a `Control` that follows links and presses
@@ -64,6 +61,10 @@
  * - `TestNavigator`, `TestPageVisibility`, `TestMediaQuery`, `TestWakeLock`,
  *   `TestBroadcast`, `TestIdleDetection`, `TestBattery`, `TestFullscreen`,
  *   `TestScreenOrientation`, `TestNotifications` — this package's services.
+ * The DOM modules (`Document`, `HtmlDocument`, `Element`, `HtmlElement`,
+ * `CustomElements`) have no double: their live layers run over any DOM, so
+ * test them under a DOM environment such as happy-dom or jsdom.
+ *
  * - `TestPermissions`, `TestClipboard`, `TestGeolocation` — the
  *   `@effect/platform-browser` services.
  *
@@ -79,7 +80,6 @@ export * as TestBroadcast from "./testing/broadcast.ts";
 export * as TestClipboard from "./testing/clipboard.ts";
 export * as TestCookieStore from "./testing/cookie-store.ts";
 export * as TestCredentials from "./testing/credentials.ts";
-export * as TestDocument from "./testing/document.ts";
 export * as TestDomObservers from "./testing/dom-observers.ts";
 export * as TestEventSource from "./testing/event-source.ts";
 export * as TestFileDrop from "./testing/file-drop.ts";

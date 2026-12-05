@@ -316,3 +316,19 @@ export const ambientBluetooth = (): Option.Option<BluetoothLike> =>
       navigator;
     return Option.fromUndefinedOr(withBluetooth.bluetooth);
   });
+
+/**
+ * `globalThis.customElements` and the `HTMLElement` constructor a custom
+ * element extends, where the context has both (a window).
+ */
+export const ambientCustomElements = (): Option.Option<{
+  readonly registry: CustomElementRegistry;
+  readonly HTMLElement: typeof globalThis.HTMLElement;
+}> =>
+  Option.map(
+    Option.all([
+      Option.fromUndefinedOr<CustomElementRegistry>(globalThis.customElements),
+      Option.fromUndefinedOr<typeof globalThis.HTMLElement>(globalThis.HTMLElement),
+    ]),
+    ([registry, HTMLElement]) => ({ registry, HTMLElement }),
+  );

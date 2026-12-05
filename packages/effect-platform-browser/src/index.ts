@@ -20,6 +20,11 @@ export * as Broadcast from "./Broadcast.ts";
 export * as Browser from "./Browser.ts";
 
 /**
+ * @since 0.2.0
+ */
+export * as CustomElements from "./CustomElements.ts";
+
+/**
  * @since 0.1.0
  */
 export * as Credentials from "./Credentials.ts";
@@ -42,6 +47,11 @@ export * as DomObservers from "./DomObservers.ts";
 /**
  * @since 0.2.0
  */
+export * as Element from "./Element.ts";
+
+/**
+ * @since 0.2.0
+ */
 export * as FileDrop from "./FileDrop.ts";
 
 /**
@@ -55,6 +65,16 @@ export * as FilePicker from "./FilePicker.ts";
 export * as Frames from "./Frames.ts";
 export * as InstalledApp from "./InstalledApp.ts";
 export * as Fullscreen from "./Fullscreen.ts";
+
+/**
+ * @since 0.2.0
+ */
+export * as HtmlDocument from "./HtmlDocument.ts";
+
+/**
+ * @since 0.2.0
+ */
+export * as HtmlElement from "./HtmlElement.ts";
 
 /**
  * @since 0.1.0
