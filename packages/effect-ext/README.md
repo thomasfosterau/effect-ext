@@ -47,7 +47,7 @@ Guide: [binary-data](https://github.com/thomasfosterau/effect-ext/blob/trunk/pac
 | Subpath | What it is |
 | --- | --- |
 | `Allocator` | An `Allocator` service handing out `ArrayBuffer` blocks: heap, arena and tracked. |
-| `Layout` | Binary layouts (`u8` ... `f64`, `bool`, structs, fixed arrays) with C-like alignment. |
+| `Layout` | Binary layouts (`u8` ... `f64`, `bool`, structs, fixed arrays) with C-like alignment, plus WGSL vectors and matrices and a check against WGSL's buffer rules. |
 | `BufferStruct` | Structs whose fields live in an `ArrayBuffer`, exposed as ordinary properties. |
 | `Vec` | A growable, `ArrayBuffer`-backed array, like Rust's `Vec<T>`. |
 | `StructOfArrays` | A growable struct-of-arrays container with typed-array columns. |

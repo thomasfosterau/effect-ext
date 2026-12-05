@@ -1,0 +1,100 @@
+{
+  "name": "@thomasfosterau/effect-platform-webgpu",
+  "version": "0.0.0",
+  "description": "WebGPU as Effect services: adapter and device layers, scoped buffers and pipelines, typed errors and device loss.",
+  "keywords": [
+    "effect",
+    "gpu",
+    "webgpu",
+    "wgsl",
+    "worker"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-platform-webgpu#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-ext/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thomasfosterau/effect-ext.git",
+    "directory": "packages/effect-platform-webgpu"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./Gpu": "./src/Gpu.ts",
+    "./GpuBuffer": "./src/GpuBuffer.ts",
+    "./GpuCanvas": "./src/GpuCanvas.ts",
+    "./GpuCommands": "./src/GpuCommands.ts",
+    "./GpuError": "./src/GpuError.ts",
+    "./GpuPipeline": "./src/GpuPipeline.ts",
+    "./GpuResource": "./src/GpuResource.ts",
+    "./GpuTesting": "./src/GpuTesting.ts"
+  },
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./Gpu": {
+        "types": "./dist/Gpu.d.ts",
+        "import": "./dist/Gpu.js"
+      },
+      "./GpuBuffer": {
+        "types": "./dist/GpuBuffer.d.ts",
+        "import": "./dist/GpuBuffer.js"
+      },
+      "./GpuCanvas": {
+        "types": "./dist/GpuCanvas.d.ts",
+        "import": "./dist/GpuCanvas.js"
+      },
+      "./GpuCommands": {
+        "types": "./dist/GpuCommands.d.ts",
+        "import": "./dist/GpuCommands.js"
+      },
+      "./GpuError": {
+        "types": "./dist/GpuError.d.ts",
+        "import": "./dist/GpuError.js"
+      },
+      "./GpuPipeline": {
+        "types": "./dist/GpuPipeline.d.ts",
+        "import": "./dist/GpuPipeline.js"
+      },
+      "./GpuResource": {
+        "types": "./dist/GpuResource.d.ts",
+        "import": "./dist/GpuResource.js"
+      },
+      "./GpuTesting": {
+        "types": "./dist/GpuTesting.d.ts",
+        "import": "./dist/GpuTesting.js"
+      }
+    },
+    "access": "public"
+  },
+  "dependencies": {
+    "@thomasfosterau/effect-ext": "workspace:^"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "effect": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "catalog:platform-peers"
+  }
+}

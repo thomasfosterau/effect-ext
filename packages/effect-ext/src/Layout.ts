@@ -9,6 +9,8 @@
  * @since 0.1.0
  */
 import * as Panic from "./Panic.ts";
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import { pipeArguments, type Pipeable } from "effect/Pipeable";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
@@ -269,7 +271,10 @@ export type StructType<F extends Fields> = { -readonly [K in keyof F & string]: 
 /**
  * A C-like struct layout. Fields are stored in declaration order, each at an
  * offset aligned to its own alignment, and the total size is padded to a
- * multiple of the struct's alignment (the largest field alignment).
+ * multiple of the struct's alignment (the largest field alignment). A field
+ * that follows a three-element {@link vector} may sit in the vector's padding,
+ * as in WGSL, so a struct of 32-bit primitives, vectors, matrices and arrays
+ * of them has WGSL's host-shareable layout.
  *
  * @since 0.1.0
  * @category models
@@ -350,7 +355,7 @@ export const struct = <const F extends Fields>(
       acc.offsets[key] = offset;
       return {
         offsets: acc.offsets,
-        end: offset + field.size,
+        end: offset + extent(field),
         align: Math.max(acc.align, fieldAlign(field)),
       };
     },
@@ -441,6 +446,258 @@ export const array = <L extends Any, const N extends number>(
   };
   return self;
 };
+
+/**
+ * The primitives a GPU vector or matrix can hold: 32-bit numbers.
+ *
+ * @since 0.6.0
+ * @category models
+ */
+export type Scalar32 = typeof f32 | typeof i32 | typeof u32;
+
+/**
+ * A WGSL vector (`vec2f`, `vec3u`, …): `length` numbers aligned as WGSL
+ * aligns them, 8 bytes for two and 16 for three or four. A three-element
+ * vector's `size` is 16, its stride in an array, but it occupies only 12
+ * bytes (its {@link extent}), so a struct can place the next field in the
+ * last 4.
+ *
+ * @since 0.6.0
+ * @category models
+ */
+export interface Vector<L extends Scalar32, N extends 2 | 3 | 4> extends Layout<Array<number>> {
+  readonly _tag: "Vector";
+  readonly element: L;
+  readonly length: N;
+  /** The bytes a value occupies: `length * 4`. */
+  readonly extent: number;
+}
+
+/**
+ * A WGSL vector of `length` 32-bit numbers.
+ *
+ * @example
+ * ```ts
+ * import * as Layout from "@thomasfosterau/effect-ext/Layout"
+ *
+ * const vec3f = Layout.vector(Layout.f32, 3)
+ * console.log(vec3f.size, vec3f.align, vec3f.extent)
+ * // → 16 16 12
+ *
+ * // WGSL places `intensity` in the vector's last four bytes.
+ * const Light = Layout.struct({ direction: vec3f, intensity: Layout.f32 })
+ * console.log(Light.offsets.intensity, Light.size)
+ * // → 12 16
+ * ```
+ *
+ * @since 0.6.0
+ * @category constructors
+ */
+export const vector = <L extends Scalar32, const N extends 2 | 3 | 4>(
+  element: L,
+  length: N,
+): Vector<L, N> => {
+  const width = element.size;
+  const self = Object.create(Proto);
+  self[TypeId] = TypeId;
+  self._tag = "Vector";
+  self.element = element;
+  self.length = length;
+  self.align = length === 2 ? 2 * width : 4 * width;
+  self.size = alignUp(length * width, self.align);
+  self.extent = length * width;
+  self.read = (view: DataView, byteOffset: number): Array<number> =>
+    Array.from({ length }, (_, i) => element.read(view, byteOffset + i * width));
+  self.write = (view: DataView, byteOffset: number, value: ReadonlyArray<number>) => {
+    if (value.length !== length) {
+      throw new Panic.InvalidArgumentError({
+        operation: "Layout.vector",
+        reason: `expected ${length} elements, received ${value.length}`,
+      });
+    }
+    value.forEach((x, i) => element.write(view, byteOffset + i * width, x));
+  };
+  return self;
+};
+
+/**
+ * A WGSL matrix (`mat4x4f`, `mat3x3f`, …): `columns` column vectors of `rows`
+ * numbers. Its value is the elements in column-major order, as three.js's
+ * `Matrix4.elements` and effect-physics store them; each column is padded as
+ * its vector is, so a `mat3x3f` is 48 bytes.
+ *
+ * @since 0.6.0
+ * @category models
+ */
+export interface Matrix<
+  L extends Scalar32,
+  C extends 2 | 3 | 4,
+  R extends 2 | 3 | 4,
+> extends Layout<Array<number>> {
+  readonly _tag: "Matrix";
+  readonly column: Vector<L, R>;
+  readonly columns: C;
+}
+
+/**
+ * A WGSL matrix of `columns` columns and `rows` rows.
+ *
+ * @example
+ * ```ts
+ * import * as Layout from "@thomasfosterau/effect-ext/Layout"
+ *
+ * const mat3x3f = Layout.matrix(Layout.f32, 3, 3)
+ * const view = new DataView(new ArrayBuffer(mat3x3f.size))
+ * mat3x3f.write(view, 0, [1, 2, 3, 4, 5, 6, 7, 8, 9])
+ * console.log(mat3x3f.size, view.getFloat32(16, true), mat3x3f.read(view, 0).length)
+ * // → 48 4 9
+ * ```
+ *
+ * @since 0.6.0
+ * @category constructors
+ */
+export const matrix = <L extends Scalar32, const C extends 2 | 3 | 4, const R extends 2 | 3 | 4>(
+  element: L,
+  columns: C,
+  rows: R,
+): Matrix<L, C, R> => {
+  const column = vector(element, rows);
+  const stride = column.size;
+  const self = Object.create(Proto);
+  self[TypeId] = TypeId;
+  self._tag = "Matrix";
+  self.column = column;
+  self.columns = columns;
+  self.align = column.align;
+  self.size = stride * columns;
+  self.read = (view: DataView, byteOffset: number): Array<number> =>
+    Array.from({ length: columns }, (_, c) => column.read(view, byteOffset + c * stride)).flat();
+  self.write = (view: DataView, byteOffset: number, value: ReadonlyArray<number>) => {
+    if (value.length !== columns * rows) {
+      throw new Panic.InvalidArgumentError({
+        operation: "Layout.matrix",
+        reason: `expected ${columns * rows} elements, received ${value.length}`,
+      });
+    }
+    Array.from({ length: columns }, (_, c) =>
+      column.write(view, byteOffset + c * stride, value.slice(c * rows, (c + 1) * rows)),
+    );
+  };
+  return self;
+};
+
+/**
+ * The bytes a value of `layout` occupies, where the next struct field may
+ * start: its `size`, except a three-element {@link vector}'s 12.
+ *
+ * @example
+ * ```ts
+ * import * as Layout from "@thomasfosterau/effect-ext/Layout"
+ *
+ * console.log(Layout.extent(Layout.vector(Layout.u32, 3)), Layout.extent(Layout.f64))
+ * // → 12 8
+ * ```
+ *
+ * @since 0.6.0
+ * @category getters
+ */
+export const extent = (layout: Any): number =>
+  P.hasProperty(layout, "extent") && P.isNumber(layout.extent) ? layout.extent : layout.size;
+
+type AddressSpace = "storage" | "uniform";
+
+const isFixedArray = (u: Any): u is FixedArray<Any, number> => P.isTagged(u, "FixedArray");
+const isStructLayout = (u: Any): u is AnyStruct => P.isTagged(u, "Struct");
+const isWgslScalar = (u: Any): boolean =>
+  P.isTagged(u, "f32") || P.isTagged(u, "i32") || P.isTagged(u, "u32");
+
+const UNIFORM = "in a uniform buffer";
+
+/** The uniform address space's extra rules for the struct member `key`. */
+const uniformMemberIssues = (
+  owner: AnyStruct,
+  key: string,
+  next: Option.Option<string>,
+): Array<string> => {
+  const field: Any = owner.fields[key];
+  const offset = owner.offsets[key];
+  const required = Math.max(16, field.align);
+  const misaligned =
+    (isStructLayout(field) || isFixedArray(field)) && offset % required !== 0
+      ? [`.${key}: offset ${offset} must be a multiple of ${required} ${UNIFORM}`]
+      : [];
+  const room = alignUp(field.size, 16);
+  const crowded = Option.match(
+    Option.filter(next, () => isStructLayout(field)),
+    {
+      onNone: () => [],
+      onSome: (n) =>
+        owner.offsets[n] - offset < room
+          ? [`.${n}: must start at least ${room} bytes after the struct ${key} ${UNIFORM}`]
+          : [],
+    },
+  );
+  return Arr.appendAll(misaligned, crowded);
+};
+
+const structIssues = (layout: AnyStruct, path: string, space: AddressSpace): Array<string> => {
+  if (layout.packed) return [`${path}: a packed struct has no WGSL layout`];
+  const keys = R.keys(layout.fields);
+  return Arr.flatMap(keys, (key, i) =>
+    Arr.appendAll(
+      wgslIssuesAt(layout.fields[key], `${path}.${key}`, space),
+      space === "uniform"
+        ? Arr.map(
+            uniformMemberIssues(layout, key, Arr.get(keys, i + 1)),
+            (issue) => `${path}${issue}`,
+          )
+        : [],
+    ),
+  );
+};
+
+const wgslIssuesAt = (layout: Any, path: string, space: AddressSpace): Array<string> => {
+  if (P.isTagged(layout, "Vector") || P.isTagged(layout, "Matrix") || isWgslScalar(layout)) {
+    return [];
+  }
+  if (isStructLayout(layout)) return structIssues(layout, path, space);
+  if (isFixedArray(layout)) {
+    const stride = layout.element.size;
+    return Arr.appendAll(
+      wgslIssuesAt(layout.element, `${path}[]`, space),
+      space === "uniform" && stride % 16 !== 0
+        ? [
+            `${path}: array stride ${stride} must be a multiple of 16 ${UNIFORM}; use a vector or struct of 16 bytes`,
+          ]
+        : [],
+    );
+  }
+  return [`${path}: ${layout._tag} has no WGSL type; use f32, i32 or u32`];
+};
+
+/**
+ * What stops `layout` describing a WGSL buffer in `addressSpace`, as
+ * messages naming the field; empty when it fits. Every primitive must be
+ * `f32`, `i32` or `u32` (vectors and matrices hold those too), and a uniform
+ * buffer also needs arrays with a 16-byte stride and nested structs and
+ * arrays at 16-byte offsets, as WGSL's address-space layout constraints say.
+ *
+ * @example
+ * ```ts
+ * import * as Layout from "@thomasfosterau/effect-ext/Layout"
+ *
+ * const Weights = Layout.struct({ count: Layout.u32, values: Layout.array(Layout.f32, 4) })
+ * console.log(Layout.wgslIssues(Weights, "storage"))
+ * // → []
+ * console.log(Layout.wgslIssues(Weights, "uniform").length)
+ * // → 2
+ * ```
+ *
+ * @since 0.6.0
+ * @category guards
+ */
+export const wgslIssues = (layout: Any, addressSpace: AddressSpace): ReadonlyArray<string> =>
+  wgslIssuesAt(layout, "$", addressSpace);
 
 /**
  * @example

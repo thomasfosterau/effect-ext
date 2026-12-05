@@ -18,6 +18,7 @@ import { coverageFloor as workerSharedFloor } from "./packages/effect-platform-w
 import { coverageFloor as workerFloor } from "./packages/effect-platform-worker/vite.config.ts";
 import { coverageFloor as serviceWorkerFloor } from "./packages/effect-platform-service-worker/vite.config.ts";
 import { coverageFloor as browserFloor } from "./packages/effect-platform-browser/vite.config.ts";
+import { coverageFloor as webgpuFloor } from "./packages/effect-platform-webgpu/vite.config.ts";
 import { coverageFloor as asyncApiGeneratorFloor } from "./packages/effect-asyncapi-generator/vite.config.ts";
 import {
   coverageFloor as effectExtFloor,
@@ -39,6 +40,7 @@ const coverageFloors = {
   "packages/effect-platform-worker/src/**": workerFloor,
   "packages/effect-platform-service-worker/src/**": serviceWorkerFloor,
   "packages/effect-platform-browser/src/**": browserFloor,
+  "packages/effect-platform-webgpu/src/**": webgpuFloor,
   "packages/effect-asyncapi-generator/src/**": asyncApiGeneratorFloor,
   ...Object.fromEntries(
     Object.entries(effectExtGlobFloors).map(([glob, floor]) => [
@@ -108,6 +110,7 @@ const packageNames = [
   "@thomasfosterau/effect-platform-worker",
   "@thomasfosterau/effect-platform-service-worker",
   "@thomasfosterau/effect-platform-browser",
+  "@thomasfosterau/effect-platform-webgpu",
   "@thomasfosterau/effect-asyncapi-generator",
 ];
 
@@ -608,12 +611,31 @@ export default defineConfig({
           "packages/effect-platform-worker/src/*.ts",
           "packages/effect-platform-service-worker/src/**/*.ts",
           "packages/effect-platform-browser/src/**/*.ts",
+          "packages/effect-platform-webgpu/src/GpuCanvas.ts",
         ],
         rules: {
           "effect/no-unknown-parameters": "off",
           // `effect/workers`' `Transferable` (the transfer-list collector)
           // is marked unstable throughout Effect 4.
           "effecttsgo/unstable-api-usage": "off",
+        },
+      },
+      // effect-platform-webgpu's fake GPU implements the slice of `GPU`,
+      // `GPUAdapter` and `GPUDevice` the package calls, then stands in for
+      // the whole interface: it is cast once per object, and mirrors the
+      // platform's own shapes (`null` scopes, rejected promises of `Error`s,
+      // mutable bookkeeping a test reads).
+      {
+        files: ["packages/effect-platform-webgpu/src/GpuTesting.ts"],
+        rules: {
+          "effect/no-chained-type-assertions": "off",
+          "effect/require-safety-comment-for-type-assertion": "off",
+          "effect/casting-awareness": "off",
+          "effect/avoid-any": "off",
+          "effect/prefer-option-over-null": "off",
+          "effect/avoid-untagged-errors": "off",
+          "effect/avoid-native-object-helpers": "off",
+          "unicorn/consistent-function-scoping": "off",
         },
       },
       // `RationalExt` extends `effect/Rational`, which Effect marks unstable
@@ -634,13 +656,20 @@ export default defineConfig({
         ],
         rules: { "effect/no-unknown-returns": "off" },
       },
+      // `CanvasLike.getContext` is the platform's: an `HTMLCanvasElement`
+      // types the `webgpu` context as any `RenderingContext`, so the layer
+      // checks what it got before configuring it.
+      {
+        files: ["packages/effect-platform-webgpu/src/GpuCanvas.ts"],
+        rules: { "effect/no-unknown-returns": "off" },
+      },
       // The worker platform suites run a program under `WorkerRuntime`'s
       // `runMain`, an entry point, with a capturing logger; their stubs
       // mirror `postMessage(message: any)`, and the fake globals they
       // install are whatever the platform puts there.
       {
         files: [
-          "packages/effect-platform-{worker-shared,worker,service-worker,browser}/tests/**/*.ts",
+          "packages/effect-platform-{worker-shared,worker,service-worker,browser,webgpu}/tests/**/*.ts",
         ],
         rules: {
           "effect/no-unsafe-dictionary-type": "off",

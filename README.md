@@ -39,6 +39,7 @@ TriState.read(Schema.decodeUnknownSync(Update)({ summary: null }).summary); // {
 | [`@thomasfosterau/effect-platform-worker`](packages/effect-platform-worker) | Dedicated and shared web workers |
 | [`@thomasfosterau/effect-platform-service-worker`](packages/effect-platform-service-worker) | Service workers |
 | [`@thomasfosterau/effect-platform-browser`](packages/effect-platform-browser) | Browser main-thread APIs as services beyond `@effect/platform-browser` (Web Locks, `navigator`, visibility, wake lock, notifications, …), the page side of service workers, Web Push, and test doubles |
+| [`@thomasfosterau/effect-platform-webgpu`](packages/effect-platform-webgpu) | WebGPU in windows and workers: adapter and device layers, scoped buffers and pipelines, `Layout`-encoded reads and writes, typed errors, device-loss retry, and a fake GPU for tests |
 | [`@thomasfosterau/effect-asyncapi-generator`](packages/effect-asyncapi-generator) | The `asyncapigen` CLI: Effect schemas, effect-ext `SocketApi` contracts or an Effect `RpcGroup` from an AsyncAPI 3 document |
 
 Each package README lists its entry points and peers; effect-ext's topic guides are in [`packages/effect-ext/guides/`](packages/effect-ext/guides).
