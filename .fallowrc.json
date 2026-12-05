@@ -18,6 +18,7 @@
     "packages/effect-asyncapi-generator/src/bin.ts",
     "packages/effect-asyncapi-generator/bin/asyncapigen.js",
     "packages/effect-ext/tests/evals/fixtures/**",
+    "packages/effect-ext/tests/parallel/worker.ts",
     "**/vite.config.ts",
     "vite.package.ts",
     "scripts/check-dist.mjs",

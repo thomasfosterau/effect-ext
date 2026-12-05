@@ -292,6 +292,10 @@
       "types": "./dist/Panic.d.ts",
       "default": "./dist/Panic.js"
     },
+    "./Parallel": {
+      "types": "./dist/Parallel.d.ts",
+      "default": "./dist/Parallel.js"
+    },
     "./PosixTz": {
       "types": "./dist/PosixTz.d.ts",
       "default": "./dist/PosixTz.js"

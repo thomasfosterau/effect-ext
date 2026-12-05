@@ -860,6 +860,42 @@ export default defineConfig({
           "unicorn/no-array-sort": "off",
         },
       },
+      // `Parallel` handles typed arrays of every element type through one code
+      // path: a constructor is only known by its value, `set` is called on two
+      // arrays the caller has already checked are of one kind, and a handler's
+      // arrays are restated as its task's once each passed `instanceof`.
+      {
+        files: [
+          "packages/effect-ext/src/internal/parallel/arrays.ts",
+          "packages/effect-ext/src/internal/parallel/task.ts",
+        ],
+        rules: {
+          "effect/casting-awareness": "off",
+        },
+      },
+      // `Parallel` is built on `effect/rpc` and `effect/workers`, which
+      // Effect 4 marks unstable throughout; the language service keeps the
+      // reminder as an editor suggestion (tsconfig.base.json).
+      {
+        files: [
+          "packages/effect-ext/src/Parallel.ts",
+          "packages/effect-ext/src/internal/parallel/**",
+        ],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
+      // The pool's suite spawns real Node worker threads, which
+      // `NodeWorker.layer` takes from `node:worker_threads`, and its task
+      // handlers are the hot per-index loops a pool exists to run.
+      {
+        files: ["packages/effect-ext/tests/parallel/**"],
+        rules: {
+          "effect/avoid-node-imports": "off",
+          "effect/imperative-loops": "off",
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
       // `Query` interprets a filter tree over records of any type: a field's
       // value is only known to be one of the kinds it compares at run time,
       // which is the evaluator's job to find out.
