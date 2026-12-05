@@ -616,6 +616,24 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // worker-shared's fake GPU implements the slice of `GPU`,
+      // `GPUAdapter` and `GPUDevice` the package calls, then stands in for
+      // the whole interface: it is cast once per object, and mirrors the
+      // platform's own shapes (`null` scopes, rejected promises of `Error`s,
+      // mutable bookkeeping a test reads).
+      {
+        files: ["packages/effect-platform-worker-shared/src/GpuTesting.ts"],
+        rules: {
+          "effect/no-chained-type-assertions": "off",
+          "effect/require-safety-comment-for-type-assertion": "off",
+          "effect/casting-awareness": "off",
+          "effect/avoid-any": "off",
+          "effect/prefer-option-over-null": "off",
+          "effect/avoid-untagged-errors": "off",
+          "effect/avoid-native-object-helpers": "off",
+          "unicorn/consistent-function-scoping": "off",
+        },
+      },
       // `RationalExt` extends `effect/Rational`, which Effect marks unstable
       // throughout; every call into it would otherwise warn.
       {
@@ -632,6 +650,13 @@ export default defineConfig({
           "packages/effect-platform-browser/src/Navigation.ts",
           "packages/effect-platform-browser/src/testing/navigation.ts",
         ],
+        rules: { "effect/no-unknown-returns": "off" },
+      },
+      // `CanvasLike.getContext` is the platform's: an `HTMLCanvasElement`
+      // types the `webgpu` context as any `RenderingContext`, so the layer
+      // checks what it got before configuring it.
+      {
+        files: ["packages/effect-platform-worker-shared/src/GpuCanvas.ts"],
         rules: { "effect/no-unknown-returns": "off" },
       },
       // The worker platform suites run a program under `WorkerRuntime`'s

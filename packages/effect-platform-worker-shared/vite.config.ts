@@ -26,5 +26,13 @@ export default packageConfig({
     TaskScheduler: "src/TaskScheduler.ts",
     BrowserFileSystem: "src/BrowserFileSystem.ts",
     MemoryFileSystemHandle: "src/MemoryFileSystemHandle.ts",
+    Gpu: "src/Gpu.ts",
+    GpuBuffer: "src/GpuBuffer.ts",
+    GpuCanvas: "src/GpuCanvas.ts",
+    GpuCommands: "src/GpuCommands.ts",
+    GpuError: "src/GpuError.ts",
+    GpuPipeline: "src/GpuPipeline.ts",
+    GpuResource: "src/GpuResource.ts",
+    GpuTesting: "src/GpuTesting.ts",
   },
 });
