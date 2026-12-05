@@ -236,7 +236,6 @@
     "@effect/language-service": "catalog:",
     "@effect/platform-browser": "catalog:",
     "@effect/vitest": "catalog:",
-    "@happy-dom/global-registrator": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "effect": "catalog:",
     "happy-dom": "catalog:",

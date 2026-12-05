@@ -209,9 +209,6 @@ catalogs:
     '@enfect/oxlint':
       specifier: 0.10.0
       version: 0.10.0
-    '@happy-dom/global-registrator':
-      specifier: ^21.0.4
-      version: 21.0.4
     '@thomasfosterau/effect-parse':
       specifier: ^0.6.2
       version: 0.6.2
@@ -507,9 +504,6 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(vitest@5.1.1)
-      '@happy-dom/global-registrator':
-        specifier: 'catalog:'
-        version: 21.0.4
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 5.1.1(vitest@5.1.1)
@@ -1023,10 +1017,6 @@ packages:
     resolution: {integrity: sha512-WRUCOGocIlqKCTH7LxbVBE8dDobuvauoO4HHw4mENs96XefXue2rmIo/nb7cniBYs4DSGBox2fH1eU5LuRTc7A==}
     cpu: [x64]
     os: [win32]
-
-  '@happy-dom/global-registrator@21.0.4':
-    resolution: {integrity: sha512-Bbr0hW9hhDhBf3Jp0EyDlkCbFgbr0z2jd3BMKYOYW+fOkPM4Nx195GMXyCtRCGEgoNn6i09FabXrSkNFm2ONzg==}
-    engines: {node: '>=20.0.0'}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -3052,14 +3042,6 @@ snapshots:
 
   '@fallow-cli/win32-x64-msvc@3.48.0':
     optional: true
-
-  '@happy-dom/global-registrator@21.0.4':
-    dependencies:
-      '@types/node': 26.6.11
-      happy-dom: 21.0.4
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
