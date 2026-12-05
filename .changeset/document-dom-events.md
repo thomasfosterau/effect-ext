@@ -1,5 +1,0 @@
----
-"@thomasfosterau/effect-platform-browser": minor
----
-
-Adds the DOM as Effect services and modules. `Document` (any document: element creation, ready state and `awaitReadyState`, focus, `Option`-returning queries that narrow through a refinement, and its events as a stream) and `HtmlDocument`, which extends it with `createElement` typed by tag, `body`, `head` and the title; `HtmlDocument.layer` provides both. `Element.make` and `HtmlElement.make` create elements with their attributes and children through those services, with `setAttribute`, `append`, a scoped `mount` and the rest failing as a `DomError`; `HtmlElement` has a type for every HTML element class and `is(tag)` to narrow a queried element. `CustomElements.define` registers a custom element whose `connected` effect runs in a scope that closes on disconnect. `DomEvents` turns any event target's events into a `Stream` (`events`) or an `Effect` (`next`), typed by the target's DOM event map. `Browser.layer` includes `HtmlDocument` and `CustomElements`.

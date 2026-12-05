@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-asyncapi-generator",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Generate Effect Schema types, effect-ext SocketApi contracts and Effect RpcGroups from AsyncAPI 3 documents, with the asyncapigen CLI.",
   "keywords": [
     "asyncapi",
