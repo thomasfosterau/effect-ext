@@ -34,6 +34,7 @@ import * as Schema from "effect/Schema";
 import * as Column from "./Column.ts";
 import * as DType from "./DType.ts";
 import * as Bitmap from "./internal/dataframe/bitmap.ts";
+import * as Grouping from "./internal/dataframe/grouping.ts";
 import * as Kernels from "./internal/dataframe/kernels.ts";
 import { InvalidArgumentError } from "./Panic.ts";
 
@@ -233,16 +234,9 @@ export interface SortKey {
   readonly nulls?: "first" | "last";
 }
 
-type Compare = (i: number, j: number) => number;
-
-const comparator = (c: Column.Column, descending: boolean, nullsFirst: boolean): Compare => {
-  const sign = descending ? -1 : 1;
-  const { bits, all } = Bitmap.read(c.validity);
-  const values = P.isTagged(c, "Categorical") ? c.codes : c.values;
-  return (i, j) => Kernels.compareAt(values, bits, all, sign, nullsFirst, i, j);
-};
-
+const comparator = Grouping.comparator;
 const order = Kernels.order;
+const codesOf = Grouping.codesOf;
 
 const toKey = (key: string | SortKey): SortKey => (P.isString(key) ? { column: key } : key);
 
@@ -452,42 +446,14 @@ export const variance: (name: string) => Aggregation = aggregation("var");
  */
 export const std: (name: string) => Aggregation = aggregation("std");
 
-const codesOf = (
-  c: Column.Column,
-): { readonly codes: Int32Array; readonly cardinality: number } => {
-  const { bits, all } = Bitmap.read(c.validity);
-  return P.isTagged(c, "Categorical")
-    ? {
-        codes: Kernels.categoricalCodes(c.codes, bits, all, c.length),
-        cardinality: c.categories.length,
-      }
-    : Kernels.factorizeValues(c.values, bits, all, c.length, c.dtype.kind !== "float");
-};
+type Groups = Grouping.Groups;
 
-interface Groups {
-  readonly groups: Int32Array;
-  readonly count: number;
-  /** The first row of each group, in key order. */
-  readonly firstRows: Int32Array;
-}
-
-const grouping = (self: DataFrame, keys: ReadonlyArray<string>, dropNulls: boolean): Groups => {
-  const columns = Arr.map(keys, (key) => column(self, key));
-  const {
-    groups,
-    count: n,
-    first: firstOf,
-  } = Kernels.combine(Arr.map(columns, codesOf), self.length, dropNulls);
-  const sorted = order(
-    Arr.map(columns, (c) => comparator(c, false, false)),
-    firstOf,
+const grouping = (self: DataFrame, keys: ReadonlyArray<string>, dropNulls: boolean): Groups =>
+  Grouping.groups(
+    Arr.map(keys, (key) => column(self, key)),
+    self.length,
+    dropNulls,
   );
-  const rank = new Int32Array(n);
-  sorted.forEach((row, k) => {
-    rank[groups[row] ?? 0] = k;
-  });
-  return { groups: Kernels.relabel(groups, rank), count: n, firstRows: sorted };
-};
 
 const floats = (
   n: number,

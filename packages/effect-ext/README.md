@@ -139,6 +139,11 @@ Guide: [numeric](https://github.com/thomasfosterau/effect-ext/blob/trunk/package
 | `ComputeConformance` | The suite a `ComputeBackend` runs to check it agrees with the CPU, within an `f32` tolerance. |
 | `Column` | Experimental. The columns of a `DataFrame`: numbers or booleans over a `DType`'s typed array, or dictionary-encoded categories, with Arrow validity bitmaps and a `Schema` per column. |
 | `DataFrame` | Experimental. A columnar table: filter, sort, split-apply-combine `groupBy`, hash `join`, `crossing` (post-stratification cells) and `pivot`, with pandas' null handling. |
+| `DataFrameWindow` | Experimental. Window functions over a `DataFrame`: rolling, expanding and exponentially weighted aggregations, ranks and shifts, optionally within groups, as pandas |
+| `DataFrameStack` | Experimental. Wide to long and back: `melt`, `stack` and `unstack`, as pandas |
+| `DataFrameCsv` | Experimental. Streaming CSV in and out of a `DataFrame`, every cell checked against its column's `Schema` and every bad row reported |
+| `DataFrameArrow` | Experimental. Apache Arrow IPC (stream and file) in and out of a `DataFrame`, as pyarrow and Polars write it |
+| `LazyFrame` | Experimental. Lazy `DataFrame` queries: expressions, filter and projection push-down, `explain` and `collect`, in Polars' style |
 | `ArithmeticError` | The tagged errors of fallible numeric operations. |
 
 ### Time

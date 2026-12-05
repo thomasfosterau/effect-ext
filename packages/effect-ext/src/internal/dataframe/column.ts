@@ -63,3 +63,13 @@ export const concat = <C extends Column.Column>(
   }
   return withStorage(self, out, length, Bitmap.normalise(validity, length));
 };
+
+/** A numeric column's values converted to `dtype`, which must hold them all. */
+export const cast = <N extends DType.Name>(
+  self: Column.Numeric,
+  dtype: DType.DType<N>,
+): Column.Numeric<N> => {
+  const values = allocate(dtype, self.length);
+  for (let i = 0; i < self.length; i++) values[i] = self.values[i];
+  return { ...self, dtype, values };
+};
