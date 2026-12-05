@@ -134,6 +134,9 @@ Guide: [numeric](https://github.com/thomasfosterau/effect-ext/blob/trunk/package
 | `DType` | The element types of an `NdArray` (`f64`, `f32`, 8- to 32-bit integers, `bool`) and NumPy's type promotion over them. |
 | `NdArray` | N-dimensional arrays over `Allocator` memory: shape, strides and offset, zero-copy slicing, transposes, reshapes and broadcasts, `take`, `where`, `argsort`. |
 | `Ufunc` | Element-wise arithmetic, comparisons and float functions over `NdArray`s with NumPy broadcasting, and reductions (pairwise `sum`, `mean`, `min`, `argmax`, `cumsum`, …) over the whole array or one axis. |
+| `Kernel` | Array kernels as data (maps, broadcast binary operations, reductions, scans, histograms, Philox fills), with their output signatures. |
+| `ComputeBackend` | The device that runs `Kernel`s, with arrays kept resident between runs. Defaults to the CPU; a GPU backend can replace it. |
+| `ComputeConformance` | The suite a `ComputeBackend` runs to check it agrees with the CPU, within an `f32` tolerance. |
 | `ArithmeticError` | The tagged errors of fallible numeric operations. |
 
 ### Time

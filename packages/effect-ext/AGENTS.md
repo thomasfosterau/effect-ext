@@ -42,6 +42,15 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **`sum` is pairwise, as NumPy's**: under 8 elements a plain loop, up to 128 eight accumulators, then halves at a multiple of 8. Integer sums and means are reported in `f64`, `f32` stays `f32`.
 - **Misuse is a panic**: shapes that do not broadcast, bad axes, bad selectors and indices are `InvalidArgumentError` / `IndexOutOfBoundsError` thrown (or died with, inside an `Effect`).
 
+## Compute invariants
+
+`Kernel`, `ComputeBackend` and `ComputeConformance` let numeric code run on any device without importing it.
+
+- **A kernel is data**, decoded and encoded by `Kernel.Kernel`: no callbacks, so a GPU backend can compile it and cache the pipeline by its value. A new operation is a new tag or op name here, a CPU implementation in `internal/compute/cpu.ts`, and conformance cases; GPU backends (effect-codegen's `effect-compute-webgpu`) must then follow.
+- **`Kernel.output` is the one source of output signatures**, by `Ufunc`'s promotion rules. Backends call `ComputeBackend.checkSignature` before running.
+- **The CPU backend is the reference.** `ComputeConformance` compares a backend with it; its inputs stay in `f32` and `i32`, which WGSL storage holds, and integer outputs must match exactly.
+- **Philox fills are `Random.keyedPhilox` at keys `(i, keys[0], keys[1])`**, element `i` row-major; `f32` takes the top 24 bits so a draw never rounds to 1. Changing this changes every seeded result on every backend.
+
 ## Numeric terms
 
 - **Strategy** — what an operation does on overflow: strict (`Result`), checked (`Option`), wrapping, saturating or overflowing (`[value, overflowed]`); one prefix each.
