@@ -809,6 +809,28 @@ export default defineConfig({
           "effect/casting-awareness": "off",
         },
       },
+      // The DataFrame kernels (`src/internal/dataframe/`): gathers,
+      // factorisation, group statistics and join pairing are loops over
+      // typed arrays within bounds the loop establishes, where a closure per
+      // row would cost more than the row's work; a column is rebuilt over new
+      // storage of its own kind with one assertion, and a gather reports "no
+      // nulls" as `undefined` so the loop allocates no `Option`. Row orders
+      // are an `Int32Array`'s own stable sort, with no copy into an array.
+      {
+        files: ["packages/effect-ext/src/internal/dataframe/**"],
+        rules: {
+          "effect/imperative-loops": "off",
+          "effect/avoid-non-null-assertion": "off",
+          "effect/casting-awareness": "off",
+          "effect/require-safety-comment-for-type-assertion": "off",
+          "effect/prefer-option-over-null": "off",
+          "effect/avoid-direct-tag-checks": "off",
+          "effect/avoid-native-object-helpers": "off",
+          "effect/no-known-value-widening": "off",
+          "effect/prefer-arr-sort": "off",
+          "unicorn/no-array-sort": "off",
+        },
+      },
       // `Query` interprets a filter tree over records of any type: a field's
       // value is only known to be one of the kinds it compares at run time,
       // which is the evaluator's job to find out.
@@ -889,9 +911,10 @@ export default defineConfig({
       // design: `Float` / `F32` model the whole domain (`NotNaN` / `Finite`
       // are the refinements that narrow it), `Complex`'s `{ re, im }` carries
       // such parts, and `Clamped`'s clamping decoder maps ±Infinity onto its
-      // bounds (its exact `schema` uses `Schema.Finite`).
+      // bounds (its exact `schema` uses `Schema.Finite`). A float `Column`
+      // holds whatever its typed array holds, NaN included.
       {
-        files: ["packages/effect-ext/src/{Float,F32,Complex,Clamped}.ts"],
+        files: ["packages/effect-ext/src/{Float,F32,Complex,Clamped,Column}.ts"],
         rules: {
           "effecttsgo/schema-number": "off",
         },

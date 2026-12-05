@@ -42,6 +42,15 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **`sum` is pairwise, as NumPy's**: under 8 elements a plain loop, up to 128 eight accumulators, then halves at a multiple of 8. Integer sums and means are reported in `f64`, `f32` stays `f32`.
 - **Misuse is a panic**: shapes that do not broadcast, bad axes, bad selectors and indices are `InvalidArgumentError` / `IndexOutOfBoundsError` thrown (or died with, inside an `Effect`).
 
+## DataFrame invariants
+
+`Column` and `DataFrame` are an experimental prototype (say so in every new doc comment), built beside `NdArray` on `DType`.
+
+- **pandas is the spec, Polars for joins.** `tests/dataframe/fixtures/generate.py` writes `fixtures.json` from both (run it with `python3`, versions recorded in the file); a group-by, sort, pivot, crossing or join that disagrees with them is a bug here, or a documented departure.
+- **Nulls are validity bitmaps in Arrow's layout**, `None` when every element is valid (constructors normalise to that). Aggregations skip nulls; group-by drops null keys unless `nullKeys: "keep"`, and sorts them last; a null join key matches nothing.
+- **Operations return new frames sharing the columns they leave unchanged**, and are synchronous: misuse is an `InvalidArgumentError` thrown.
+- **Loops live in `src/internal/dataframe/`** (gathers, factorising, group statistics, join pairing), whose lint allowances are scoped to it; `bench/dataframe.ts` measures a 1e6-row group-by against a plain loop.
+
 ## Numeric terms
 
 - **Strategy** — what an operation does on overflow: strict (`Result`), checked (`Option`), wrapping, saturating or overflowing (`[value, overflowed]`); one prefix each.

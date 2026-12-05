@@ -131,6 +131,8 @@ export default distExportsPackageConfig({
     "DType",
     "NdArray",
     "Ufunc",
+    "Column",
+    "DataFrame",
     "Range",
     "RationalExt",
     "Rfc3339",

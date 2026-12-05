@@ -134,6 +134,8 @@ Guide: [numeric](https://github.com/thomasfosterau/effect-ext/blob/trunk/package
 | `DType` | The element types of an `NdArray` (`f64`, `f32`, 8- to 32-bit integers, `bool`) and NumPy's type promotion over them. |
 | `NdArray` | N-dimensional arrays over `Allocator` memory: shape, strides and offset, zero-copy slicing, transposes, reshapes and broadcasts, `take`, `where`, `argsort`. |
 | `Ufunc` | Element-wise arithmetic, comparisons and float functions over `NdArray`s with NumPy broadcasting, and reductions (pairwise `sum`, `mean`, `min`, `argmax`, `cumsum`, …) over the whole array or one axis. |
+| `Column` | Experimental. The columns of a `DataFrame`: numbers or booleans over a `DType`'s typed array, or dictionary-encoded categories, with Arrow validity bitmaps and a `Schema` per column. |
+| `DataFrame` | Experimental. A columnar table: filter, sort, split-apply-combine `groupBy`, hash `join`, `crossing` (post-stratification cells) and `pivot`, with pandas' null handling. |
 | `ArithmeticError` | The tagged errors of fallible numeric operations. |
 
 ### Time
