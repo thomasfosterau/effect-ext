@@ -1,0 +1,1513 @@
+{
+  "versions": {
+    "pandas": "3.0.5",
+    "polars": "2.2.0",
+    "pyarrow": "26.0.1"
+  },
+  "x": [3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0],
+  "g": ["a", "b", "a", "a", "b", "b", "a", "b", "a", "a", "b", "b", "a", "b"],
+  "rolling": [
+    {
+      "window": 3,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "sum",
+      "expected": [
+        null,
+        null,
+        null,
+        null,
+        6.0,
+        10.0,
+        null,
+        null,
+        null,
+        null,
+        17.0,
+        13.0,
+        14.0,
+        13.0
+      ]
+    },
+    {
+      "window": 3,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "mean",
+      "expected": [
+        null,
+        null,
+        null,
+        null,
+        2.0,
+        3.3333333333333335,
+        null,
+        null,
+        null,
+        null,
+        5.666666666666667,
+        4.333333333333333,
+        4.666666666666667,
+        4.333333333333333
+      ]
+    },
+    {
+      "window": 3,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "min",
+      "expected": [null, null, null, null, 1.0, 1.0, null, null, null, null, 2.0, 2.0, 3.0, 3.0]
+    },
+    {
+      "window": 3,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "max",
+      "expected": [null, null, null, null, 4.0, 5.0, null, null, null, null, 9.0, 6.0, 6.0, 5.0]
+    },
+    {
+      "window": 3,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "var",
+      "expected": [
+        null,
+        null,
+        null,
+        null,
+        3.0,
+        4.333333333333333,
+        null,
+        null,
+        null,
+        null,
+        12.333333333333334,
+        4.333333333333336,
+        2.3333333333333366,
+        1.333333333333337
+      ]
+    },
+    {
+      "window": 3,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "std",
+      "expected": [
+        null,
+        null,
+        null,
+        null,
+        1.7320508075688772,
+        2.0816659994661326,
+        null,
+        null,
+        null,
+        null,
+        3.5118845842842465,
+        2.0816659994661335,
+        1.5275252316519476,
+        1.1547005383792532
+      ]
+    },
+    {
+      "window": 3,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "count",
+      "expected": [null, null, 2.0, 2.0, 3.0, 3.0, 2.0, 1.0, 1.0, 2.0, 3.0, 3.0, 3.0, 3.0]
+    },
+    {
+      "window": 3,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "sum",
+      "expected": [3.0, 3.0, 4.0, 5.0, 6.0, 10.0, 6.0, 5.0, 9.0, 11.0, 17.0, 13.0, 14.0, 13.0]
+    },
+    {
+      "window": 3,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "mean",
+      "expected": [
+        3.0, 3.0, 2.0, 2.5, 2.0, 3.3333333333333335, 3.0, 5.0, 9.0, 5.5, 5.666666666666667,
+        4.333333333333333, 4.666666666666667, 4.333333333333333
+      ]
+    },
+    {
+      "window": 3,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "min",
+      "expected": [3.0, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 5.0, 9.0, 2.0, 2.0, 2.0, 3.0, 3.0]
+    },
+    {
+      "window": 3,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "max",
+      "expected": [3.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0, 5.0, 9.0, 9.0, 9.0, 6.0, 6.0, 5.0]
+    },
+    {
+      "window": 3,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "var",
+      "expected": [
+        null,
+        null,
+        2.0,
+        4.5,
+        3.0,
+        4.333333333333333,
+        8.0,
+        null,
+        null,
+        24.5,
+        12.333333333333334,
+        4.333333333333336,
+        2.3333333333333366,
+        1.333333333333337
+      ]
+    },
+    {
+      "window": 3,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "std",
+      "expected": [
+        null,
+        null,
+        1.4142135623730951,
+        2.1213203435596424,
+        1.7320508075688772,
+        2.0816659994661326,
+        2.8284271247461903,
+        null,
+        null,
+        4.949747468305833,
+        3.5118845842842465,
+        2.0816659994661335,
+        1.5275252316519476,
+        1.1547005383792532
+      ]
+    },
+    {
+      "window": 3,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "count",
+      "expected": [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 2.0, 1.0, 1.0, 2.0, 3.0, 3.0, 3.0, 3.0]
+    },
+    {
+      "window": 4,
+      "minPeriods": 2,
+      "isCentered": true,
+      "op": "sum",
+      "expected": [null, 4.0, 8.0, 6.0, 11.0, 10.0, 6.0, 14.0, 11.0, 17.0, 22.0, 16.0, 19.0, 13.0]
+    },
+    {
+      "window": 4,
+      "minPeriods": 2,
+      "isCentered": true,
+      "op": "mean",
+      "expected": [
+        null,
+        2.0,
+        2.6666666666666665,
+        2.0,
+        2.75,
+        3.3333333333333335,
+        3.0,
+        7.0,
+        5.5,
+        5.666666666666667,
+        5.5,
+        4.0,
+        4.75,
+        4.333333333333333
+      ]
+    },
+    {
+      "window": 4,
+      "minPeriods": 2,
+      "isCentered": true,
+      "op": "min",
+      "expected": [null, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 5.0, 2.0, 2.0, 2.0, 2.0, 3.0, 3.0]
+    },
+    {
+      "window": 4,
+      "minPeriods": 2,
+      "isCentered": true,
+      "op": "max",
+      "expected": [null, 3.0, 4.0, 4.0, 5.0, 5.0, 5.0, 9.0, 9.0, 9.0, 9.0, 6.0, 6.0, 5.0]
+    },
+    {
+      "window": 4,
+      "minPeriods": 2,
+      "isCentered": true,
+      "op": "var",
+      "expected": [
+        null,
+        2.0,
+        2.3333333333333335,
+        3.0,
+        4.25,
+        4.333333333333333,
+        8.0,
+        8.0,
+        24.5,
+        12.333333333333334,
+        8.333333333333334,
+        3.333333333333332,
+        1.583333333333332,
+        1.3333333333333308
+      ]
+    },
+    {
+      "window": 4,
+      "minPeriods": 2,
+      "isCentered": true,
+      "op": "std",
+      "expected": [
+        null,
+        1.4142135623730951,
+        1.5275252316519468,
+        1.7320508075688772,
+        2.0615528128088303,
+        2.0816659994661326,
+        2.8284271247461903,
+        2.8284271247461903,
+        4.949747468305833,
+        3.5118845842842465,
+        2.886751345948129,
+        1.8257418583505534,
+        1.2583057392117911,
+        1.1547005383792504
+      ]
+    },
+    {
+      "window": 4,
+      "minPeriods": 2,
+      "isCentered": true,
+      "op": "count",
+      "expected": [1.0, 2.0, 3.0, 3.0, 4.0, 3.0, 2.0, 2.0, 2.0, 3.0, 4.0, 4.0, 4.0, 3.0]
+    },
+    {
+      "window": 5,
+      "minPeriods": 3,
+      "isCentered": true,
+      "op": "sum",
+      "expected": [null, 8.0, 9.0, 11.0, 11.0, 10.0, 15.0, 16.0, 17.0, 22.0, 25.0, 21.0, 19.0, 13.0]
+    },
+    {
+      "window": 5,
+      "minPeriods": 3,
+      "isCentered": true,
+      "op": "mean",
+      "expected": [
+        null,
+        2.6666666666666665,
+        2.25,
+        2.75,
+        2.75,
+        3.3333333333333335,
+        5.0,
+        5.333333333333333,
+        5.666666666666667,
+        5.5,
+        5.0,
+        4.2,
+        4.75,
+        4.333333333333333
+      ]
+    },
+    {
+      "window": 5,
+      "minPeriods": 3,
+      "isCentered": true,
+      "op": "min",
+      "expected": [null, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 3.0, 3.0]
+    },
+    {
+      "window": 5,
+      "minPeriods": 3,
+      "isCentered": true,
+      "op": "max",
+      "expected": [null, 4.0, 4.0, 5.0, 5.0, 5.0, 9.0, 9.0, 9.0, 9.0, 9.0, 6.0, 6.0, 5.0]
+    },
+    {
+      "window": 5,
+      "minPeriods": 3,
+      "isCentered": true,
+      "op": "var",
+      "expected": [
+        null,
+        2.3333333333333335,
+        2.25,
+        4.25,
+        4.25,
+        4.333333333333333,
+        16.0,
+        12.333333333333332,
+        12.333333333333332,
+        8.333333333333332,
+        7.499999999999999,
+        2.6999999999999993,
+        1.5833333333333321,
+        1.3333333333333313
+      ]
+    },
+    {
+      "window": 5,
+      "minPeriods": 3,
+      "isCentered": true,
+      "op": "std",
+      "expected": [
+        null,
+        1.5275252316519468,
+        1.5,
+        2.0615528128088303,
+        2.0615528128088303,
+        2.0816659994661326,
+        4.0,
+        3.511884584284246,
+        3.511884584284246,
+        2.8867513459481287,
+        2.7386127875258306,
+        1.6431676725154982,
+        1.2583057392117911,
+        1.1547005383792506
+      ]
+    },
+    {
+      "window": 5,
+      "minPeriods": 3,
+      "isCentered": true,
+      "op": "count",
+      "expected": [2.0, 3.0, 4.0, 4.0, 4.0, 3.0, 3.0, 3.0, 3.0, 4.0, 5.0, 5.0, 4.0, 3.0]
+    },
+    {
+      "window": 1,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "sum",
+      "expected": [3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0]
+    },
+    {
+      "window": 1,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "mean",
+      "expected": [3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0]
+    },
+    {
+      "window": 1,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "min",
+      "expected": [3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0]
+    },
+    {
+      "window": 1,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "max",
+      "expected": [3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0]
+    },
+    {
+      "window": 1,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "var",
+      "expected": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "window": 1,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "std",
+      "expected": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "window": 1,
+      "minPeriods": null,
+      "isCentered": false,
+      "op": "count",
+      "expected": [1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    },
+    {
+      "window": 20,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "sum",
+      "expected": [3.0, 3.0, 4.0, 8.0, 9.0, 14.0, 14.0, 14.0, 23.0, 25.0, 31.0, 36.0, 39.0, 44.0]
+    },
+    {
+      "window": 20,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "mean",
+      "expected": [
+        3.0, 3.0, 2.0, 2.6666666666666665, 2.25, 2.8, 2.8, 2.8, 3.8333333333333335,
+        3.5714285714285716, 3.875, 4.0, 3.9, 4.0
+      ]
+    },
+    {
+      "window": 20,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "min",
+      "expected": [3.0, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    },
+    {
+      "window": 20,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "max",
+      "expected": [3.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0, 5.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0]
+    },
+    {
+      "window": 20,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "var",
+      "expected": [
+        null,
+        null,
+        2.0,
+        2.3333333333333335,
+        2.25,
+        3.2,
+        3.2,
+        3.2,
+        8.966666666666669,
+        7.952380952380953,
+        7.55357142857143,
+        6.750000000000001,
+        6.1000000000000005,
+        5.6000000000000005
+      ]
+    },
+    {
+      "window": 20,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "std",
+      "expected": [
+        null,
+        null,
+        1.4142135623730951,
+        1.5275252316519468,
+        1.5,
+        1.7888543819998317,
+        1.7888543819998317,
+        1.7888543819998317,
+        2.994439290863428,
+        2.819996622760558,
+        2.748376143938713,
+        2.598076211353316,
+        2.4698178070456938,
+        2.3664319132398464
+      ]
+    },
+    {
+      "window": 20,
+      "minPeriods": 1,
+      "isCentered": false,
+      "op": "count",
+      "expected": [1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 5.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]
+    }
+  ],
+  "expanding": [
+    {
+      "minPeriods": 1,
+      "op": "sum",
+      "expected": [3.0, 3.0, 4.0, 8.0, 9.0, 14.0, 14.0, 14.0, 23.0, 25.0, 31.0, 36.0, 39.0, 44.0]
+    },
+    {
+      "minPeriods": 1,
+      "op": "mean",
+      "expected": [
+        3.0, 3.0, 2.0, 2.6666666666666665, 2.25, 2.8, 2.8, 2.8, 3.8333333333333335,
+        3.5714285714285716, 3.875, 4.0, 3.9, 4.0
+      ]
+    },
+    {
+      "minPeriods": 1,
+      "op": "min",
+      "expected": [3.0, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    },
+    {
+      "minPeriods": 1,
+      "op": "max",
+      "expected": [3.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0, 5.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0]
+    },
+    {
+      "minPeriods": 1,
+      "op": "var",
+      "expected": [
+        null,
+        null,
+        2.0,
+        2.3333333333333335,
+        2.25,
+        3.2,
+        3.2,
+        3.2,
+        8.966666666666669,
+        7.952380952380953,
+        7.55357142857143,
+        6.750000000000001,
+        6.1000000000000005,
+        5.6000000000000005
+      ]
+    },
+    {
+      "minPeriods": 1,
+      "op": "std",
+      "expected": [
+        null,
+        null,
+        1.4142135623730951,
+        1.5275252316519468,
+        1.5,
+        1.7888543819998317,
+        1.7888543819998317,
+        1.7888543819998317,
+        2.994439290863428,
+        2.819996622760558,
+        2.748376143938713,
+        2.598076211353316,
+        2.4698178070456938,
+        2.3664319132398464
+      ]
+    },
+    {
+      "minPeriods": 1,
+      "op": "count",
+      "expected": [1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 5.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]
+    },
+    {
+      "minPeriods": 3,
+      "op": "sum",
+      "expected": [null, null, null, 8.0, 9.0, 14.0, 14.0, 14.0, 23.0, 25.0, 31.0, 36.0, 39.0, 44.0]
+    },
+    {
+      "minPeriods": 3,
+      "op": "mean",
+      "expected": [
+        null,
+        null,
+        null,
+        2.6666666666666665,
+        2.25,
+        2.8,
+        2.8,
+        2.8,
+        3.8333333333333335,
+        3.5714285714285716,
+        3.875,
+        4.0,
+        3.9,
+        4.0
+      ]
+    },
+    {
+      "minPeriods": 3,
+      "op": "min",
+      "expected": [null, null, null, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    },
+    {
+      "minPeriods": 3,
+      "op": "max",
+      "expected": [null, null, null, 4.0, 4.0, 5.0, 5.0, 5.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0]
+    },
+    {
+      "minPeriods": 3,
+      "op": "var",
+      "expected": [
+        null,
+        null,
+        null,
+        2.3333333333333335,
+        2.25,
+        3.2,
+        3.2,
+        3.2,
+        8.966666666666669,
+        7.952380952380953,
+        7.55357142857143,
+        6.750000000000001,
+        6.1000000000000005,
+        5.6000000000000005
+      ]
+    },
+    {
+      "minPeriods": 3,
+      "op": "std",
+      "expected": [
+        null,
+        null,
+        null,
+        1.5275252316519468,
+        1.5,
+        1.7888543819998317,
+        1.7888543819998317,
+        1.7888543819998317,
+        2.994439290863428,
+        2.819996622760558,
+        2.748376143938713,
+        2.598076211353316,
+        2.4698178070456938,
+        2.3664319132398464
+      ]
+    },
+    {
+      "minPeriods": 3,
+      "op": "count",
+      "expected": [null, null, 2.0, 3.0, 4.0, 5.0, 5.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]
+    }
+  ],
+  "ewm": [
+    {
+      "params": {
+        "alpha": 0.3
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.657718120805369, 2.8042094958394514, 2.0617670054730253, 3.1495703554517283,
+        3.1495703554517283, 3.1495703554517283, 6.186440239119382, 4.403858899880171,
+        5.0075502441392254, 5.004901758830736, 4.335607209711307, 4.550143294146898
+      ]
+    },
+    {
+      "params": {
+        "alpha": 0.3
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.8042094958394514,
+        2.0617670054730253,
+        3.1495703554517283,
+        3.1495703554517283,
+        3.1495703554517283,
+        6.186440239119382,
+        4.403858899880171,
+        5.0075502441392254,
+        5.004901758830736,
+        4.335607209711307,
+        4.550143294146898
+      ]
+    },
+    {
+      "params": {
+        "alpha": 0.3
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.8235294117647056, 2.817351598173516, 2.0998815633636005, 3.145685334102629,
+        3.145685334102629, 3.145685334102629, 5.13615669954474, 4.110873183408368,
+        4.712281203969231, 4.802226458220012, 4.245842037989577, 4.476653319793678
+      ]
+    },
+    {
+      "params": {
+        "alpha": 0.3
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.817351598173516,
+        2.0998815633636005,
+        3.145685334102629,
+        3.145685334102629,
+        3.145685334102629,
+        5.13615669954474,
+        4.110873183408368,
+        4.712281203969231,
+        4.802226458220012,
+        4.245842037989577,
+        4.476653319793678
+      ]
+    },
+    {
+      "params": {
+        "alpha": 0.3
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 2.240506329113924, 2.7683544303797465, 2.2378481012658225, 3.066493670886076,
+        3.066493670886076, 3.066493670886076, 5.834848101265823, 4.684393670886076,
+        5.079075569620253, 5.055352898734176, 4.438747029113923, 4.607122920379746
+      ]
+    },
+    {
+      "params": {
+        "alpha": 0.3
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.7683544303797465,
+        2.2378481012658225,
+        3.066493670886076,
+        3.066493670886076,
+        3.066493670886076,
+        5.834848101265823,
+        4.684393670886076,
+        5.079075569620253,
+        5.055352898734176,
+        4.438747029113923,
+        4.607122920379746
+      ]
+    },
+    {
+      "params": {
+        "alpha": 0.3
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 2.3999999999999995, 2.8799999999999994, 2.3159999999999994, 3.1211999999999995,
+        3.1211999999999995, 3.1211999999999995, 4.884839999999999, 4.019387999999998,
+        4.613571599999998, 4.729500119999999, 4.210650083999999, 4.447455058799999
+      ]
+    },
+    {
+      "params": {
+        "alpha": 0.3
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.8799999999999994,
+        2.3159999999999994,
+        3.1211999999999995,
+        3.1211999999999995,
+        3.1211999999999995,
+        4.884839999999999,
+        4.019387999999998,
+        4.613571599999998,
+        4.729500119999999,
+        4.210650083999999,
+        4.447455058799999
+      ]
+    },
+    {
+      "params": {
+        "span": 4
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.5294117647058825, 2.889867841409692, 1.9854517611026032, 3.3230157603294055,
+        3.3230157603294055, 3.3230157603294055, 7.1412413522364515, 4.424008715504847,
+        5.16209068699833, 5.0910341647915756, 4.20825363665664, 4.5352574435926485
+      ]
+    },
+    {
+      "params": {
+        "span": 4
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.889867841409692,
+        1.9854517611026032,
+        3.3230157603294055,
+        3.3230157603294055,
+        3.3230157603294055,
+        7.1412413522364515,
+        4.424008715504847,
+        5.16209068699833,
+        5.0910341647915756,
+        4.20825363665664,
+        4.5352574435926485
+      ]
+    },
+    {
+      "params": {
+        "span": 4
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.7499999999999998, 2.8979591836734695, 2.0257352941176467, 3.3157529493407356,
+        3.3157529493407356, 3.3157529493407356, 5.700725026852847, 4.177802944507362,
+        4.9191332694550916, 4.951809260376055, 4.166336100392147, 4.501015868581306
+      ]
+    },
+    {
+      "params": {
+        "span": 4
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.8979591836734695,
+        2.0257352941176467,
+        3.3157529493407356,
+        3.3157529493407356,
+        3.3157529493407356,
+        5.700725026852847,
+        4.177802944507362,
+        4.9191332694550916,
+        4.951809260376055,
+        4.166336100392147,
+        4.501015868581306
+      ]
+    },
+    {
+      "params": {
+        "span": 4
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.9473684210526316, 2.768421052631579, 2.0610526315789475, 3.2366315789473683,
+        3.2366315789473683, 3.2366315789473683, 6.979078605604922, 4.987447163362953,
+        5.392468298017771, 5.235480978810663, 4.341288587286398, 4.6047731523718385
+      ]
+    },
+    {
+      "params": {
+        "span": 4
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.768421052631579,
+        2.0610526315789475,
+        3.2366315789473683,
+        3.2366315789473683,
+        3.2366315789473683,
+        6.979078605604922,
+        4.987447163362953,
+        5.392468298017771,
+        5.235480978810663,
+        4.341288587286398,
+        4.6047731523718385
+      ]
+    },
+    {
+      "params": {
+        "span": 4
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 2.1999999999999997, 2.92, 2.152, 3.2912, 3.2912, 3.2912, 5.57472, 4.144832,
+        4.8868992, 4.93213952, 4.159283712000001, 4.4955702272
+      ]
+    },
+    {
+      "params": {
+        "span": 4
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.92,
+        2.152,
+        3.2912,
+        3.2912,
+        3.2912,
+        5.57472,
+        4.144832,
+        4.8868992,
+        4.93213952,
+        4.159283712000001,
+        4.4955702272
+      ]
+    },
+    {
+      "params": {
+        "com": 1.5
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.5294117647058825, 2.889867841409692, 1.9854517611026032, 3.3230157603294055,
+        3.3230157603294055, 3.3230157603294055, 7.1412413522364515, 4.424008715504847,
+        5.16209068699833, 5.0910341647915756, 4.20825363665664, 4.5352574435926485
+      ]
+    },
+    {
+      "params": {
+        "com": 1.5
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.889867841409692,
+        1.9854517611026032,
+        3.3230157603294055,
+        3.3230157603294055,
+        3.3230157603294055,
+        7.1412413522364515,
+        4.424008715504847,
+        5.16209068699833,
+        5.0910341647915756,
+        4.20825363665664,
+        4.5352574435926485
+      ]
+    },
+    {
+      "params": {
+        "com": 1.5
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.7499999999999998, 2.8979591836734695, 2.0257352941176467, 3.3157529493407356,
+        3.3157529493407356, 3.3157529493407356, 5.700725026852847, 4.177802944507362,
+        4.9191332694550916, 4.951809260376055, 4.166336100392147, 4.501015868581306
+      ]
+    },
+    {
+      "params": {
+        "com": 1.5
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.8979591836734695,
+        2.0257352941176467,
+        3.3157529493407356,
+        3.3157529493407356,
+        3.3157529493407356,
+        5.700725026852847,
+        4.177802944507362,
+        4.9191332694550916,
+        4.951809260376055,
+        4.166336100392147,
+        4.501015868581306
+      ]
+    },
+    {
+      "params": {
+        "com": 1.5
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.9473684210526316, 2.768421052631579, 2.0610526315789475, 3.2366315789473683,
+        3.2366315789473683, 3.2366315789473683, 6.979078605604922, 4.987447163362953,
+        5.392468298017771, 5.235480978810663, 4.341288587286398, 4.6047731523718385
+      ]
+    },
+    {
+      "params": {
+        "com": 1.5
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.768421052631579,
+        2.0610526315789475,
+        3.2366315789473683,
+        3.2366315789473683,
+        3.2366315789473683,
+        6.979078605604922,
+        4.987447163362953,
+        5.392468298017771,
+        5.235480978810663,
+        4.341288587286398,
+        4.6047731523718385
+      ]
+    },
+    {
+      "params": {
+        "com": 1.5
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 2.1999999999999997, 2.92, 2.152, 3.2912, 3.2912, 3.2912, 5.57472, 4.144832,
+        4.8868992, 4.93213952, 4.159283712000001, 4.4955702272
+      ]
+    },
+    {
+      "params": {
+        "com": 1.5
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.92,
+        2.152,
+        3.2912,
+        3.2912,
+        3.2912,
+        5.57472,
+        4.144832,
+        4.8868992,
+        4.93213952,
+        4.159283712000001,
+        4.4955702272
+      ]
+    },
+    {
+      "params": {
+        "halflife": 2
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.666666666666667, 2.7989898732233307, 2.0668320821994537, 3.1383336583921957,
+        3.1383336583921957, 3.1383336583921957, 6.117079833500594, 4.395508279892862,
+        4.991747115906379, 4.994590154006524, 4.341186958966577, 4.549769348669427
+      ]
+    },
+    {
+      "params": {
+        "halflife": 2
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.7989898732233307,
+        2.0668320821994537,
+        3.1383336583921957,
+        3.1383336583921957,
+        3.1383336583921957,
+        6.117079833500594,
+        4.395508279892862,
+        4.991747115906379,
+        4.994590154006524,
+        4.341186958966577,
+        4.549769348669427
+      ]
+    },
+    {
+      "params": {
+        "halflife": 2
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 1.8284271247461903, 2.8123273572878915, 2.104569499661587, 3.134729790617328,
+        3.134729790617328, 3.134729790617328, 5.098041643002177, 4.102666708405609,
+        4.695430500338413, 4.788761529157518, 4.247944887129524, 4.473194080874327
+      ]
+    },
+    {
+      "params": {
+        "halflife": 2
+      },
+      "isAdjusted": true,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.8123273572878915,
+        2.104569499661587,
+        3.134729790617328,
+        3.134729790617328,
+        3.134729790617328,
+        5.098041643002177,
+        4.102666708405609,
+        4.695430500338413,
+        4.788761529157518,
+        4.247944887129524,
+        4.473194080874327
+      ]
+    },
+    {
+      "params": {
+        "halflife": 2
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 2.261203874963742, 2.77048546888597, 2.2519222810415136, 3.0568156096967947,
+        3.0568156096967947, 3.0568156096967947, 5.749564524685009, 4.651342501901284,
+        5.046355137596314, 5.032778032137189, 4.437391131171252, 4.6021754536955
+      ]
+    },
+    {
+      "params": {
+        "halflife": 2
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": false,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.77048546888597,
+        2.2519222810415136,
+        3.0568156096967947,
+        3.0568156096967947,
+        3.0568156096967947,
+        5.749564524685009,
+        4.651342501901284,
+        5.046355137596314,
+        5.032778032137189,
+        4.437391131171252,
+        4.6021754536955
+      ]
+    },
+    {
+      "params": {
+        "halflife": 2
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 0,
+      "expected": [
+        3.0, 3.0, 2.4142135623730954, 2.8786796564403576, 2.3284271247461903, 3.1109127034739887,
+        3.1109127034739887, 3.1109127034739887, 4.835786437626905, 4.005203820042827,
+        4.589466094067262, 4.709708691207961, 4.208946609406726, 4.440640783230885
+      ]
+    },
+    {
+      "params": {
+        "halflife": 2
+      },
+      "isAdjusted": false,
+      "shouldIgnoreNulls": true,
+      "minPeriods": 3,
+      "expected": [
+        null,
+        null,
+        null,
+        2.8786796564403576,
+        2.3284271247461903,
+        3.1109127034739887,
+        3.1109127034739887,
+        3.1109127034739887,
+        4.835786437626905,
+        4.005203820042827,
+        4.589466094067262,
+        4.709708691207961,
+        4.208946609406726,
+        4.440640783230885
+      ]
+    }
+  ],
+  "groupedRolling": [3.0, null, 2.0, 2.5, 1.0, 3.0, 4.0, 5.0, 9.0, 5.5, 6.0, 5.5, 2.5, 5.0],
+  "groupedEwm": [
+    3.0,
+    null,
+    1.6666666666666667,
+    3.0,
+    1.0,
+    3.6666666666666665,
+    3.0,
+    3.6666666666666665,
+    7.173913043478261,
+    4.163636363636364,
+    5.363636363636363,
+    5.148148148148148,
+    3.53781512605042,
+    5.067796610169491
+  ],
+  "groupedExpanding": [3.0, null, 4.0, 8.0, 1.0, 6.0, 8.0, 6.0, 17.0, 19.0, 12.0, 17.0, 22.0, 22.0],
+  "ranks": [
+    {
+      "method": "average",
+      "isAscending": true,
+      "expected": [4.5, null, 1.5, 6.0, 1.5, 8.0, null, null, 11.0, 3.0, 10.0, 8.0, 4.5, 8.0],
+      "grouped": [3.5, null, 1.0, 5.0, 1.0, 3.0, null, null, 6.0, 2.0, 5.0, 3.0, 3.5, 3.0]
+    },
+    {
+      "method": "average",
+      "isAscending": false,
+      "expected": [7.5, null, 10.5, 6.0, 10.5, 4.0, null, null, 1.0, 9.0, 2.0, 4.0, 7.5, 4.0],
+      "grouped": [3.5, null, 6.0, 2.0, 5.0, 3.0, null, null, 1.0, 5.0, 1.0, 3.0, 3.5, 3.0]
+    },
+    {
+      "method": "min",
+      "isAscending": true,
+      "expected": [4.0, null, 1.0, 6.0, 1.0, 7.0, null, null, 11.0, 3.0, 10.0, 7.0, 4.0, 7.0],
+      "grouped": [3.0, null, 1.0, 5.0, 1.0, 2.0, null, null, 6.0, 2.0, 5.0, 2.0, 3.0, 2.0]
+    },
+    {
+      "method": "min",
+      "isAscending": false,
+      "expected": [7.0, null, 10.0, 6.0, 10.0, 3.0, null, null, 1.0, 9.0, 2.0, 3.0, 7.0, 3.0],
+      "grouped": [3.0, null, 6.0, 2.0, 5.0, 2.0, null, null, 1.0, 5.0, 1.0, 2.0, 3.0, 2.0]
+    },
+    {
+      "method": "max",
+      "isAscending": true,
+      "expected": [5.0, null, 2.0, 6.0, 2.0, 9.0, null, null, 11.0, 3.0, 10.0, 9.0, 5.0, 9.0],
+      "grouped": [4.0, null, 1.0, 5.0, 1.0, 4.0, null, null, 6.0, 2.0, 5.0, 4.0, 4.0, 4.0]
+    },
+    {
+      "method": "max",
+      "isAscending": false,
+      "expected": [8.0, null, 11.0, 6.0, 11.0, 5.0, null, null, 1.0, 9.0, 2.0, 5.0, 8.0, 5.0],
+      "grouped": [4.0, null, 6.0, 2.0, 5.0, 4.0, null, null, 1.0, 5.0, 1.0, 4.0, 4.0, 4.0]
+    },
+    {
+      "method": "first",
+      "isAscending": true,
+      "expected": [4.0, null, 1.0, 6.0, 2.0, 7.0, null, null, 11.0, 3.0, 10.0, 8.0, 5.0, 9.0],
+      "grouped": [3.0, null, 1.0, 5.0, 1.0, 2.0, null, null, 6.0, 2.0, 5.0, 3.0, 4.0, 4.0]
+    },
+    {
+      "method": "first",
+      "isAscending": false,
+      "expected": [7.0, null, 10.0, 6.0, 11.0, 3.0, null, null, 1.0, 9.0, 2.0, 4.0, 8.0, 5.0],
+      "grouped": [3.0, null, 6.0, 2.0, 5.0, 2.0, null, null, 1.0, 5.0, 1.0, 3.0, 4.0, 4.0]
+    },
+    {
+      "method": "dense",
+      "isAscending": true,
+      "expected": [3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 7.0, 2.0, 6.0, 5.0, 3.0, 5.0],
+      "grouped": [3.0, null, 1.0, 4.0, 1.0, 2.0, null, null, 5.0, 2.0, 3.0, 2.0, 3.0, 2.0]
+    },
+    {
+      "method": "dense",
+      "isAscending": false,
+      "expected": [5.0, null, 7.0, 4.0, 7.0, 3.0, null, null, 1.0, 6.0, 2.0, 3.0, 5.0, 3.0],
+      "grouped": [3.0, null, 5.0, 2.0, 3.0, 2.0, null, null, 1.0, 4.0, 1.0, 2.0, 3.0, 2.0]
+    }
+  ],
+  "shifts": [
+    {
+      "periods": 1,
+      "expected": [null, 3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0],
+      "grouped": [null, null, 3.0, 1.0, null, 1.0, 4.0, 5.0, null, 9.0, null, 6.0, 2.0, 5.0]
+    },
+    {
+      "periods": 2,
+      "expected": [null, null, 3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0],
+      "grouped": [null, null, null, 3.0, null, null, 1.0, 1.0, 4.0, null, 5.0, null, 9.0, 6.0]
+    },
+    {
+      "periods": -1,
+      "expected": [null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0, null],
+      "grouped": [1.0, 1.0, 4.0, null, 5.0, null, 9.0, 6.0, 2.0, 3.0, 5.0, 5.0, null, null]
+    },
+    {
+      "periods": -3,
+      "expected": [4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0, null, null, null],
+      "grouped": [null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0, null, null, null, null, null, null]
+    },
+    {
+      "periods": 0,
+      "expected": [3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0],
+      "grouped": [3.0, null, 1.0, 4.0, 1.0, 5.0, null, null, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0]
+    },
+    {
+      "periods": 20,
+      "expected": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "grouped": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    }
+  ],
+  "wide": [
+    ["division", ["Kooyong", "Higgins", "Goldstein"]],
+    ["year", [2019, 2022, 2022]],
+    ["alp", [10.5, null, 3.0]],
+    ["lib", [40.0, 30.0, null]],
+    ["grn", [20.0, 25.0, 15.0]]
+  ],
+  "melt": [
+    [
+      "division",
+      [
+        "Kooyong",
+        "Higgins",
+        "Goldstein",
+        "Kooyong",
+        "Higgins",
+        "Goldstein",
+        "Kooyong",
+        "Higgins",
+        "Goldstein"
+      ]
+    ],
+    ["year", [2019, 2022, 2022, 2019, 2022, 2022, 2019, 2022, 2022]],
+    ["party", ["alp", "alp", "alp", "lib", "lib", "lib", "grn", "grn", "grn"]],
+    ["share", [10.5, null, 3.0, 40.0, 30.0, null, 20.0, 25.0, 15.0]]
+  ],
+  "stack": [
+    [
+      "division",
+      [
+        "Kooyong",
+        "Kooyong",
+        "Kooyong",
+        "Higgins",
+        "Higgins",
+        "Higgins",
+        "Goldstein",
+        "Goldstein",
+        "Goldstein"
+      ]
+    ],
+    ["year", [2019, 2019, 2019, 2022, 2022, 2022, 2022, 2022, 2022]],
+    ["party", ["alp", "lib", "grn", "alp", "lib", "grn", "alp", "lib", "grn"]],
+    ["share", [10.5, 40.0, 20.0, null, 30.0, 25.0, 3.0, null, 15.0]]
+  ],
+  "unstack": [
+    ["division", ["Goldstein", "Higgins", "Kooyong"]],
+    ["alp", [3.0, null, 10.5]],
+    ["grn", [15.0, 25.0, 20.0]],
+    ["lib", [null, 30.0, 40.0]]
+  ],
+  "arrow": {
+    "stream": "/////yACAAAQAAAAAAAKAAwABgAFAAgACgAAAAABBAAEAAAARP///wQAAAAJAAAAxAEAAIgBAABQAQAAHAEAAOwAAAC8AAAAcAAAADQAAAAEAAAAcP7//wAAAQIQAAAAFAAAAAQAAAAAAAAAAwAAAGJpZwDM/v//AAAAAUAAAACc/v//AAABBRAAAAAYAAAABAAAAAAAAAAEAAAAbmFtZQAAAACA////EAAYAAgABgAHAAwAEAAUABAAAAAAAAEFFAAAADgAAAAgAAAABAAAAAAAAAAFAAAAcGFydHkAAAAIAAgAAAAEAAgAAAAEAAAASP///wAAAAEgAAAA2P///xz///8AAAEGEAAAABwAAAAEAAAAAAAAAAQAAABib29sAAAAAAQABAAEAAAASP///wAAAQIQAAAAFAAAAAQAAAAAAAAAAwAAAGkxNgCk////AAAAARAAAAB0////AAABAhAAAAAcAAAABAAAAAAAAAACAAAAdTgAAAAABgAIAAQABgAAAAgAAACk////AAABAhAAAAAcAAAABAAAAAAAAAADAAAAaTMyAAgADAAIAAcACAAAAAAAAAEgAAAA2P///wAAAQMQAAAAFAAAAAQAAAAAAAAAAwAAAGYzMgDG////AAABABAAFAAIAAYABwAMAAAAEAAQAAAAAAABAxAAAAAcAAAABAAAAAAAAAADAAAAZjY0AAAABgAIAAYABgAAAAAAAgAAAAAA/////6gAAAAUAAAAAAAAAAwAFAAGAAUACAAMAAwAAAAAAgQAFAAAABgAAAAAAAAACAAKAAAABAAIAAAAEAAAAAAACgAYAAwABAAIAAoAAABMAAAAEAAAAAIAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAABAAAAAAAAAABgAAAAAAAAAAAAAAAQAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAYAAAAAAAAAQUxQTElCAAD/////GAIAABQAAAAAAAAADAAWAAYABQAIAAwADAAAAAADBAAYAAAA0AAAAAAAAAAAAAoAGAAMAAQACAAKAAAATAEAABAAAAADAAAAAAAAAAAAAAATAAAAAAAAAAAAAAABAAAAAAAAAAgAAAAAAAAAGAAAAAAAAAAgAAAAAAAAAAEAAAAAAAAAKAAAAAAAAAAMAAAAAAAAADgAAAAAAAAAAQAAAAAAAABAAAAAAAAAAAwAAAAAAAAAUAAAAAAAAAABAAAAAAAAAFgAAAAAAAAAAwAAAAAAAABgAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAGAAAAAAAAAGgAAAAAAAAAAQAAAAAAAABwAAAAAAAAAAEAAAAAAAAAeAAAAAAAAAABAAAAAAAAAIAAAAAAAAAADAAAAAAAAACQAAAAAAAAAAEAAAAAAAAAmAAAAAAAAAAQAAAAAAAAAKgAAAAAAAAAAgAAAAAAAACwAAAAAAAAAAEAAAAAAAAAuAAAAAAAAAAYAAAAAAAAAAAAAAAJAAAAAwAAAAAAAAABAAAAAAAAAAMAAAAAAAAAAQAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAwAAAAAAAAABAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAwAAAAAAAAABAAAAAAAAAAMAAAAAAAAAAQAAAAAAAAADAAAAAAAAAAEAAAAAAAAABQAAAAAAAAAAAAAAAAD4PwAAAAAAAAAAAAAAAAAACsADAAAAAAAAAAAAwD8AAABAAAAAAAAAAAAFAAAAAAAAAP////8AAAAA////fwAAAAADAAAAAAAAAAD/AAAAAAAAAIAAAAcAAAAFAAAAAAAAAAEAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAwAAAAAAAAAAAAAAAQAAAAIAAAACAAAAYmEAAAAAAAADAAAAAAAAAAEAAAAAAAAAAAAAAAAA4P8AAAAAAAAAAP////8AAAAA",
+    "file": "QVJST1cxAAD/////IAIAABAAAAAAAAoADAAGAAUACAAKAAAAAAEEAAQAAABE////BAAAAAkAAADEAQAAiAEAAFABAAAcAQAA7AAAALwAAABwAAAANAAAAAQAAABw/v//AAABAhAAAAAUAAAABAAAAAAAAAADAAAAYmlnAMz+//8AAAABQAAAAJz+//8AAAEFEAAAABgAAAAEAAAAAAAAAAQAAABuYW1lAAAAAID///8QABgACAAGAAcADAAQABQAEAAAAAAAAQUUAAAAOAAAACAAAAAEAAAAAAAAAAUAAABwYXJ0eQAAAAgACAAAAAQACAAAAAQAAABI////AAAAASAAAADY////HP///wAAAQYQAAAAHAAAAAQAAAAAAAAABAAAAGJvb2wAAAAABAAEAAQAAABI////AAABAhAAAAAUAAAABAAAAAAAAAADAAAAaTE2AKT///8AAAABEAAAAHT///8AAAECEAAAABwAAAAEAAAAAAAAAAIAAAB1OAAAAAAGAAgABAAGAAAACAAAAKT///8AAAECEAAAABwAAAAEAAAAAAAAAAMAAABpMzIACAAMAAgABwAIAAAAAAAAASAAAADY////AAABAxAAAAAUAAAABAAAAAAAAAADAAAAZjMyAMb///8AAAEAEAAUAAgABgAHAAwAAAAQABAAAAAAAAEDEAAAABwAAAAEAAAAAAAAAAMAAABmNjQAAAAGAAgABgAGAAAAAAACAAAAAAD/////qAAAABQAAAAAAAAADAAUAAYABQAIAAwADAAAAAACBAAUAAAAGAAAAAAAAAAIAAoAAAAEAAgAAAAQAAAAAAAKABgADAAEAAgACgAAAEwAAAAQAAAAAgAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAEAAAAAAAAAAGAAAAAAAAAAAAAAABAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAADAAAABgAAAAAAAABBTFBMSUIAAP////8YAgAAFAAAAAAAAAAMABYABgAFAAgADAAMAAAAAAMEABgAAACwAAAAAAAAAAAACgAYAAwABAAIAAoAAABMAQAAEAAAAAIAAAAAAAAAAAAAABMAAAAAAAAAAAAAAAEAAAAAAAAACAAAAAAAAAAYAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAwAAAAAAAAAMAAAAAAAAAABAAAAAAAAADgAAAAAAAAADAAAAAAAAABIAAAAAAAAAAAAAAAAAAAASAAAAAAAAAADAAAAAAAAAFAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAYAAAAAAAAAWAAAAAAAAAABAAAAAAAAAGAAAAAAAAAAAQAAAAAAAABoAAAAAAAAAAEAAAAAAAAAcAAAAAAAAAAMAAAAAAAAAIAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAwAAAAAAAAAkAAAAAAAAAACAAAAAAAAAJgAAAAAAAAAAAAAAAAAAACYAAAAAAAAABgAAAAAAAAAAAAAAAkAAAACAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAQAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAQAAAAAAAAACAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAAAPg/AAAAAAAAAAAAAAAAAAAKwAAAwD8AAABAAAAAAAAAAAAFAAAAAAAAAP////8AAAAA////fwAAAAAA/wAAAAAAAACAAAAHAAAABQAAAAAAAAABAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAAgAAAAAAAABiYQAAAAAAAAEAAAAAAAAAAAAAAAAA4P8AAAAAAAAAAP////8YAgAAFAAAAAAAAAAMABYABgAFAAgADAAMAAAAAAMEABgAAABoAAAAAAAAAAAACgAYAAwABAAIAAoAAABMAQAAEAAAAAEAAAAAAAAAAAAAABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAAAQAAAAAAAAAQAAAAAAAAAAQAAAAAAAAAGAAAAAAAAAAAAAAAAAAAABgAAAAAAAAABAAAAAAAAAAgAAAAAAAAAAEAAAAAAAAAKAAAAAAAAAABAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAIAAAAAAAAAOAAAAAAAAAAAAAAAAAAAADgAAAAAAAAAAQAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAEAAAAAAAAAEgAAAAAAAAAAQAAAAAAAABQAAAAAAAAAAgAAAAAAAAAWAAAAAAAAAAAAAAAAAAAAFgAAAAAAAAAAQAAAAAAAABgAAAAAAAAAAgAAAAAAAAAAAAAAAkAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAEAAAAAAAAAAQAAAAAAAAAAAAAAAAAKwAAAAAAAAAAAAAAAAAAAAAD///9/AAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAEAAAAAwAFAAGAAgADAAQAAwAAAAAAAQAYAAAAEAAAAAEAAAAAgAAAPgCAAAAAAAAIAIAAAAAAACwAAAAAAAAAMgFAAAAAAAAIAIAAAAAAABoAAAAAAAAAAAAAAABAAAAMAIAAAAAAACwAAAAAAAAABgAAAAAAAAARP///wQAAAAJAAAAxAEAAIgBAABQAQAAHAEAAOwAAAC8AAAAcAAAADQAAAAEAAAAcP7//wAAAQIQAAAAFAAAAAQAAAAAAAAAAwAAAGJpZwDM/v//AAAAAUAAAACc/v//AAABBRAAAAAYAAAABAAAAAAAAAAEAAAAbmFtZQAAAACA////EAAYAAgABgAHAAwAEAAUABAAAAAAAAEFFAAAADgAAAAgAAAABAAAAAAAAAAFAAAAcGFydHkAAAAIAAgAAAAEAAgAAAAEAAAASP///wAAAAEgAAAA2P///xz///8AAAEGEAAAABwAAAAEAAAAAAAAAAQAAABib29sAAAAAAQABAAEAAAASP///wAAAQIQAAAAFAAAAAQAAAAAAAAAAwAAAGkxNgCk////AAAAARAAAAB0////AAABAhAAAAAcAAAABAAAAAAAAAACAAAAdTgAAAAABgAIAAQABgAAAAgAAACk////AAABAhAAAAAcAAAABAAAAAAAAAADAAAAaTMyAAgADAAIAAcACAAAAAAAAAEgAAAA2P///wAAAQMQAAAAFAAAAAQAAAAAAAAAAwAAAGYzMgDG////AAABABAAFAAIAAYABwAMAAAAEAAQAAAAAAABAxAAAAAcAAAABAAAAAAAAAADAAAAZjY0AAAABgAIAAYABgAAAAAAAgB4AgAAQVJST1cx",
+    "columns": [
+      ["f64", [1.5, null, -3.25]],
+      ["f32", [1.5, 2.0, null]],
+      ["i32", [-1, null, 2147483647]],
+      ["u8", [0, 255, null]],
+      ["i16", [-32768, 0, 7]],
+      ["bool", [true, null, false]],
+      ["party", ["ALP", null, "LIB"]],
+      ["name", ["b", "a", null]],
+      ["big", [1, -9007199254740992, null]]
+    ],
+    "polars": "/////1gBAAAEAAAA8v///xQAAAAEAAEAAAAKAAsACAAKAAQA9P7//wQAAAADAAAAhAAAADgAAAAEAAAAvP///yAAAAAQAAAACAAAAAEDAAAAAAAA+v///wIABgAGAAQABQAAAHNoYXJlAAAA7P///zgAAAAgAAAAGAAAAAECAAAQABIABAAQABEACAAAAAwAAAAAAPT///9AAAAAAQAAAAgACQAEAAgABQAAAHZvdGVzAAAA5v///5gAAACMAAAAaAAAAGAAAAAYAAAAARQSABoABAAYABkACAAMABAAFAABAAAABAAAAPT///8gAAAADAAAAAgADAAEAAgACAAAADA7MDt1MzI7AAAAABAAAABfUExfQ0FURUdPUklDQUwyAAAAAAAAAAD4////DAAAAAgACAAAAAQA9v///yAAAAAAAAYACAAEAPz///8EAAQACAAAAGRpdmlzaW9uAAAAAP////+gAAAABAAAAOz///+AAAAAAAAAABQAAAAEAAIADAATABAAEgAMAAQA+P///wwAAAAIAAgAAAAEAOr///8CAAAAAAAAAEwAAAAQAAAAAAAKABQABAAMABAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAQAAAAAAAAAAOAAAAAAAAAAAAAAABAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABLb295b25nSGlnZ2lucwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////+AAAAAEAAAA7P///4ABAAAAAAAAFAAAAAQAAwAMABMAEAASAAwABADq////AwAAAAAAAAB8AAAAEAAAAAAACgAUAAQADAAQAAYAAAAAAAAAAAAAAAEAAAAAAAAAQAAAAAAAAAAMAAAAAAAAAIAAAAAAAAAAAQAAAAAAAADAAAAAAAAAABgAAAAAAAAAAAEAAAAAAAABAAAAAAAAAEABAAAAAAAAGAAAAAAAAAAAAAAAAwAAAAMAAAAAAAAAAQAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAwAAAAAAAAABAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALAEAAAAAAAAAAAAAAAAAAC2AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD7AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4D8AAAAAAADQPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAA",
+    "polarsColumns": [
+      ["division", ["Kooyong", "Higgins", null]],
+      ["votes", [1200, null, 950]],
+      ["share", [0.5, 0.25, null]]
+    ],
+    "rejected": {
+      "inexact": "/////3gAAAAQAAAAAAAKAAwABgAFAAgACgAAAAABBAAMAAAACAAIAAAABAAIAAAABAAAAAEAAAAUAAAAEAAUAAgABgAHAAwAAAAQABAAAAAAAAECEAAAABwAAAAEAAAAAAAAAAMAAABiaWcACAAMAAgABwAIAAAAAAAAAUAAAAD/////iAAAABQAAAAAAAAADAAWAAYABQAIAAwADAAAAAADBAAYAAAACAAAAAAAAAAAAAoAGAAMAAQACAAKAAAAPAAAABAAAAABAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAgAP////8AAAAA",
+      "timestamp": "/////3gAAAAQAAAAAAAKAAwABgAFAAgACgAAAAABBAAMAAAACAAIAAAABAAIAAAABAAAAAEAAAAUAAAAEAAUAAgABgAHAAwAAAAQABAAAAAAAAEKEAAAABwAAAAEAAAAAAAAAAIAAABhdAAAAAAGAAgABgAGAAAAAAABAAAAAAD/////iAAAABQAAAAAAAAADAAWAAYABQAIAAwADAAAAAADBAAYAAAACAAAAAAAAAAAAAoAGAAMAAQACAAKAAAAPAAAABAAAAABAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAA",
+      "nested": "/////6gAAAAQAAAAAAAKAAwABgAFAAgACgAAAAABBAAMAAAACAAIAAAABAAIAAAABAAAAAEAAAAEAAAA1P///wAAAQwUAAAAHAAAAAQAAAABAAAAJAAAAAIAAAB4cwAABAAEAAQAAAAQABQACAAGAAcADAAAABAAEAAAAAAAAQIQAAAAIAAAAAQAAAAAAAAABAAAAGl0ZW0AAAAACAAMAAgABwAIAAAAAAAAASAAAAD/////uAAAABQAAAAAAAAADAAWAAYABQAIAAwADAAAAAADBAAYAAAAEAAAAAAAAAAAAAoAGAAMAAQACAAKAAAAXAAAABAAAAABAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAEAAAAAAAAAAAAAAACAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAA/////wAAAAA=",
+      "compressed": "/////3AAAAAQAAAAAAAKAAwABgAFAAgACgAAAAABBAAMAAAACAAIAAAABAAIAAAABAAAAAEAAAAUAAAAEAAUAAgABgAHAAwAAAAQABAAAAAAAAEDEAAAABgAAAAEAAAAAAAAAAEAAAB4AAYACAAGAAYAAAAAAAIA/////5gAAAAUAAAAAAAAAAwAGAAGAAUACAAMAAwAAAAAAwQAHAAAADAAAAAAAAAAAAAAAAwAHAAQAAQACAAMAAwAAABIAAAAHAAAABQAAABkAAAAAAAAAAAAAAAEAAQABAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAsAAAAAAAAAAAAAAABAAAAZAAAAAAAAAAAAAAAAAAAACADAAAAAAAABCJNGGBAghUAAAARAAEAIfA/BwAPCAD///1QAAAA8D8AAAAAAAAAAP////8AAAAA"
+    }
+  }
+}

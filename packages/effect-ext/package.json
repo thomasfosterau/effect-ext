@@ -324,6 +324,26 @@
       "types": "./dist/DataFrame.d.ts",
       "default": "./dist/DataFrame.js"
     },
+    "./DataFrameWindow": {
+      "types": "./dist/DataFrameWindow.d.ts",
+      "default": "./dist/DataFrameWindow.js"
+    },
+    "./DataFrameStack": {
+      "types": "./dist/DataFrameStack.d.ts",
+      "default": "./dist/DataFrameStack.js"
+    },
+    "./DataFrameCsv": {
+      "types": "./dist/DataFrameCsv.d.ts",
+      "default": "./dist/DataFrameCsv.js"
+    },
+    "./DataFrameArrow": {
+      "types": "./dist/DataFrameArrow.d.ts",
+      "default": "./dist/DataFrameArrow.js"
+    },
+    "./LazyFrame": {
+      "types": "./dist/LazyFrame.d.ts",
+      "default": "./dist/LazyFrame.js"
+    },
     "./Range": {
       "types": "./dist/Range.d.ts",
       "default": "./dist/Range.js"

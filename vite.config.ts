@@ -616,10 +616,11 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
-      // `RationalExt` extends `effect/Rational`, which Effect marks unstable
-      // throughout; every call into it would otherwise warn.
+      // `RationalExt` extends `effect/Rational`, and `DataFrameCsv` reads and
+      // writes through `effect/encoding`'s `Csv`, both of which Effect marks
+      // unstable throughout; every call into them would otherwise warn.
       {
-        files: ["packages/effect-ext/src/RationalExt.ts"],
+        files: ["packages/effect-ext/src/{RationalExt,DataFrameCsv}.ts"],
         rules: {
           "effecttsgo/unstable-api-usage": "off",
         },
@@ -912,9 +913,10 @@ export default defineConfig({
       // are the refinements that narrow it), `Complex`'s `{ re, im }` carries
       // such parts, and `Clamped`'s clamping decoder maps ±Infinity onto its
       // bounds (its exact `schema` uses `Schema.Finite`). A float `Column`
-      // holds whatever its typed array holds, NaN included.
+      // holds whatever its typed array holds, NaN included, and a CSV float
+      // cell may read `NaN` or `Infinity`.
       {
-        files: ["packages/effect-ext/src/{Float,F32,Complex,Clamped,Column}.ts"],
+        files: ["packages/effect-ext/src/{Float,F32,Complex,Clamped,Column,DataFrameCsv}.ts"],
         rules: {
           "effecttsgo/schema-number": "off",
         },

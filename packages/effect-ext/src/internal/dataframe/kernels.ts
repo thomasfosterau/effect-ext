@@ -174,7 +174,7 @@ export const combine = (
 };
 
 /** Rows by group: `rows[offsets[g]]` to `rows[offsets[g + 1] - 1]`, in row order. */
-const buckets = (
+export const buckets = (
   groups: Int32Array,
   count: number,
 ): { readonly offsets: Int32Array; readonly rows: Int32Array } => {

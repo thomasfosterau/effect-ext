@@ -50,6 +50,7 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **Nulls are validity bitmaps in Arrow's layout**, `None` when every element is valid (constructors normalise to that). Aggregations skip nulls; group-by drops null keys unless `nullKeys: "keep"`, and sorts them last; a null join key matches nothing.
 - **Operations return new frames sharing the columns they leave unchanged**, and are synchronous: misuse is an `InvalidArgumentError` thrown.
 - **Loops live in `src/internal/dataframe/`** (gathers, factorising, group statistics, join pairing), whose lint allowances are scoped to it; `bench/dataframe.ts` measures a 1e6-row group-by against a plain loop.
+- **The modules around it each own one format or one kind of operation**: `DataFrameWindow` (pandas' rolling, expanding and EWM recurrences, ranks, shifts), `DataFrameStack` (melt, stack, unstack), `LazyFrame` (expressions, plan, push-down; an optimised plan must yield exactly the frame the plain one does, which `tests/dataframe/LazyFrame.test.ts` checks for every plan it explains), `DataFrameCsv` (on `effect/encoding`'s `Csv`) and `DataFrameArrow` (Arrow IPC through the minimal FlatBuffers in `internal/dataframe/flatbuffer.ts`). `tests/dataframe/fixtures/frames.py` writes their fixtures from pandas, Polars and pyarrow.
 
 ## Numeric terms
 
