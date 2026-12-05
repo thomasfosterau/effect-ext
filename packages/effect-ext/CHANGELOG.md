@@ -1,5 +1,21 @@
 # @thomasfosterau/effect-ext
 
+## 0.6.0
+
+### Minor Changes
+
+- [#270](https://github.com/thomasfosterau/effect-ext/pull/270) [`7ee3ebd`](https://github.com/thomasfosterau/effect-ext/commit/7ee3ebd4f6e314186ebc8004a5a2f131386e428a) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Kernel`, `ComputeBackend` and `ComputeConformance`: array kernels (maps, broadcast binary operations, reductions, scans, histograms and Philox fills) described as data, a `ComputeBackend` reference that runs them on arrays resident on a device and defaults to the CPU, and the conformance suite a GPU backend runs against the CPU.
+
+- [#271](https://github.com/thomasfosterau/effect-ext/pull/271) [`b493643`](https://github.com/thomasfosterau/effect-ext/commit/b4936432d68ffe557e8a95d549711a041e84c3dd) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DataFrameWindow` (rolling, expanding and exponentially weighted windows, ranks and shifts, optionally within groups), `DataFrameStack` (`melt`, `stack`, `unstack`), `LazyFrame` (lazy queries with filter and projection push-down), `DataFrameCsv` (streaming CSV checked against a `Schema` per column) and `DataFrameArrow` (Arrow IPC stream and file), all experimental.
+
+- [#271](https://github.com/thomasfosterau/effect-ext/pull/271) [`65eb9f8`](https://github.com/thomasfosterau/effect-ext/commit/65eb9f8aed0e8e12d7a5fc6e0203cae21fbe769e) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Column` and `DataFrame`, an experimental columnar table: typed-array and dictionary-encoded categorical columns with Arrow validity bitmaps and a `Schema` per column and row; filter, `sortBy`, split-apply-combine `groupBy`, hash `join`, `crossing` (post-stratification cells) and `pivot`, matching pandas (and Polars, for joins) on fixtures, nulls included.
+
+- [#269](https://github.com/thomasfosterau/effect-ext/pull/269) [`cd0a0c9`](https://github.com/thomasfosterau/effect-ext/commit/cd0a0c9bbc35a09f9d5cf0ec7d9ad93212a8ce56) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Layout` describes WGSL buffers: `vector` and `matrix` lay out `vec2f` … `mat4x4f` as WGSL does (a struct field may sit in a `vec3`'s padding, as `extent` reports), and `wgslIssues` lists what stops a layout describing a storage or uniform buffer.
+
+- [#267](https://github.com/thomasfosterau/effect-ext/pull/267) [`32b3f97`](https://github.com/thomasfosterau/effect-ext/commit/32b3f97f592c8ff82ea6eb9bc60db5ccd9ec4b86) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DType`, `NdArray` and `Ufunc`: n-dimensional arrays over `Allocator` memory with NumPy's type promotion, zero-copy slicing, transposes, reshapes and broadcasts, `take`, `where`, `argsort`, element-wise arithmetic, comparisons and float functions with broadcasting, and pairwise reductions over the whole array or one axis.
+
+- [#268](https://github.com/thomasfosterau/effect-ext/pull/268) [`67bdc78`](https://github.com/thomasfosterau/effect-ext/commit/67bdc781d53b708209034eb5441562a452a5d364) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Parallel`, a worker pool on `effect/workers` and `effect/rpc` that splits `[0, n)` into chunks, each writing its own slice of arrays the workers share. Arrays from `Parallel.alloc` are in shared memory where it is available and are copied per chunk elsewhere, through the same API; `Parallel.layerInline` runs the same handlers in-thread for runtimes without threads.
+
 ## 0.5.0
 
 ### Minor Changes

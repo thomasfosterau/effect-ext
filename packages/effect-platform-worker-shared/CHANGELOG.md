@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-platform-worker-shared
 
+## 0.3.0
+
+### Minor Changes
+
+- [#269](https://github.com/thomasfosterau/effect-ext/pull/269) [`87bb1da`](https://github.com/thomasfosterau/effect-ext/commit/87bb1dac676eb14cca14e58454a94c4df6ed522c) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add WebGPU as Effect services, from slop-cricket's `effect-webgpu`, for windows and workers: `Gpu` (adapter and device layers, error scopes, `retryOnLost` to rebuild after device loss), `GpuBuffer` (scoped buffers, writes and read-back through a structural `LayoutLike`, which effect-ext's `Layout` fits), `GpuResource`, `GpuPipeline`, `GpuCommands`, `GpuCanvas`, typed `GpuError`s, and `GpuTesting`, a fake GPU for tests.
+
 ## 0.2.0
 
 ### Minor Changes
