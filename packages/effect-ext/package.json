@@ -316,6 +316,14 @@
       "types": "./dist/NdArray.d.ts",
       "default": "./dist/NdArray.js"
     },
+    "./Column": {
+      "types": "./dist/Column.d.ts",
+      "default": "./dist/Column.js"
+    },
+    "./DataFrame": {
+      "types": "./dist/DataFrame.d.ts",
+      "default": "./dist/DataFrame.js"
+    },
     "./Range": {
       "types": "./dist/Range.d.ts",
       "default": "./dist/Range.js"

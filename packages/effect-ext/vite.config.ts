@@ -134,6 +134,8 @@ export default distExportsPackageConfig({
     "Kernel",
     "ComputeBackend",
     "ComputeConformance",
+    "Column",
+    "DataFrame",
     "Range",
     "RationalExt",
     "Rfc3339",

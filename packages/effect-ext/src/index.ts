@@ -433,6 +433,22 @@ export * as ComputeBackend from "./ComputeBackend.ts";
 export * as ComputeConformance from "./ComputeConformance.ts";
 
 /**
+ * The columns of a `DataFrame`: typed arrays or dictionary-encoded
+ * categories, with Arrow validity bitmaps. Experimental.
+ *
+ * @since 0.6.0
+ */
+export * as Column from "./Column.ts";
+
+/**
+ * A columnar table with filter, sort, group-by, hash joins, crossing and
+ * pivot. Experimental.
+ *
+ * @since 0.6.0
+ */
+export * as DataFrame from "./DataFrame.ts";
+
+/**
  * What Effect's `Rational` lacks: rounding, bounded approximation, decimal
  * parsing and formatting, and a `Num` field instance.
  *

@@ -137,6 +137,8 @@ Guide: [numeric](https://github.com/thomasfosterau/effect-ext/blob/trunk/package
 | `Kernel` | Array kernels as data (maps, broadcast binary operations, reductions, scans, histograms, Philox fills), with their output signatures. |
 | `ComputeBackend` | The device that runs `Kernel`s, with arrays kept resident between runs. Defaults to the CPU; a GPU backend can replace it. |
 | `ComputeConformance` | The suite a `ComputeBackend` runs to check it agrees with the CPU, within an `f32` tolerance. |
+| `Column` | Experimental. The columns of a `DataFrame`: numbers or booleans over a `DType`'s typed array, or dictionary-encoded categories, with Arrow validity bitmaps and a `Schema` per column. |
+| `DataFrame` | Experimental. A columnar table: filter, sort, split-apply-combine `groupBy`, hash `join`, `crossing` (post-stratification cells) and `pivot`, with pandas' null handling. |
 | `ArithmeticError` | The tagged errors of fallible numeric operations. |
 
 ### Time
