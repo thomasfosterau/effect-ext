@@ -387,6 +387,29 @@ export * as Range from "./Range.ts";
 export * as Random from "./Random.ts";
 
 /**
+ * The element types of an `NdArray` and NumPy's promotion rules over them.
+ *
+ * @since 0.6.0
+ */
+export * as DType from "./DType.ts";
+
+/**
+ * N-dimensional arrays over `Allocator` memory: shapes, strides, zero-copy
+ * views, broadcasting, `take`, `where` and `argsort`.
+ *
+ * @since 0.6.0
+ */
+export * as NdArray from "./NdArray.ts";
+
+/**
+ * Element-wise functions and reductions over `NdArray`s, with NumPy's
+ * broadcasting and pairwise summation.
+ *
+ * @since 0.6.0
+ */
+export * as Ufunc from "./Ufunc.ts";
+
+/**
  * What Effect's `Rational` lacks: rounding, bounded approximation, decimal
  * parsing and formatting, and a `Num` field instance.
  *

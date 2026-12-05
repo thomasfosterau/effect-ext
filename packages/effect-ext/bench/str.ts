@@ -1,6 +1,7 @@
 // Per-string cost of `Str` views over short slices of one buffer: equality,
 // order and decoding. Run with `vpx bench/str.ts` from the package directory.
 import * as Str from "../src/Str.ts";
+import * as timing from "./timing.ts";
 
 const COUNT = 50_000;
 const ROUNDS = 60;
@@ -11,17 +12,7 @@ const makeInput = (width: number) => {
   return bytes;
 };
 
-const bestOf = (run: () => number): number => {
-  let best = Infinity;
-  let sink = 0;
-  for (let round = 0; round < ROUNDS; round++) {
-    const start = performance.now();
-    sink += run();
-    best = Math.min(best, performance.now() - start);
-  }
-  if (Number.isNaN(sink)) console.log(sink);
-  return (best * 1e6) / COUNT;
-};
+const bestOf = (run: () => number): number => (timing.bestOf(ROUNDS, run) * 1e6) / COUNT;
 
 const views = (bytes: Uint8Array, width: number) => {
   const out: Array<Str.Str> = [];
