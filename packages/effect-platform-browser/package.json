@@ -5,6 +5,7 @@
   "keywords": [
     "bluetooth",
     "browser",
+    "dom",
     "effect",
     "notifications",
     "push",
@@ -41,14 +42,20 @@
     "./Browser": "./src/Browser.ts",
     "./BrowserTesting": "./src/BrowserTesting.ts",
     "./Credentials": "./src/Credentials.ts",
+    "./CustomElements": "./src/CustomElements.ts",
+    "./Document": "./src/Document.ts",
+    "./DomEvents": "./src/DomEvents.ts",
     "./DomObservers": "./src/DomObservers.ts",
+    "./Element": "./src/Element.ts",
     "./FileDrop": "./src/FileDrop.ts",
     "./FilePicker": "./src/FilePicker.ts",
     "./Frames": "./src/Frames.ts",
+    "./Fullscreen": "./src/Fullscreen.ts",
+    "./HtmlDocument": "./src/HtmlDocument.ts",
+    "./HtmlElement": "./src/HtmlElement.ts",
+    "./IdleDetection": "./src/IdleDetection.ts",
     "./InstalledApp": "./src/InstalledApp.ts",
     "./LiveSpeech": "./src/LiveSpeech.ts",
-    "./Fullscreen": "./src/Fullscreen.ts",
-    "./IdleDetection": "./src/IdleDetection.ts",
     "./Locks": "./src/Locks.ts",
     "./MediaDevices": "./src/MediaDevices.ts",
     "./MediaQuery": "./src/MediaQuery.ts",
@@ -102,9 +109,25 @@
         "types": "./dist/Credentials.d.ts",
         "import": "./dist/Credentials.js"
       },
+      "./CustomElements": {
+        "types": "./dist/CustomElements.d.ts",
+        "import": "./dist/CustomElements.js"
+      },
+      "./Document": {
+        "types": "./dist/Document.d.ts",
+        "import": "./dist/Document.js"
+      },
+      "./DomEvents": {
+        "types": "./dist/DomEvents.d.ts",
+        "import": "./dist/DomEvents.js"
+      },
       "./DomObservers": {
         "types": "./dist/DomObservers.d.ts",
         "import": "./dist/DomObservers.js"
+      },
+      "./Element": {
+        "types": "./dist/Element.d.ts",
+        "import": "./dist/Element.js"
       },
       "./FileDrop": {
         "types": "./dist/FileDrop.d.ts",
@@ -118,6 +141,22 @@
         "types": "./dist/Frames.d.ts",
         "import": "./dist/Frames.js"
       },
+      "./Fullscreen": {
+        "types": "./dist/Fullscreen.d.ts",
+        "import": "./dist/Fullscreen.js"
+      },
+      "./HtmlDocument": {
+        "types": "./dist/HtmlDocument.d.ts",
+        "import": "./dist/HtmlDocument.js"
+      },
+      "./HtmlElement": {
+        "types": "./dist/HtmlElement.d.ts",
+        "import": "./dist/HtmlElement.js"
+      },
+      "./IdleDetection": {
+        "types": "./dist/IdleDetection.d.ts",
+        "import": "./dist/IdleDetection.js"
+      },
       "./InstalledApp": {
         "types": "./dist/InstalledApp.d.ts",
         "import": "./dist/InstalledApp.js"
@@ -125,14 +164,6 @@
       "./LiveSpeech": {
         "types": "./dist/LiveSpeech.d.ts",
         "import": "./dist/LiveSpeech.js"
-      },
-      "./Fullscreen": {
-        "types": "./dist/Fullscreen.d.ts",
-        "import": "./dist/Fullscreen.js"
-      },
-      "./IdleDetection": {
-        "types": "./dist/IdleDetection.d.ts",
-        "import": "./dist/IdleDetection.js"
       },
       "./Locks": {
         "types": "./dist/Locks.d.ts",
@@ -207,6 +238,7 @@
     "@effect/vitest": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "effect": "catalog:",
+    "happy-dom": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

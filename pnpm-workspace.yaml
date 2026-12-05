@@ -36,6 +36,8 @@ catalog:
   effect: 4.2.0
   fallow: 3.48.0
   fast-check: ^4.11.0
+  # A DOM for effect-platform-browser's Document and element tests.
+  happy-dom: ^21.0.4
   # TS7 has no JS API yet: JS-API consumers (the language service, docgen)
   # get TS6 as `typescript`; the native TS7 `tsc` is `@typescript/native`.
   typescript: "npm:@typescript/typescript6@6.0.2"

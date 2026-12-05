@@ -5,9 +5,11 @@
  * an unused-local error can never stand in for the assertion a directive
  * expects.
  */
+import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
 import type * as Fiber from "effect/Fiber";
+import type * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
@@ -15,6 +17,12 @@ import type * as Stream from "effect/Stream";
 import {
   Battery,
   Broadcast,
+  CustomElements,
+  Document,
+  DomEvents,
+  Element,
+  HtmlDocument,
+  HtmlElement,
   Fullscreen,
   IdleDetection,
   Locks,
@@ -164,3 +172,78 @@ export type BrowserChecks = [
     Equals<Stream.Services<Navigator.Navigator["Service"]["onLineChanges"]>, never>
   >,
 ];
+
+// `DomEvents` types an event by its target's event map, and `Event` past it.
+declare const button: HTMLButtonElement;
+declare const player: HTMLVideoElement;
+export const clicks = DomEvents.events(button, "click");
+export type ClickIsPointer = Assert<Equals<typeof clicks, Stream.Stream<PointerEvent>>>;
+export const resize = DomEvents.events(globalThis.window, "resize");
+export type ResizeIsUi = Assert<Equals<typeof resize, Stream.Stream<UIEvent>>>;
+export const playing = DomEvents.next(player, "playing");
+export type PlayingIsEvent = Assert<Equals<typeof playing, Effect.Effect<Event>>>;
+export const custom = DomEvents.events(button, "my-event");
+export type CustomIsEvent = Assert<Equals<typeof custom, Stream.Stream<Event>>>;
+export const keys = Document.events("keydown");
+export type KeysAreKeyboard = Assert<
+  Equals<typeof keys, Stream.Stream<KeyboardEvent, never, Document.Document>>
+>;
+// A query narrows through a refinement: a tag, or a DOM class.
+export const email = Document.querySelector("#email", HtmlElement.is("input"));
+export type EmailIsInput = Assert<
+  Equals<
+    typeof email,
+    Effect.Effect<Option.Option<HTMLInputElement>, Document.DomError, Document.Document>
+  >
+>;
+export const canvas = Document.getElementById("c", Document.instanceOf(HTMLCanvasElement));
+export type CanvasIsCanvas = Assert<
+  Equals<typeof canvas, Effect.Effect<Option.Option<HTMLCanvasElement>, never, Document.Document>>
+>;
+// `HtmlElement.make` is typed by tag and needs `HtmlDocument`; `Element.make`
+// needs only `Document`.
+export const input = HtmlElement.make("input");
+export type InputIsInput = Assert<
+  Equals<
+    typeof input,
+    Effect.Effect<HtmlElement.HtmlInputElement, Document.DomError, HtmlDocument.HtmlDocument>
+  >
+>;
+export const widget = HtmlElement.make("x-widget");
+export type WidgetIsHtmlElement = Assert<
+  Equals<
+    typeof widget,
+    Effect.Effect<HtmlElement.HtmlElement, Document.DomError, HtmlDocument.HtmlDocument>
+  >
+>;
+export const section = Element.make("section");
+export type SectionIsElement = Assert<
+  Equals<typeof section, Effect.Effect<globalThis.Element, Document.DomError, Document.Document>>
+>;
+// `HtmlDocument.layer` provides `Document` too.
+export const htmlLayer: Layer.Layer<HtmlDocument.HtmlDocument | Document.Document> =
+  HtmlDocument.layer;
+// Every HTML element class has its type.
+export type ClassesMatch = Assert<
+  Equals<
+    HtmlElement.HtmlTableCellElement | HtmlElement.HtmlMarqueeElement,
+    HTMLTableCellElement | HTMLMarqueeElement
+  >
+>;
+// A lifecycle effect's services are `define`'s.
+declare class Clock extends Context.Service<Clock, { readonly now: Effect.Effect<number> }>()(
+  "types/Clock",
+) {}
+export const clock = CustomElements.define("x-clock", {
+  connected: () => Effect.flatMap(Clock, (c) => c.now),
+});
+export type ClockNeedsClock = Assert<
+  Equals<
+    typeof clock,
+    Effect.Effect<
+      CustomElementConstructor,
+      Document.DomError,
+      CustomElements.CustomElements | Clock
+    >
+  >
+>;

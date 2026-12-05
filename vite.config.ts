@@ -500,6 +500,9 @@ export default defineConfig({
           // and an event's `downloadRequest`.
           "packages/effect-platform-browser/src/Navigation.ts",
           "packages/effect-platform-browser/src/testing/navigation.ts",
+          // `attributeChangedCallback`'s old and new values, `null` when the
+          // attribute is absent.
+          "packages/effect-platform-browser/src/CustomElements.ts",
           // WebAuthn's `authenticatorAttachment`, `getPublicKey()` and
           // `userHandle`, each `null` where the authenticator gives none.
           "packages/effect-platform-browser/src/Credentials.ts",

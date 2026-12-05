@@ -61,6 +61,10 @@
  * - `TestNavigator`, `TestPageVisibility`, `TestMediaQuery`, `TestWakeLock`,
  *   `TestBroadcast`, `TestIdleDetection`, `TestBattery`, `TestFullscreen`,
  *   `TestScreenOrientation`, `TestNotifications` — this package's services.
+ * The DOM modules (`Document`, `HtmlDocument`, `Element`, `HtmlElement`,
+ * `CustomElements`) have no double: their live layers run over any DOM, so
+ * test them under a DOM environment such as happy-dom or jsdom.
+ *
  * - `TestPermissions`, `TestClipboard`, `TestGeolocation` — the
  *   `@effect/platform-browser` services.
  *
