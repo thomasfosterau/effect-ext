@@ -410,6 +410,29 @@ export * as NdArray from "./NdArray.ts";
 export * as Ufunc from "./Ufunc.ts";
 
 /**
+ * Array kernels (element-wise maps, reductions, scans, histograms, Philox
+ * fills) described as data, so any `ComputeBackend` can run them.
+ *
+ * @since 0.6.0
+ */
+export * as Kernel from "./Kernel.ts";
+
+/**
+ * The device that runs `Kernel`s, with arrays resident on it between runs.
+ * Defaults to the CPU.
+ *
+ * @since 0.6.0
+ */
+export * as ComputeBackend from "./ComputeBackend.ts";
+
+/**
+ * The conformance suite every `ComputeBackend` runs against the CPU.
+ *
+ * @since 0.6.0
+ */
+export * as ComputeConformance from "./ComputeConformance.ts";
+
+/**
  * What Effect's `Rational` lacks: rounding, bounded approximation, decimal
  * parsing and formatting, and a `Num` field instance.
  *

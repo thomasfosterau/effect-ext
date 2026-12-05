@@ -388,6 +388,18 @@
       "types": "./dist/Ufunc.d.ts",
       "default": "./dist/Ufunc.js"
     },
+    "./Kernel": {
+      "types": "./dist/Kernel.d.ts",
+      "default": "./dist/Kernel.js"
+    },
+    "./ComputeBackend": {
+      "types": "./dist/ComputeBackend.d.ts",
+      "default": "./dist/ComputeBackend.js"
+    },
+    "./ComputeConformance": {
+      "types": "./dist/ComputeConformance.d.ts",
+      "default": "./dist/ComputeConformance.js"
+    },
     "./Tzif": {
       "types": "./dist/Tzif.d.ts",
       "default": "./dist/Tzif.js"

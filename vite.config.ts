@@ -748,7 +748,10 @@ export default defineConfig({
       // reads and plain-number checks are the representation itself, below
       // the domain types the public modules expose.
       {
-        files: ["packages/effect-ext/src/internal/ndarray/**"],
+        files: [
+          "packages/effect-ext/src/internal/ndarray/**",
+          "packages/effect-ext/src/internal/compute/**",
+        ],
         rules: {
           "effect/imperative-loops": "off",
           "effect/avoid-non-null-assertion": "off",
@@ -782,9 +785,9 @@ export default defineConfig({
       },
       {
         files: [
-          "packages/effect-ext/src/{DType,NdArray,Ufunc}.ts",
-          "packages/effect-ext/src/internal/ndarray/**",
-          "packages/effect-ext/tests/ndarray/**",
+          "packages/effect-ext/src/{DType,NdArray,Ufunc,Kernel,ComputeBackend,ComputeConformance}.ts",
+          "packages/effect-ext/src/internal/{ndarray,compute}/**",
+          "packages/effect-ext/tests/{ndarray,compute}/**",
           "packages/effect-ext/bench/ndarray.ts",
         ],
         rules: {
