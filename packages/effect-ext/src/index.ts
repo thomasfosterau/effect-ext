@@ -347,6 +347,14 @@ export * as Overflowing from "./Overflowing.ts";
 export * as Panic from "./Panic.ts";
 
 /**
+ * A worker pool that splits a range across workers sharing memory, with an
+ * in-thread fallback.
+ *
+ * @since 0.6.0
+ */
+export * as Parallel from "./Parallel.ts";
+
+/**
  * LINQ-style queries as data: typed filters, sort keys, an in-memory runner
  * and wire codecs.
  *

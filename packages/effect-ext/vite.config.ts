@@ -124,6 +124,7 @@ export default distExportsPackageConfig({
     "OptionalKey",
     "Overflowing",
     "Panic",
+    "Parallel",
     "PosixTz",
     "Query",
     "QueryParams",

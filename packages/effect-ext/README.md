@@ -144,6 +144,7 @@ Guide: [numeric](https://github.com/thomasfosterau/effect-ext/blob/trunk/package
 | `DataFrameCsv` | Experimental. Streaming CSV in and out of a `DataFrame`, every cell checked against its column's `Schema` and every bad row reported |
 | `DataFrameArrow` | Experimental. Apache Arrow IPC (stream and file) in and out of a `DataFrame`, as pyarrow and Polars write it |
 | `LazyFrame` | Experimental. Lazy `DataFrame` queries: expressions, filter and projection push-down, `explain` and `collect`, in Polars' style |
+| `Parallel` | A worker pool that splits a range into chunks across workers sharing memory (`effect/workers`), with copies where memory cannot be shared and an in-thread fallback. |
 | `ArithmeticError` | The tagged errors of fallible numeric operations. |
 
 ### Time
