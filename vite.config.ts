@@ -738,6 +738,59 @@ export default defineConfig({
           "effect/avoid-non-null-assertion": "off",
         },
       },
+      // The array kernels (`src/internal/ndarray/`): strided loops over typed
+      // arrays, generated one copy per typed array class
+      // (`scripts/generate-ndarray-kernels.mjs`) so each stays monomorphic,
+      // plus the row iterator, sort and shape arithmetic that drive them.
+      // A combinator's closure per element would cost more than the
+      // element's arithmetic; dispatching a kernel from its per-class table
+      // needs one cast to a common signature; and the tables, typed-array
+      // reads and plain-number checks are the representation itself, below
+      // the domain types the public modules expose.
+      {
+        files: ["packages/effect-ext/src/internal/ndarray/**"],
+        rules: {
+          "effect/imperative-loops": "off",
+          "effect/avoid-non-null-assertion": "off",
+          "effect/casting-awareness": "off",
+          "effect/require-safety-comment-for-type-assertion": "off",
+          "effect/no-runtime-typeof": "off",
+          "effect/prefer-effect-is": "off",
+          "effect/no-unsafe-dictionary-type": "off",
+          "effect/no-known-value-widening": "off",
+          "effect/no-unknown-returns": "off",
+          "effect/no-unknown-parameters": "off",
+          "effect/no-length-comparison": "off",
+          "effect/prefer-arr-match": "off",
+          "effect/avoid-native-object-helpers": "off",
+          "effect/prefer-option-over-null": "off",
+          "unicorn/no-new-array": "off",
+          // The type-aware lint resolves `Promote<A, B>` eagerly and calls
+          // the lookup's assertion redundant; the type checker needs it.
+          "typescript/no-unnecessary-type-assertion": "off",
+        },
+      },
+      // "Shape" is the array term of art (NumPy's `shape`, `reshape`,
+      // `broadcast_shapes`): the lengths of an array's axes.
+      // The NdArray benchmark is an entry point: it runs each operation many
+      // times to time it, so it runs effects itself.
+      {
+        files: ["packages/effect-ext/bench/ndarray.ts"],
+        rules: {
+          "effect/effect-run-in-body": "off",
+        },
+      },
+      {
+        files: [
+          "packages/effect-ext/src/{DType,NdArray,Ufunc}.ts",
+          "packages/effect-ext/src/internal/ndarray/**",
+          "packages/effect-ext/tests/ndarray/**",
+          "packages/effect-ext/bench/ndarray.ts",
+        ],
+        rules: {
+          "effect/no-shape-in-symbol-names": "off",
+        },
+      },
       {
         files: ["packages/effect-ext/src/internal/numeric/**"],
         rules: {

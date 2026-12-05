@@ -308,6 +308,14 @@
       "types": "./dist/Random.d.ts",
       "default": "./dist/Random.js"
     },
+    "./DType": {
+      "types": "./dist/DType.d.ts",
+      "default": "./dist/DType.js"
+    },
+    "./NdArray": {
+      "types": "./dist/NdArray.d.ts",
+      "default": "./dist/NdArray.js"
+    },
     "./Range": {
       "types": "./dist/Range.d.ts",
       "default": "./dist/Range.js"
@@ -375,6 +383,10 @@
     "./TriState": {
       "types": "./dist/TriState.d.ts",
       "default": "./dist/TriState.js"
+    },
+    "./Ufunc": {
+      "types": "./dist/Ufunc.d.ts",
+      "default": "./dist/Ufunc.js"
     },
     "./Tzif": {
       "types": "./dist/Tzif.d.ts",
