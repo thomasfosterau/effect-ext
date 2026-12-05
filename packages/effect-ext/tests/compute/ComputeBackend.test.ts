@@ -234,4 +234,14 @@ layer(ComputeBackend.layer(reshaping))("ComputeConformance on an installed backe
         expect(Arr.map(mismatches, (m) => m.reason)).toEqual(["expected f64 [], got f64 [1]"]),
     ),
   );
+
+  t.effect("skips cases with an element type the backend does not hold", () =>
+    Effect.map(
+      ComputeConformance.verify({
+        filter: (name) => name === "reduce sum i32",
+        dtypes: ["f32", "i32", "u32", "bool"],
+      }),
+      (mismatches) => expect(mismatches).toEqual([]),
+    ),
+  );
 });

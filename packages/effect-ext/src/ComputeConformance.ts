@@ -10,6 +10,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as ComputeBackend from "./ComputeBackend.ts";
+import type * as DType from "./DType.ts";
 import * as Kernel from "./Kernel.ts";
 import * as NdArray from "./NdArray.ts";
 import * as Random from "./Random.ts";
@@ -240,9 +241,18 @@ const difference = (
   );
 };
 
+/** Whether every input and the output of `c` has one of `dtypes`. */
+const holds = (c: Case, dtypes: ReadonlyArray<DType.Name>): boolean => {
+  const inputs = Arr.map(c.inputs(), (a) => ({ dtype: a.dtype, shape: a.shape }));
+  const signatures = [...inputs, Kernel.output(c.kernel, inputs)];
+  return Arr.every(signatures, (s) => Arr.contains(dtypes, s.dtype.name));
+};
+
 /**
  * Runs every case (or those `filter` keeps) on the current backend and on
- * the CPU, returning the cases whose outputs differ.
+ * the CPU, returning the cases whose outputs differ. A backend that holds
+ * only some element types (a GPU has no `f64`) passes them as `dtypes`, and
+ * cases with an input or output of any other type are skipped.
  *
  * @example
  * ```ts
@@ -259,10 +269,16 @@ const difference = (
  */
 export const verify = (options?: {
   readonly filter?: (name: string) => boolean;
+  readonly dtypes?: ReadonlyArray<DType.Name>;
 }): Effect.Effect<ReadonlyArray<Mismatch>, ComputeBackend.ComputeError> =>
   Effect.map(
     Effect.forEach(
-      Arr.filter(cases(), (c) => options?.filter?.(c.name) ?? true),
+      Arr.filter(
+        cases(),
+        (c) =>
+          (options?.filter?.(c.name) ?? true) &&
+          (options?.dtypes === undefined || holds(c, options.dtypes)),
+      ),
       (c) =>
         Effect.gen(function* () {
           const inputs = c.inputs();
