@@ -379,6 +379,14 @@ export * as Dataflow from "./Dataflow.ts";
 export * as Range from "./Range.ts";
 
 /**
+ * Seeded random number generators: Philox4x32-10, PCG32, keyed draws and
+ * Effect's `Random` service backed by any of them.
+ *
+ * @since 0.5.0
+ */
+export * as Random from "./Random.ts";
+
+/**
  * What Effect's `Rational` lacks: rounding, bounded approximation, decimal
  * parsing and formatting, and a `Num` field instance.
  *

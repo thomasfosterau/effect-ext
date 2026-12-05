@@ -304,6 +304,10 @@
       "types": "./dist/QueryParams.d.ts",
       "default": "./dist/QueryParams.js"
     },
+    "./Random": {
+      "types": "./dist/Random.d.ts",
+      "default": "./dist/Random.js"
+    },
     "./Range": {
       "types": "./dist/Range.d.ts",
       "default": "./dist/Range.js"

@@ -727,6 +727,17 @@ export default defineConfig({
       // stack depth), and the generators must stay lazy, since a range may be
       // unbounded. The public modules call these kernels, so a loop anywhere
       // else is still an error.
+      // The random-number kernels (`src/internal/random/`): word-level
+      // arithmetic and block fills that run once per draw, where a
+      // combinator's closure would cost more than the draw itself. Their
+      // typed-array reads are within bounds the loop itself establishes.
+      {
+        files: ["packages/effect-ext/src/internal/random/**"],
+        rules: {
+          "effect/imperative-loops": "off",
+          "effect/avoid-non-null-assertion": "off",
+        },
+      },
       {
         files: ["packages/effect-ext/src/internal/numeric/**"],
         rules: {

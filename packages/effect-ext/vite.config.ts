@@ -127,6 +127,7 @@ export default distExportsPackageConfig({
     "PosixTz",
     "Query",
     "QueryParams",
+    "Random",
     "Range",
     "RationalExt",
     "Rfc3339",
