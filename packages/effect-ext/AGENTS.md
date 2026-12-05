@@ -51,6 +51,16 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **The CPU backend is the reference.** `ComputeConformance` compares a backend with it; its inputs stay in `f32` and `i32`, which WGSL storage holds, and integer outputs must match exactly.
 - **Philox fills are `Random.keyedPhilox` at keys `(i, keys[0], keys[1])`**, element `i` row-major; `f32` takes the top 24 bits so a draw never rounds to 1. Changing this changes every seeded result on every backend.
 
+## DataFrame invariants
+
+`Column` and `DataFrame` are an experimental prototype (say so in every new doc comment), built beside `NdArray` on `DType`.
+
+- **pandas is the spec, Polars for joins.** `tests/dataframe/fixtures/generate.py` writes `fixtures.json` from both (run it with `python3`, versions recorded in the file); a group-by, sort, pivot, crossing or join that disagrees with them is a bug here, or a documented departure.
+- **Nulls are validity bitmaps in Arrow's layout**, `None` when every element is valid (constructors normalise to that). Aggregations skip nulls; group-by drops null keys unless `nullKeys: "keep"`, and sorts them last; a null join key matches nothing.
+- **Operations return new frames sharing the columns they leave unchanged**, and are synchronous: misuse is an `InvalidArgumentError` thrown.
+- **Loops live in `src/internal/dataframe/`** (gathers, factorising, group statistics, join pairing), whose lint allowances are scoped to it; `bench/dataframe.ts` measures a 1e6-row group-by against a plain loop.
+- **The modules around it each own one format or one kind of operation**: `DataFrameWindow` (pandas' rolling, expanding and EWM recurrences, ranks, shifts), `DataFrameStack` (melt, stack, unstack), `LazyFrame` (expressions, plan, push-down; an optimised plan must yield exactly the frame the plain one does, which `tests/dataframe/LazyFrame.test.ts` checks for every plan it explains), `DataFrameCsv` (on `effect/encoding`'s `Csv`) and `DataFrameArrow` (Arrow IPC through the minimal FlatBuffers in `internal/dataframe/flatbuffer.ts`). `tests/dataframe/fixtures/frames.py` writes their fixtures from pandas, Polars and pyarrow.
+
 ## Numeric terms
 
 - **Strategy** — what an operation does on overflow: strict (`Result`), checked (`Option`), wrapping, saturating or overflowing (`[value, overflowed]`); one prefix each.

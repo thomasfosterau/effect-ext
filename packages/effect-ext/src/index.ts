@@ -433,6 +433,58 @@ export * as ComputeBackend from "./ComputeBackend.ts";
 export * as ComputeConformance from "./ComputeConformance.ts";
 
 /**
+ * The columns of a `DataFrame`: typed arrays or dictionary-encoded
+ * categories, with Arrow validity bitmaps. Experimental.
+ *
+ * @since 0.6.0
+ */
+export * as Column from "./Column.ts";
+
+/**
+ * A columnar table with filter, sort, group-by, hash joins, crossing and
+ * pivot. Experimental.
+ *
+ * @since 0.6.0
+ */
+export * as DataFrame from "./DataFrame.ts";
+
+/**
+ * Rolling, expanding and exponentially weighted windows, ranks and shifts
+ * over a `DataFrame`'s rows. Experimental.
+ *
+ * @since 0.6.0
+ */
+export * as DataFrameWindow from "./DataFrameWindow.ts";
+
+/**
+ * Wide to long and back: `melt`, `stack` and `unstack`. Experimental.
+ *
+ * @since 0.6.0
+ */
+export * as DataFrameStack from "./DataFrameStack.ts";
+
+/**
+ * Streaming CSV in and out of a `DataFrame`, checked against a `Schema` per column. Experimental.
+ *
+ * @since 0.6.0
+ */
+export * as DataFrameCsv from "./DataFrameCsv.ts";
+
+/**
+ * Apache Arrow IPC in and out of a `DataFrame`. Experimental.
+ *
+ * @since 0.6.0
+ */
+export * as DataFrameArrow from "./DataFrameArrow.ts";
+
+/**
+ * Lazy `DataFrame` queries with filter and projection push-down. Experimental.
+ *
+ * @since 0.6.0
+ */
+export * as LazyFrame from "./LazyFrame.ts";
+
+/**
  * What Effect's `Rational` lacks: rounding, bounded approximation, decimal
  * parsing and formatting, and a `Num` field instance.
  *

@@ -1,0 +1,248 @@
+{
+  "versions": {
+    "pandas": "3.0.5",
+    "polars": "2.2.0"
+  },
+  "people": {
+    "state": {
+      "type": "categorical",
+      "values": ["VIC", "NSW", "VIC", null, "QLD", "NSW", "VIC", null, "QLD", "NSW", "TAS"]
+    },
+    "age": {
+      "type": "i32",
+      "values": [1, 2, 1, 2, null, 2, 3, 1, 3, null, 1]
+    },
+    "votes": {
+      "type": "f64",
+      "values": [10.5, null, 3.0, 7.0, 2.5, 8.0, null, 1.0, 4.0, 6.0, null]
+    }
+  },
+  "groupBy": [
+    {
+      "keys": ["state"],
+      "aggregations": {
+        "count": ["count", "votes"],
+        "sum": ["sum", "votes"],
+        "mean": ["mean", "votes"],
+        "min": ["min", "votes"],
+        "max": ["max", "votes"],
+        "first": ["first", "votes"],
+        "last": ["last", "votes"],
+        "var": ["var", "votes"],
+        "std": ["std", "votes"],
+        "size": ["size", null]
+      },
+      "nullKeys": "drop",
+      "expected": [
+        ["state", ["NSW", "QLD", "TAS", "VIC"]],
+        ["count", [2, 2, 0, 2]],
+        ["sum", [14.0, 6.5, 0.0, 13.5]],
+        ["mean", [7.0, 3.25, null, 6.75]],
+        ["min", [6.0, 2.5, null, 3.0]],
+        ["max", [8.0, 4.0, null, 10.5]],
+        ["first", [8.0, 2.5, null, 10.5]],
+        ["last", [6.0, 4.0, null, 3.0]],
+        ["var", [2.0, 1.125, null, 28.125]],
+        ["std", [1.4142135623730951, 1.0606601717798212, null, 5.303300858899107]],
+        ["size", [3, 2, 1, 3]]
+      ]
+    },
+    {
+      "keys": ["state"],
+      "aggregations": {
+        "count": ["count", "votes"],
+        "sum": ["sum", "votes"],
+        "mean": ["mean", "votes"],
+        "min": ["min", "votes"],
+        "max": ["max", "votes"],
+        "first": ["first", "votes"],
+        "last": ["last", "votes"],
+        "var": ["var", "votes"],
+        "std": ["std", "votes"],
+        "size": ["size", null]
+      },
+      "nullKeys": "keep",
+      "expected": [
+        ["state", ["NSW", "QLD", "TAS", "VIC", null]],
+        ["count", [2, 2, 0, 2, 2]],
+        ["sum", [14.0, 6.5, 0.0, 13.5, 8.0]],
+        ["mean", [7.0, 3.25, null, 6.75, 4.0]],
+        ["min", [6.0, 2.5, null, 3.0, 1.0]],
+        ["max", [8.0, 4.0, null, 10.5, 7.0]],
+        ["first", [8.0, 2.5, null, 10.5, 7.0]],
+        ["last", [6.0, 4.0, null, 3.0, 1.0]],
+        ["var", [2.0, 1.125, null, 28.125, 18.0]],
+        [
+          "std",
+          [1.4142135623730951, 1.0606601717798212, null, 5.303300858899107, 4.242640687119285]
+        ],
+        ["size", [3, 2, 1, 3, 2]]
+      ]
+    },
+    {
+      "keys": ["age"],
+      "aggregations": {
+        "sum": ["sum", "votes"],
+        "size": ["size", null],
+        "first": ["first", "state"]
+      },
+      "nullKeys": "keep",
+      "expected": [
+        ["age", [1, 2, 3, null]],
+        ["sum", [14.5, 15.0, 4.0, 8.5]],
+        ["size", [4, 3, 2, 2]],
+        ["first", ["VIC", "NSW", "VIC", "QLD"]]
+      ]
+    },
+    {
+      "keys": ["state", "age"],
+      "aggregations": {
+        "sum": ["sum", "votes"],
+        "mean": ["mean", "votes"],
+        "size": ["size", null]
+      },
+      "nullKeys": "keep",
+      "expected": [
+        ["state", ["NSW", "NSW", "QLD", "QLD", "TAS", "VIC", "VIC", null, null]],
+        ["age", [2, null, 3, null, 1, 1, 3, 1, 2]],
+        ["sum", [8.0, 6.0, 4.0, 2.5, 0.0, 13.5, 0.0, 1.0, 7.0]],
+        ["mean", [8.0, 6.0, 4.0, 2.5, null, 6.75, null, 1.0, 7.0]],
+        ["size", [2, 1, 1, 1, 1, 2, 1, 1, 1]]
+      ]
+    },
+    {
+      "keys": ["state", "age"],
+      "aggregations": {
+        "count": ["count", "votes"],
+        "max": ["max", "age"]
+      },
+      "nullKeys": "drop",
+      "expected": [
+        ["state", ["NSW", "QLD", "TAS", "VIC", "VIC"]],
+        ["age", [2, 3, 1, 1, 3]],
+        ["count", [1, 1, 0, 2, 0]],
+        ["max", [2, 3, 1, 1, 3]]
+      ]
+    }
+  ],
+  "sort": [
+    {
+      "by": [
+        {
+          "column": "state"
+        },
+        {
+          "column": "votes",
+          "descending": true
+        }
+      ],
+      "expected": [
+        ["state", ["NSW", "NSW", "NSW", "QLD", "QLD", "TAS", "VIC", "VIC", "VIC", null, null]],
+        ["age", [2, null, 2, 3, null, 1, 1, 1, 3, 2, 1]],
+        ["votes", [8.0, 6.0, null, 4.0, 2.5, null, 10.5, 3.0, null, 7.0, 1.0]]
+      ]
+    }
+  ],
+  "pivot": [
+    {
+      "index": ["state"],
+      "columns": "age",
+      "values": "votes",
+      "aggregate": "sum",
+      "expected": [
+        ["state", ["NSW", "QLD", "TAS", "VIC"]],
+        ["1", [null, null, 0.0, 13.5]],
+        ["2", [8.0, null, null, null]],
+        ["3", [null, 4.0, null, 0.0]]
+      ]
+    }
+  ],
+  "crossing": [
+    {
+      "columns": {
+        "sex": {
+          "type": "categorical",
+          "values": ["M", "F", "M"],
+          "categories": ["F", "M", "X"]
+        },
+        "age": {
+          "type": "i32",
+          "values": [3, null, 1, 2, 1]
+        }
+      },
+      "expected": [
+        ["sex", ["F", "F", "F", "M", "M", "M", "X", "X", "X"]],
+        ["age", [1, 2, 3, 1, 2, 3, 1, 2, 3]]
+      ]
+    }
+  ],
+  "join": {
+    "left": {
+      "k1": {
+        "type": "categorical",
+        "values": ["a", "b", null, "c", "b", "a"]
+      },
+      "k2": {
+        "type": "i32",
+        "values": [1, 2, 3, null, 2, 1]
+      },
+      "lv": {
+        "type": "f64",
+        "values": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+      }
+    },
+    "right": {
+      "k1": {
+        "type": "categorical",
+        "values": ["b", "a", null, "d", "b", "c"]
+      },
+      "k2": {
+        "type": "i32",
+        "values": [2, 1, 3, 4, 2, null]
+      },
+      "lv": {
+        "type": "f64",
+        "values": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
+      },
+      "rv": {
+        "type": "f64",
+        "values": [null, 2.5, 3.5, 4.5, 5.5, 6.5]
+      }
+    },
+    "cases": [
+      {
+        "on": ["k1", "k2"],
+        "how": "inner",
+        "expected": [
+          ["k1", ["a", "b", "b", "b", "b", "a"]],
+          ["k2", [1, 2, 2, 2, 2, 1]],
+          ["lv", [1.0, 2.0, 2.0, 5.0, 5.0, 6.0]],
+          ["lv_right", [20.0, 10.0, 50.0, 10.0, 50.0, 20.0]],
+          ["rv", [2.5, null, 5.5, null, 5.5, 2.5]]
+        ]
+      },
+      {
+        "on": ["k1", "k2"],
+        "how": "left",
+        "expected": [
+          ["k1", ["a", "b", "b", null, "c", "b", "b", "a"]],
+          ["k2", [1, 2, 2, 3, null, 2, 2, 1]],
+          ["lv", [1.0, 2.0, 2.0, 3.0, 4.0, 5.0, 5.0, 6.0]],
+          ["lv_right", [20.0, 10.0, 50.0, null, null, 10.0, 50.0, 20.0]],
+          ["rv", [2.5, null, 5.5, null, null, null, 5.5, 2.5]]
+        ]
+      },
+      {
+        "on": ["k1", "k2"],
+        "how": "full",
+        "expected": [
+          ["k1", ["a", "b", "b", null, "c", "b", "b", "a", null, "d", "c"]],
+          ["k2", [1, 2, 2, 3, null, 2, 2, 1, 3, 4, null]],
+          ["lv", [1.0, 2.0, 2.0, 3.0, 4.0, 5.0, 5.0, 6.0, null, null, null]],
+          ["lv_right", [20.0, 10.0, 50.0, null, null, 10.0, 50.0, 20.0, 30.0, 40.0, 60.0]],
+          ["rv", [2.5, null, 5.5, null, null, null, 5.5, 2.5, 3.5, 4.5, 6.5]]
+        ]
+      }
+    ]
+  }
+}
