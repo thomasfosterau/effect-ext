@@ -23,6 +23,7 @@
     "scripts/check-dist.mjs",
     "packages/effect-ext/bench/*.ts",
     "scripts/generate-language-subtag-registry.mjs",
+    "scripts/generate-ndarray-kernels.mjs",
     "scripts/peer-floors.mjs"
   ],
   "ignorePatterns": ["**/dist/**", "**/docs/**", "**/coverage/**"],

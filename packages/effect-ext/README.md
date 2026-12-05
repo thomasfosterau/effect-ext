@@ -131,6 +131,9 @@ Guide: [numeric](https://github.com/thomasfosterau/effect-ext/blob/trunk/package
 | `Integer` | `num-integer` algorithms: `gcd`, `lcm`, floored division, roots, `binomial`, `modPow`, `isPrime`. |
 | `Range` | `num-iter` ranges: `range`, `rangeInclusive`, `rangeStep`, `linspace`. |
 | `Random` | Seeded generators (Philox4x32-10, PCG32, mulberry32), keyed draws, named streams, bulk fill into typed arrays, and Effect's `Random` service backed by any of them. |
+| `DType` | The element types of an `NdArray` (`f64`, `f32`, 8- to 32-bit integers, `bool`) and NumPy's type promotion over them. |
+| `NdArray` | N-dimensional arrays over `Allocator` memory: shape, strides and offset, zero-copy slicing, transposes, reshapes and broadcasts, `take`, `where`, `argsort`. |
+| `Ufunc` | Element-wise arithmetic, comparisons and float functions over `NdArray`s with NumPy broadcasting, and reductions (pairwise `sum`, `mean`, `min`, `argmax`, `cumsum`, …) over the whole array or one axis. |
 | `ArithmeticError` | The tagged errors of fallible numeric operations. |
 
 ### Time
