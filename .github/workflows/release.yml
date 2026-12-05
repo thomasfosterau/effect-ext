@@ -1,6 +1,6 @@
 name: Release
 
-# Changesets, split so only publishing waits for approval: `select` picks
+# Changesets, split so only publishing holds `id-token: write`: `select` picks
 # `version` (open/update the version PR), `publish` (some version isn't on npm
 # yet) or `none`. Only `publish` runs in the protected `release` environment
 # and holds `id-token: write` (trusted publishing through pnpm's OIDC
