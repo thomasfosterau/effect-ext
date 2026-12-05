@@ -130,6 +130,7 @@ Guide: [numeric](https://github.com/thomasfosterau/effect-ext/blob/trunk/package
 | `Num` | `num-traits` style type classes, generic `sum` / `product` / `pow`, and instances. |
 | `Integer` | `num-integer` algorithms: `gcd`, `lcm`, floored division, roots, `binomial`, `modPow`, `isPrime`. |
 | `Range` | `num-iter` ranges: `range`, `rangeInclusive`, `rangeStep`, `linspace`. |
+| `Random` | Seeded generators (Philox4x32-10, PCG32, mulberry32), keyed draws, named streams, bulk fill into typed arrays, and Effect's `Random` service backed by any of them. |
 | `ArithmeticError` | The tagged errors of fallible numeric operations. |
 
 ### Time
