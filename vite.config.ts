@@ -643,6 +643,18 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // `Crawl` is a policy layer over `effect/http`'s client, which Effect
+      // marks unstable throughout; every request type would otherwise warn.
+      {
+        files: [
+          "packages/effect-ext/src/{Crawl.ts,crawl/**}",
+          "packages/effect-ext/src/internal/crawl.ts",
+          "packages/effect-ext/tests/crawl/**",
+        ],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
       // History state is whatever a page stored with it: the platform's
       // `getState()` and `history.state` are `unknown` until
       // `Navigation.state(schema)` decodes them.

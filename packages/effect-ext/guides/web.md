@@ -290,6 +290,50 @@ export const GET = () =>
 | `LOW_CHURN_CACHE_CONTROL` | `public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400` — the edge caches the document an hour (PERF-CACHE-002). |
 | `isRobotsBody(value)` | A refinement for a test or a handler. |
 
+## Crawl
+
+Polite automated access. `PoliteClient` wraps the `HttpClient` you already have so every request is one a site operator would welcome; the rest of the module is the pieces it is built from, each usable alone.
+
+### Usage
+
+```ts
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { Identity, PoliteClient } from "@thomasfosterau/effect-ext/Crawl";
+
+const program = Effect.gen(function* () {
+  const client = yield* PoliteClient.PoliteClient;
+  const response = yield* client.get("https://example.com/page");
+  return yield* response.text;
+});
+
+const Crawler = Layer.unwrap(
+  Effect.map(Identity.fromConfig(), (identity) => PoliteClient.layerMemory({ identity })),
+).pipe(Layer.provide(FetchHttpClient.layer));
+
+Effect.runPromise(Effect.provide(program, Crawler));
+```
+
+`Identity.fromConfig()` reads `CRAWLER_TOKEN` (the robots.txt product token, `ExampleBot`), `CRAWLER_USER_AGENT` (`ExampleBot/1.0 (+https://example.com/bot)`) and an optional `CRAWLER_FROM` mailbox; an identity with no way to contact its operator is refused.
+
+Each request, and each redirect hop, then goes through:
+
+1. the SSRF check (`Net.checkUrl`) and your `inScope` predicate (`OutOfScope`);
+2. robots.txt for your token, fetched once per origin and cached for its TTL (`RobotsDisallowed`, also when robots.txt cannot be read);
+3. the HTTP cache: a fresh `GET` is answered without a request, a stale one is revalidated with `If-None-Match` / `If-Modified-Since`;
+4. retries of `408`, `429`, `5xx` and network faults, honouring `Retry-After` up to `maxRetryAfter` (5 minutes; a longer one returns the response);
+5. pacing: one request per origin at a time, at least `minInterval` (1 s) or the robots.txt `Crawl-delay` (capped at 30 s) from the end of one to the start of the next, and a pause of the whole origin on `429` / `503`;
+6. the `User-Agent` and `From` headers, the `timeout` (30 s, `RequestTimedOut`) and the body cap (10 MiB, `ResponseTooLarge`).
+
+### Scaling out
+
+`PoliteClient.layer` takes its `Pacing.PacingStore` and `HttpCache.HttpCacheStore` from context, and `robotsCache` is an option. Give several workers the same stores (a Durable Object per origin for pacing, Workers KV or R2 for the cache and robots.txt) and they share one schedule per origin and one cache. `PacingStore` asks for two atomic operations per origin: `reserve` (the next slot at or after now, moving the following one an interval on) and `defer` (no slot before a time).
+
+### Page directives
+
+`Directives.fromHeaders(response.headers, token)` and `Directives.fromMeta(name, content, token)` read `X-Robots-Tag` and `<meta name="robots">` (and the per-crawler forms) into `noindex`, `nofollow`, `noarchive`, `noai` and the rest; `Directives.combine` takes the most restrictive reading. They say what you may do with a page, not whether to fetch it, so honouring them is yours: don't index a `noindex` page, follow a `nofollow` page's links or archive a `noarchive` one.
+
 ## Har
 
 HTTP Archive (HAR 1.2) documents, as browsers' developer tools export them.

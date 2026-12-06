@@ -406,6 +406,7 @@ const optionalPeerSubpaths = {
     // The `effect-evals` bin's CLI only.
     "@effect/platform-node": [],
     "@thomasfosterau/effect-parse": [
+      "./Crawl",
       "./CronExpression",
       "./IanaTimeZone",
       "./IsoDuration",

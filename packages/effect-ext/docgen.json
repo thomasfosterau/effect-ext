@@ -3,6 +3,7 @@
   "exclude": [
     "src/index.ts",
     "src/internal/**",
+    "src/Crawl.ts",
     "src/Css.ts",
     "src/Encoding.ts",
     "src/Langtag.ts",

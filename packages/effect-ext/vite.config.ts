@@ -90,6 +90,7 @@ export default distExportsPackageConfig({
     "Clamped",
     "Complex",
     "CronExpression",
+    "Crawl",
     "Css",
     "Dataflow",
     "Encoding",
