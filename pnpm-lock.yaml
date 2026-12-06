@@ -212,6 +212,9 @@ catalogs:
     '@thomasfosterau/effect-parse':
       specifier: ^0.6.2
       version: 0.6.2
+    '@thomasfosterau/effect-xml':
+      specifier: ^0.3.0
+      version: 0.3.0
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.11
@@ -473,6 +476,9 @@ importers:
       '@thomasfosterau/effect-parse':
         specifier: 'catalog:'
         version: 0.6.2(effect@4.2.0)
+      '@thomasfosterau/effect-xml':
+        specifier: 'catalog:'
+        version: 0.3.0(@thomasfosterau/effect-parse@0.6.2(effect@4.2.0))(effect@4.2.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1471,6 +1477,13 @@ packages:
     resolution: {integrity: sha512-v/fMXkcN96G/2waTEOSlY4+CBhw/ndBKbjtSWKn3U6Q4vZJePTKFZFIgSIxKOmvgdmFDBokNqQIv84NigzYvqg==}
     engines: {node: '>=22'}
     peerDependencies:
+      effect: 4.2.0
+
+  '@thomasfosterau/effect-xml@0.3.0':
+    resolution: {integrity: sha512-nU/Ga/1O0G4iniZ/OLKGCVbaBtLmvAiQzpKNU37AzgpXJPlfPgQsaasQ9kS7pfgXPr0eNsZ/hXNd+1YyZ8J1Rg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@thomasfosterau/effect-parse': ^0.4.1 || ^0.5.0
       effect: 4.2.0
 
   '@ts-morph/common@0.29.0':
@@ -3291,6 +3304,11 @@ snapshots:
 
   '@thomasfosterau/effect-parse@0.6.2(effect@4.2.0)':
     dependencies:
+      effect: 4.2.0
+
+  '@thomasfosterau/effect-xml@0.3.0(@thomasfosterau/effect-parse@0.6.2(effect@4.2.0))(effect@4.2.0)':
+    dependencies:
+      '@thomasfosterau/effect-parse': 0.6.2(effect@4.2.0)
       effect: 4.2.0
 
   '@ts-morph/common@0.29.0':

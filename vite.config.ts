@@ -339,6 +339,14 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // The crawl examples' suites run each test against its own stub web, so
+      // the helper that provides the crawler over it is that test's entry point.
+      {
+        files: ["packages/effect-ext/tests/examples/crawl/support.ts"],
+        rules: {
+          "effecttsgo/strict-effect-provide": "off",
+        },
+      },
       // `layerPerTest` provides each evals test its own layer build (the test
       // is that program's entry point), and `describeLayerPerTest` passes its
       // caller's suite name through to `describe`.
@@ -1014,6 +1022,14 @@ export default defineConfig({
       // there. Every `it.effect` call would otherwise warn.
       {
         files: ["packages/*/tests/**"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
+      // The crawl examples are programs on `PoliteClient`, so on the
+      // `effect/http*` modules Effect 4 marks unstable throughout.
+      {
+        files: ["packages/effect-ext/examples/**"],
         rules: {
           "effecttsgo/unstable-api-usage": "off",
         },

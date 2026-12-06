@@ -1,0 +1,6 @@
+{
+  // As tests/tsconfig.json: tsrs (type-aware `vp lint`) reads each file's
+  // nearest `tsconfig.json`, so the examples need one that maps the package
+  // name to `src/`. `include` and `paths` stay relative to ../tsconfig.test.json.
+  "extends": "../tsconfig.test.json"
+}

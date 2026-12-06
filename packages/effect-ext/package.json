@@ -614,6 +614,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@thomasfosterau/effect-parse": "catalog:",
+    "@thomasfosterau/effect-xml": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "effect": "catalog:",

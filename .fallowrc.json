@@ -23,6 +23,7 @@
     "vite.package.ts",
     "scripts/check-dist.mjs",
     "packages/effect-ext/bench/*.ts",
+    "packages/effect-ext/examples/crawl/*.ts",
     "scripts/generate-language-subtag-registry.mjs",
     "scripts/generate-ndarray-kernels.mjs",
     "scripts/peer-floors.mjs"

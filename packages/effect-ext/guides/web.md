@@ -334,6 +334,18 @@ Each request, and each redirect hop, then goes through:
 
 `Directives.fromHeaders(response.headers, token)` and `Directives.fromMeta(name, content, token)` read `X-Robots-Tag` and `<meta name="robots">` (and the per-crawler forms) into `noindex`, `nofollow`, `noarchive`, `noai` and the rest; `Directives.combine` takes the most restrictive reading. They say what you may do with a page, not whether to fetch it, so honouring them is yours: don't index a `noindex` page, follow a `nofollow` page's links or archive a `noarchive` one.
 
+### Examples
+
+[`examples/crawl/`](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ext/examples/crawl) has three worked programs on `PoliteClient`, each tested against a stub site in [`tests/examples/crawl/`](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ext/tests/examples/crawl). They read HTML and XML with [`@thomasfosterau/effect-xml`](https://www.npmjs.com/package/@thomasfosterau/effect-xml), which effect-ext does not depend on.
+
+| Example | What it does |
+| --- | --- |
+| [`feeds.ts`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/examples/crawl/feeds.ts) | `discoverFeeds(url)` for a podcast app or feed reader: the URL itself if it is an RSS, Atom, RSS 1.0 or JSON feed; else the feeds its `<link rel="alternate">` tags name; else the common paths (`/feed`, `/rss.xml`, …) robots.txt allows. Each feed is fetched and parsed before it is offered, with its entries and whether it is a podcast. |
+| [`metadata.ts`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/examples/crawl/metadata.ts) | `previewLink(url)` for links users submit: Open Graph, Twitter card and schema.org JSON-LD, with `nosnippet` and `noimageindex` honoured. A private address, a robots.txt refusal or a non-HTML answer is a `LinkRejected` a form can show. |
+| [`newsroom.ts`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/examples/crawl/newsroom.ts) | `crawlNewsroom(url)` for press releases and updates: the newsroom's feeds first, then a bounded breadth-first crawl under its path (`maxPages`, `maxDepth`) that follows no `nofollow` link and reports no `noindex` page. |
+
+`crawler.ts` holds what they share: `layer` (the polite client plus the identity, for reading the directives addressed to it) and `fetchPage`. Crawl has no URL frontier of its own yet, so `crawlNewsroom` builds a small one from `Effect.forEach` and a `HashSet`, one depth at a time. Keep that one in-process: a crawler that spans processes or runs for days needs a persistent frontier, beside the shared `PacingStore` and `HttpCacheStore` above.
+
 ## Har
 
 HTTP Archive (HAR 1.2) documents, as browsers' developer tools export them.
