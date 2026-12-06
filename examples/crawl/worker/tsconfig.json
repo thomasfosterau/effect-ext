@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Effect-TS/language-service/refs/heads/main/schema.json",
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    // The Workers runtime's globals instead of Node's: the two disagree on
+    // `fetch`, `Response` and friends, so the Worker is checked on its own.
+    "types": ["@cloudflare/workers-types"],
+    "paths": {
+      "@thomasfosterau/effect-ext": ["../../../packages/effect-ext/src/index.ts"],
+      "@thomasfosterau/effect-ext/*": ["../../../packages/effect-ext/src/*.ts"]
+    }
+  },
+  "include": ["."]
+}
