@@ -12,7 +12,7 @@ pnpm add @thomasfosterau/effect-ext effect
 
 `effect` (`^4.2.0`) is a peer dependency: it must be a single copy across your app. Optional peers, each needed only by the subpaths that import it (those subpaths are not on the root barrel, so importing it never needs a peer you did not install):
 
-- `@thomasfosterau/effect-parse` `^0.4.1 || ^0.5.0 || ^0.6.0`: `Robots` and the eight time modules.
+- `@thomasfosterau/effect-parse` `^0.4.1 || ^0.5.0 || ^0.6.0`: `Robots`, `Crawl` and the eight time modules.
 - `@effect/platform-node` `^4.0.0`: the `effect-evals` CLI only.
 
 Node.js 22 or later for the library; the CLI needs 22.18 or later. ESM only, `"sideEffects": false`.
@@ -84,6 +84,7 @@ Guide: [web](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/ef
 | `Observability` | The structured JSON-line sink, the allow-listed span tracer, the `logEvent` trio, `describeError`, the auth-outcome signal and per-request metrics. |
 | `Negotiate` | The content-negotiation verdict over the representations you declare. |
 | `Robots` | The Robots Exclusion Protocol (RFC 9309): the library, the crawler side and the serving side. Needs `@thomasfosterau/effect-parse`. |
+| `Crawl` | Polite automated access: `PoliteClient` wraps any `HttpClient` so each request is identified, allowed by robots.txt, paced per origin (with `Crawl-delay`), paused on `429` / `503` and `Retry-After`, cached and revalidated (RFC 9111), bounded in time and size, and SSRF-checked on every redirect hop; plus `X-Robots-Tag` and `<meta name="robots">` directives. Pacing and cache stores are services, so several processes can share them. Needs `@thomasfosterau/effect-parse`. |
 | `Warc` | Web ARChive (WARC 1.0 / 1.1) files: a strict reader and a streaming decoder, a writer, `warcinfo` and record constructors, and a recorder that writes `HttpClient` and server exchanges as request and response records (secrets redacted). |
 | `AsyncApi` | AsyncAPI 3 documents for an `RpcGroup` served over a socket and for `SocketApi` endpoints, as `OpenApi` is for `HttpApi`. |
 | `SocketApi` | Typed message contracts for socket endpoints, and typed client and server connections over an Effect `Socket`. |

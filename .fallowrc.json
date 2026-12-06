@@ -233,6 +233,12 @@
       "file": "packages/effect-ext/src/css/*.ts",
       "exports": ["parse", "serialize"]
     },
+    // `Crawl` re-exports each of its modules as a namespace too
+    // (`Identity.make`, `PoliteClient.make`, `HttpCache.layerMemory`).
+    {
+      "file": "packages/effect-ext/src/crawl/*.ts",
+      "exports": ["make", "makeMemory", "layerMemory"]
+    },
     {
       "file": "packages/effect-platform-browser/src/internal/dom.ts",
       "exports": ["watch"]
