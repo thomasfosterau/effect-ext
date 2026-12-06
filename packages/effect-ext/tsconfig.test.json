@@ -14,5 +14,5 @@
       "@thomasfosterau/effect-ext/*": ["./src/*.ts"]
     }
   },
-  "include": ["src", "tests", "examples"]
+  "include": ["src", "tests"]
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { discoverFeeds } from "../../../examples/crawl/feeds.ts";
+import { discoverFeeds } from "../src/feeds.ts";
 import { crawl, fetched, html, web, xml } from "./support.ts";
 
 const podcast = `<?xml version="1.0"?>

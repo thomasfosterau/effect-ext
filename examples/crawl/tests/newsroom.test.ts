@@ -3,7 +3,7 @@ import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { crawlNewsroom } from "../../../examples/crawl/newsroom.ts";
+import { crawlNewsroom } from "../src/newsroom.ts";
 import { crawl, fetched, html, web, xml } from "./support.ts";
 
 const page = (title: string, date: string, extra = "") =>

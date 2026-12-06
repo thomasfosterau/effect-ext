@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Effect-TS/language-service/refs/heads/main/schema.json",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // effect-ext's `exports` point at its built `dist/`; this maps it to its
+    // `src/`, as vite.config.ts aliases it for the tests, so neither the type
+    // gate nor the type-aware lint needs a build first. Relative to this file.
+    "paths": {
+      "@thomasfosterau/effect-ext": ["../../packages/effect-ext/src/index.ts"],
+      "@thomasfosterau/effect-ext/*": ["../../packages/effect-ext/src/*.ts"]
+    }
+  },
+  "include": ["src", "tests"]
+}

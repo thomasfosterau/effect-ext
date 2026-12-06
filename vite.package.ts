@@ -145,7 +145,7 @@ export interface PackageConfigOptions {
  * tests: its `exports` point at `dist/`, which a unit run must not need.
  */
 const effectExtSrc = new URL("./packages/effect-ext/src/", import.meta.url).pathname;
-const effectExtAlias = [
+export const effectExtAlias = [
   { find: /^@thomasfosterau\/effect-ext$/, replacement: `${effectExtSrc}index.ts` },
   { find: /^@thomasfosterau\/effect-ext\/(\w+)$/, replacement: `${effectExtSrc}$1.ts` },
 ];

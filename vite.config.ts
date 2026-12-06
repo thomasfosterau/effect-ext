@@ -342,7 +342,7 @@ export default defineConfig({
       // The crawl examples' suites run each test against its own stub web, so
       // the helper that provides the crawler over it is that test's entry point.
       {
-        files: ["packages/effect-ext/tests/examples/crawl/support.ts"],
+        files: ["examples/crawl/tests/support.ts"],
         rules: {
           "effecttsgo/strict-effect-provide": "off",
         },
@@ -1029,7 +1029,7 @@ export default defineConfig({
       // The crawl examples are programs on `PoliteClient`, so on the
       // `effect/http*` modules Effect 4 marks unstable throughout.
       {
-        files: ["packages/effect-ext/examples/**"],
+        files: ["examples/**"],
         rules: {
           "effecttsgo/unstable-api-usage": "off",
         },
@@ -1131,6 +1131,7 @@ export default defineConfig({
         dependsOn: [
           ...packageNames.map((name) => `${name}#check`),
           "@effect-ext/dist-consumer#check",
+          "@effect-ext/crawl-examples#check",
         ],
         cache: false,
       },

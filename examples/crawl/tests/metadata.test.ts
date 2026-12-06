@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { previewLink } from "../../../examples/crawl/metadata.ts";
+import { previewLink } from "../src/metadata.ts";
 import { crawl, fetched, html, web } from "./support.ts";
 
 const article = `<!doctype html>

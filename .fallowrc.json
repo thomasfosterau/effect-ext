@@ -23,7 +23,7 @@
     "vite.package.ts",
     "scripts/check-dist.mjs",
     "packages/effect-ext/bench/*.ts",
-    "packages/effect-ext/examples/crawl/*.ts",
+    "examples/crawl/src/*.ts",
     "scripts/generate-language-subtag-registry.mjs",
     "scripts/generate-ndarray-kernels.mjs",
     "scripts/peer-floors.mjs"
@@ -70,6 +70,10 @@
       {
         "name": "dist-consumer",
         "patterns": ["tests/dist-consumer/**"]
+      },
+      {
+        "name": "crawl-examples",
+        "patterns": ["examples/crawl/**"]
       },
       {
         "name": "cloudflare",
@@ -119,6 +123,10 @@
       },
       {
         "from": "dist-consumer",
+        "allow": ["effect-ext"]
+      },
+      {
+        "from": "crawl-examples",
         "allow": ["effect-ext"]
       },
       {
