@@ -74,7 +74,7 @@ export const looksLikeRelease = (metadata: PageMetadata): boolean =>
 const NOT_A_PAGE = /\.(pdf|jpe?g|png|gif|webp|svg|mp[34]|zip|docx?|xlsx?|pptx?)$/i;
 
 /** The newsroom's scope: its origin, under its path (`/newsroom` covers `/newsroom/…`). */
-const scopeOf = (start: string) => {
+export const newsroomScope = (start: string) => {
   const url = new URL(start);
   const prefix = Str.endsWith("/")(url.pathname) ? url.pathname : `${url.pathname}/`;
   return (candidate: string) => {
@@ -88,12 +88,13 @@ const scopeOf = (start: string) => {
 };
 
 /** The page's links to follow: none on a `nofollow` page, and never a `rel="nofollow"` link. */
-const linksOf = (html: HtmlPage): ReadonlyArray<string> =>
+export const linksOf = (html: HtmlPage): ReadonlyArray<string> =>
   html.directives.nofollow
     ? []
     : hrefs(html, "a", (a) => !hasToken(a.attribute("rel"), "nofollow"));
 
-const publishedOf = (metadata: PageMetadata) =>
+/** The page's publication date, if it parses. */
+export const publishedOf = (metadata: PageMetadata): Option.Option<DateTime.Utc> =>
   Option.map(Option.flatMap(metadata.published, DateTime.make), DateTime.toUtc);
 
 const newestFirst = Order.flip(
@@ -136,7 +137,7 @@ export const crawlNewsroom = (start: string, options: NewsroomOptions = {}) =>
     const maxPages = options.maxPages ?? 30;
     const maxDepth = options.maxDepth ?? 2;
     const isRelease = options.isRelease ?? looksLikeRelease;
-    const inScope = scopeOf(start);
+    const inScope = newsroomScope(start);
 
     // A newsroom that cannot be fetched at all has no feeds either: that is
     // the crawl's first page to report, not a failure of the whole run.

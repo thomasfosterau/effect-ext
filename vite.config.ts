@@ -347,6 +347,45 @@ export default defineConfig({
           "effecttsgo/strict-effect-provide": "off",
         },
       },
+      // The Cloudflare example's binding types describe the Workers runtime's
+      // own shapes (`null` for a missing R2 object, `unknown` rows and stored
+      // values), so Cloudflare's bindings satisfy them; the adapters parse
+      // what they return.
+      {
+        files: ["examples/crawl/src/cloudflare/bindings.ts"],
+        rules: {
+          "effect/no-unknown-parameters": "off",
+          "effect/no-unknown-returns": "off",
+          "effect/prefer-option-over-null": "off",
+        },
+      },
+      // Its test doubles stand in for those bindings, so they are written in
+      // the same Promise, `null` and mutable-map shapes, over `node:sqlite`;
+      // `inWorker` provides each test its layer, as `support.ts` does.
+      {
+        files: ["examples/crawl/tests/cloudflare/doubles.ts"],
+        rules: {
+          "effect/avoid-native-object-helpers": "off",
+          "effect/avoid-node-imports": "off",
+          "effect/avoid-try-catch": "off",
+          "effect/avoid-untagged-errors": "off",
+          "effect/casting-awareness": "off",
+          "effect/no-known-value-widening": "off",
+          "effect/no-runtime-typeof": "off",
+          "effect/no-unknown-parameters": "off",
+          "effect/prefer-option-over-null": "off",
+          "effect/require-safety-comment-for-type-assertion": "off",
+          "effecttsgo/strict-effect-provide": "off",
+        },
+      },
+      // The Worker's `fetch`, `queue` and `scheduled` handlers are its entry
+      // points, where the program runs.
+      {
+        files: ["examples/crawl/worker/index.ts"],
+        rules: {
+          "effect/effect-run-in-body": "off",
+        },
+      },
       // `layerPerTest` provides each evals test its own layer build (the test
       // is that program's entry point), and `describeLayerPerTest` passes its
       // caller's suite name through to `describe`.

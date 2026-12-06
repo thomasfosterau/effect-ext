@@ -14,7 +14,13 @@ import * as Headers from "effect/http/Headers";
 import type * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
 import { Html } from "@thomasfosterau/effect-xml";
-import { Directives, type Identity, PoliteClient } from "@thomasfosterau/effect-ext/Crawl";
+import {
+  Directives,
+  HttpCache,
+  type Identity,
+  Pacing,
+  PoliteClient,
+} from "@thomasfosterau/effect-ext/Crawl";
 import * as Url from "@thomasfosterau/effect-ext/Url";
 
 /** The identity the polite client sends, for reading the directives addressed to it. */
@@ -22,11 +28,26 @@ export class CrawlerIdentity extends Context.Service<CrawlerIdentity, Identity.I
   "examples/crawl/CrawlerIdentity",
 ) {}
 
-/** The crawler: the polite client (in-memory stores) and its identity, over the `HttpClient` given. */
+/**
+ * The crawler over the stores it is given: the polite client and its
+ * identity. Give several processes the same `PacingStore` and
+ * `HttpCacheStore` and they share one schedule per origin and one cache.
+ */
+export const layerWithStores = (
+  options: PoliteClient.Options,
+): Layer.Layer<
+  PoliteClient.PoliteClient | CrawlerIdentity,
+  never,
+  HttpClient.HttpClient | Pacing.PacingStore | HttpCache.HttpCacheStore
+> => Layer.merge(PoliteClient.layer(options), Layer.succeed(CrawlerIdentity, options.identity));
+
+/** The crawler with in-memory stores, for one process. */
 export const layer = (
   options: PoliteClient.Options,
 ): Layer.Layer<PoliteClient.PoliteClient | CrawlerIdentity, never, HttpClient.HttpClient> =>
-  Layer.merge(PoliteClient.layerMemory(options), Layer.succeed(CrawlerIdentity, options.identity));
+  layerWithStores(options).pipe(
+    Layer.provide(Layer.merge(Pacing.layerMemory, HttpCache.layerMemory)),
+  );
 
 /** The page answered with a status other than 2xx. */
 export class PageUnavailable extends Schema.TaggedError<

@@ -24,6 +24,7 @@
     "scripts/check-dist.mjs",
     "packages/effect-ext/bench/*.ts",
     "examples/crawl/src/*.ts",
+    "examples/crawl/worker/index.ts",
     "scripts/generate-language-subtag-registry.mjs",
     "scripts/generate-ndarray-kernels.mjs",
     "scripts/peer-floors.mjs"
@@ -190,7 +191,7 @@
     //   effect-ext's crawl suites and the crawl examples' (a package reaches
     //   another only through its `exports`, which hold no test helpers).
     "ignoredClones": [
-      "dup:b496e444:2",
+      "dup:1e2ca146:2",
       "dup:b85a7ed1:2",
       "dup:d06606dc:2",
       "dup:bb9236f0:2",
@@ -231,6 +232,12 @@
     {
       "file": "packages/effect-ext/src/evals/**/*.ts",
       "exports": ["make", "layer", "Options", "contramap"]
+    },
+    // The Cloudflare crawl example's adapters are imported as namespaces
+    // (`D1.layer`, `Queue.make`), as the worker and its tests do.
+    {
+      "file": "examples/crawl/src/cloudflare/*.ts",
+      "exports": ["make", "layer"]
     },
     // effect-platform-browser's services and their doubles share one service shape, re-exported as namespaces
     // (`Locks.layer`, `TestLocks.Control`).

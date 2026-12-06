@@ -1,0 +1,54 @@
+// A reference configuration for the newsroom crawler (worker/index.ts). Create
+// the queues, bucket and database first (`wrangler queues create`,
+// `wrangler r2 bucket create`, `wrangler d1 create`), put the database's id
+// below, then `wrangler d1 migrations apply newsroom-crawl --remote` and
+// `wrangler deploy`. An Alchemy stack can declare the same resources.
+{
+  "name": "newsroom-crawler",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // The crawler's identity (Identity.fromConfig): a product token, and a
+  // User-Agent that names a page or mailbox a site operator can reach.
+  "vars": {
+    "CRAWLER_TOKEN": "ExampleBot",
+    "CRAWLER_USER_AGENT": "ExampleBot/1.0 (+https://example.com/bot)",
+  },
+
+  "queues": {
+    "producers": [{ "binding": "CRAWL_QUEUE", "queue": "newsroom-crawl" }],
+    "consumers": [
+      {
+        "queue": "newsroom-crawl",
+        // Small batches: each message may wait up to 20 s for its origin's slot.
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        // Transient failures are retried with backoff; then they are kept here.
+        "max_retries": 5,
+        "dead_letter_queue": "newsroom-crawl-dlq",
+      },
+    ],
+  },
+
+  // Cached responses (http/…) and robots.txt files (robots/…).
+  "r2_buckets": [{ "binding": "CACHE", "bucket_name": "newsroom-crawl-cache" }],
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "newsroom-crawl",
+      "database_id": "<the id `wrangler d1 create` printed>",
+      "migrations_dir": "../migrations",
+    },
+  ],
+
+  // One OriginPacer per origin, SQLite-backed for its synchronous storage.kv.
+  "durable_objects": {
+    "bindings": [{ "name": "PACER", "class_name": "OriginPacer" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OriginPacer"] }],
+
+  // A new run of every newsroom, daily at 06:00 UTC.
+  "triggers": { "crons": ["0 6 * * *"] },
+}

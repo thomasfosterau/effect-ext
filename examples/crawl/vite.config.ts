@@ -10,7 +10,7 @@ export default defineConfig({
   run: {
     tasks: {
       check: {
-        command: "tsc -p tsconfig.json",
+        command: "tsc -p tsconfig.json && tsc -p worker/tsconfig.json",
         cache: { input: [{ auto: true }, "!node_modules/**"], output: [] },
       },
       "test:unit": {
