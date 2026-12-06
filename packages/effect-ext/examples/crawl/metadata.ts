@@ -15,6 +15,7 @@ import {
   type FetchError,
   fetchPage,
   hasToken,
+  hrefs,
   type HtmlPage,
   isHtml,
   readHtml,
@@ -164,14 +165,7 @@ export const extractMetadata = (html: HtmlPage): PageMetadata => {
   const fromJsonLd = (key: string) => clean(Option.flatMap(primary, (node) => textAt(node, key)));
 
   const canonical = Arr.head(
-    Arr.getSomes(
-      Arr.map(
-        Arr.filter(root.descendants("link"), (link) =>
-          hasToken(link.attribute("rel"), "canonical"),
-        ),
-        (link) => Option.flatMap(link.attribute("href"), (href) => resolveHref(html.base, href)),
-      ),
-    ),
+    hrefs(html, "link", (link) => hasToken(link.attribute("rel"), "canonical")),
   );
   return {
     url: Option.getOrElse(

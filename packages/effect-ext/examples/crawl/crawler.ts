@@ -122,6 +122,18 @@ export const resolveHref = (base: string, href: string): Option.Option<string> =
     return Option.some(url.href);
   });
 
+/** The resolved `href`s of the page's `name` elements (`link`, `a`) that `keep` accepts, in document order. */
+export const hrefs = (
+  html: HtmlPage,
+  name: string,
+  keep: (element: Html.HtmlElement) => boolean,
+): ReadonlyArray<string> =>
+  Arr.getSomes(
+    Arr.map(Arr.filter(html.document.documentElement.descendants(name), keep), (element) =>
+      Option.flatMap(element.attribute("href"), (href) => resolveHref(html.base, href)),
+    ),
+  );
+
 /** Whether an attribute holding a space-separated token list (`rel`) has `token`. */
 export const hasToken = (value: Option.Option<string>, token: string): boolean =>
   Option.match(value, {

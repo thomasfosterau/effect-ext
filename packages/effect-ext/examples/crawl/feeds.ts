@@ -11,7 +11,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { Xml } from "@thomasfosterau/effect-xml";
-import { fetchPage, hasToken, isHtml, type Page, readHtml, resolveHref } from "./crawler.ts";
+import { fetchPage, hasToken, hrefs, isHtml, type Page, readHtml, resolveHref } from "./crawler.ts";
 
 const ATOM_NS = "http://www.w3.org/2005/Atom";
 const RSS_1_NS = "http://purl.org/rss/1.0/";
@@ -221,18 +221,14 @@ export const asFeed = (page: Page): Effect.Effect<Option.Option<Feed>> => {
 const linkedFeeds = (page: Page) =>
   Effect.map(readHtml(page), (html) =>
     Arr.dedupe(
-      Arr.getSomes(
-        Arr.map(
-          Arr.filter(
-            html.document.documentElement.descendants("link"),
-            (link) =>
-              hasToken(link.attribute("rel"), "alternate") &&
-              Option.exists(link.attribute("type"), (type) =>
-                HashSet.has(FEED_TYPES, Str.toLowerCase(Str.trim(type))),
-              ),
+      hrefs(
+        html,
+        "link",
+        (link) =>
+          hasToken(link.attribute("rel"), "alternate") &&
+          Option.exists(link.attribute("type"), (type) =>
+            HashSet.has(FEED_TYPES, Str.toLowerCase(Str.trim(type))),
           ),
-          (link) => Option.flatMap(link.attribute("href"), (href) => resolveHref(html.base, href)),
-        ),
       ),
     ),
   );

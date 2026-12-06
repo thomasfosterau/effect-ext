@@ -18,10 +18,10 @@ import {
   type CrawlerIdentity,
   fetchPage,
   hasToken,
+  hrefs,
   type HtmlPage,
   isHtml,
   readHtml,
-  resolveHref,
 } from "./crawler.ts";
 import { discoverFeeds } from "./feeds.ts";
 import { extractMetadata, type PageMetadata } from "./metadata.ts";
@@ -91,15 +91,7 @@ const scopeOf = (start: string) => {
 const linksOf = (html: HtmlPage): ReadonlyArray<string> =>
   html.directives.nofollow
     ? []
-    : Arr.getSomes(
-        Arr.map(
-          Arr.filter(
-            html.document.documentElement.descendants("a"),
-            (a) => !hasToken(a.attribute("rel"), "nofollow"),
-          ),
-          (a) => Option.flatMap(a.attribute("href"), (href) => resolveHref(html.base, href)),
-        ),
-      );
+    : hrefs(html, "a", (a) => !hasToken(a.attribute("rel"), "nofollow"));
 
 const publishedOf = (metadata: PageMetadata) =>
   Option.map(Option.flatMap(metadata.published, DateTime.make), DateTime.toUtc);
