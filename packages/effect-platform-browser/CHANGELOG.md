@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-platform-browser
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [[`f38568f`](https://github.com/thomasfosterau/effect-ext/commit/f38568f26f83e34258408709ba496bf0ff89041e)]:
+  - @thomasfosterau/effect-ext@0.7.0
+
 ## 0.2.1
 
 ### Patch Changes
