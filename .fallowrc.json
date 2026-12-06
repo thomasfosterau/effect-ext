@@ -186,7 +186,11 @@
     // - What each AI provider mirrors from effect-ai-mistral (request
     //   assembly, response metadata, the HTTP error mapping): the provider
     //   zones may not import one another, so each keeps its own copy.
+    // - The test-clock loop that lets the polite client's pacing pass, in
+    //   effect-ext's crawl suites and the crawl examples' (a package reaches
+    //   another only through its `exports`, which hold no test helpers).
     "ignoredClones": [
+      "dup:b496e444:2",
       "dup:b85a7ed1:2",
       "dup:d06606dc:2",
       "dup:bb9236f0:2",
