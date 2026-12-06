@@ -3,6 +3,7 @@
 packages:
   - packages/*
   - tests/*
+  - examples/*
 
 catalogMode: strict
 
@@ -31,6 +32,8 @@ catalog:
   "@effect/vitest": 4.2.0
   "@enfect/oxlint": 0.10.0
   "@thomasfosterau/effect-parse": ^0.6.2
+  # The HTML and XML parsers the crawl examples (examples/crawl) read pages and feeds with.
+  "@thomasfosterau/effect-xml": ^0.3.0
   "@types/node": ^26.6.11
   "@vitest/coverage-istanbul": 5.1.1
   effect: 4.2.0
@@ -104,6 +107,9 @@ peerDependencyRules:
   allowedVersions:
     # docgen's `tsconfck` never calls the API that needs this optional peer.
     "tsconfck>typescript": "6"
+    # effect-xml's trunk already accepts effect-parse 0.6; its 0.3.0 release
+    # predates it.
+    "@thomasfosterau/effect-xml>@thomasfosterau/effect-parse": "0.6"
 
 # Hold new versions for 24 hours (minutes); Dependabot's cooldown matches it.
 minimumReleaseAge: 1440

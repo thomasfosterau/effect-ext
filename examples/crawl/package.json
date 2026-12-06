@@ -1,0 +1,19 @@
+{
+  "name": "@effect-ext/crawl-examples",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Worked examples of @thomasfosterau/effect-ext's Crawl module: feed discovery, link-preview metadata and a newsroom crawl, each tested against a stub site.",
+  "type": "module",
+  "dependencies": {
+    "@thomasfosterau/effect-ext": "workspace:*",
+    "@thomasfosterau/effect-parse": "catalog:",
+    "@thomasfosterau/effect-xml": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -339,6 +339,14 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // The crawl examples' suites run each test against its own stub web, so
+      // the helper that provides the crawler over it is that test's entry point.
+      {
+        files: ["examples/crawl/tests/support.ts"],
+        rules: {
+          "effecttsgo/strict-effect-provide": "off",
+        },
+      },
       // `layerPerTest` provides each evals test its own layer build (the test
       // is that program's entry point), and `describeLayerPerTest` passes its
       // caller's suite name through to `describe`.
@@ -1018,6 +1026,14 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // The crawl examples are programs on `PoliteClient`, so on the
+      // `effect/http*` modules Effect 4 marks unstable throughout.
+      {
+        files: ["examples/**"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
       // `StringBuf.make()` / `StringBuf.makeScoped()` mirror Rust's `String::new()`,
       // and a thunk keeps module evaluation free of top-level calls, which
       // `"sideEffects": false` claims of `dist/` (a constant would be one).
@@ -1115,6 +1131,7 @@ export default defineConfig({
         dependsOn: [
           ...packageNames.map((name) => `${name}#check`),
           "@effect-ext/dist-consumer#check",
+          "@effect-ext/crawl-examples#check",
         ],
         cache: false,
       },
