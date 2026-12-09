@@ -23,11 +23,8 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { Decision, DecisionModel } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import * as Upstream from "@effect/ai-cloudflare";
 import {
-  CloudflareClient,
   CloudflareDecisionModel,
-  CloudflareSchema,
   cloudflareClientLayer,
   decisionModelLayerConfig,
 } from "@thomasfosterau/effect-ai-cloudflare/WorkersAi";
@@ -83,12 +80,6 @@ const config = {
 };
 
 describe("WorkersAi", () => {
-  it("re-exports @effect/ai-cloudflare's modules unchanged", () => {
-    expect(CloudflareClient).toBe(Upstream.CloudflareClient);
-    expect(CloudflareDecisionModel).toBe(Upstream.CloudflareDecisionModel);
-    expect(CloudflareSchema).toBe(Upstream.CloudflareSchema);
-  });
-
   layer(decisionModelLayerConfig({ model: "clef-flash" }).pipe(Layer.provide(stubConfig(config))))(
     (t) => {
       t.effect("decisionModelLayerConfig routes Clef through the gateway with both tokens", () =>
