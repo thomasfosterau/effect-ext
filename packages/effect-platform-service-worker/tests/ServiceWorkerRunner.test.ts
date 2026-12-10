@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
+import * as Schedule from "effect/Schedule";
 import * as WorkerRunner from "effect/workers/WorkerRunner";
 import {
   CONNECT,
@@ -10,6 +11,21 @@ import {
 } from "@thomasfosterau/effect-platform-service-worker/ServiceWorkerRunner";
 
 const settle = Effect.repeat(Effect.yieldNow, { times: 20 });
+
+/**
+ * Polls until `ready` holds: messages cross real `MessageChannel`s, so a fixed
+ * wait is too short under load. A fixed sleep stays only where a test checks
+ * that nothing arrives.
+ */
+const until = (ready: () => boolean) =>
+  Effect.sync(ready).pipe(
+    Effect.repeat({ until: (done) => done, schedule: Schedule.spaced("1 millis") }),
+    Effect.timeout("2 seconds"),
+  );
+
+/** Whether `tab` has received at least `count` messages. */
+const hasReceived = (tab: { readonly received: ReadonlyArray<unknown> }, count: number) =>
+  tab.received.length >= count;
 
 /** A page: one end of a channel, recording what the worker sent it. */
 const page = () => {
@@ -48,10 +64,10 @@ describe("ServiceWorkerRunner", () => {
       const second = page();
       self.dispatchEvent(connectEvent(first.workerEnd).event);
       self.dispatchEvent(connectEvent(second.workerEnd).event);
-      yield* Effect.sleep("20 millis");
+      yield* until(() => hasReceived(first, 1) && hasReceived(second, 1));
       first.port.postMessage([0, "a"], []);
       second.port.postMessage([0, "b"], []);
-      yield* Effect.sleep("20 millis");
+      yield* until(() => hasReceived(first, 2) && hasReceived(second, 2));
       expect(first.received).toEqual([[0], [1, "0:a"]]);
       expect(second.received).toEqual([[0], [1, "1:b"]]);
       yield* Fiber.interrupt(fiber);
@@ -69,7 +85,7 @@ describe("ServiceWorkerRunner", () => {
       const tab = page();
       const connected = connectEvent(tab.workerEnd);
       self.dispatchEvent(connected.event);
-      yield* Effect.sleep("20 millis");
+      yield* until(() => hasReceived(tab, 1));
       let released = false;
       void connected.extended[0]?.then(() => (released = true));
       tab.port.postMessage([0, "ignored by a void handler"], []);
@@ -77,7 +93,7 @@ describe("ServiceWorkerRunner", () => {
       expect(released).toBe(false);
       tab.port.postMessage([1], []);
       expect(yield* Queue.take(runner.disconnects ?? (yield* Queue.make<number>()))).toBe(0);
-      yield* Effect.sleep("20 millis");
+      yield* until(() => released);
       expect(released).toBe(true);
       // A second close for the same page, or a message that is no request, is ignored.
       runner.sendUnsafe(0, "to nobody");
@@ -102,7 +118,7 @@ describe("ServiceWorkerRunner", () => {
       self.dispatchEvent(
         Object.assign(new Event("message"), { data: CONNECT, ports: [tab.workerEnd] }),
       );
-      yield* Effect.sleep("20 millis");
+      yield* until(() => hasReceived(tab, 1));
       tab.port.postMessage("not a runner message", []);
       tab.port.postMessage([0, "fails"], []);
       yield* Effect.sleep("20 millis");
