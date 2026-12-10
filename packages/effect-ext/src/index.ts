@@ -355,6 +355,13 @@ export * as Panic from "./Panic.ts";
 export * as Parallel from "./Parallel.ts";
 
 /**
+ * Pools of reusable objects that a reset frees all at once, for hot loops.
+ *
+ * @since 0.8.0
+ */
+export * as Pool from "./Pool.ts";
+
+/**
  * LINQ-style queries as data: typed filters, sort keys, an in-memory runner
  * and wire codecs.
  *
@@ -499,6 +506,13 @@ export * as LazyFrame from "./LazyFrame.ts";
  * @since 0.5.0
  */
 export * as RationalExt from "./RationalExt.ts";
+
+/**
+ * The `Recyclable` trait: objects that reset themselves for reuse.
+ *
+ * @since 0.8.0
+ */
+export * as Recyclable from "./Recyclable.ts";
 
 /**
  * The provider-neutral reranker service: documents reordered by relevance to a query.
