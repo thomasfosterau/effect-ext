@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-ext
 
+## 0.8.0
+
+### Minor Changes
+
+- [#282](https://github.com/thomasfosterau/effect-ext/pull/282) [`7b64659`](https://github.com/thomasfosterau/effect-ext/commit/7b64659197145ab5754673b86fe6669279ee14f6) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Recyclable`, a trait for objects that reset themselves for reuse, and `Pool`, pools of reusable objects that a reset frees all at once: `take`, an O(1) `reset`, `makeScoped`, `resetOnClose` / `resetAfter` to reset with a `Scope` or around an effect, and `checked` pools whose `isCurrent` / `checkUnsafe` catch an instance kept past a reset.
+
 ## 0.7.0
 
 ### Minor Changes

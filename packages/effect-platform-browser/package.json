@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-platform-browser",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Effect services for browser main-thread APIs beyond @effect/platform-browser.",
   "keywords": [
     "bluetooth",
