@@ -301,6 +301,10 @@
       "types": "./dist/Parallel.d.ts",
       "default": "./dist/Parallel.js"
     },
+    "./Pool": {
+      "types": "./dist/Pool.d.ts",
+      "default": "./dist/Pool.js"
+    },
     "./PosixTz": {
       "types": "./dist/PosixTz.d.ts",
       "default": "./dist/PosixTz.js"
@@ -360,6 +364,10 @@
     "./RationalExt": {
       "types": "./dist/RationalExt.d.ts",
       "default": "./dist/RationalExt.js"
+    },
+    "./Recyclable": {
+      "types": "./dist/Recyclable.d.ts",
+      "default": "./dist/Recyclable.js"
     },
     "./RerankerModel": {
       "types": "./dist/RerankerModel.d.ts",
