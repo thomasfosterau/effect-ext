@@ -635,3 +635,116 @@ describe("followRedirects (the Effect form)", () => {
     });
   });
 });
+
+describe("followRedirects — what each hop carries", () => {
+  interface Sent {
+    readonly url: string;
+    readonly method: string;
+    readonly headers: Headers;
+    readonly body: boolean;
+  }
+
+  /** Follows `first` (then `then`) and records what every hop was sent. */
+  const follow = (
+    init: RequestInit,
+    redirects: ReadonlyArray<Response>,
+    options: {
+      readonly sensitiveHeaders?: ReadonlyArray<string>;
+      readonly allowCrossOriginBody?: boolean;
+    } = {},
+  ) => {
+    const sent: Array<Sent> = [];
+    const fetch: typeof globalThis.fetch = (input, hopInit) => {
+      const index = sent.length;
+      sent.push({
+        url: urlOf(input),
+        method: hopInit?.method ?? "GET",
+        headers: new Headers(hopInit?.headers),
+        body: P.isNotNullish(hopInit?.body),
+      });
+      return Promise.resolve(redirects[index] ?? new Response("ok"));
+    };
+    return Effect.runPromise(
+      Effect.result(followRedirects("https://api.example.com/start", init, { ...options, fetch })),
+    ).then((result) => ({ result, sent }));
+  };
+
+  const credentials = {
+    authorization: "Bearer secret",
+    cookie: "session=1",
+    "x-api-key": "key",
+    accept: "application/json",
+  };
+
+  it("keeps credentials on a same-origin hop", async () => {
+    const { sent } = await follow({ headers: credentials }, [redirectTo("/next")]);
+    expect(sent[1]?.headers.get("authorization")).toBe("Bearer secret");
+    expect(sent[1]?.headers.get("cookie")).toBe("session=1");
+  });
+
+  it("drops credentials, and the caller's sensitive headers, on a cross-origin hop", async () => {
+    const { sent } = await follow(
+      { headers: credentials },
+      [redirectTo("https://other.example/")],
+      {
+        sensitiveHeaders: ["X-API-Key"],
+      },
+    );
+    expect(sent[1]?.url).toBe("https://other.example/");
+    expect(sent[1]?.headers.has("authorization")).toBe(false);
+    expect(sent[1]?.headers.has("cookie")).toBe(false);
+    expect(sent[1]?.headers.has("x-api-key")).toBe(false);
+    expect(sent[1]?.headers.get("accept")).toBe("application/json");
+  });
+
+  it("does not restore credentials when a later hop returns to the first origin", async () => {
+    const { sent } = await follow({ headers: credentials }, [
+      redirectTo("https://other.example/"),
+      redirectTo("https://api.example.com/back"),
+    ]);
+    expect(sent[2]?.headers.has("authorization")).toBe(false);
+  });
+
+  it("turns a 303, and a 302 of a POST, into a bodiless GET", async () => {
+    const post = {
+      method: "POST",
+      body: "{}",
+      headers: { "content-type": "application/json", authorization: "Bearer secret" },
+    };
+    const outcomes = await Promise.all(
+      Arr.map([302, 303], (status) =>
+        follow(post, [redirectTo("https://other.example/done", status)]),
+      ),
+    );
+    Arr.forEach(outcomes, ({ sent, result }) => {
+      expect(Result.isSuccess(result)).toBe(true);
+      expect(sent[1]).toMatchObject({ method: "GET", body: false });
+      expect(sent[1]?.headers.has("content-type")).toBe(false);
+      expect(sent[1]?.headers.has("authorization")).toBe(false);
+    });
+  });
+
+  it("keeps the method and body on a same-origin 307", async () => {
+    const { sent } = await follow({ method: "PUT", body: "x" }, [redirectTo("/moved", 307)]);
+    expect(sent[1]).toMatchObject({ method: "PUT", body: true });
+  });
+
+  it("refuses to replay a body to another origin unless allowed", async () => {
+    const refused = await follow({ method: "POST", body: "x" }, [
+      redirectTo("https://other.example/", 307),
+    ]);
+    expect(refused.sent).toHaveLength(1);
+    expect(Result.getFailure(refused.result)).toEqual(
+      Option.some(
+        expect.objectContaining({ _tag: "RedirectRejected", reason: "cross-origin-body" }),
+      ),
+    );
+
+    const allowed = await follow(
+      { method: "POST", body: "x" },
+      [redirectTo("https://other.example/", 308)],
+      { allowCrossOriginBody: true },
+    );
+    expect(allowed.sent[1]).toMatchObject({ method: "POST", body: true });
+  });
+});

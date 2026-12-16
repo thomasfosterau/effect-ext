@@ -11,6 +11,7 @@ import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as fc from "fast-check";
 import {
   evaluateRobots,
   fetchRobots,
@@ -31,6 +32,16 @@ import {
 
 const UA = "thomasfoster-archiver";
 const evaluate = (body: string, path: string) => evaluateRobots(parse(body), UA, path);
+
+/** The wildcard grammar read as a regular expression: the matcher's reference. */
+const regexMatches = (rule: string, path: string): boolean => {
+  const anchored = rule.endsWith("$");
+  const body = (anchored ? rule.slice(0, -1) : rule)
+    .split("*")
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+    .join(".*");
+  return new RegExp(`^${body}${anchored ? "$" : ""}`).test(path);
+};
 
 describe("parse — the crawlers' cases", () => {
   it("parses groups with multiple user agents", () => {
@@ -135,6 +146,35 @@ describe("evaluateRobots", () => {
     expect(evaluate("User-agent: *\nDisallow: /*.pdf", "/files/report.html").allowed).toBe(true);
     expect(evaluate("User-agent: *\nDisallow: /exact$", "/exact").allowed).toBe(false);
     expect(evaluate("User-agent: *\nDisallow: /exact$", "/exact/sub").allowed).toBe(true);
+  });
+
+  it("collapses runs of * and matches a wildcard-heavy rule in linear time", () => {
+    expect(evaluate("User-agent: *\nDisallow: /a**b***c", "/axbyyc").allowed).toBe(false);
+    expect(evaluate("User-agent: *\nDisallow: /*$", "/anything").allowed).toBe(false);
+    expect(evaluate("User-agent: *\nDisallow: /x*$", "/y").allowed).toBe(true);
+    expect(evaluate("User-agent: *\nDisallow: /ab*ba$", "/aba").allowed).toBe(true);
+    // A backtracking `.*` regex takes far longer than any test timeout here.
+    const hostile = `User-agent: *\nDisallow: /${"*a".repeat(40)}*!`;
+    const started = performance.now();
+    expect(evaluate(hostile, `/${"a".repeat(5000)}`).allowed).toBe(true);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("agrees with a regular-expression reading of the wildcard grammar", () => {
+    const alphabet = fc.constantFrom("a", "b", "/", "*", "$", ".");
+    fc.assert(
+      fc.property(
+        fc.array(alphabet, { maxLength: 8 }).map((cs) => `/${cs.join("")}`),
+        fc
+          .array(fc.constantFrom("a", "b", "/", "."), { maxLength: 10 })
+          .map((cs) => `/${cs.join("")}`),
+        (rule, path) => {
+          const robots = `User-agent: *\nDisallow: ${rule}`;
+          const matched = Option.isSome(evaluate(robots, path).matchedPattern);
+          expect(matched).toBe(rule === "/" || regexMatches(rule, path));
+        },
+      ),
+    );
   });
 
   it("matches the query string and escapes regex metacharacters in patterns", () => {
@@ -344,6 +384,38 @@ describe("fetchRobots", () => {
     );
     expect(got).toBe("x".repeat(10));
     expect(userAgent).toBe("bot/1.0");
+  });
+
+  it("stops reading an endless body at the cap", async () => {
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        pulled += 1;
+        controller.enqueue(new TextEncoder().encode("Disallow: /x\n".repeat(100)));
+      },
+    });
+    const client = HttpClient.make((request) =>
+      Effect.succeed(HttpClientResponse.fromWeb(request, new Response(endless))),
+    );
+    const got = await Effect.runPromise(
+      fetchRobots("https://feed.test", { userAgent: "bot/1.0", maxBytes: 4096 }).pipe(
+        Effect.provideService(HttpClient.HttpClient, client),
+      ),
+    );
+    expect(new TextEncoder().encode(got).byteLength).toBe(4096);
+    expect(pulled).toBeLessThan(10);
+  });
+
+  it("reads a 2xx with no body as no restrictions", async () => {
+    const client = HttpClient.make((request) =>
+      Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))),
+    );
+    const got = await Effect.runPromise(
+      fetchRobots("https://feed.test", { userAgent: "bot/1.0" }).pipe(
+        Effect.provideService(HttpClient.HttpClient, client),
+      ),
+    );
+    expect(got).toBe(ROBOTS_NO_RESTRICTIONS);
   });
 
   it("isRobotsBody distinguishes a body from the sentinels", () => {

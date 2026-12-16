@@ -87,8 +87,10 @@ export const languageModelLayerFromUrl = (options: {
             apiUrl,
             apiKey: undefined,
             transformClient: (client) =>
-              HttpClient.mapRequest(client, (request) =>
-                HttpClientRequest.setHeaders(request, authHeader),
+              Url.redactGatewayToken(
+                HttpClient.mapRequest(client, (request) =>
+                  HttpClientRequest.setHeaders(request, authHeader),
+                ),
               ),
           }),
         ),

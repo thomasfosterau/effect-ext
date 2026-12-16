@@ -176,7 +176,7 @@ export const makeEmbeddingModelFromUrl = (
 ): Effect.Effect<EmbeddingModel.EmbeddingModel, Config.ConfigError> =>
   Effect.gen(function* () {
     const gatewayConfig = yield* Url.gatewayUrlConfig;
-    const httpClient = yield* HttpClient.HttpClient;
+    const httpClient = Url.redactGatewayToken(yield* HttpClient.HttpClient);
     const baseUrl = Url.gatewayBaseUrl(gatewayConfig, COHERE_PROVIDER);
     const authHeader = Url.cfAigAuthorizationHeader(gatewayConfig);
 
@@ -263,7 +263,7 @@ export const makeReranker = (binding: GatewayBinding): Effect.Effect<RerankerMod
 export const makeRerankerFromUrl: Effect.Effect<RerankerModel.Service, Config.ConfigError> =
   Effect.gen(function* () {
     const gatewayConfig = yield* Url.gatewayUrlConfig;
-    const httpClient = yield* HttpClient.HttpClient;
+    const httpClient = Url.redactGatewayToken(yield* HttpClient.HttpClient);
     const baseUrl = Url.gatewayBaseUrl(gatewayConfig, COHERE_PROVIDER);
     const authHeader = Url.cfAigAuthorizationHeader(gatewayConfig);
 

@@ -16,7 +16,10 @@
  */
 
 import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
+import * as Headers from "effect/http/Headers";
+import * as HttpClient from "effect/http/HttpClient";
 import type { GatewayProvider } from "./Binding";
 
 /** Config resolved for building a gateway request against its HTTPS endpoint. */
@@ -71,13 +74,38 @@ export const gatewayBaseUrl = (config: GatewayUrlConfig, provider: GatewayProvid
  * where a `Record<string, string>` of headers is expected.
  */
 export type CfAigAuthorizationHeader = {
-  readonly "cf-aig-authorization": string;
+  readonly [cfAigAuthorizationHeaderName]: string;
 };
+
+/**
+ * The name of the header the gateway token travels in. Every client this
+ * package builds adds it to `Headers.CurrentRedactedNames` around its own
+ * requests ({@link redactGatewayToken}); provide it there at the
+ * application's root too, so a request rendered outside the client (a logged
+ * `HttpClientError`) shows it redacted.
+ */
+export const cfAigAuthorizationHeaderName = "cf-aig-authorization";
 
 /**
  * The `cf-aig-authorization` header Cloudflare's authenticated-gateway
  * feature requires on every request once enabled.
  */
 export const cfAigAuthorizationHeader = (config: GatewayUrlConfig): CfAigAuthorizationHeader => ({
-  "cf-aig-authorization": `Bearer ${Redacted.value(config.token)}`,
+  [cfAigAuthorizationHeaderName]: `Bearer ${Redacted.value(config.token)}`,
 });
+
+/**
+ * Runs each of `client`'s requests with {@link cfAigAuthorizationHeaderName}
+ * among `Headers.CurrentRedactedNames`, which Effect's defaults do not
+ * include, so a request span that records headers shows the token as
+ * `<redacted>`. Apply it outermost, after any `transformClient`.
+ */
+export const redactGatewayToken = <E, R>(
+  client: HttpClient.HttpClient.With<E, R>,
+): HttpClient.HttpClient.With<E, R> =>
+  HttpClient.transform(client, (effect) =>
+    Effect.updateService(effect, Headers.CurrentRedactedNames, (names) => [
+      ...names,
+      cfAigAuthorizationHeaderName,
+    ]),
+  );

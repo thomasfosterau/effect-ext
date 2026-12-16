@@ -12,11 +12,18 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
+import * as Tracer from "effect/Tracer";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import {
   cfAigAuthorizationHeader,
+  cfAigAuthorizationHeaderName,
   gatewayBaseUrl,
   gatewayUrlConfig,
+  redactGatewayToken,
 } from "@thomasfosterau/effect-ai-cloudflare/Url";
+import { recordingTracer } from "./helpers/effect";
 
 const withConfig = (values: Record<string, string>) =>
   gatewayUrlConfig.pipe(
@@ -107,4 +114,33 @@ describe("cfAigAuthorizationHeader", () => {
 
     expect(header).toEqual({ "cf-aig-authorization": "Bearer secret" });
   });
+});
+
+describe("redactGatewayToken", () => {
+  it.effect("records the gateway token redacted when headers are traced", () =>
+    Effect.gen(function* () {
+      const { tracer, spans } = recordingTracer();
+      const site = HttpClient.make((request) =>
+        Effect.succeed(HttpClientResponse.fromWeb(request, new Response("ok"))),
+      );
+      const header = cfAigAuthorizationHeader({
+        accountId: "acct",
+        gatewayId: "gw",
+        token: Redacted.make("secret"),
+      });
+
+      yield* redactGatewayToken(site)
+        .execute(HttpClientRequest.get("https://gateway.example/", { headers: header }))
+        .pipe(
+          Effect.provideService(HttpClient.TracerHeaderFilter, () => true),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+      const recorded = spans.map((span) =>
+        span.attributes.get(`http.request.header.${cfAigAuthorizationHeaderName}`),
+      );
+      expect(recorded).toContain("<redacted>");
+      expect(recorded).not.toContain("Bearer secret");
+    }),
+  );
 });

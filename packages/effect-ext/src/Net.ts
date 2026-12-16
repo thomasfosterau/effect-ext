@@ -21,10 +21,14 @@
  *
  * @since 0.1.0
  */
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
+import * as Struct from "effect/Struct";
 import { parseUrl } from "./internal/url.ts";
 import { optionalKey } from "./OptionalKey.ts";
 
@@ -259,11 +263,16 @@ export const assertAllowedUrl = (url: string): URL =>
  * @since 0.1.0
  * @category models
  */
-export type RedirectRejectedReason = "no-location" | "invalid-target" | "too-many-hops";
+export type RedirectRejectedReason =
+  | "no-location"
+  | "invalid-target"
+  | "too-many-hops"
+  | "cross-origin-body";
 
 /**
  * A redirect chain {@link followRedirects} refused to continue: a 3xx with no
- * `Location`, an unparsable target, or more than `maxHops` hops.
+ * `Location`, an unparsable target, more than `maxHops` hops, or a hop that
+ * would replay the request body to another origin.
  *
  * @since 0.1.0
  * @category errors
@@ -273,7 +282,7 @@ export class RedirectRejected extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("RedirectRejected", {
   url: Schema.String,
-  reason: Schema.Literals(["no-location", "invalid-target", "too-many-hops"]),
+  reason: Schema.Literals(["no-location", "invalid-target", "too-many-hops", "cross-origin-body"]),
   message: Schema.String,
 }) {}
 
@@ -326,7 +335,83 @@ export interface FollowRedirectsOptions {
   readonly maxHops?: number;
   /** The `fetch` to call; defaults to the global. */
   readonly fetch?: typeof globalThis.fetch;
+  /**
+   * Header names, beyond `authorization`, `cookie` and
+   * `proxy-authorization`, dropped before a hop to another origin (an API
+   * key in `x-api-key`, say). Case-insensitive.
+   */
+  readonly sensitiveHeaders?: ReadonlyArray<string>;
+  /**
+   * Whether a `307` / `308` (or a `301` / `302` of a method other than POST)
+   * may replay the request body to another origin. Defaults to `false`: such
+   * a hop fails with a `cross-origin-body` {@link RedirectRejected}.
+   */
+  readonly allowCrossOriginBody?: boolean;
 }
+
+/** Headers never sent to another origin than the one they were meant for. */
+const CREDENTIAL_HEADERS: ReadonlyArray<string> = [
+  "authorization",
+  "cookie",
+  "proxy-authorization",
+];
+
+/** The headers that describe a request body, dropped with it (Fetch standard §4.4). */
+const BODY_HEADERS: ReadonlyArray<string> = [
+  "content-encoding",
+  "content-language",
+  "content-location",
+  "content-type",
+  "content-length",
+];
+
+/** `init` without the named headers; `init` itself when it carries none of them. */
+const withoutHeaders = (init: RequestInit, names: ReadonlyArray<string>): RequestInit => {
+  const headers = new Headers(init.headers);
+  return Arr.match(
+    Arr.filter(names, (name) => headers.has(name)),
+    {
+      onEmpty: () => init,
+      onNonEmpty: (present) => {
+        Arr.forEach(present, (name) => headers.delete(name));
+        return { ...init, headers };
+      },
+    },
+  );
+};
+
+/**
+ * The request for the next hop, as the Fetch standard's HTTP-redirect fetch
+ * (§4.4) rewrites it: a `303` (other than of a GET or HEAD), and a `301` /
+ * `302` of a POST, become a bodiless GET; a hop to another origin loses the
+ * credential headers. A body that would still travel to another origin is
+ * refused unless the caller allowed it.
+ */
+const redirectedInit = (
+  init: RequestInit,
+  status: number,
+  from: URL,
+  to: URL,
+  options: FollowRedirectsOptions,
+): Option.Option<RequestInit> => {
+  const method = (init.method ?? "GET").toUpperCase();
+  const toGet =
+    (status === 303 && method !== "GET" && method !== "HEAD") ||
+    ((status === 301 || status === 302) && method === "POST");
+  const rewritten = toGet
+    ? withoutHeaders({ ...Struct.omit(init, ["body"]), method: "GET" }, BODY_HEADERS)
+    : init;
+  if (from.origin === to.origin) return Option.some(rewritten);
+  if (P.isNotNullish(rewritten.body) && options.allowCrossOriginBody !== true) {
+    return Option.none();
+  }
+  return Option.some(
+    withoutHeaders(rewritten, [
+      ...CREDENTIAL_HEADERS,
+      ...Arr.map(options.sensitiveHeaders ?? [], Str.toLowerCase),
+    ]),
+  );
+};
 
 /**
  * The hop budget a `maxHops` value allows: whole hops only, and none for a
@@ -343,6 +428,13 @@ const hopBudget = (maxHops: number): number =>
  * that 30x-redirects to a private / link-local / loopback address, a
  * credentialed URL, or a non-http(s) scheme cannot bypass the producer-seam
  * guard, and the final URL the bytes came from is always validated.
+ *
+ * Each hop is rewritten as a browser's `fetch` would: a `303` (and a `301` /
+ * `302` of a POST) continues as a GET without the body, and a hop to another
+ * origin drops `Authorization`, `Cookie`, `Proxy-Authorization` and any
+ * `sensitiveHeaders`. A hop that would carry the body to another origin
+ * (a `307` / `308`) fails with a `cross-origin-body` {@link RedirectRejected}
+ * unless `allowCrossOriginBody` is set.
  *
  * Pass a single shared `signal` in `init` (e.g. `AbortSignal.timeout(...)`)
  * so the whole redirect chain shares one deadline.
@@ -376,15 +468,16 @@ export const followRedirects = (
   const fetchImpl = options.fetch ?? globalThis.fetch;
   const hop = (
     currentUrl: string,
+    hopInit: RequestInit,
     remaining: number,
   ): Effect.Effect<FollowedResponse, UnsafeUrl | RedirectRejected | FetchFailed> =>
     Effect.gen(function* () {
       // Validate the host about to be fetched. For hop 0 this re-asserts the
       // producer-seam guard; for later hops it validates the redirect target
       // *before* any request is made to it.
-      yield* Effect.fromResult(checkUrl(currentUrl));
+      const current = yield* Effect.fromResult(checkUrl(currentUrl));
       const response = yield* Effect.tryPromise({
-        try: () => fetchImpl(currentUrl, { ...init, redirect: "manual" }),
+        try: () => fetchImpl(currentUrl, { ...hopInit, redirect: "manual" }),
         catch: (cause) => new FetchFailed({ url: currentUrl, cause }),
       });
       if (!REDIRECT_STATUSES.includes(response.status)) {
@@ -425,9 +518,17 @@ export const followRedirects = (
           message: `invalid redirect target '${location.value}'`,
         });
       }
-      return yield* hop(next.value.toString(), remaining - 1);
+      const nextInit = redirectedInit(hopInit, response.status, current, next.value, options);
+      if (Option.isNone(nextInit)) {
+        return yield* new RedirectRejected({
+          url: currentUrl,
+          reason: "cross-origin-body",
+          message: `refusing to replay the request body to '${next.value.origin}'`,
+        });
+      }
+      return yield* hop(next.value.toString(), nextInit.value, remaining - 1);
     });
-  return hop(url, maxHops);
+  return hop(url, init, maxHops);
 };
 
 /**

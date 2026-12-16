@@ -8,7 +8,7 @@ You can expect an initial response within a few days. Please include a descripti
 
 ## Credentials
 
-An AI provider client takes its API key only as a `Redacted` value you pass, or one its `layerConfig` loads through `Config.Redacted`; the only implicit read is `@thomasfosterau/effect-ai-cloudflare`'s `…FromUrl` variants, which load `CF_AIG_TOKEN` through `Config`. Its AI Gateway BYOK routes take no provider key at all. A way for a key to leak into a log line, a span attribute, an error message, or a request to a host other than the configured `apiUrl` is in scope.
+An AI provider client takes its API key only as a `Redacted` value you pass, or one its `layerConfig` loads through `Config.Redacted`; the only implicit read is `@thomasfosterau/effect-ai-cloudflare`'s `…FromUrl` variants, which load `CF_AIG_TOKEN` through `Config`. Its AI Gateway BYOK routes take no provider key at all. A way for a key to leak into a log line, a span attribute, an error message, or a request to a host other than the configured `apiUrl` is in scope. A key sent in a header Effect does not redact by default (ElevenLabs' `xi-api-key`, the gateway's `cf-aig-authorization`) is added to `Headers.CurrentRedactedNames` around the client's own requests; an application that logs requests outside the client should add those names at its root too.
 
 ## Supply-chain hardening
 
@@ -40,7 +40,7 @@ Doc comments, tests and READMEs cite rules from the source applications' specs b
 | `ROBOTS-005` | Every non-production stage serves a full-disallow `robots.txt`. | `robotsBody`, `NON_PRODUCTION_BODY` (`Robots`); `packages/effect-ext/tests/robots/serving.test.ts` |
 | `SEC-CSRF-001` | A mutating request dispatched to the JSON:API surface is refused when its `Origin` is present and not the server's own. | `isCrossOriginRejected`, `crossOriginMutationRejection` (`Web`); `packages/effect-ext/tests/web/cross-origin.test.ts` |
 | `SEC-HDR-001` | Every response carries the baseline security headers, each set only when the route didn't. | `securityHeaders` (`Web`); `packages/effect-ext/tests/web/headers.test.ts` |
-| `SEC-SSRF-003` | An outbound fetch re-validates the host and scheme on every redirect hop and on the final URL. | `checkUrl`, `followRedirects`, `fetchFollowingRedirects` (`Net`); `packages/effect-ext/tests/web/net.test.ts` |
+| `SEC-SSRF-003` | An outbound fetch re-validates the host and scheme on every redirect hop and on the final URL; a hop to another origin drops the credential headers and never carries the request body unless the caller allows it. | `checkUrl`, `followRedirects`, `fetchFollowingRedirects` (`Net`); `packages/effect-ext/tests/web/net.test.ts` |
 | `SEC-SSRF-005` | A client-supplied `x-forwarded-for` is never trusted as the client IP. | `resolveClientIp` (`Web`); `packages/effect-ext/tests/web/client-ip.test.ts` |
 
 ## Release pipeline

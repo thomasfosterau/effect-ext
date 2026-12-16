@@ -388,7 +388,9 @@ export const make = (
 
     const robotsCache = options.robotsCache ?? (yield* memoryRobotsCache);
     // robots.txt itself is fetched identified, SSRF-checked per hop and
-    // bounded in time, but neither paced nor checked against robots.txt.
+    // bounded in time (and in size, by `fetchRobots`, which truncates rather
+    // than refuses an oversized body), but neither paced nor checked
+    // against robots.txt.
     const robotsClient: HttpClient.HttpClient = HttpClient.followRedirects(
       // `around`, not `mapRequestEffect`: `followRedirects` sends each hop
       // through the client's postprocess, so only a check there sees them.

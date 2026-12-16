@@ -331,7 +331,7 @@ export const makeModelFromUrl = (
 ): Effect.Effect<ModerationModel.Service, Config.ConfigError> =>
   Effect.gen(function* () {
     const gatewayConfig = yield* Url.gatewayUrlConfig;
-    const httpClient = yield* HttpClient.HttpClient;
+    const httpClient = Url.redactGatewayToken(yield* HttpClient.HttpClient);
     const url = `${Url.gatewayBaseUrl(gatewayConfig, OPENAI_PROVIDER)}/${MODERATIONS_ENDPOINT}`;
     const headers = {
       ...Url.cfAigAuthorizationHeader(gatewayConfig),

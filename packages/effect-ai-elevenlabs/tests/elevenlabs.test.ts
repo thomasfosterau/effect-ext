@@ -32,6 +32,7 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Tracer from "effect/Tracer";
 import { AiError, TranscriptionModel } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import {
@@ -40,7 +41,7 @@ import {
   ElevenLabsTranscriptionModel,
   ElevenLabsVoiceConversionModel,
 } from "@thomasfosterau/effect-ai-elevenlabs";
-import { expectFailureInstanceOf } from "./helpers/effect";
+import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
 
@@ -789,6 +790,27 @@ describe("ElevenLabsClient", () => {
   });
 
   layer(speechLayer())((t) => {
+    t.effect("records the API key header redacted when headers are traced", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => audioResponse(bytes(1)));
+        const { tracer, spans } = recordingTracer();
+
+        yield* Effect.flatMap(SpeechModel.SpeechModel, (model) =>
+          model.generate({ text: "hi", voice: "v" }),
+        ).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(HttpClient.TracerHeaderFilter, () => true),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        const attributes = spans.map((span) =>
+          span.attributes.get("http.request.header.xi-api-key"),
+        );
+        expect(attributes).toContain("<redacted>");
+        expect(attributes).not.toContain("test-key");
+      }),
+    );
+
     t.effect("maps a transport failure to an AiError", () =>
       expectFailureInstanceOf(
         Effect.flatMap(SpeechModel.SpeechModel, (model) =>

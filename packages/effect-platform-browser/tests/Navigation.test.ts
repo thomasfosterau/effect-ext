@@ -108,6 +108,38 @@ describe("Navigation over the Navigation API", () => {
   );
 });
 
+/** Navigates to refused targets, then to an allowed one, over `api`. */
+const guarded = (api: "navigation" | "history") =>
+  Effect.gen(function* () {
+    const control = yield* TestNavigation.Control;
+    const reasons = yield* Effect.all(
+      [
+        reasonOf(Navigation.navigate("javascript:alert(document.domain)")),
+        reasonOf(Navigation.navigate("JavaScript:alert(1)")),
+        reasonOf(Navigation.navigate("data:text/html,<script>alert(1)</script>")),
+        reasonOf(Navigation.navigate("https://other.example/", { sameOrigin: true })),
+        reasonOf(Navigation.navigate("//other.example/", { sameOrigin: true })),
+      ],
+      { concurrency: 1 },
+    );
+    expect(reasons).toStrictEqual(Arr.makeBy(5, () => "InvalidUrl"));
+    // A link the page did not route through `navigate` is the browser's to refuse.
+    if (api === "navigation") yield* control.navigate("http://[");
+    yield* Navigation.navigate("/next", { sameOrigin: true });
+    const entries = yield* control.entries;
+    expect(Arr.some(entries, (entry) => entry.startsWith("javascript:"))).toBe(false);
+    expect(entries).toContain("https://example.com/next");
+  }).pipe(Effect.provide(TestNavigation.layer({ api })));
+
+describe("Navigation.navigate's guards", () => {
+  it.effect("refuses other schemes and, with sameOrigin, other origins (Navigation API)", () =>
+    guarded("navigation"),
+  );
+  it.effect("refuses other schemes and, with sameOrigin, other origins (history)", () =>
+    guarded("history"),
+  );
+});
+
 describe("Navigation.intercept", () => {
   it.effect("runs the handler's effect, and navigate waits for it", () =>
     Effect.gen(function* () {

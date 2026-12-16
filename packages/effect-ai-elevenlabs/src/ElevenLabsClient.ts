@@ -198,6 +198,14 @@ const withOutputFormat = (
     : request;
 
 /**
+ * The header ElevenLabs reads its API key from. {@link make} adds it to
+ * `Headers.CurrentRedactedNames` for its own requests; provide it there at
+ * the application's root too, so a request rendered outside the client (a
+ * logged `HttpClientError`) shows it redacted.
+ */
+export const apiKeyHeader = "xi-api-key";
+
+/**
  * Constructs a {@link Service} from explicit {@link Options}. Requires an
  * `HttpClient` in context.
  *
@@ -214,11 +222,20 @@ export const make = Effect.fnUntraced(function* (
       request.pipe(
         HttpClientRequest.prependUrl(clientOptions.apiUrl ?? defaultApiUrl),
         P.isNotUndefined(clientOptions.apiKey)
-          ? HttpClientRequest.setHeader("xi-api-key", Redacted.value(clientOptions.apiKey))
+          ? HttpClientRequest.setHeader(apiKeyHeader, Redacted.value(clientOptions.apiKey))
           : identity,
       ),
     ),
     P.isNotUndefined(clientOptions.transformClient) ? clientOptions.transformClient : identity,
+    // Outermost, so the request span (and anything logged inside it) sees the
+    // name: Effect's defaults redact `authorization` and `x-api-key`, not
+    // ElevenLabs' own header.
+    HttpClient.transform((effect) =>
+      Effect.updateService(effect, Headers.CurrentRedactedNames, (names) => [
+        ...names,
+        apiKeyHeader,
+      ]),
+    ),
   );
 
   const httpClientOk = HttpClient.filterStatusOk(httpClient);

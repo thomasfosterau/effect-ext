@@ -160,7 +160,33 @@ export interface Destination {
 export interface NavigateOptions {
   readonly replace?: boolean;
   readonly state?: unknown;
+  /**
+   * The URL schemes `navigate` may load, as `URL.protocol` spells them
+   * (`"mailto:"`). Defaults to {@link DEFAULT_SCHEMES}, so a `javascript:` or
+   * `data:` URL from a `?next=` parameter is refused as `InvalidUrl` rather
+   * than run.
+   *
+   * @since 0.9.0
+   */
+  readonly schemes?: ReadonlyArray<string>;
+  /**
+   * Refuse, as `InvalidUrl`, a target on another origin than the current
+   * URL's: the guard for a redirect target read from the URL. Defaults to
+   * `false`.
+   *
+   * @since 0.9.0
+   */
+  readonly sameOrigin?: boolean;
 }
+
+/**
+ * The schemes {@link navigate} loads unless {@link NavigateOptions.schemes}
+ * says otherwise.
+ *
+ * @since 0.9.0
+ * @category constants
+ */
+export const DEFAULT_SCHEMES: ReadonlyArray<string> = ["http:", "https:"];
 
 /**
  * Why a navigation failed: `Unsupported` (no Navigation API for
@@ -245,7 +271,7 @@ export interface NavigationService {
   readonly current: Effect.Effect<Option.Option<URL>>;
   /** The current URL first, then each change, deduplicated. Empty without history. */
   readonly changes: Stream.Stream<URL>;
-  /** Navigates to `url`, resolved against the current one. */
+  /** Navigates to `url`, resolved against the current one; see {@link navigate} for what it refuses. */
   readonly navigate: (
     url: string | URL,
     options?: NavigateOptions,
@@ -282,6 +308,32 @@ export class Navigation extends Context.Service<Navigation, NavigationService>()
 const toUrl = (href: string): Option.Option<URL> =>
   Result.getSuccess(Result.try(() => new URL(href)));
 
+/**
+ * `url` resolved against the current URL, if its scheme is allowed and, for
+ * `sameOrigin`, it stays on the current origin.
+ */
+const navigationTarget = (
+  url: string | URL,
+  current: Option.Option<string>,
+  options: NavigateOptions | undefined,
+): Result.Result<URL, NavigationError> =>
+  Result.try({
+    try: () => new URL(url, Option.getOrUndefined(current)),
+    catch: (cause) => navigationError("navigate", "InvalidUrl", cause),
+  }).pipe(
+    Result.filterOrFail(
+      (target) => (options?.schemes ?? DEFAULT_SCHEMES).includes(target.protocol),
+      (target) => navigationError("navigate", "InvalidUrl", `scheme '${target.protocol}' refused`),
+    ),
+    Result.filterOrFail(
+      (target) =>
+        options?.sameOrigin !== true ||
+        Option.exists(Option.flatMap(current, toUrl), (base) => base.origin === target.origin),
+      (target) =>
+        navigationError("navigate", "InvalidUrl", `origin '${target.origin}' is not this one`),
+    ),
+  );
+
 const awaitFinished = (operation: Operation, result: () => NavigationResultLike) =>
   Effect.flatMap(Effect.try({ try: result, catch: failure(operation) }), (started) =>
     Effect.tryPromise({
@@ -311,11 +363,13 @@ const overNavigation = (navigation: NavigationLike): NavigationService => {
       Stream.filterMap((entry) => Result.fromOption(Option.flatMap(entry, toUrl), constVoid)),
     ),
     navigate: (url, options) =>
-      awaitFinished("navigate", () =>
-        navigation.navigate(String(url), {
-          state: options?.state,
-          history: options?.replace === true ? "replace" : "push",
-        }),
+      Effect.flatMap(Effect.fromResult(navigationTarget(url, href(), options)), (target) =>
+        awaitFinished("navigate", () =>
+          navigation.navigate(target.href, {
+            state: options?.state,
+            history: options?.replace === true ? "replace" : "push",
+          }),
+        ),
       ),
     back: awaitFinished("back", () => navigation.back()),
     forward: awaitFinished("forward", () => navigation.forward()),
@@ -374,21 +428,24 @@ const overHistory = (
       Stream.filterMap((href) => Result.fromOption(toUrl(href), constVoid)),
     ),
     navigate: (url, options) =>
-      Effect.try({
-        try: () => {
-          const target = new URL(url, location.href);
-          const replace = options?.replace === true;
-          if (target.origin !== new URL(location.href).origin) {
-            if (replace) location.replace(target.href);
-            else location.assign(target.href);
-            return;
-          }
-          if (replace) history.replaceState(options?.state, "", target.href);
-          else history.pushState(options?.state, "", target.href);
-          Arr.forEach([...pushed], (listener) => listener(undefined));
-        },
-        catch: failure("navigate"),
-      }),
+      Effect.flatMap(
+        Effect.fromResult(navigationTarget(url, Option.some(location.href), options)),
+        (target) =>
+          Effect.try({
+            try: () => {
+              const replace = options?.replace === true;
+              if (target.origin !== new URL(location.href).origin) {
+                if (replace) location.replace(target.href);
+                else location.assign(target.href);
+                return;
+              }
+              if (replace) history.replaceState(options?.state, "", target.href);
+              else history.pushState(options?.state, "", target.href);
+              Arr.forEach([...pushed], (listener) => listener(undefined));
+            },
+            catch: failure("navigate"),
+          }),
+      ),
     back: Effect.sync(() => history.back()),
     forward: Effect.sync(() => history.forward()),
     state: Effect.sync(() => Option.fromNullishOr(history.state)),
@@ -521,6 +578,11 @@ export const changes: Stream.Stream<URL, never, Navigation> = Stream.unwrap(
 /**
  * Navigates to `url`, resolved against the current URL. With the
  * Navigation API, completes once every `intercept` handler finished.
+ *
+ * Only `http:` and `https:` URLs load unless `options.schemes` adds others:
+ * a `javascript:` URL fails as `InvalidUrl` instead of running. A target
+ * taken from the URL (`?next=`, `returnTo`) should also pass
+ * `sameOrigin: true`, or it is an open redirect.
  *
  * @example
  * ```ts

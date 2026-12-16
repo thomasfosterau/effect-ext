@@ -103,7 +103,9 @@ export const cloudflareClientLayer = (
     apiUrl: options.apiUrl,
     transformClient: (client) => {
       const routed = HttpClient.mapRequest(client, HttpClientRequest.setHeaders(authHeader));
-      return transformClient === undefined ? routed : transformClient(routed);
+      return Url.redactGatewayToken(
+        transformClient === undefined ? routed : transformClient(routed),
+      );
     },
   }).pipe(Layer.provide(FetchHttpClient.layer));
 };

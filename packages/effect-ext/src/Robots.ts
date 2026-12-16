@@ -26,13 +26,16 @@ import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as ParserSchema from "@thomasfosterau/effect-parse/ParserSchema";
 import * as Token from "@thomasfosterau/effect-parse/Token";
@@ -354,20 +357,71 @@ export const encode = (robotsTxt: RobotsTxt): string =>
 
 // ── Matching ───────────────────────────────────────────────────────────
 
-/** Escapes regex metacharacters (not `*`, expanded separately). */
-const escapeRegex = (value: string): string => value.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * A rule path compiled for matching: the literal text before the first
+ * `*`, the literal runs between wildcards (runs of `*` collapsed), the text
+ * after the last `*` (`None` without one), and whether a trailing `$`
+ * anchors the end.
+ */
+interface PathPattern {
+  readonly prefix: string;
+  readonly middle: ReadonlyArray<string>;
+  readonly suffix: Option.Option<string>;
+  readonly anchored: boolean;
+}
+
+const compilePattern = (rulePath: string): PathPattern => {
+  const anchored = rulePath.endsWith("$");
+  const segments = (anchored ? rulePath.slice(0, -1) : rulePath).split("*");
+  const prefix = segments[0] ?? "";
+  if (segments.length === 1) return { prefix, middle: [], suffix: Option.none(), anchored };
+  return {
+    prefix,
+    middle: Arr.filter(segments.slice(1, -1), Str.isNonEmpty),
+    suffix: Option.some(segments.at(-1) ?? ""),
+    anchored,
+  };
+};
+
+// oxlint-disable-next-line effect/avoid-native-object-helpers -- an identity-keyed memo that must not keep its rules alive; no Effect structure is weak.
+const compiled = new WeakMap<Rule, PathPattern>();
+
+/** The rule's compiled pattern, built once per `Rule` instance. */
+const patternOf = (rule: Rule): PathPattern => {
+  const cached = compiled.get(rule);
+  if (cached !== undefined) return cached;
+  const pattern = compilePattern(rule.path);
+  compiled.set(rule, pattern);
+  return pattern;
+};
 
 /**
  * Whether a rule path matches a URL path: `*` matches any sequence, a
  * trailing `$` anchors the end (RFC 9309 §2.2.3). An empty path and `/`
  * match everything.
+ *
+ * No regular expression: the literal runs are found left to right, each at
+ * its earliest position after the last, which finds a match whenever one
+ * exists. The work is bounded by the URL length times the pattern length,
+ * however many wildcards a hostile robots.txt writes, where a backtracking
+ * `.*` regex grows with the URL length to the power of the wildcard count.
  */
-const matchesPath = (rulePath: string, urlPath: string): boolean => {
-  if (rulePath === "" || rulePath === "/") return true;
-  const anchored = rulePath.endsWith("$");
-  const pattern = anchored ? rulePath.slice(0, -1) : rulePath;
-  const body = pattern.split("*").map(escapeRegex).join(".*");
-  return new RegExp(`^${body}${anchored ? "$" : ""}`).test(urlPath);
+const matchesPath = (rule: Rule, urlPath: string): boolean => {
+  if (rule.path === "" || rule.path === "/") return true;
+  const { prefix, middle, suffix, anchored } = patternOf(rule);
+  if (!urlPath.startsWith(prefix)) return false;
+  if (Option.isNone(suffix)) return anchored ? urlPath.length === prefix.length : true;
+  const end = Arr.reduce(middle, Option.some(prefix.length), (position, literal) =>
+    Option.flatMap(position, (from) => {
+      const found = urlPath.indexOf(literal, from);
+      return found === -1 ? Option.none() : Option.some(found + literal.length);
+    }),
+  );
+  if (Option.isNone(end)) return false;
+  const last = suffix.value;
+  return anchored
+    ? urlPath.length - last.length >= end.value && urlPath.endsWith(last)
+    : urlPath.indexOf(last, end.value) !== -1;
 };
 
 /**
@@ -422,7 +476,7 @@ const outranks = (rule: Rule, incumbent: Option.Option<Rule>): boolean =>
 /** The winning rule for `path`: longest match wins, Allow wins ties (RFC 9309 §2.2.2). */
 const findMostSpecificRule = (rules: ReadonlyArray<Rule>, path: string): Option.Option<Rule> =>
   Arr.reduce(rules, Option.none<Rule>(), (best, rule) =>
-    matchesPath(rule.path, path) && outranks(rule, best) ? Option.some(rule) : best,
+    matchesPath(rule, path) && outranks(rule, best) ? Option.some(rule) : best,
   );
 
 /** The path without query or fragment, made absolute. */
@@ -740,10 +794,44 @@ export interface FetchRobotsOptions {
 /** The default `isRefusal`: no failure is a refusal. */
 const isNeverRefusal = (_error: HttpClientError.HttpClientError): boolean => false;
 
+/** One body chunk cut to the bytes still under the cap, and whether the cap is reached. */
+interface CappedChunk {
+  readonly bytes: Uint8Array;
+  readonly full: boolean;
+}
+
+/**
+ * Reads at most `maxBytes` of a body as UTF-8 text, cancelling the rest of
+ * the stream once the cap is reached: a body over the cap is truncated, not
+ * refused (RFC 9309 §2.5), and never held in memory whole.
+ */
+const readCapped = (
+  response: HttpClientResponse.HttpClientResponse,
+  maxBytes: number,
+): Effect.Effect<string, HttpClientError.HttpClientError> =>
+  response.stream.pipe(
+    Stream.mapAccum(
+      () => 0,
+      (seen: number, chunk: Uint8Array): readonly [number, ReadonlyArray<CappedChunk>] => {
+        const bytes = chunk.subarray(0, Math.max(0, maxBytes - seen));
+        const total = seen + bytes.byteLength;
+        return [total, [{ bytes, full: total >= maxBytes }]];
+      },
+    ),
+    Stream.takeUntil((chunk) => chunk.full),
+    Stream.map((chunk) => chunk.bytes),
+    Stream.decodeText,
+    Stream.mkString,
+    Effect.catchIf(
+      (error) => error.reason._tag === "EmptyBodyError",
+      () => Effect.succeed(""),
+    ),
+  );
+
 /**
  * Fetches `<origin>/robots.txt` through the `HttpClient` in context and
  * folds the outcome into the cache value with RFC 9309 §2.3.1's posture: a
- * 2xx body (capped), {@link ROBOTS_NO_RESTRICTIONS} for a 4xx (404
+ * 2xx body (its first `maxBytes` bytes; the rest is never read), {@link ROBOTS_NO_RESTRICTIONS} for a 4xx (404
  * included), and {@link ROBOTS_UNAVAILABLE_SENTINEL} for a 5xx, a transport
  * failure, a timeout or a body that cannot be read — the crawler must
  * assume it is not permitted until it can read the rules. A failure the
@@ -783,8 +871,7 @@ export const fetchRobots = (
       headers: { "user-agent": options.userAgent, accept: "text/plain,*/*;q=0.5" },
     });
     if (response.status >= 200 && response.status < 300) {
-      const text = yield* response.text;
-      return text.slice(0, options.maxBytes ?? MAX_ROBOTS_BYTES);
+      return yield* readCapped(response, options.maxBytes ?? MAX_ROBOTS_BYTES);
     }
     return response.status >= 500 ? ROBOTS_UNAVAILABLE_SENTINEL : ROBOTS_NO_RESTRICTIONS;
   }).pipe(
@@ -851,6 +938,9 @@ export const ROBOTS_UNAVAILABLE_REASON =
 export const ROBOTS_REFUSED_REASON =
   "robots.txt request refused by the client — treating as disallow, not cached";
 
+/** Parsed bodies a checker keeps before starting over. */
+const PARSED_BODIES_CAP = 64;
+
 /**
  * Builds a crawler's `checkRobots`: whether it may fetch `url` under the
  * origin's robots.txt, reading the origin's body through the cache and
@@ -905,6 +995,18 @@ export const makeRobotsChecker = <R = never>(
       return fetched;
     });
 
+  // Each body is parsed once, and its rules compiled once, rather than on
+  // every check of a URL on its origin.
+  const parsedBodies = MutableHashMap.empty<string, RobotsTxt>();
+  const parseOnce = (body: string): RobotsTxt =>
+    Option.getOrElse(MutableHashMap.get(parsedBodies, body), () => {
+      if (MutableHashMap.size(parsedBodies) >= PARSED_BODIES_CAP)
+        MutableHashMap.clear(parsedBodies);
+      const robots = parse(body);
+      MutableHashMap.set(parsedBodies, body, robots);
+      return robots;
+    });
+
   return (url) =>
     Effect.gen(function* () {
       const parsed = new URL(url);
@@ -919,7 +1021,7 @@ export const makeRobotsChecker = <R = never>(
         return { allowed: true, crawlDelaySeconds: Option.none() } as const;
       }
       const path = options.matchQuery === false ? parsed.pathname : parsed.pathname + parsed.search;
-      const evaluation = evaluateRobots(parse(body), options.userAgentToken, path, options);
+      const evaluation = evaluateRobots(parseOnce(body), options.userAgentToken, path, options);
       if (!evaluation.allowed) {
         return {
           allowed: false,
