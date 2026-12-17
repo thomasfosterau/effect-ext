@@ -42,6 +42,7 @@ Doc comments, tests and READMEs cite rules from the source applications' specs b
 | `SEC-HDR-001` | Every response carries the baseline security headers, each set only when the route didn't. | `securityHeaders` (`Web`); `packages/effect-ext/tests/web/headers.test.ts` |
 | `SEC-SSRF-003` | An outbound fetch re-validates the host and scheme on every redirect hop and on the final URL, and refuses every IP literal that is not public unicast; a hop to another origin drops the credential headers and never carries the request body unless the caller allows it. One redirect policy serves every follower. | `isBlockedHost`, `checkUrl`, `withSafeRedirects`, `followRedirects`, `fetchFollowingRedirects` (`Net`), `PoliteClient` (`Crawl`); `packages/effect-ext/tests/web/net.test.ts`, `packages/effect-ext/tests/crawl/client.test.ts` |
 | `SEC-SSRF-005` | A client-supplied `x-forwarded-for` is never trusted as the client IP. | `resolveClientIp` (`Web`); `packages/effect-ext/tests/web/client-ip.test.ts` |
+| `SEC-SSRF-006` | Where a `HostResolver` is provided (runtimes with a private network, such as Node), a name is refused when any address it resolves to fails the IP block list. The HTTP client resolves again when it connects, so a rebinding between check and connection remains a residual risk unless the client pins the checked addresses. | `HostResolver`, `checkUrlResolved` (`Net`), `layerResolver` (`NetNode`), `PoliteClient` (`Crawl`); `packages/effect-ext/tests/web/net-resolved.test.ts`, `packages/effect-ext/tests/crawl/client.test.ts` |
 
 ## Release pipeline
 

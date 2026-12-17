@@ -1083,6 +1083,14 @@ export default defineConfig({
           "effecttsgo/schema-number": "off",
         },
       },
+      // `NetNode` is Node's resolver for `Net.HostResolver`: `node:dns` is
+      // the thing it adapts, and it is a subpath Workers never import.
+      {
+        files: ["packages/effect-ext/src/NetNode.ts"],
+        rules: {
+          "effect/avoid-node-imports": "off",
+        },
+      },
       // This suite tests the serialisation protocols consumers hit:
       // `JSON.stringify` (each value object's `toJSON`) and Node's
       // `util.inspect` (`NodeInspectSymbol`). Calling them is the assertion.

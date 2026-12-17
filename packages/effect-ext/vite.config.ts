@@ -122,6 +122,7 @@ export default distExportsPackageConfig({
     "Mime",
     "Negotiate",
     "Net",
+    "NetNode",
     "Num",
     "Observability",
     "OptionalKey",

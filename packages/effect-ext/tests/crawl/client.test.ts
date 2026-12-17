@@ -5,6 +5,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as TestClock from "effect/testing/TestClock";
 import { PoliteClient } from "@thomasfosterau/effect-ext/Crawl";
+import { HostResolver } from "@thomasfosterau/effect-ext/Net";
 import { pathsOf, scripted, settled, withStores } from "./support.ts";
 
 const identity = {
@@ -110,6 +111,21 @@ describe("PoliteClient", () => {
       const redirected = yield* Effect.flip(settled(client.get("https://example.com/moved")));
       expect(redirected._tag).toBe("UnsafeUrl");
       expect(origin.requests.some((request) => request.url.includes("10.0.0.1"))).toBe(false);
+    }).pipe(withStores),
+  );
+
+  it.effect("judges resolved addresses when a HostResolver is in context", () =>
+    Effect.gen(function* () {
+      const origin = site(anyRobots, () => new Response("page"));
+      const rebinding = HostResolver.of({
+        resolve: (host) =>
+          Effect.succeed(host === "rebind.example" ? ["169.254.169.254"] : ["93.184.216.34"]),
+      });
+      const client = yield* politeOver(origin).pipe(Effect.provideService(HostResolver, rebinding));
+      const refused = yield* Effect.flip(client.get("https://rebind.example/"));
+      expect(refused._tag).toBe("UnsafeUrl");
+      expect((yield* settled(client.get("https://example.com/"))).status).toBe(200);
+      expect(origin.requests.some((request) => request.url.includes("rebind"))).toBe(false);
     }).pipe(withStores),
   );
 

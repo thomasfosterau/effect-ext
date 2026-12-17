@@ -285,6 +285,10 @@
       "types": "./dist/Net.d.ts",
       "default": "./dist/Net.js"
     },
+    "./NetNode": {
+      "types": "./dist/NetNode.d.ts",
+      "default": "./dist/NetNode.js"
+    },
     "./Num": {
       "types": "./dist/Num.d.ts",
       "default": "./dist/Num.js"

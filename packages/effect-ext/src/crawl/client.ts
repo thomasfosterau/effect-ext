@@ -23,7 +23,14 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { around, memoryRobotsCache, readBounded, rebuild } from "../internal/crawl.ts";
-import { checkUrl, type RedirectRejected, UnsafeUrl, withSafeRedirects } from "../Net.ts";
+import {
+  checkUrl,
+  checkUrlResolved,
+  HostResolver,
+  type RedirectRejected,
+  UnsafeUrl,
+  withSafeRedirects,
+} from "../Net.ts";
 // oxlint-disable-next-line effect/no-service-constructor-imports -- `makeRobotsChecker` builds a plain decision function over the cache it is given, not a service.
 import { makeRobotsChecker, MAX_CRAWL_DELAY_SECONDS, type RobotsCache } from "../Robots.ts";
 import { cached, HttpCacheStore, layerMemory as cacheLayerMemory } from "./cache.ts";
@@ -300,7 +307,9 @@ const refusedHop = (cause: UnsafeUrl | RedirectRejected): HttpClientError.HttpCl
  * Builds the polite client over the `HttpClient` in context. Each request,
  * and each redirect hop, goes through, in order:
  *
- * 1. the SSRF check (`Net.checkUrl`) and `inScope`;
+ * 1. the SSRF check (`Net.checkUrl`, or `Net.checkUrlResolved` when a
+ *    `Net.HostResolver` is in context, as `NetNode.layerResolver` provides
+ *    on Node) and `inScope`;
  * 2. robots.txt for the identity's token, fetched once per origin and
  *    cached; a disallow, or an unreadable robots.txt, fails with
  *    {@link RobotsDisallowed}, and a `Crawl-delay` lengthens the gap;
@@ -404,6 +413,14 @@ export const make = (
         : cached(retried);
 
     const robotsCache = options.robotsCache ?? (yield* memoryRobotsCache);
+    // On a runtime with a private network (Node), a `HostResolver` in context
+    // makes the SSRF check judge the addresses a name resolves to too.
+    const resolver = yield* Effect.serviceOption(HostResolver);
+    const checkTarget = (target: string) =>
+      Option.match(resolver, {
+        onNone: () => Effect.fromResult(checkUrl(target)),
+        onSome: (service) => Effect.provideService(checkUrlResolved(target), HostResolver, service),
+      });
     // robots.txt itself is fetched identified, SSRF-checked per hop and
     // bounded in time (and in size, by `fetchRobots`, which truncates rather
     // than refuses an oversized body), but neither paced nor checked
@@ -431,7 +448,7 @@ export const make = (
 
     const policy = around(withCache, (request, execute) =>
       Effect.gen(function* () {
-        const url = yield* Effect.fromResult(checkUrl(request.url));
+        const url = yield* checkTarget(request.url);
         if (options.inScope !== undefined && !options.inScope(url)) {
           return yield* new OutOfScope({ url: request.url });
         }
