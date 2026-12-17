@@ -205,8 +205,8 @@ export const renderSitemap = (base: string, entries: Iterable<SitemapUrl>): stri
   ].join("");
 
 /**
- * The `sitemap.xml` as a `Stream` of text chunks — the opening, one chunk
- * per entry as the source yields it, the closing — so a large enumeration
+ * The `sitemap.xml` as a `Stream` of text chunks — the opening, one string
+ * per chunk of entries as the source yields it, the closing — so a large enumeration
  * is never materialised in the isolate before the first byte goes out. Every
  * `<loc>` is absolute on `base`, the canonical origin (CANON-001). Run
  * the enumeration before the response is constructed when it needs a
@@ -222,7 +222,7 @@ export const renderSitemap = (base: string, entries: Iterable<SitemapUrl>): stri
  * const chunks = await Effect.runPromise(
  *   Stream.runCollect(sitemapStream("https://example.com", Stream.fromIterable([{ path: "/a" }, { path: "/b" }]))),
  * )
- * chunks.length // 4 — open, two entries, close
+ * chunks.length // 3: open, the entries of the source's one chunk, close
  * ```
  *
  * @since 0.1.0
@@ -235,7 +235,11 @@ export const sitemapStream = <E, R>(
   Stream.concat(
     Stream.concat(
       Stream.succeed(URLSET_OPEN),
-      Stream.map(entries, (entry) => renderUrl(base, entry)),
+      // One string per upstream chunk: a `ReadableStream` chunk per `<url>`
+      // makes Node's response assembly superlinear in the entry count.
+      Stream.mapArray(entries, (chunk) => [
+        Arr.map(chunk, (entry) => renderUrl(base, entry)).join(""),
+      ]),
     ),
     Stream.succeed(URLSET_CLOSE),
   );
