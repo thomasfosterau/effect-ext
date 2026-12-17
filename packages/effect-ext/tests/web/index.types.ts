@@ -22,7 +22,10 @@ import {
   followRedirects,
   type RedirectRejected,
   type UnsafeUrl,
+  withSafeRedirects,
 } from "@thomasfosterau/effect-ext/Net";
+import type * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClientError from "effect/http/HttpClientError";
 import {
   type Negotiation,
   negotiateRepresentation,
@@ -40,6 +43,13 @@ type Equals<A, B> =
 export const followed = followRedirects("https://example.com/", {});
 export type FollowedError = Effect.Error<typeof followed>;
 export type FollowedServices = Effect.Services<typeof followed>;
+
+// The redirect middleware adds its two refusals to the client's own errors,
+// and keeps its requirements.
+declare const plain: HttpClient.HttpClient.With<HttpClientError.HttpClientError, "Ctx">;
+export const safe = withSafeRedirects()(plain);
+export type SafeClientError =
+  typeof safe extends HttpClient.HttpClient.With<infer E, infer _R> ? E : never;
 
 // The URL check is a pure Result, never an Effect.
 export const checked: Result.Result<URL, UnsafeUrl> = checkUrl("https://example.com/");
@@ -76,6 +86,9 @@ export type Checks = [
     Equals<FollowedError, UnsafeUrl | RedirectRejected | FetchFailed>
   >,
   /** _followedNeedsNoService */ Assert<Equals<FollowedServices, never>>,
+  /** _safeRedirectsAddRefusals */ Assert<
+    Equals<SafeClientError, HttpClientError.HttpClientError | UnsafeUrl | RedirectRejected>
+  >,
   /** _routeClassIsClosed */ Assert<
     Equals<RouteVaryClass, "locale-invariant" | "format-negotiated" | "negotiated">
   >,

@@ -135,13 +135,113 @@ describe("isBlockedHost", () => {
     });
   });
 
-  it("does not mistake a malformed IPv4-mapped literal for a private address", () => {
-    // The embedded-IPv4 extractor yields nothing for anything that is not a
-    // well-formed two-group hex or dotted form, so these fall through to the
-    // public verdict instead of being misread as a private quad.
-    Arr.forEach(["[::ffff:zzzz:1]", "[::ffff:1:2:3]"], (host) => {
-      expect(isBlockedHost(host)).toBe(false);
+  it("blocks an IPv6 literal it cannot parse, and judges a well-formed one by its bits", () => {
+    // Fail closed: a bracketed host that is not an IPv6 address cannot be
+    // requested, so nothing is lost by refusing it.
+    expect(isBlockedHost("[::ffff:zzzz:1]")).toBe(true);
+    // `::ffff:1:2:3` is a well-formed address outside every blocked range,
+    // not an IPv4-mapped literal.
+    expect(isBlockedHost("[::ffff:1:2:3]")).toBe(false);
+  });
+
+  it("blocks multicast, broadcast and the other special-purpose ranges", () => {
+    Arr.forEach(
+      [
+        // IPv4 multicast 224.0.0.0/4, both ends.
+        "224.0.0.1",
+        "239.255.255.255",
+        // Limited broadcast, and the rest of 240.0.0.0/4.
+        "255.255.255.255",
+        "240.0.0.1",
+        // Benchmarking 198.18.0.0/15, both ends.
+        "198.18.0.1",
+        "198.19.255.255",
+        // IETF protocol assignments and the documentation ranges.
+        "192.0.0.1",
+        "192.0.2.1",
+        "198.51.100.1",
+        "203.0.113.1",
+        // The edges of the ranges the old octet table covered.
+        "10.255.255.255",
+        "172.31.255.255",
+        "100.127.255.255",
+        "169.254.0.1",
+        "127.255.255.255",
+        // IPv6 multicast, deprecated site-local, documentation, discard.
+        "[ff02::1]",
+        "[ff0e::1]",
+        "[fec0::1]",
+        "[2001:db8::1]",
+        "[100::1]",
+        // Unspecified, unique-local and link-local edges.
+        "[::]",
+        "[fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff]",
+        "[febf::1]",
+        // The deprecated IPv4-compatible form, which URL parsing makes of
+        // `[::127.0.0.1]`, of loopback and of a public address alike.
+        "[::7f00:1]",
+        "[::808:808]",
+        // NAT64 local use (RFC 8215), whatever the embedded address.
+        "[64:ff9b:1::7f00:1]",
+        "[64:ff9b:1::808:808]",
+        // NAT64 well-known prefix and 6to4 carrying blocked IPv4 addresses.
+        "[64:ff9b::e000:1]",
+        "[2002:7f00:1::1]",
+        "[2002:a9fe:a9fe::]",
+        "[::ffff:e000:1]",
+        "[::ffff:ffff:ffff]",
+      ],
+      (host) => {
+        expect(isBlockedHost(host), host).toBe(true);
+      },
+    );
+  });
+
+  it("reads the host as the URL parser does, so no spelling of an address escapes", () => {
+    Arr.forEach(
+      [
+        "0x7f.1",
+        "2130706433",
+        "0177.0.0.1",
+        "127.1",
+        "0x7f000001",
+        "[::127.0.0.1]",
+        "[0:0:0:0:0:ffff:127.0.0.1]",
+        "local%68ost",
+        "127.0.0.1.",
+      ],
+      (host) => {
+        expect(isBlockedHost(host), host).toBe(true);
+      },
+    );
+    // A host the URL parser refuses cannot be requested: blocked.
+    Arr.forEach(["exa mple.com", "1.2.3.4.5", ""], (host) => {
+      expect(isBlockedHost(host), host).toBe(true);
     });
+  });
+
+  it("allows the public addresses just outside each blocked range", () => {
+    Arr.forEach(
+      [
+        "223.255.255.255",
+        "100.63.255.255",
+        "100.128.0.0",
+        "172.15.255.255",
+        "172.32.0.0",
+        "198.17.255.255",
+        "198.20.0.0",
+        "11.0.0.1",
+        "1.1.1.1",
+        "[fbff::1]",
+        // `[fc::1]` is `00fc::1`: outside fc00::/7 and outside ::/96.
+        "[fc::1]",
+        "[2002:808:808::1]",
+        "[2001:4860:4860::8888]",
+      ],
+      (host) => {
+        expect(isBlockedHost(host), host).toBe(false);
+      },
+    );
   });
 
   it("allows public hostnames and addresses", () => {
@@ -610,7 +710,7 @@ describe("followRedirects (the Effect form)", () => {
     expect(P.isTagged(failed, "FetchFailed") && failed.cause).toBe(cause);
   });
 
-  it("passes the shared init (signal included) to every hop with redirect: manual", async () => {
+  it("sends every hop with redirect: manual and the caller's signal in force", async () => {
     const seen: Array<Option.Option<RequestInit>> = [];
     const controller = new AbortController();
     const { finalUrl } = await Effect.runPromise(
@@ -629,10 +729,32 @@ describe("followRedirects (the Effect form)", () => {
     );
     expect(finalUrl).toBe("https://example.com/final");
     expect(seen).toHaveLength(2);
+    controller.abort();
     Arr.forEach(seen, (init) => {
       expect(Option.map(init, (value) => value.redirect)).toEqual(Option.some("manual"));
-      expect(Option.map(init, (value) => value.signal)).toEqual(Option.some(controller.signal));
+      expect(Option.map(init, (value) => new Headers(value.headers).get("user-agent"))).toEqual(
+        Option.some("test"),
+      );
+      expect(Option.flatMap(init, (value) => Option.fromNullishOr(value.signal?.aborted))).toEqual(
+        Option.some(true),
+      );
     });
+  });
+
+  it("aborts the request in flight when the effect is interrupted", async () => {
+    const signals: Array<AbortSignal> = [];
+    const hanging: typeof fetch = (_input, init) => {
+      if (P.isNotNullish(init?.signal)) signals.push(init.signal);
+      return new Promise<Response>(() => {});
+    };
+    const outcome = await Effect.runPromise(
+      followRedirects("https://example.com/", {}, { fetch: hanging }).pipe(
+        Effect.timeoutOption("10 millis"),
+      ),
+    );
+    expect(Option.isNone(outcome)).toBe(true);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.aborted).toBe(true);
   });
 });
 
@@ -673,6 +795,7 @@ describe("followRedirects — what each hop carries", () => {
     authorization: "Bearer secret",
     cookie: "session=1",
     "x-api-key": "key",
+    baggage: "tenant=1",
     accept: "application/json",
   };
 
@@ -694,6 +817,7 @@ describe("followRedirects — what each hop carries", () => {
     expect(sent[1]?.headers.has("authorization")).toBe(false);
     expect(sent[1]?.headers.has("cookie")).toBe(false);
     expect(sent[1]?.headers.has("x-api-key")).toBe(false);
+    expect(sent[1]?.headers.has("baggage")).toBe(false);
     expect(sent[1]?.headers.get("accept")).toBe("application/json");
   });
 

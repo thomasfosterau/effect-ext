@@ -23,7 +23,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { around, memoryRobotsCache, readBounded, rebuild } from "../internal/crawl.ts";
-import { checkUrl, UnsafeUrl } from "../Net.ts";
+import { checkUrl, type RedirectRejected, UnsafeUrl, withSafeRedirects } from "../Net.ts";
 // oxlint-disable-next-line effect/no-service-constructor-imports -- `makeRobotsChecker` builds a plain decision function over the cache it is given, not a service.
 import { makeRobotsChecker, MAX_CRAWL_DELAY_SECONDS, type RobotsCache } from "../Robots.ts";
 import { cached, HttpCacheStore, layerMemory as cacheLayerMemory } from "./cache.ts";
@@ -115,7 +115,8 @@ export type CrawlError =
   | OutOfScope
   | ResponseTooLarge
   | RequestTimedOut
-  | UnsafeUrl;
+  | UnsafeUrl
+  | RedirectRejected;
 
 /**
  * The polite client's settings. Only `identity` is required; every default
@@ -151,7 +152,11 @@ export interface Options {
   readonly maxRetryAfter?: Duration.Input;
   /** How long a `429` or `503` without `Retry-After` pauses its origin. Defaults to 30 seconds. */
   readonly throttlePause?: Duration.Input;
-  /** Redirects followed, each hop checked like a new request. Defaults to 5. */
+  /**
+   * Redirects followed, each hop checked like a new request, under
+   * `Net.withSafeRedirects`' policy. Defaults to 5; one more, or a broken
+   * chain, fails with `Net.RedirectRejected`.
+   */
   readonly maxRedirects?: number;
   /** Whether to use the HTTP cache (`HttpCache.cached`). Defaults to `true`. */
   readonly cache?: boolean;
@@ -281,6 +286,16 @@ const pacedClient = <E, R>(
   );
 };
 
+/** A redirect hop the SSRF-safe policy refused, as the transport failure robots.txt sees. */
+const refusedHop = (cause: UnsafeUrl | RedirectRejected): HttpClientError.HttpClientError =>
+  new HttpClientError.HttpClientError({
+    reason: new HttpClientError.TransportError({
+      request: HttpClientRequest.get(cause.url),
+      cause,
+      description: cause.message,
+    }),
+  });
+
 /**
  * Builds the polite client over the `HttpClient` in context. Each request,
  * and each redirect hop, goes through, in order:
@@ -296,9 +311,11 @@ const pacedClient = <E, R>(
  *    `503`;
  * 6. the identity headers, the timeout and the body cap.
  *
- * Redirects are followed by the client (so step 1 and 2 run per hop), which
- * the `fetch` client allows only with `redirect: "manual"`; the client sets
- * that on `FetchHttpClient.RequestInit` itself.
+ * Redirects are followed by the client under `Net.withSafeRedirects`' policy
+ * (so step 1 and 2 run per hop, credentials never cross origins, and a
+ * broken chain fails with `Net.RedirectRejected`), which the `fetch` client
+ * allows only with `redirect: "manual"`; the client sets that on
+ * `FetchHttpClient.RequestInit` itself.
  *
  * @example
  * ```ts
@@ -391,25 +408,15 @@ export const make = (
     // bounded in time (and in size, by `fetchRobots`, which truncates rather
     // than refuses an oversized body), but neither paced nor checked
     // against robots.txt.
-    const robotsClient: HttpClient.HttpClient = HttpClient.followRedirects(
-      // `around`, not `mapRequestEffect`: `followRedirects` sends each hop
-      // through the client's postprocess, so only a check there sees them.
-      around(sending, (request, execute) =>
-        Result.match(checkUrl(request.url), {
-          onSuccess: () => execute(request),
-          onFailure: (cause) =>
-            Effect.fail(
-              new HttpClientError.HttpClientError({
-                reason: new HttpClientError.TransportError({
-                  request,
-                  cause,
-                  description: cause.message,
-                }),
-              }),
-            ),
-        }),
-      ),
-      options.maxRedirects ?? 5,
+    const robotsClient: HttpClient.HttpClient = HttpClient.transformResponse(
+      withSafeRedirects({ maxHops: options.maxRedirects ?? 5 })(sending),
+      // `fetchRobots` takes a plain `HttpClient`: a refused hop reaches it as
+      // the transport failure it is from robots.txt's point of view (RFC 9309
+      // §2.3.1.3: unreachable, so a full disallow), with the refusal as cause.
+      Effect.catchTags({
+        UnsafeUrl: (cause) => Effect.fail(refusedHop(cause)),
+        RedirectRejected: (cause) => Effect.fail(refusedHop(cause)),
+      }),
     );
     const checkRobots = makeRobotsChecker({
       userAgent: options.identity.userAgent,
@@ -442,7 +449,7 @@ export const make = (
         return yield* Effect.provideService(execute(request), CurrentInterval, interval);
       }),
     );
-    return HttpClient.followRedirects(policy, options.maxRedirects ?? 5);
+    return withSafeRedirects({ maxHops: options.maxRedirects ?? 5 })(policy);
   });
 
 /**

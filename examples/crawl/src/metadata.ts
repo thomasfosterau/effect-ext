@@ -231,6 +231,7 @@ const reasonOf = Match.type<FetchError>().pipe(
     ResponseTooLarge: () => "too-large" as const,
     RequestTimedOut: () => "timed-out" as const,
     PageUnavailable: () => "unavailable" as const,
+    RedirectRejected: () => "unavailable" as const,
     HttpClientError: () => "unavailable" as const,
   }),
 );

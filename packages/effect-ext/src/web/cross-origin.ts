@@ -34,7 +34,7 @@ import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { ensureCacheControl, updateHeaders } from "./headers.ts";
 import {
   CROSS_ORIGIN_REJECTED,
-  isMutatingMethod,
+  isUnsafeMethod,
   jsonApiErrorResponse,
   jsonApiErrorResponseWeb,
 } from "./jsonapi-error.ts";
@@ -120,9 +120,10 @@ export const isCrossOriginRejectedWeb = (
  * The web front door's SEC-CSRF-001 guard for a dispatched JSON:API request
  * before it is forwarded to the API Worker: a 403
  * {@link CROSS_ORIGIN_REJECTED} response (already stamped `private,
- * no-store`) when `request` uses a mutating method and carries an `Origin`
+ * no-store`) when `request` uses an unsafe method (anything but `GET`,
+ * `HEAD`, `OPTIONS` and `TRACE`; see {@link isUnsafeMethod}) and carries an `Origin`
  * that doesn't match `expectedOrigin`, and `None` when the request should
- * proceed (same-origin, a non-mutating method, or no `Origin` header at all
+ * proceed (same-origin, a safe method, or no `Origin` header at all
  * — a non-browser client).
  *
  * @example
@@ -147,7 +148,7 @@ export const crossOriginMutationRejection = (
   request: HttpServerRequest.HttpServerRequest,
   expectedOrigin: string,
 ): Option.Option<HttpServerResponse.HttpServerResponse> =>
-  isMutatingMethod(request.method) && isCrossOriginRejected(request, expectedOrigin)
+  isUnsafeMethod(request.method) && isCrossOriginRejected(request, expectedOrigin)
     ? Option.some(updateHeaders(jsonApiErrorResponse(CROSS_ORIGIN_REJECTED), ensureCacheControl))
     : Option.none();
 
@@ -172,7 +173,7 @@ export const crossOriginMutationRejectionWeb = (
   request: Request,
   expectedOrigin: string = new URL(request.url).origin,
 ): Option.Option<Response> => {
-  if (!isMutatingMethod(request.method)) return Option.none();
+  if (!isUnsafeMethod(request.method)) return Option.none();
   return isCrossOriginRejectedWeb(request, expectedOrigin)
     ? Option.some(
         updateWebHeaders(jsonApiErrorResponseWeb(CROSS_ORIGIN_REJECTED), ensureCacheControl),
