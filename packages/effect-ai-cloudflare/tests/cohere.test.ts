@@ -11,7 +11,7 @@
  * @module tests/unit/cohere
  */
 
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { AiError } from "effect/ai";
 import { type WorkersAiBinding } from "@thomasfosterau/effect-ai-cloudflare/Binding";
@@ -162,7 +162,7 @@ describe("Cohere embeddings", () => {
         AiError.AiError,
       );
 
-      expect(failure.message).toContain("expected shape");
+      expect(failure.reason._tag).toBe("InvalidOutputError");
     }),
   );
 
@@ -178,6 +178,7 @@ describe("Cohere embeddings", () => {
         AiError.AiError,
       );
 
+      expect(failure.reason._tag).toBe("InvalidOutputError");
       expect(failure.message).toContain("response body");
     }),
   );
@@ -194,7 +195,8 @@ describe("Cohere embeddings", () => {
         AiError.AiError,
       );
 
-      expect(failure.message).toContain("gateway call failed");
+      expect(failure.reason._tag).toBe("NetworkError");
+      expect(failure.isRetryable).toBe(true);
     }),
   );
 });
@@ -271,7 +273,9 @@ describe("Cohere reranker", () => {
         AiError.AiError,
       );
 
-      expect(failure.reason._tag).toBe("RateLimitError");
+      assert(failure.reason instanceof AiError.RateLimitError);
+      expect(failure.reason.http?.response?.status).toBe(429);
+      expect(failure.reason.http?.body).toContain("rate limited");
     }),
   );
 
@@ -311,7 +315,8 @@ describe("Cohere reranker", () => {
         AiError.AiError,
       );
 
-      expect(failure.message).toContain("gateway call failed");
+      expect(failure.reason._tag).toBe("NetworkError");
+      expect(failure.isRetryable).toBe(true);
     }),
   );
 });

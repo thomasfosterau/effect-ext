@@ -212,6 +212,7 @@ describe("makeModelFromUrl", () => {
         AiError.AiError,
       );
 
+      expect(failure.reason._tag).toBe("InvalidOutputError");
       expect(failure.message).toContain("response body");
     }),
   );
@@ -228,7 +229,8 @@ describe("makeModelFromUrl", () => {
         AiError.AiError,
       );
 
-      expect(failure.message).toContain("gateway call failed");
+      expect(failure.reason._tag).toBe("NetworkError");
+      expect(failure.isRetryable).toBe(true);
     }),
   );
 

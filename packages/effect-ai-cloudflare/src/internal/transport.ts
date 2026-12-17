@@ -13,9 +13,11 @@
  * at construction time, so the status → body → schema pipeline
  * ({@link decodeResponse}) is written once. Every failure is an `AiError`
  * carrying the provider module and method that raised it: a rejected
- * transport call maps to `UnknownError`; non-2xx statuses map through
- * `AiError.reasonFromHttpStatus`; a body that cannot be read is
- * `UnknownError`; an undecodable body is `InvalidOutputError`.
+ * transport call is a retryable `NetworkError` (`TransportError`); a non-2xx
+ * status maps through `AiError.reasonFromHttpStatus` with the status, body
+ * and redacted response headers; an unreadable or undecodable 2xx body is an
+ * `InvalidOutputError`. This is the classification effect-ext's `AiProvider`
+ * applies for every first-party provider.
  *
  * Internal — not part of the package's public surface.
  *
@@ -31,7 +33,8 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { AiError } from "effect/ai";
-import { HttpBody, HttpClient, HttpClientRequest } from "effect/http";
+import { Headers, HttpBody, HttpClient, HttpClientRequest } from "effect/http";
+import { makeErrorMappers, redactHeaders } from "@thomasfosterau/effect-ext/AiProvider";
 import { gatewayRun, type GatewayBinding, type GatewayUniversalRequest } from "../Binding";
 
 /** Which provider module and method an `AiError` is reported from. */
@@ -70,32 +73,46 @@ const failure = (origin: Origin, reason: AiError.AiErrorReason): AiError.AiError
  */
 interface NormalizedResponse {
   readonly status: number;
+  readonly headers: Headers.Headers;
   readonly text: Effect.Effect<string>;
   readonly json: Effect.Effect<unknown, AiError.AiError>;
 }
 
-/** Wraps a body-read failure (JSON parse, stream error) as the shared `UnknownError` shape. */
+/** Wraps a failure to read a 2xx body (JSON parse, stream error) as an `InvalidOutputError`. */
 const bodyReadFailure = (origin: Origin, cause: unknown): AiError.AiError =>
   failure(
     origin,
-    new AiError.UnknownError({
-      description: `${origin.module} ${origin.method} response body: ${String(cause)}`,
+    new AiError.InvalidOutputError({
+      description: `${origin.module} ${origin.method} response body could not be read: ${String(cause)}`,
     }),
   );
 
-/** Wraps a rejected transport call as the shared `UnknownError` shape. */
-const transportFailure = (origin: Origin, cause: unknown): AiError.AiError =>
+/**
+ * Wraps a rejected binding `run()` as the retryable `NetworkError` a dropped
+ * connection is for every other provider. The binding has no URL of its own,
+ * so `url` names the gateway route.
+ */
+const bindingTransportFailure = (
+  origin: Origin,
+  binding: GatewayBinding,
+  data: GatewayUniversalRequest,
+  cause: unknown,
+): AiError.AiError =>
   failure(
     origin,
-    new AiError.UnknownError({
+    new AiError.NetworkError({
+      reason: "TransportError",
+      method: "POST",
+      url: `ai-gateway://${binding.gatewayId}/${data.provider}/${data.endpoint}`,
       description: `${origin.module} ${origin.method} gateway call failed: ${String(cause)}`,
+      cause,
     }),
   );
 
 /**
  * Decodes a {@link NormalizedResponse} against a schema: non-2xx statuses
- * map through `AiError.reasonFromHttpStatus` (with the response body as the
- * description), then the JSON body is decoded and a mismatch becomes
+ * map through `AiError.reasonFromHttpStatus` (with the status, body and
+ * redacted headers), then the JSON body is decoded and a mismatch becomes
  * `InvalidOutputError`.
  */
 const decodeResponse = <S extends Schema.Top>(
@@ -142,27 +159,24 @@ const decodeNormalized = <S extends Schema.Top>(
     Effect.filterOrElse(
       (res) => res.status >= 200 && res.status < 300,
       (res) =>
-        res.text.pipe(
-          Effect.flatMap((body) =>
-            Effect.fail(
-              failure(
-                origin,
-                AiError.reasonFromHttpStatus({ status: res.status, description: body }),
-              ),
-            ),
-          ),
-        ),
+        Effect.gen(function* () {
+          const body = yield* res.text;
+          const headers = yield* redactHeaders(res.headers);
+          return yield* failure(
+            origin,
+            AiError.reasonFromHttpStatus({
+              status: res.status,
+              body,
+              http: { response: { status: res.status, headers }, body },
+            }),
+          );
+        }),
     ),
     Effect.flatMap((res) => res.json),
     Effect.flatMap((json) =>
       Schema.decodeUnknownEffect(schema)(json).pipe(
         Effect.mapError((error) =>
-          failure(
-            origin,
-            new AiError.InvalidOutputError({
-              description: `${origin.module} ${origin.method} response did not match the expected shape: ${String(error)}`,
-            }),
-          ),
+          failure(origin, AiError.InvalidOutputError.fromSchemaError(error)),
         ),
       ),
     ),
@@ -183,9 +197,10 @@ export const requestViaBinding = <S extends Schema.Top>(
   decodeResponse(
     origin,
     gatewayRun(binding, data).pipe(
-      Effect.mapError((cause) => transportFailure(origin, cause)),
+      Effect.mapError((cause) => bindingTransportFailure(origin, binding, data, cause)),
       Effect.map((response): NormalizedResponse => ({
         status: response.status,
+        headers: Headers.fromInput(response.headers),
         text: Effect.tryPromise({
           try: () => response.text(),
           catch: (cause) => bodyReadFailure(origin, cause),
@@ -225,9 +240,14 @@ export const requestViaUrl = <S extends Schema.Top>(
   return decodeResponse(
     origin,
     httpClient.execute(request).pipe(
-      Effect.mapError((cause) => transportFailure(origin, cause)),
+      Effect.catch(
+        makeErrorMappers({ module: origin.module, provider: "AI Gateway" }).mapHttpClientError(
+          origin.method,
+        ),
+      ),
       Effect.map((response): NormalizedResponse => ({
         status: response.status,
+        headers: response.headers,
         text: response.text.pipe(Effect.orElseSucceed(() => "")),
         json: response.json.pipe(Effect.mapError((cause) => bodyReadFailure(origin, cause))),
       })),
