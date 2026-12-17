@@ -313,6 +313,10 @@
       "types": "./dist/Parallel.d.ts",
       "default": "./dist/Parallel.js"
     },
+    "./ObjectPool": {
+      "types": "./dist/ObjectPool.d.ts",
+      "default": "./dist/ObjectPool.js"
+    },
     "./Pool": {
       "types": "./dist/Pool.d.ts",
       "default": "./dist/Pool.js"

@@ -333,6 +333,13 @@ export * as Net from "./Net.ts";
 export * as Num from "./Num.ts";
 
 /**
+ * Pools of reusable objects that a reset frees all at once, for hot loops.
+ *
+ * @since 0.11.0
+ */
+export * as ObjectPool from "./ObjectPool.ts";
+
+/**
  * Structured logging, span logging and request metrics on Effect's `Logger` and `Tracer`.
  *
  * @since 0.1.0
@@ -369,8 +376,9 @@ export * as Panic from "./Panic.ts";
 export * as Parallel from "./Parallel.ts";
 
 /**
- * Pools of reusable objects that a reset frees all at once, for hot loops.
+ * The old name of `ObjectPool`, kept for one minor release.
  *
+ * @deprecated Use `ObjectPool`; removed in 0.12.0.
  * @since 0.8.0
  */
 export * as Pool from "./Pool.ts";

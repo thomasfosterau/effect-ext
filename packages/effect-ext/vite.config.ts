@@ -124,6 +124,7 @@ export default distExportsPackageConfig({
     "Net",
     "NetNode",
     "Num",
+    "ObjectPool",
     "Observability",
     "OptionalKey",
     "Overflowing",
