@@ -42,7 +42,6 @@ import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Base64 from "effect/encoding/Base64";
 import { dual } from "effect/Function";
 import * as HashSet from "effect/HashSet";
 import * as Layer from "effect/Layer";
@@ -61,7 +60,7 @@ import * as Tool from "effect/ai/Tool";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { CohereClient } from "./CohereClient";
 import * as Errors from "./internal/errors";
-import { optionalField } from "./internal/fields";
+import { fileToImageUrl, optionalField } from "@thomasfosterau/effect-ext/AiProvider";
 import * as Wire from "./internal/wire";
 
 const MODULE = "CohereLanguageModel";
@@ -260,22 +259,6 @@ export const withConfigOverride: {
 
 const failure = (method: string, reason: AiError.AiErrorReason): AiError.AiError =>
   AiErrorNs.make({ module: MODULE, method, reason });
-
-const normalizeImageMediaType = (mediaType: string): string =>
-  mediaType === "image/*" ? "image/jpeg" : mediaType;
-
-const fileToImageUrl = (part: Prompt.FilePart): string => {
-  const data = part.data;
-  if (data instanceof URL) {
-    return data.href;
-  }
-  if (P.isString(data)) {
-    return data.startsWith("data:") || data.startsWith("http")
-      ? data
-      : `data:${normalizeImageMediaType(part.mediaType)};base64,${data}`;
-  }
-  return `data:${normalizeImageMediaType(part.mediaType)};base64,${Base64.encode(data)}`;
-};
 
 /**
  * Converts a `user` message, mapping text parts through and image files to

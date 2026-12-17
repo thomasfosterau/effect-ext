@@ -41,7 +41,7 @@ import {
   mediaTypeForOutputFormat,
   resolveOutputFormat,
 } from "./internal/audio";
-import { optionalField } from "./internal/fields";
+import { optionalField } from "@thomasfosterau/effect-ext/AiProvider";
 import type * as Wire from "./internal/wire";
 
 const MODULE = "ElevenLabsSpeechModel";

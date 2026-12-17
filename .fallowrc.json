@@ -136,7 +136,7 @@
       },
       {
         "from": "mistral",
-        "allow": []
+        "allow": ["effect-ext"]
       },
       {
         "from": "cohere",

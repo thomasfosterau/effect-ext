@@ -4,7 +4,7 @@ A first-party provider over Mistral's OpenAI-compatible `/v1/chat/completions`: 
 
 ## Boundary
 
-Peer: `effect` only. Imports nothing from this workspace (`.fallowrc.json` zone `mistral`, no outbound rule): it implements only upstream `effect/ai` services.
+Peer: `effect` only. Imports only `@thomasfosterau/effect-ext`'s `AiProvider` from this workspace (a `workspace:^` dependency, `.fallowrc.json` zone `mistral`), for the failure mapping the providers share: it implements only upstream `effect/ai` services.
 
 ## Invariants
 

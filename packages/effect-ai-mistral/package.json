@@ -53,6 +53,9 @@
     },
     "access": "public"
   },
+  "dependencies": {
+    "@thomasfosterau/effect-ext": "workspace:^"
+  },
   "devDependencies": {
     "@effect/language-service": "catalog:",
     "@effect/vitest": "catalog:",

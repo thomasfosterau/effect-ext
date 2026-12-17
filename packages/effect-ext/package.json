@@ -97,6 +97,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./AiProvider": {
+      "types": "./dist/AiProvider.d.ts",
+      "default": "./dist/AiProvider.js"
+    },
     "./Allocator": {
       "types": "./dist/Allocator.d.ts",
       "default": "./dist/Allocator.js"

@@ -151,7 +151,12 @@ describe("VoyageEmbeddingModel", () => {
 
   layer(
     embeddingLayer({
-      model: { model: "voyage-3-large", inputType: "document", outputDimension: 256 },
+      model: {
+        model: "voyage-3-large",
+        inputType: "document",
+        outputDimension: 256,
+        truncation: false,
+      },
     }),
   )((t) => {
     t.effect("threads inputType and outputDimension into the request", () =>
@@ -162,6 +167,7 @@ describe("VoyageEmbeddingModel", () => {
 
         expect(calls[0]?.body.input_type).toBe("document");
         expect(calls[0]?.body.output_dimension).toBe(256);
+        expect(calls[0]?.body.truncation).toBe(false);
       }),
     );
   });
@@ -510,5 +516,26 @@ describe("VoyageEmbeddingModel.EMBEDDING_MODELS", () => {
   it("resolves a known model's default dimension and none for an unknown id", async () => {
     expect(VoyageEmbeddingModel.defaultDimension("voyage-3-large")).toEqual(Option.some(1024));
     expect(VoyageEmbeddingModel.defaultDimension("nonexistent-model")).toEqual(Option.none());
+  });
+});
+
+describe("VoyageEmbeddingModel.model", () => {
+  const descriptor = VoyageEmbeddingModel.model({ model: "voyage-3.5" });
+  layer(
+    descriptor.pipe(
+      Layer.provide(VoyageClient.layer({ apiKey: Redacted.make("test-key") })),
+      Layer.provide(FetchHttpClient.layer),
+    ),
+  )((t) => {
+    t.effect("builds an AiModel descriptor that provides the embedding model", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() => jsonResponse(embeddingBody([[0.5]])));
+
+        expect(descriptor.provider).toBe("voyage");
+        yield* embed("x").pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(calls[0]?.body.model).toBe("voyage-3.5");
+      }),
+    );
   });
 });

@@ -1405,3 +1405,62 @@ describe("MistralLanguageModel response edge cases", () => {
     );
   });
 });
+
+describe("MistralClient failure mapping", () => {
+  layer(modelLayer())((t) => {
+    t.effect("maps a streaming request's 503 to an InternalProviderError", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse({ message: "overloaded" }, 503));
+
+        const error = yield* LanguageModel.streamText({ prompt: "hi" }).pipe(
+          Stream.runCollect,
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.flip,
+        );
+
+        expect(error.reason).toBeInstanceOf(AiError.InternalProviderError);
+      }),
+    );
+
+    t.effect("maps a stream frame that breaks the chunk schema to an InvalidOutputError", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => sseResponse([{ id: "s1", choices: "nope" }]));
+
+        const error = yield* LanguageModel.streamText({ prompt: "hi" }).pipe(
+          Stream.runCollect,
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.flip,
+        );
+
+        expect(error.reason).toBeInstanceOf(AiError.InvalidOutputError);
+      }),
+    );
+  });
+});
+
+describe("MistralLanguageModel minimal tools and turns", () => {
+  const pingTool = Tool.make("ping", { success: Schema.String });
+  const pingToolkit = Toolkit.make(pingTool);
+  const pingHandlers = pingToolkit.toLayer({ ping: () => Effect.succeed("pong") });
+
+  layer(Layer.merge(modelLayer(), pingHandlers))((t) => {
+    t.effect("omits an absent description and sends a text-only assistant turn as text", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
+
+        yield* LanguageModel.generateText({
+          prompt: [
+            { role: "user", content: [{ type: "text", text: "hi" }] },
+            { role: "assistant", content: [{ type: "text", text: "hello" }] },
+            { role: "user", content: [{ type: "text", text: "ping" }] },
+          ],
+          toolkit: pingToolkit,
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        const body = calls[0]?.body;
+        expect(body?.tools?.[0]?.function).not.toHaveProperty("description");
+        expect(body?.messages?.[1]).toEqual({ role: "assistant", content: "hello" });
+      }),
+    );
+  });
+});
