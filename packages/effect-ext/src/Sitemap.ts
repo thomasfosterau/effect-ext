@@ -7,10 +7,8 @@
  * Everything here takes a site-root-relative `path`; mapping a resource to
  * its route stays in the application.
  *
- * No XML escaping is applied to `<loc>`: every location is the canonical
- * origin plus a path an application derives from validated ids or a
- * hand-maintained list. If authored text (a title) is ever emitted it MUST
- * be escaped first; {@link escapeXml} is here for that.
+ * Resolved URLs and last-modified text are XML-escaped when written.
+ * Pass URL paths, not strings that have already been XML-escaped.
  *
  * @since 0.1.0
  */
@@ -158,8 +156,9 @@ export const lastmodOf = (value: unknown): Option.Option<string> => {
  * @category rendering
  */
 export const renderUrl = (base: string, entry: SitemapUrl): string => {
-  const loc = new URL(entry.path, base).toString();
-  const lastmod = entry.lastmod === undefined ? "" : `<lastmod>${entry.lastmod}</lastmod>`;
+  const loc = escapeXml(new URL(entry.path, base).toString());
+  const lastmod =
+    entry.lastmod === undefined ? "" : `<lastmod>${escapeXml(entry.lastmod)}</lastmod>`;
   return `<url><loc>${loc}</loc>${lastmod}</url>`;
 };
 
@@ -310,8 +309,9 @@ export const renderSitemapIndex = (base: string, sitemaps: Iterable<SitemapUrl>)
   [
     `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
     ...Arr.map(Arr.fromIterable(sitemaps), (sitemap) => {
-      const loc = new URL(sitemap.path, base).toString();
-      const lastmod = sitemap.lastmod === undefined ? "" : `<lastmod>${sitemap.lastmod}</lastmod>`;
+      const loc = escapeXml(new URL(sitemap.path, base).toString());
+      const lastmod =
+        sitemap.lastmod === undefined ? "" : `<lastmod>${escapeXml(sitemap.lastmod)}</lastmod>`;
       return `<sitemap><loc>${loc}</loc>${lastmod}</sitemap>`;
     }),
     `</sitemapindex>`,

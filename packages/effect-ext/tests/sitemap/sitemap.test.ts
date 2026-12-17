@@ -82,6 +82,16 @@ describe("renderSitemap", () => {
     );
   });
 
+  it("escapes query separators without changing URL encoding", async () => {
+    const entries = [{ path: "/people?q=Jane%20Doe&lang=en", lastmod: "2026-03-04" }];
+    const loc = `<loc>${BASE}/people?q=Jane%20Doe&amp;lang=en</loc>`;
+    expect(renderSitemap(BASE, entries)).toContain(loc);
+    const chunks = await Effect.runPromise(
+      Stream.runCollect(sitemapStream(BASE, Stream.fromIterable(entries))),
+    );
+    expect(chunks.join("")).toContain(loc);
+  });
+
   it("renders an empty urlset for no entries", () => {
     expect(renderSitemap(BASE, [])).toBe(`${URLSET_OPEN}${URLSET_CLOSE}`);
   });
@@ -130,6 +140,16 @@ describe("chunkSitemap / renderSitemapIndex", () => {
       ]),
     ).toBe(
       `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${BASE}/sitemap-1.xml</loc><lastmod>2026-03-04</lastmod></sitemap><sitemap><loc>${BASE}/sitemap-2.xml</loc></sitemap></sitemapindex>`,
+    );
+  });
+
+  it("escapes query separators in the sitemap index", () => {
+    expect(
+      renderSitemapIndex(BASE, [
+        { path: "/sitemap.xml?section=docs&page=2", lastmod: "2026-03-04" },
+      ]),
+    ).toContain(
+      `<sitemap><loc>${BASE}/sitemap.xml?section=docs&amp;page=2</loc><lastmod>2026-03-04</lastmod></sitemap>`,
     );
   });
 });
