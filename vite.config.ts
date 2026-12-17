@@ -1002,6 +1002,24 @@ export default defineConfig({
           "effect/casting-awareness": "off",
         },
       },
+      // The Web Annotation selectors are recursive (`refinedBy`), so their
+      // types are interfaces of the schemas' names, written before the
+      // schemas; the rule only recognises a `typeof X.Type` alias, which a
+      // recursive schema cannot derive.
+      {
+        files: ["packages/effect-ext/src/TextAnchor.ts"],
+        rules: {
+          "effect/require-schema-type-alias": "off",
+        },
+      },
+      // `TextAnchor`'s kernels: the edit-distance recurrence runs per cell
+      // of a quote-by-text table, and the offset conversions per code unit.
+      {
+        files: ["packages/effect-ext/src/internal/text-anchor/**"],
+        rules: {
+          "effect/imperative-loops": "off",
+        },
+      },
       // `bytesEqual`, `compareBytes` and the short-ASCII decoder behind `Str`
       // and `StringBuf`: equality, `Order` and `toString` run per key in a
       // parser, and a callback per byte (`every`, `findIndex`) costs several

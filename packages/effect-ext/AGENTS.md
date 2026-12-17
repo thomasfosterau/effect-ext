@@ -322,6 +322,16 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **Signature** — `(bytes) => Option<string>`: a custom detector for an unknown resource.
 - **Scriptable** — HTML, XML and PDF, which `sniff` detects in an unknown resource only while `scriptable` is not `false` (the specification's sniff-scriptable flag).
 
+### TextAnchor
+
+**Invariants.**
+
+- **The selector schemas are the Web Annotation Data Model's JSON-LD**, member for member: a decoded selector encodes back to the JSON it came from (the specification's §4.2 examples pin it). They are interfaces of the schemas' names because `refinedBy` makes them recursive.
+- **Offsets are Unicode code points**, never UTF-16 code units (JavaScript indices) or UTF-8 bytes (`Str`): `src/internal/text-anchor/offsets.ts` converts, and approximate matches are moved off the middle of a surrogate pair.
+- **Anchoring order is fixed**: a position whose slice equals the quote, then the best-scoring exact quote (always accepted), then the best approximate match within `maxErrorRate` edits scoring at least `minScore`. Scores follow Hypothesis's weights (quote 50, prefix 20, suffix 20, position 2). A miss is an `AnchorError`, never a guess below the threshold.
+- **Plain text only.** Selectors that need a DOM or a document (`CssSelector`, `XPathSelector`, `FragmentSelector`, `SvgSelector`, `DataPositionSelector`) are ignored here; the adapters (effect-platform-browser's `TextSelection`, effect-richtext) follow them and hand the text inside to `anchor`. The adapters must build the same plain text for one passage, so a selector anchors in both.
+- **The kernels are plain loops** (`src/internal/text-anchor/`, lint allowance scoped to it): Sellers' edit distance with Ukkonen's cut-off, each cell carrying the start of its alignment. A property test checks them against a brute force.
+
 ### Har
 
 **Invariants.**

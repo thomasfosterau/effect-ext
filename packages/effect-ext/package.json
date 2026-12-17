@@ -425,6 +425,10 @@
       "types": "./dist/StructOfArrays.d.ts",
       "default": "./dist/StructOfArrays.js"
     },
+    "./TextAnchor": {
+      "types": "./dist/TextAnchor.d.ts",
+      "default": "./dist/TextAnchor.js"
+    },
     "./TriState": {
       "types": "./dist/TriState.d.ts",
       "default": "./dist/TriState.js"

@@ -628,6 +628,14 @@ export { U64 } from "./U64.ts";
 export { U128 } from "./U128.ts";
 
 /**
+ * Web Annotation selectors, and describing and re-anchoring a passage of
+ * plain text with them.
+ *
+ * @since 0.11.0
+ */
+export * as TextAnchor from "./TextAnchor.ts";
+
+/**
  * URI Templates (RFC 6570), the `Link` header and `/.well-known/` URIs.
  *
  * @since 0.1.0

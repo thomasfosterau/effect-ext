@@ -158,6 +158,7 @@ export default distExportsPackageConfig({
     "Str",
     "StringBuf",
     "StructOfArrays",
+    "TextAnchor",
     "TriState",
     "Tzif",
     "U8",
