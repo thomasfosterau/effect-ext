@@ -11,6 +11,7 @@ export const coverageFloor: CoverageFloor = {
 
 /** The AI service abstractions. */
 const aiModules = [
+  "AiProvider",
   "ClassifierModel",
   "Dictation",
   "ImageModel",

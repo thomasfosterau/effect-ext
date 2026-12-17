@@ -1507,3 +1507,108 @@ layer(clientLayer())("CohereClient", (t) => {
     }),
   );
 });
+
+// ── Failure mapping across operations ─────────────────────────────────
+
+const expectOutputError = <A, R>(program: Effect.Effect<A, AiError.AiError, R>) =>
+  Effect.map(expectFailureInstanceOf(program, AiError.AiError), (error) => {
+    expect(error.reason._tag).toBe("InvalidOutputError");
+    return error;
+  });
+
+describe("CohereClient failure mapping", () => {
+  layer(embedLayer())((t) => {
+    t.effect("reports an embed body that breaks the schema as InvalidOutputError", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse({ embeddings: { float: "nope" } }));
+        yield* expectOutputError(
+          Effect.gen(function* () {
+            const model = yield* EmbeddingModel.EmbeddingModel;
+            return yield* model.embedMany(["x"]);
+          }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+        );
+      }),
+    );
+  });
+
+  layer(rerankLayer())((t) => {
+    t.effect("reports a rerank body that breaks the schema as InvalidOutputError", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse({ results: "nope" }));
+        yield* expectOutputError(
+          Effect.gen(function* () {
+            const model = yield* RerankerModel.RerankerModel;
+            return yield* model.rerank({ query: "q", documents: ["a"] });
+          }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+        );
+      }),
+    );
+  });
+
+  layer(modelLayer())((t) => {
+    t.effect("maps a non-2xx stream status to an AiError", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse({ message: "down" }, 503));
+        const error = yield* expectFailureInstanceOf(
+          LanguageModel.streamText({ prompt: "hi" }).pipe(
+            Stream.runCollect,
+            Effect.provideService(FetchHttpClient.Fetch, fetch),
+          ),
+          AiError.AiError,
+        );
+        expect(error.reason._tag).toBe("InternalProviderError");
+      }),
+    );
+
+    t.effect("reports a stream event that breaks the schema as InvalidOutputError", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => sseResponse([{ type: 5 }]));
+        yield* expectOutputError(
+          LanguageModel.streamText({ prompt: "hi" }).pipe(
+            Stream.runCollect,
+            Effect.provideService(FetchHttpClient.Fetch, fetch),
+          ),
+        );
+      }),
+    );
+  });
+});
+
+describe("CohereLanguageModel minimal tools and turns", () => {
+  const pingTool = Tool.make("ping", { success: Schema.String });
+  const pingToolkit = Toolkit.make(pingTool);
+  const pingHandlers = pingToolkit.toLayer({ ping: () => Effect.succeed("pong") });
+
+  layer(Layer.merge(modelLayer(), pingHandlers))((t) => {
+    t.effect("omits an absent description, and reads a call with no id or arguments", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() =>
+          jsonResponse(
+            chatReply({
+              message: {
+                role: "assistant",
+                tool_calls: [{ type: "function", function: { name: "ping" } }],
+              },
+              finish_reason: "TOOL_CALL",
+            }),
+          ),
+        );
+
+        const response = yield* LanguageModel.generateText({
+          prompt: [
+            { role: "user", content: [{ type: "text", text: "hi" }] },
+            { role: "assistant", content: [{ type: "text", text: "hello" }] },
+            { role: "user", content: [{ type: "text", text: "ping" }] },
+          ],
+          toolkit: pingToolkit,
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        const body = calls[0]?.body;
+        expect(body?.tools?.[0]?.function).not.toHaveProperty("description");
+        expect(body?.messages?.[1]).toEqual({ role: "assistant", content: "hello" });
+        expect(response.toolCalls[0]?.params).toEqual({});
+        expect(response.toolResults[0]?.result).toBe("pong");
+      }),
+    );
+  });
+});

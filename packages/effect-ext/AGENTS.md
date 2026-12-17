@@ -347,11 +347,11 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 
 They follow the AI provider conventions (extensionless relative imports, the scoped lint relaxations in the root `vite.config.ts`), but their option members follow the package rule: options-object settings are `x?: T`, and `ProviderResponse` fields and response-model fields a provider may not report are `Option.Option<T>` (`Schema.OptionFromOptionalKey` in the `Schema.Class` models), required, never optional; their exports carry `@since` the effect-ext release they first ship in (0.1.0; 0.5.0 for `Speaker` and `Dictation`). Their tests are `tests/ai/`.
 
-The provider-neutral half of the AI family: the AI service abstractions `effect/ai` lacks (`RerankerModel`, `ClassifierModel`, `SpeechModel`, `ImageModel`, `ModerationModel`, `VoiceConversionModel`, and the on-device `Speaker` and `Dictation`; speech-to-text is `effect/ai`'s own `TranscriptionModel`), each written as if it could merge into `effect/ai`. No HTTP, no provider code.
+The provider-neutral half of the AI family: the AI service abstractions `effect/ai` lacks (`RerankerModel`, `ClassifierModel`, `SpeechModel`, `ImageModel`, `ModerationModel`, `VoiceConversionModel`, and the on-device `Speaker` and `Dictation`; speech-to-text is `effect/ai`'s own `TranscriptionModel`), each written as if it could merge into `effect/ai`, and `AiProvider`, the failure mapping and payload helpers the provider packages share (one copy, so a fix lands once). No provider code.
 
 ### Boundary
 
-The eight `src/<Module>.ts` files (`aiModules` in `vite.config.ts`, `aiModuleFiles` in the root one). They import `effect` only, never another effect-ext module; the provider packages (`effect-ai-cohere`, `-voyage`, `-elevenlabs`) and `effect-ai-cloudflare` import them by subpath. Each is a subpath export and a namespace on the `.` barrel. A new module adds its `exports` entry, its name to `aiModules` (and the root `aiModuleFiles`, the coverage glob and `.fallowrc.json`'s `ignoreExports` list), its barrel line and a section in the README table.
+The nine `src/<Module>.ts` files (`aiModules` in `vite.config.ts`, `aiModuleFiles` in the root one). They import `effect` only, never another effect-ext module; the provider packages (`effect-ai-cohere`, `-voyage`, `-elevenlabs`) and `effect-ai-cloudflare` import them by subpath. Each is a subpath export and a namespace on the `.` barrel. A new module adds its `exports` entry, its name to `aiModules` (and the root `aiModuleFiles`, the coverage glob and `.fallowrc.json`'s `ignoreExports` list), its barrel line and a section in the README table.
 
 ### Invariants
 

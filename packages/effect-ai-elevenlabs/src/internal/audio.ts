@@ -18,7 +18,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { optionalField } from "./fields";
+import { optionalField } from "@thomasfosterau/effect-ext/AiProvider";
 
 /** Concatenates byte chunks into one contiguous `Uint8Array`. */
 const concatBytes = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {

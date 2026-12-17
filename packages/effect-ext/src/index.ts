@@ -31,6 +31,13 @@
  */
 
 /**
+ * Shared building blocks for `effect/ai` provider packages: the `AiError` mapping and payload helpers.
+ *
+ * @since 0.11.0
+ */
+export * as AiProvider from "./AiProvider.ts";
+
+/**
  * The `Allocator` service hands out blocks of `ArrayBuffer` memory.
  *
  * @since 0.1.0

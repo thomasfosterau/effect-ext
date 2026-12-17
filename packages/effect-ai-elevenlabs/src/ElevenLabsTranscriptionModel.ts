@@ -24,7 +24,7 @@ import { AiError, TranscriptionModel } from "effect/ai";
 import * as Base64 from "effect/encoding/Base64";
 import { ElevenLabsClient } from "./ElevenLabsClient";
 import { toBlob } from "./internal/audio";
-import { optionalField } from "./internal/fields";
+import { optionalField } from "@thomasfosterau/effect-ext/AiProvider";
 import type * as Wire from "./internal/wire";
 
 /** The default Scribe model id. */
