@@ -124,6 +124,7 @@ export default defineConfig({
       "**/dist/**",
       "packages/*/docs/**",
       "**/coverage/**",
+      "**/bench/results/**",
       "**/CHANGELOG.md",
       generatorSnapshots,
     ],
@@ -331,10 +332,14 @@ export default defineConfig({
       },
       // `FileSystem`, `Path`, `PlatformError`, `Sse` and `Cookies` are marked
       // unstable throughout Effect 4, and the browser file system, the event
-      // source and the cookie store implement them; the language service keeps
-      // the reminder as an editor suggestion (tsconfig.base.json).
+      // source and the cookie store implement them, and the scheduler
+      // benchmark measures `HtmlScheduler`; the language service keeps the
+      // reminder as an editor suggestion (tsconfig.base.json).
       {
-        files: ["packages/effect-platform-worker-shared/src/**"],
+        files: [
+          "packages/effect-platform-worker-shared/src/**",
+          "packages/effect-platform-worker-shared/bench/**",
+        ],
         rules: {
           "effecttsgo/unstable-api-usage": "off",
         },

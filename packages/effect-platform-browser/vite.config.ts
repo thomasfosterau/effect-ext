@@ -49,6 +49,7 @@ export default packageConfig({
     MediaDevices: "src/MediaDevices.ts",
     SpeechRecognition: "src/SpeechRecognition.ts",
     SpeechSynthesis: "src/SpeechSynthesis.ts",
+    UiSources: "src/UiSources.ts",
     WakeLock: "src/WakeLock.ts",
     WebVitals: "src/WebVitals.ts",
   },

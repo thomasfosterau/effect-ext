@@ -71,6 +71,7 @@
     "./SpeechRecognition": "./src/SpeechRecognition.ts",
     "./SpeechSynthesis": "./src/SpeechSynthesis.ts",
     "./WakeLock": "./src/WakeLock.ts",
+    "./UiSources": "./src/UiSources.ts",
     "./WebVitals": "./src/WebVitals.ts"
   },
   "publishConfig": {
@@ -225,6 +226,10 @@
       "./WakeLock": {
         "types": "./dist/WakeLock.d.ts",
         "import": "./dist/WakeLock.js"
+      },
+      "./UiSources": {
+        "types": "./dist/UiSources.d.ts",
+        "import": "./dist/UiSources.js"
       },
       "./WebVitals": {
         "types": "./dist/WebVitals.d.ts",
