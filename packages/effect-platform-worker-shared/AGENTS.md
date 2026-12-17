@@ -18,6 +18,7 @@ Peer: `effect` only. Imports nothing from this workspace (`.fallowrc.json` zone 
 - **Encoding collects transferables.** `endpoint`'s `send` encodes with a fresh `Transferable.Collector` in context and transfers what it collected; `raw`'s `sendTransfer` takes the list itself.
 - **`subscribe` attaches the listener before returning** (the race-free form), and closing its scope ends the stream.
 - **Uncaught errors are logged through the main fiber's context**, so a logger provided at the program's root sees them, and the listeners come off when the fiber ends.
+- **A double is held to the browser by a contract suite** (`tests/contract/`), run against the double under Node and against the live layer in Chromium, Firefox and WebKit (`tests/browser/`, `vp run test:browser`); `BrowserFileSystem` has one; `CookieStore`'s lives in `effect-platform-browser`, beside its double. A new module adds its own.
 
 ## Terms
 

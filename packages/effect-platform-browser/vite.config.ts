@@ -11,6 +11,7 @@ export const coverageFloor: CoverageFloor = {
 
 export default packageConfig({
   coverageFloor,
+  browserTests: true,
   entry: {
     index: "src/index.ts",
     AppTabs: "src/AppTabs.ts",

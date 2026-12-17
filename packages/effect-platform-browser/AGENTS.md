@@ -21,6 +21,7 @@ Peers: `effect` and `@effect/platform-browser`. Dependencies: `@thomasfosterau/e
 - **Nothing here wraps what `@effect/platform-browser` already provides** (`Clipboard`, `Geolocation`, `Permissions`, `IndexedDb`, `KeyValueStore`, workers, sockets); it builds beside or on top of them, and `BrowserTesting` doubles them.
 - **`LiveSpeech` maps every browser failure onto an `AiError` reason**: `NotAllowed` an `AuthenticationError` (`InsufficientPermissions`); a voice, language, text length or media type the engine refuses an `InvalidRequestError`; no engine, busy audio, no microphone or a network failure an `InternalProviderError`; anything else an `UnknownError`. A new reason on one of its services needs a row in its `KINDS` table, which the compiler enforces.
 - **Messages go through `WorkerMessaging`**, never a second encoder; a received message is decoded against the caller's schema and dropped, with a warning log, if it does not decode.
+- **A double is held to the browser by a contract suite** (`tests/contract/`), run against the double under Node and against the live layer in Chromium, Firefox and WebKit (`tests/browser/`, `vp run test:browser`); `Locks`, `PageVisibility`, `Broadcast`, `DomObservers`, `DomEvents`, `Navigation` and `CookieStore` have one. A new module adds its own.
 
 ## Terms
 

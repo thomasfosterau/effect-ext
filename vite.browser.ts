@@ -1,0 +1,46 @@
+/**
+ * The real-browser contract suites (`tests/browser/*.browser.ts`): Vitest
+ * browser mode over Playwright, in Chromium, Firefox and WebKit. Each package
+ * that has them points its `vitest.browser.config.ts` here. These runs never
+ * count toward a package's coverage floor, which the Node suites measure.
+ */
+import * as Arr from "effect/Array";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as Str from "effect/String";
+import { playwright } from "vite-plus/test/browser-playwright";
+import { defineConfig } from "vite-plus";
+import { effectExtAlias } from "./vite.package.ts";
+
+/** The engines every PR runs. */
+const engines = ["chromium", "firefox", "webkit"] as const;
+
+/** One engine Playwright can launch. */
+type Engine = (typeof engines)[number];
+
+const isEngine = (name: string): name is Engine => Arr.contains(engines, name);
+
+// `BROWSERS=chromium` narrows a local run to the engines installed; unset runs all three.
+const selected: ReadonlyArray<Engine> = Effect.runSync(
+  Config.String("BROWSERS").pipe(
+    Config.map((names) => Arr.filter(Arr.map(Str.split(names, ","), Str.trim), isEngine)),
+    Config.withDefault<ReadonlyArray<Engine>>(engines),
+  ),
+);
+
+/** The Vitest config for a package's real-browser contract suites. */
+export const browserTestConfig = () =>
+  defineConfig({
+    resolve: { alias: effectExtAlias },
+    test: {
+      include: ["tests/browser/**/*.browser.ts"],
+      testTimeout: 30_000,
+      browser: {
+        enabled: true,
+        headless: true,
+        provider: playwright(),
+        instances: Arr.map(selected, (browser) => ({ browser })),
+        screenshotFailures: false,
+      },
+    },
+  });

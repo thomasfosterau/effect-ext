@@ -137,7 +137,23 @@ export interface PackageConfigOptions {
    * tests, so another package's tests can hide a drop.
    */
   readonly coverageFloor?: CoverageFloor;
+  /**
+   * Whether the package has a real-browser suite (`vitest.browser.config.ts`,
+   * `tests/browser/*.browser.ts`): adds its `test:browser` task. Browser runs
+   * never count toward the coverage ratchet.
+   */
+  readonly browserTests?: boolean;
 }
+
+/**
+ * The real-browser suite: the contract cases under `tests/browser/`, in
+ * Chromium, Firefox and WebKit (`BROWSERS` narrows the list). Uncached, as it
+ * depends on the installed browsers.
+ */
+const browserTask = (enabled: boolean) =>
+  enabled
+    ? { "test:browser": { command: "vp test run --config vitest.browser.config.ts", cache: false } }
+    : {};
 
 /**
  * Resolves `@thomasfosterau/effect-ext` and its top-level subpaths (the AI
@@ -155,10 +171,12 @@ export const packageConfig = ({
   entry,
   coverageExclude = [],
   coverageFloor = {},
+  browserTests = false,
 }: PackageConfigOptions) =>
   defineConfig({
     run: {
       tasks: {
+        ...browserTask(browserTests),
         // `src` under the native, Effect-patched `tsc`, then the tests under
         // `tsconfig.test.json`.
         check: {

@@ -35,12 +35,18 @@ catalog:
   # The HTML and XML parsers the crawl examples (examples/crawl) read pages and feeds with.
   "@thomasfosterau/effect-xml": ^0.6.0
   "@types/node": ^26.6.11
+  # The real-browser contract suites' Vitest provider; pins `vitest` exactly,
+  # so it follows the `vitest` entry below.
+  "@vitest/browser-playwright": 5.1.1
   "@vitest/coverage-istanbul": 5.1.1
   effect: 4.2.0
   fallow: 3.48.0
   fast-check: ^4.11.0
   # A DOM for effect-platform-browser's Document and element tests.
   happy-dom: ^21.0.4
+  # Exact: each release expects one revision of each browser, which
+  # `browser:install` downloads.
+  playwright: 1.65.1
   # TS7 has no JS API yet: JS-API consumers (the language service, docgen)
   # get TS6 as `typescript`; the native TS7 `tsc` is `@typescript/native`.
   typescript: "npm:@typescript/typescript6@6.0.2"
