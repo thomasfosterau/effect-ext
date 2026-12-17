@@ -64,7 +64,7 @@ describe("AiProvider.makeErrorMappers", () => {
       const error = yield* failWith(
         new HttpClientError.EmptyBodyError({ request, response: response(200, "") }),
       );
-      expect(error.reason._tag).toBe("InvalidOutputError");
+      assert(error.reason instanceof AiError.InvalidOutputError);
       expect(error.reason.description).toBe("Failed to read Example response body");
     }),
   );
@@ -78,6 +78,7 @@ describe("AiProvider.makeErrorMappers", () => {
           description: "bad json",
         }),
       );
+      assert(error.reason instanceof AiError.InvalidOutputError);
       expect(error.reason.description).toBe("bad json");
     }),
   );
@@ -91,7 +92,7 @@ describe("AiProvider.makeErrorMappers", () => {
 
       const sseError = new Sse.SseError({ reason: new Sse.EventTooLarge({ maxEventSize: 1 }) });
       const fromSse = Errors.mapSseError(sseError, "stream");
-      expect(fromSse.reason._tag).toBe("InvalidOutputError");
+      assert(fromSse.reason instanceof AiError.InvalidOutputError);
       expect(fromSse.reason.description).toBe(sseError.message);
     }),
   );
