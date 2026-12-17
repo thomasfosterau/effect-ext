@@ -117,6 +117,15 @@ describe("TextAnchor offsets", () => {
     expect(TextAnchor.stringIndex(text, 4)).toStrictEqual(Option.none());
     expect(TextAnchor.codePointOffset(text, 4)).toBe(3);
   });
+
+  it("refuse offsets that are negative or fractional, and keep lone surrogates whole", () => {
+    expect([
+      TextAnchor.stringIndex("abc", -1),
+      TextAnchor.stringIndex("abc", 1.5),
+      TextAnchor.stringIndex("a\ud800b\udc00", 2),
+      TextAnchor.stringIndex("a\ud800", 2),
+    ]).toStrictEqual([Option.none(), Option.none(), Option.some(2), Option.some(2)]);
+  });
 });
 
 describe("TextAnchor.describe", () => {
@@ -149,6 +158,15 @@ describe("TextAnchor.describe", () => {
     );
     expect(() => TextAnchor.describe("abc", { start: 2, end: 1 })).toThrow(
       Panic.IndexOutOfBoundsError,
+    );
+    expect(() => TextAnchor.describe("abc", { start: -1, end: 1 })).toThrow(
+      Panic.IndexOutOfBoundsError,
+    );
+  });
+
+  it("throws an InvalidArgumentError for a context that is not a non-negative integer", () => {
+    expect(() => TextAnchor.describe("abc", { start: 0, end: 1 }, { context: -1 })).toThrow(
+      Panic.InvalidArgumentError,
     );
   });
 });
@@ -201,6 +219,65 @@ describe("TextAnchor.anchor", () => {
   it("fails with NoTextSelector when no selector describes plain text", () => {
     expect(reason(TextAnchor.anchor(original, { type: "CssSelector", value: "p" }))).toBe(
       "NoTextSelector",
+    );
+  });
+
+  it("fails with NotFound for a backwards position, an empty quote and a backwards range", () => {
+    const backwards: TextAnchor.RangeSelector = {
+      type: "RangeSelector",
+      startSelector: { type: "TextQuoteSelector", exact: "very angry" },
+      endSelector: { type: "TextQuoteSelector", exact: "This has" },
+    };
+    expect([
+      reason(TextAnchor.anchor(original, { type: "TextPositionSelector", start: 5, end: 2 })),
+      reason(TextAnchor.anchor(original, { type: "TextQuoteSelector", exact: "" })),
+      reason(TextAnchor.anchor(original, backwards)),
+    ]).toStrictEqual(["NotFound", "NotFound", "NotFound"]);
+  });
+
+  it("uses a position alone, and explains each failure", () => {
+    expect(anchored(original, position)).toStrictEqual(
+      Result.succeed({ text: passage, method: "position" }),
+    );
+    expect([
+      new TextAnchor.AnchorError({ reason: "NotFound" }).message,
+      new TextAnchor.AnchorError({ reason: "NoTextSelector" }).message,
+    ]).toStrictEqual([
+      "The passage could not be found in the text",
+      "No selector describes a passage of plain text",
+    ]);
+  });
+
+  it("rates a range by its weakest end", () => {
+    const fuzzy: TextAnchor.RangeSelector = {
+      type: "RangeSelector",
+      startSelector: { type: "TextQuoteSelector", exact: "This has made a lot of peoplx" },
+      endSelector: { type: "TextQuoteSelector", exact: " very angry" },
+    };
+    const positions: TextAnchor.RangeSelector = {
+      type: "RangeSelector",
+      startSelector: { type: "TextPositionSelector", start: 0, end: 0 },
+      endSelector: { type: "TextPositionSelector", start: 2, end: 2 },
+    };
+    const mixed: TextAnchor.RangeSelector = {
+      type: "RangeSelector",
+      startSelector: positions.startSelector,
+      endSelector: { type: "TextQuoteSelector", exact: " the" },
+    };
+    expect([
+      anchored(original, fuzzy),
+      anchored(original, positions),
+      anchored(original, mixed),
+    ]).toStrictEqual([
+      Result.succeed({ text: "This has made a lot of people", method: "fuzzy" }),
+      Result.succeed({ text: "In", method: "position" }),
+      Result.succeed({ text: "In", method: "quote" }),
+    ]);
+  });
+
+  it("does not search approximately for a quote too short to have an error", () => {
+    expect(reason(TextAnchor.anchor(original, { type: "TextQuoteSelector", exact: "xq" }))).toBe(
+      "NotFound",
     );
   });
 
