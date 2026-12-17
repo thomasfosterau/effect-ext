@@ -55,6 +55,36 @@ jobs:
         # Format, lint and type checks don't depend on Node: the latest leg runs only ci:node.
         run: vp run ${{ matrix.node == 'lts' && 'ci' || 'ci:node' }}
 
+  # The real-browser contract suites (tests/browser/), one engine per leg.
+  browser:
+    name: browser (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      BROWSERS: ${{ matrix.browser }}
+      PLAYWRIGHT_INSTALL_DEPS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
+        with:
+          node-version: lts
+          version-file: pnpm-workspace.yaml
+          cache: true
+          run-install: true
+      - name: Install the browser
+        run: vp run browser:install
+      - name: Contract suites
+        run: vp run test:browser
+
   # The peer ranges' floors (catalogs.* in pnpm-workspace.yaml), one group
   # per `effect` peer catalog: scripts/peer-floors.mjs.
   peer-floors:

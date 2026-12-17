@@ -1097,7 +1097,12 @@ export default defineConfig({
       // `VITEST_MAX_WORKERS` through `Config` has to run there. The configs
       // are plain build tooling: `Object.fromEntries` is the idiom.
       {
-        files: ["vite.package.ts", "vite.config.ts", "packages/*/vite.config.ts"],
+        files: [
+          "vite.package.ts",
+          "vite.browser.ts",
+          "vite.config.ts",
+          "packages/*/vite.config.ts",
+        ],
         rules: {
           "effect/effect-run-in-body": "off",
           "effect/avoid-native-object-helpers": "off",
@@ -1176,6 +1181,24 @@ export default defineConfig({
           ...packageNames.map((name) => `${name}#check`),
           "@effect-ext/dist-consumer#check",
           "@effect-ext/crawl-examples#check",
+        ],
+        cache: false,
+      },
+      // The browsers the real-browser suites run in (all three, or the
+      // comma-separated `BROWSERS`), at the version the catalog's `playwright`
+      // expects. `PLAYWRIGHT_INSTALL_DEPS=1` adds their system libraries (CI).
+      "browser:install": {
+        command:
+          "playwright install ${PLAYWRIGHT_INSTALL_DEPS:+--with-deps} $(echo \"${BROWSERS:-chromium,firefox,webkit}\" | tr , ' ')",
+        cache: false,
+      },
+      // Every real-browser suite: each package's contract cases against the
+      // live APIs, in Chromium, Firefox and WebKit.
+      "test:browser": {
+        command: "echo 'test:browser: every contract green in every engine'",
+        dependsOn: [
+          "@thomasfosterau/effect-platform-browser#test:browser",
+          "@thomasfosterau/effect-platform-worker-shared#test:browser",
         ],
         cache: false,
       },
