@@ -57,22 +57,24 @@ catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vitest: 5.1.1
 
-# Peer ranges of the published packages. `effect` is `^4.2.0` everywhere:
-# effect-ext builds on 4.2's `effect/ai` `TranscriptionModel` and
-# `PathFilter`-based `FileSystem.glob`, and the rest move with it so a project
-# needs one Effect line. Other peers are in a catalog of their own that says why.
+# Peer ranges of the published packages. The Effect line moves in lockstep:
+# `effect` and every `@effect/*` peer are `^4.2.0`, the versions Effect
+# releases together (effect-ext builds on 4.2's `effect/ai`
+# `TranscriptionModel` and `PathFilter`-based `FileSystem.glob`), and
+# scripts/peer-floors.mjs refuses an `@effect/*` floor that differs from
+# `effect`'s. Other peers are in a catalog of their own that says why; each
+# alternative of a `||` union is a floor the peer-floors job installs.
 catalogs:
   peers:
-    "@effect/ai-anthropic": ^4.0.0
-    "@effect/platform-browser": ^4.0.0
-    "@effect/platform-node": ^4.0.0
-    # Each 0.x minor in the union passed the gates.
+    "@effect/ai-anthropic": ^4.2.0
+    "@effect/platform-browser": ^4.2.0
+    "@effect/platform-node": ^4.2.0
     "@thomasfosterau/effect-parse": ^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0
     effect: ^4.2.0
   # effect-ai-cloudflare: AI Gateway routing (`gatewayId`) first shipped in
   # @effect/ai-cloudflare 4.0.6.
   ai-cloudflare-peers:
-    "@effect/ai-cloudflare": ^4.0.6
+    "@effect/ai-cloudflare": ^4.2.0
     effect: ^4.2.0
   # The four first-party providers: Effect 4.1 changed `AiError`'s request
   # details and `Response` metadata, and ElevenLabs implements 4.2's
@@ -83,7 +85,7 @@ catalogs:
   # DirectoryEntry and lstat, and SpeechSynthesis `Semaphore.takeScoped`,
   # all first in Effect 4.1.0.
   platform-peers:
-    "@effect/platform-browser": ^4.1.0
+    "@effect/platform-browser": ^4.2.0
     effect: ^4.2.0
 
 overrides:

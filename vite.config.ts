@@ -1263,7 +1263,7 @@ export default defineConfig({
       },
       // Each package's type gate and unit tests on the lowest versions its
       // peer ranges allow (scripts/peer-floors.mjs). Reinstalls, so it stays
-      // out of `ci`; the `peer-floors` CI job runs it once per group.
+      // out of `ci`; the `peer-floors` CI job runs it once per set of floors.
       "peer-floors": {
         command: "node scripts/peer-floors.mjs",
         cache: false,
