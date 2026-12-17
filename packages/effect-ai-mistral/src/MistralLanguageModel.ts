@@ -67,6 +67,7 @@ export type Model =
   | "mistral-large-latest"
   | "mistral-medium-latest"
   | "mistral-small-latest"
+  | "mistral-small-2603"
   | "magistral-medium-latest"
   | "magistral-small-latest"
   | "ministral-8b-latest"
@@ -93,6 +94,12 @@ export interface ConfigService {
   readonly stop?: string | ReadonlyArray<string>;
   readonly presencePenalty?: number;
   readonly frequencyPenalty?: number;
+  /** How much the model reasons before answering, on models with adjustable reasoning. */
+  readonly reasoningEffort?: "low" | "medium" | "high";
+  /** Whether the model may return several tool calls in one turn. */
+  readonly parallelToolCalls?: boolean;
+  /** Prepends Mistral's safety system prompt. */
+  readonly safePrompt?: boolean;
 }
 
 /**
@@ -169,6 +176,9 @@ export const make = Effect.fnUntraced(function* ({
         tools,
         tool_choice: toolChoice,
         response_format: Option.getOrUndefined(responseFormat),
+        reasoning_effort: config.reasoningEffort,
+        parallel_tool_calls: config.parallelToolCalls,
+        safe_prompt: config.safePrompt,
       };
     });
 
@@ -256,24 +266,24 @@ const failure = (method: string, reason: AiError.AiErrorReason): AiError.AiError
   AiErrorNs.make({ module: MODULE, method, reason });
 
 /**
- * Converts a `user` message, mapping text parts through and image files to
- * `image_url` blocks. A text-only message collapses to a plain string. A
- * non-image file part is rejected — Mistral chat completions accept images
- * only.
+ * One user content part as a request part: text, an image as `image_url`, or
+ * a PDF as `document_url`. Any other file type is rejected.
  */
-/** One user content part as a request part: text, or an image (the only file type Mistral accepts). */
 const convertUserPart = (
   part: Prompt.UserMessage["content"][number],
 ): Effect.Effect<Wire.RequestContentPart, AiError.AiError> => {
   if (part.type === "text") {
     return Effect.succeed({ type: "text", text: part.text });
   }
+  if (part.mediaType === "application/pdf") {
+    return Effect.succeed({ type: "document_url", document_url: fileToImageUrl(part) });
+  }
   if (!part.mediaType.startsWith("image/")) {
     return Effect.fail(
       failure(
         "prepareMessages",
         new AiErrorNs.InvalidUserInputError({
-          description: `Mistral chat completions support image files only; received '${part.mediaType}'`,
+          description: `Mistral chat completions support image and PDF files only; received '${part.mediaType}'`,
         }),
       ),
     );
@@ -567,7 +577,7 @@ const makeUsage = (usage: Wire.ChatCompletionResponse["usage"]): typeof Response
   outputTokens: {
     total: usage?.completion_tokens,
     text: undefined,
-    reasoning: undefined,
+    reasoning: usage?.completion_tokens_details?.reasoning_tokens ?? undefined,
   },
 });
 

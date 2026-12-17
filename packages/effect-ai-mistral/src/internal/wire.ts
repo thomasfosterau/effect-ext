@@ -39,8 +39,14 @@ export interface RequestImagePart {
   readonly image_url: { readonly url: string };
 }
 
+/** A document (a PDF, as a remote URL or a data URL) in a user message. */
+export interface RequestDocumentPart {
+  readonly type: "document_url";
+  readonly document_url: string;
+}
+
 /** A single content block accepted inside a user message array. */
-export type RequestContentPart = RequestTextPart | RequestImagePart;
+export type RequestContentPart = RequestTextPart | RequestImagePart | RequestDocumentPart;
 
 /** An assistant tool call replayed back to Mistral in conversation history. */
 export interface RequestToolCall {
@@ -136,6 +142,9 @@ export interface ChatCompletionRequest {
   readonly tools?: ReadonlyArray<ToolRequest> | undefined;
   readonly tool_choice?: ToolChoiceRequest | undefined;
   readonly response_format?: ResponseFormatRequest | undefined;
+  readonly reasoning_effort?: "low" | "medium" | "high" | undefined;
+  readonly parallel_tool_calls?: boolean | undefined;
+  readonly safe_prompt?: boolean | undefined;
 }
 
 // ── Response ──────────────────────────────────────────────────────────
@@ -145,6 +154,11 @@ const Usage = Schema.Struct({
   prompt_tokens: Schema.optional(Schema.Finite),
   completion_tokens: Schema.optional(Schema.Finite),
   total_tokens: Schema.optional(Schema.Finite),
+  completion_tokens_details: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({ reasoning_tokens: Schema.optional(Schema.NullOr(Schema.Finite)) }),
+    ),
+  ),
 });
 
 /** A completed tool call in a non-streaming response message. */
