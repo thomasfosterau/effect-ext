@@ -14,7 +14,12 @@ import * as Order from "effect/Order";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
+import * as Clock from "effect/Clock";
+import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import { AiError } from "effect/ai";
@@ -235,6 +240,51 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — retry", (t) => {
 
       expect(attempts).toBe(3);
       expect(result.cases[0]?.metrics[0]?.trials[0]).toMatchObject({ _tag: "Scored" });
+      expect(result.cases[0]?.metrics[0]?.passed).toBe(true);
+    }),
+  );
+
+  t.effect("waits at least an error's retryAfter under the default schedule", () =>
+    Effect.gen(function* () {
+      const attemptedAt: Array<number> = [];
+      const firstAttempt = yield* Deferred.make<void>();
+      const limitedMetric = Metric.makeMetric({
+        name: "limited",
+        scorer: Scorer.makeScorer<Runner.EvaluatedCase<string, string>, AiError.AiError>({
+          name: "limited",
+          evaluate: () =>
+            Effect.gen(function* () {
+              attemptedAt.push(yield* Clock.currentTimeMillis);
+              yield* Deferred.succeed(firstAttempt, undefined);
+              if (attemptedAt.length === 1) {
+                return yield* AiError.make({
+                  module: "test",
+                  method: "limited",
+                  reason: new AiError.RateLimitError({ retryAfter: Duration.seconds(10) }),
+                });
+              }
+              return { score: 1 };
+            }),
+        }),
+        threshold: Threshold.strict,
+      });
+
+      const suite = Runner.makeSuite({
+        name: "retry-after",
+        dataset: Dataset.fromArray("retry-after", ["Bonjour"]),
+        task: echoTask,
+        metrics: [limitedMetric],
+      });
+
+      const fiber = yield* Effect.forkChild(Runner.runSuite(suite));
+      yield* Deferred.await(firstAttempt);
+      yield* TestClock.adjust(Duration.seconds(9));
+      expect(attemptedAt).toHaveLength(1);
+      yield* TestClock.adjust(Duration.seconds(2));
+      const result = yield* Fiber.join(fiber);
+
+      expect(attemptedAt).toHaveLength(2);
+      expect((attemptedAt[1] ?? 0) - (attemptedAt[0] ?? 0)).toBeGreaterThanOrEqual(10_000);
       expect(result.cases[0]?.metrics[0]?.passed).toBe(true);
     }),
   );

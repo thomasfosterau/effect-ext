@@ -200,9 +200,9 @@ export interface RunnerOptions<ReporterR = never> {
   readonly bypassCache?: boolean;
   /** The judge model id folded into metric cache keys. */
   readonly judgeModelId?: string;
-  /** Retry policy for the task, applied only to retryable `AiError`s. Defaults to a jittered, capped exponential backoff. */
+  /** Retry policy for the task, applied only to retryable `AiError`s. Defaults to a jittered, capped exponential backoff that waits at least an error's `retryAfter`. */
   readonly taskRetrySchedule?: Schedule.Schedule<unknown>;
-  /** Retry policy for metric evaluation, applied only to retryable `AiError`s. Defaults to a jittered, capped exponential backoff. */
+  /** Retry policy for metric evaluation, applied only to retryable `AiError`s. Defaults to a jittered, capped exponential backoff that waits at least an error's `retryAfter`. */
   readonly metricRetrySchedule?: Schedule.Schedule<unknown>;
   /** Reporters invoked once, after the suite completes. */
   readonly reporters?: ReadonlyArray<Reporter.Reporter<ReporterR>>;
@@ -212,10 +212,20 @@ const DEFAULT_TRIALS = 1;
 const DEFAULT_CASE_CONCURRENCY = 5;
 const DEFAULT_METRIC_CONCURRENCY = 5;
 
+/** At least as long as a rate-limited provider's `Retry-After` asks for. */
 const defaultRetrySchedule = Schedule.max([
   Schedule.exponential(Duration.millis(200)),
   Schedule.recurs(3),
-]).pipe(Schedule.jittered);
+]).pipe(
+  Schedule.jittered,
+  Schedule.modifyDelay(({ input, duration }) =>
+    Effect.succeed(
+      AiError.isAiError(input) && input.retryAfter !== undefined
+        ? Duration.max(duration, input.retryAfter)
+        : duration,
+    ),
+  ),
+);
 
 type ResolvedConfig = Required<Omit<RunnerOptions, "reporters" | "judgeModelId">> &
   Pick<RunnerOptions, "judgeModelId">;

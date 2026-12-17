@@ -12,4 +12,5 @@ import * as AiProvider from "@thomasfosterau/effect-ext/AiProvider";
 export const { mapSchemaError, mapHttpClientError } = AiProvider.makeErrorMappers({
   module: "ElevenLabsClient",
   provider: "ElevenLabs",
+  rateLimitHeaders: ["current-concurrent-requests", "maximum-concurrent-requests"],
 });

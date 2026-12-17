@@ -26,6 +26,7 @@ import * as Arr from "effect/Array";
 import * as Config from "effect/Config";
 import * as P from "effect/Predicate";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -345,16 +346,23 @@ describe("CohereLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("maps a non-2xx status to an AiError", () =>
+    t.effect("maps a 429 to a RateLimitError with its Retry-After delay", () =>
       Effect.gen(function* () {
-        const { fetch } = makeFetch(() => jsonResponse({ message: "rate limited" }, 429));
+        const { fetch } = makeFetch(() =>
+          Response.json(
+            { message: "rate limited" },
+            { status: 429, headers: { "retry-after": "7" } },
+          ),
+        );
 
-        yield* expectFailureInstanceOf(
+        const failure = yield* expectFailureInstanceOf(
           LanguageModel.generateText({ prompt: "hi" }).pipe(
             Effect.provideService(FetchHttpClient.Fetch, fetch),
           ),
           AiError.AiError,
         );
+        expect(failure.reason._tag).toBe("RateLimitError");
+        expect(failure.retryAfter && Duration.toSeconds(failure.retryAfter)).toBe(7);
       }),
     );
 
