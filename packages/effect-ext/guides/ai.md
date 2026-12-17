@@ -12,7 +12,9 @@ These modules fill that gap in upstream's own idiom. Every module is written **a
 - `Schema.Class` response/usage models,
 - caller `Options` vs normalised `ProviderOptions`/`ProviderResponse` contracts,
 - a `Service` interface whose operations fail only through `AiError`,
-- a `make(...)` constructor that **validates** provider results before handing them back, wrapping each operation in `Effect.withSpan`.
+- a `make(...)` constructor that **validates** provider results before handing them back, wrapping each operation in a span named for `effect/ai`'s GenAI telemetry,
+- a `TypeId` brand with an `isX` guard, and a module-level accessor per operation (`RerankerModel.rerank(...)`), as `TranscriptionModel.transcribe` is,
+- `metadata` on every response model, `effect/ai`'s `Response.ProviderMetadata`, for the ids a provider returns.
 
 No provider code, no HTTP — abstractions only. First-party provider packages (Cohere, Voyage, ElevenLabs, …) implement these services the same way `effect-ai-mistral` implements `LanguageModel`.
 
@@ -22,13 +24,13 @@ No provider code, no HTTP — abstractions only. First-party provider packages (
 
 ## Modules
 
-Each module is also available as a per-module subpath (mirroring how `effect` itself ships), e.g. `@thomasfosterau/effect-ext/RerankerModel`, and a namespace on the root barrel. Every module exports the same set of names: the service tag (`RerankerModel.RerankerModel`, …), its `Service` interface, the caller options, the normalised `ProviderOptions` / `ProviderResponse` a provider implements, the `Schema.Class` response and usage models, and `make`.
+Each module is also available as a per-module subpath (mirroring how `effect` itself ships), e.g. `@thomasfosterau/effect-ext/RerankerModel`, and a namespace on the root barrel. Every module exports the same set of names: the service tag (`RerankerModel.RerankerModel`, …), its `Service` interface, the caller options, the normalised `ProviderOptions` / `ProviderResponse` a provider implements, the `Schema.Class` response and usage models, `make`, `TypeId` and its `isX` guard, and an accessor per operation that reads the service from the context.
 
 Absence follows one rule. An optional setting in an options object (`topN?`, `voice?`, `format?`, …) is an optional key: omit it, and a provider's `ProviderOptions` has the key only when the caller gave it. Anything a provider may not report is `undefined` when unreported, as in `effect/ai`'s own `EmbeddingModel`: `usage.inputTokens`, `usage.inputCharacters`, `usage.durationSeconds`, a moderation result's `flags` and a moderation response's `modelId` are each `T | undefined`. In `ProviderResponse` the key is always present; a `Schema.Class` response model (`Schema.optional`) encodes `undefined` as an omitted key.
 
 | Module | Operation(s) | Caller options | Response | `make` validates |
 | --- | --- | --- | --- | --- |
-| `RerankerModel` | `rerank` | `RerankOptions`: `query`, `documents`, `topN?` | `RerankResponse`: `results` (`RerankedDocument`: `index`, `relevanceScore`), sorted by descending score; `usage.inputTokens` (`undefined` when unreported) | every `index` names an input document, indices are unique, count ≤ `topN` (or the document count); no documents → empty response, provider not called |
+| `RerankerModel` | `rerank` | `RerankOptions`: `query`, `documents` (each a string, or `{ text, id? }`), `topN?` | `RerankResponse`: `results` (`RerankedDocument`: `index`, `relevanceScore`, the document's `id` when given), sorted by descending score; `usage.inputTokens` (`undefined` when unreported) | every `index` names an input document, indices are unique, count ≤ `topN` (or the document count); no documents → empty response, provider not called |
 | `ClassifierModel` | `classify` | `ClassifyOptions`: `inputs`, `labels?`, `multiLabel?`, `examples?` (`ClassifyExample`: `text`, `label`) | `ClassifyResponse`: one `Classification` (`classes`: `ClassScore` `label` / `score`) per input; `usage.inputTokens` (`undefined` when unreported) | one classification per input, finite scores, labels within `labels` when given; no inputs → empty response |
 | `SpeechModel` | `generate`, `stream` | `SpeechOptions`: `text`, `voice?`, `format?`, `sampleRate?` | `SpeechResponse`: `audio` (`Uint8Array`), `mediaType`, `usage.inputCharacters` (`undefined` when unreported); `stream` yields `Uint8Array` chunks | non-empty audio (`generate`); `stream` passes through, traced |
 | `ImageModel` | `generate` | `ImageOptions`: `prompt`, `size?`, `format?`, `count?` | `ImageResponse`: `images` (`ImagePart`: `data` as bytes or base64 string, `mediaType`), `usage.inputTokens` (`undefined` when unreported) | at least one image, at most `count` |
@@ -37,9 +39,21 @@ Absence follows one rule. An optional setting in an options object (`topN?`, `vo
 | `Dictation` | `listen` (a `Stream`) | `ListenOptions`: `language?`, `interimResults?` | `effect/ai` `TranscriptionModel.SegmentUpdate`s: `id` (the phrase's index), `text`, `final` | `index` a whole number from 0; interim readings dropped unless `interimResults` |
 | `VoiceConversionModel` | `convert` | `VoiceConversionOptions`: `audio` (`Uint8Array` or `Stream<Uint8Array>`), `targetVoice`, `format?` | `VoiceConversionResponse`: `audio`, `mediaType`, `usage.durationSeconds` (`undefined` when unreported) | non-empty audio |
 
-A result that fails validation fails the call with an `AiError` whose reason is `InvalidOutputError`. Every operation is wrapped in `Effect.withSpan("<Module>.<operation>")`.
+A result that fails validation fails the call with an `AiError` whose reason is `InvalidOutputError`. Every operation runs in a span named `<Module>.<operation>` carrying `gen_ai.operation.name` (`rerank`, `classify`, `text_to_speech`, `image_generation`, `moderation`, `speech_to_speech`); providers add the rest of the GenAI attributes (`AiProvider.annotateCurrentSpan`).
 
-`ClassifierModel` and `ModerationModel` additionally export `fromLanguageModel`, an `Effect<Service, never, LanguageModel>` that backs the abstraction with **any** `LanguageModel` via structured-output prompting (`LanguageModel.generateObject`), running the model's output back through the same `make` validation path.
+`ClassifierModel` and `ModerationModel` additionally export `fromLanguageModel`, an `Effect<Service, never, LanguageModel>` that backs the abstraction with **any** `LanguageModel` via structured-output prompting (`LanguageModel.generateObject`), running the model's output back through the same `make` validation path. `ClassifierModel.fromDecisionModel(labels)` is a `Layer` that backs a classifier with an `effect/ai` `DecisionModel` (Cloudflare's Clef, say): one `Classify` decision per input, its probabilities as the scores. Use `DecisionModel` directly for several questions about one input; use `ClassifierModel` when the question is a label set over a batch of texts.
+
+## effect-ext tags, upstream and providers
+
+| effect-ext tag | Nearest `effect/ai` module | Providers here |
+| --- | --- | --- |
+| `RerankerModel` | `EmbeddingModel` (same shape; upstream has no reranker) | `effect-ai-cohere`, `effect-ai-voyage`, `effect-ai-cloudflare` (`Cohere`) |
+| `ClassifierModel` | `DecisionModel` (`fromDecisionModel` adapts it) | `effect-ai-cohere`; any `LanguageModel` or `DecisionModel` through the adapters |
+| `ModerationModel` | none | `effect-ai-cloudflare` (`OpenAiModeration`); any `LanguageModel` through `fromLanguageModel` |
+| `SpeechModel` | none (`TranscriptionModel` is the reverse) | `effect-ai-elevenlabs` |
+| `ImageModel` | none (`LanguageModel` file parts are input only) | none yet |
+| `VoiceConversionModel` | none | `effect-ai-elevenlabs` |
+| `Speaker`, `Dictation` | `TranscriptionModel` (`Dictation` streams its `SegmentUpdate`s) | `effect-platform-browser` (`LiveSpeech`) |
 
 Were they to merge upstream, each module would become `effect/ai/<Module>`, the sibling of `EmbeddingModel`.
 

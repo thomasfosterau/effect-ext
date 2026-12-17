@@ -16,9 +16,28 @@
 
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { AiError } from "effect/ai";
+import { AiError, Response } from "effect/ai";
+
+/**
+ * Brand carried by every `SpeechModel` service built with {@link make}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export const TypeId = "~@thomasfosterau/effect-ext/SpeechModel";
+
+/**
+ * The type of {@link TypeId}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export type TypeId = typeof TypeId;
 
 /**
  * Service tag for speech (text-to-speech) model operations.
@@ -73,6 +92,8 @@ export class SpeechResponse extends Schema.Class<SpeechResponse, { readonly bran
   /** IANA media type of the audio (e.g. `audio/mpeg`). */
   mediaType: Schema.String,
   usage: SpeechUsage,
+  /** Provider-specific response metadata (request ids and the like), keyed by provider. */
+  metadata: Schema.optional(Response.ProviderMetadata),
 }) {}
 
 /**
@@ -118,6 +139,7 @@ export interface ProviderResponse {
   readonly audio: Uint8Array;
   readonly mediaType: string;
   readonly usage: { readonly inputCharacters: number | undefined };
+  readonly metadata?: Response.ProviderMetadata | undefined;
 }
 
 /**
@@ -128,6 +150,7 @@ export interface ProviderResponse {
  * @since 0.1.0
  */
 export interface Service {
+  readonly [TypeId]: TypeId;
   readonly generate: (options: SpeechOptions) => Effect.Effect<SpeechResponse, AiError.AiError>;
   readonly stream: (options: SpeechOptions) => Stream.Stream<Uint8Array, AiError.AiError>;
 }
@@ -150,6 +173,7 @@ const mapProviderResponse = (
       audio: response.audio,
       mediaType: response.mediaType,
       usage: new SpeechUsage({ inputCharacters: response.usage.inputCharacters }),
+      metadata: response.metadata,
     }),
   );
 };
@@ -179,10 +203,77 @@ export const make = (params: {
 }): Effect.Effect<Service> =>
   Effect.sync(() =>
     SpeechModel.of({
+      [TypeId]: TypeId,
       generate: (options) =>
-        params
-          .generate(options)
-          .pipe(Effect.flatMap(mapProviderResponse), Effect.withSpan("SpeechModel.generate")),
-      stream: (options) => params.stream(options).pipe(Stream.withSpan("SpeechModel.stream")),
+        params.generate(options).pipe(Effect.flatMap(mapProviderResponse), (effect) =>
+          Effect.withSpan(effect, "SpeechModel.generate", {
+            attributes: { "gen_ai.operation.name": "text_to_speech" },
+            captureStackTrace: false,
+          }),
+        ),
+      stream: (options) =>
+        params.stream(options).pipe((stream) =>
+          Stream.withSpan(stream, "SpeechModel.stream", {
+            attributes: { "gen_ai.operation.name": "text_to_speech" },
+            captureStackTrace: false,
+          }),
+        ),
     }),
   );
+
+/**
+ * Whether `u` is a `SpeechModel` service built with {@link make}.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import { SpeechModel } from "@thomasfosterau/effect-ext";
+ *
+ * assert.ok(!SpeechModel.isSpeechModel({}));
+ * ```
+ *
+ * @category guards
+ *
+ * @since 0.11.0
+ */
+export const isSpeechModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+
+/**
+ * Calls `generate` on the current `SpeechModel` service.
+ *
+ * @example
+ * ```ts
+ * import { SpeechModel } from "@thomasfosterau/effect-ext";
+ *
+ * // Provide a `SpeechModel` layer (a provider package's) to run it.
+ * const program = SpeechModel.generate({ text: "Hello" });
+ * ```
+ *
+ * @category accessors
+ *
+ * @since 0.11.0
+ */
+export const generate = (
+  options: SpeechOptions,
+): Effect.Effect<SpeechResponse, AiError.AiError, SpeechModel> =>
+  Effect.flatMap(SpeechModel, (model) => model.generate(options));
+
+/**
+ * Calls `stream` on the current `SpeechModel` service.
+ *
+ * @example
+ * ```ts
+ * import { SpeechModel } from "@thomasfosterau/effect-ext";
+ *
+ * // Provide a `SpeechModel` layer (a provider package's) to run it.
+ * const audio = SpeechModel.stream({ text: "Hello" });
+ * ```
+ *
+ * @category accessors
+ *
+ * @since 0.11.0
+ */
+export const stream = (
+  options: SpeechOptions,
+): Stream.Stream<Uint8Array, AiError.AiError, SpeechModel> =>
+  Stream.unwrap(Effect.map(SpeechModel, (model) => model.stream(options)));

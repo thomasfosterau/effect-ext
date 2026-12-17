@@ -16,9 +16,28 @@
 
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
-import { AiError } from "effect/ai";
+import { AiError, Response } from "effect/ai";
+
+/**
+ * Brand carried by every `VoiceConversionModel` service built with {@link make}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export const TypeId = "~@thomasfosterau/effect-ext/VoiceConversionModel";
+
+/**
+ * The type of {@link TypeId}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export type TypeId = typeof TypeId;
 
 /**
  * Service tag for voice conversion model operations.
@@ -76,6 +95,8 @@ export class VoiceConversionResponse extends Schema.Class<
   /** IANA media type of the audio (e.g. `audio/mpeg`). */
   mediaType: Schema.String,
   usage: VoiceConversionUsage,
+  /** Provider-specific response metadata (request ids and the like), keyed by provider. */
+  metadata: Schema.optional(Response.ProviderMetadata),
 }) {}
 
 /**
@@ -118,6 +139,7 @@ export interface ProviderResponse {
   readonly audio: Uint8Array;
   readonly mediaType: string;
   readonly usage: { readonly durationSeconds: number | undefined };
+  readonly metadata?: Response.ProviderMetadata | undefined;
 }
 
 /**
@@ -128,6 +150,7 @@ export interface ProviderResponse {
  * @since 0.1.0
  */
 export interface Service {
+  readonly [TypeId]: TypeId;
   readonly convert: (
     options: VoiceConversionOptions,
   ) => Effect.Effect<VoiceConversionResponse, AiError.AiError>;
@@ -151,6 +174,7 @@ const mapProviderResponse = (
       audio: response.audio,
       mediaType: response.mediaType,
       usage: new VoiceConversionUsage({ durationSeconds: response.usage.durationSeconds }),
+      metadata: response.metadata,
     }),
   );
 };
@@ -177,12 +201,50 @@ export const make = (params: {
 }): Effect.Effect<Service> =>
   Effect.sync(() =>
     VoiceConversionModel.of({
+      [TypeId]: TypeId,
       convert: (options) =>
-        params
-          .convert(options)
-          .pipe(
-            Effect.flatMap(mapProviderResponse),
-            Effect.withSpan("VoiceConversionModel.convert"),
-          ),
+        params.convert(options).pipe(Effect.flatMap(mapProviderResponse), (effect) =>
+          Effect.withSpan(effect, "VoiceConversionModel.convert", {
+            attributes: { "gen_ai.operation.name": "speech_to_speech" },
+            captureStackTrace: false,
+          }),
+        ),
     }),
   );
+
+/**
+ * Whether `u` is a `VoiceConversionModel` service built with {@link make}.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import { VoiceConversionModel } from "@thomasfosterau/effect-ext";
+ *
+ * assert.ok(!VoiceConversionModel.isVoiceConversionModel({}));
+ * ```
+ *
+ * @category guards
+ *
+ * @since 0.11.0
+ */
+export const isVoiceConversionModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+
+/**
+ * Calls `convert` on the current `VoiceConversionModel` service.
+ *
+ * @example
+ * ```ts
+ * import { VoiceConversionModel } from "@thomasfosterau/effect-ext";
+ *
+ * // Provide a `VoiceConversionModel` layer (a provider package's) to run it.
+ * const program = VoiceConversionModel.convert({ audio: new Uint8Array([1, 2, 3]), targetVoice: "voice-1" });
+ * ```
+ *
+ * @category accessors
+ *
+ * @since 0.11.0
+ */
+export const convert = (
+  options: VoiceConversionOptions,
+): Effect.Effect<VoiceConversionResponse, AiError.AiError, VoiceConversionModel> =>
+  Effect.flatMap(VoiceConversionModel, (model) => model.convert(options));
