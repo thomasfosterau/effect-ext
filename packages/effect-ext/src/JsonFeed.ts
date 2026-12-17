@@ -20,6 +20,7 @@ import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import { compact } from "./internal/json-feed/compact.ts";
+import { siteUrl } from "./internal/site-url.ts";
 
 // ── The document ───────────────────────────────────────────────────────
 
@@ -239,7 +240,7 @@ const authors = (
  * @category building
  */
 export const buildJsonFeedItem = (base: string, entry: JsonFeedEntry): JsonFeedItem => {
-  const url = absolute(base, entry.path);
+  const url = siteUrl(base, entry.path);
   return compact<JsonFeedItem>({
     id: entry.id ?? url,
     url,
@@ -299,8 +300,8 @@ export const buildJsonFeed = (
   return compact<JsonFeed>({
     version: JSON_FEED_VERSION,
     title: options.title,
-    home_page_url: absolute(base, options.homePath ?? "/"),
-    feed_url: absolute(base, options.feedPath ?? "/feed.json"),
+    home_page_url: siteUrl(base, options.homePath ?? "/"),
+    feed_url: siteUrl(base, options.feedPath ?? "/feed.json"),
     description: Option.fromUndefinedOr(options.description),
     user_comment: Option.fromUndefinedOr(options.userComment),
     next_url: optionalUrl(base, options.nextPath),

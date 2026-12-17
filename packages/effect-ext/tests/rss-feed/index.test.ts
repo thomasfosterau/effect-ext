@@ -127,3 +127,14 @@ describe("rssResponse", () => {
     );
   });
 });
+
+describe("paths stay on the canonical origin", () => {
+  it("resolves item, home and feed paths starting with // under the base", () => {
+    const xml = renderRss(
+      { ...channel, homePath: "//evil.test/", feedPath: "//evil.test/rss.xml" },
+      [{ path: "//evil.test/x", title: "t" }],
+    );
+    expect(xml).not.toContain("://evil.test");
+    expect(xml).toContain("<link>https://example.com/evil.test/x</link>");
+  });
+});

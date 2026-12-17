@@ -163,3 +163,17 @@ describe("jsonFeedResponse", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
   });
 });
+
+describe("paths stay on the canonical origin", () => {
+  it("resolves item, home and feed paths starting with // under the base", () => {
+    const feed = buildJsonFeed(
+      { ...options, homePath: "//evil.test/", feedPath: "//evil.test/feed.json" },
+      [{ path: "//evil.test/x", contentText: "x" }],
+    );
+    expect([feed.home_page_url, feed.feed_url, feed.items[0]?.url]).toStrictEqual([
+      "https://example.com/evil.test/",
+      "https://example.com/evil.test/feed.json",
+      "https://example.com/evil.test/x",
+    ]);
+  });
+});
