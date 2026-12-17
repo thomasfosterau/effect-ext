@@ -113,6 +113,38 @@ describe("PoliteClient", () => {
     }).pipe(withStores),
   );
 
+  it.effect(
+    "follows redirects under Net's policy: credentials stay home, a broken chain fails",
+    () =>
+      Effect.gen(function* () {
+        const origin = site(anyRobots, (request) =>
+          request.url.endsWith("/loop")
+            ? new Response(null, { status: 302, headers: { location: "/loop" } })
+            : request.url.endsWith("/away")
+              ? new Response(null, {
+                  status: 302,
+                  headers: { location: "https://other.example/landing" },
+                })
+              : new Response("page"),
+        );
+        const client = yield* politeOver(origin, { maxRedirects: 2 });
+        const looped = yield* Effect.flip(settled(client.get("https://example.com/loop")));
+        expect(looped).toMatchObject({ _tag: "RedirectRejected", reason: "too-many-hops" });
+
+        const landed = yield* settled(
+          client.get("https://example.com/away", {
+            headers: { authorization: "Bearer secret", baggage: "tenant=1" },
+          }),
+        );
+        expect(landed.status).toBe(200);
+        const sent = (path: string) =>
+          origin.requests.find((request) => new URL(request.url).pathname === path);
+        expect(sent("/away")?.headers["authorization"]).toBe("Bearer secret");
+        expect(sent("/landing")?.headers["authorization"]).toBeUndefined();
+        expect(sent("/landing")?.headers["baggage"]).toBeUndefined();
+      }).pipe(withStores),
+  );
+
   it.effect("waits the robots.txt Crawl-delay between requests to one origin", () =>
     Effect.gen(function* () {
       const starts: Array<number> = [];

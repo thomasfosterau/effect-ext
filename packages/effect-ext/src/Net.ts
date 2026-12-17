@@ -1,7 +1,7 @@
 /**
  * Outbound-request safety primitives shared by every Worker: the lexical
- * SSRF host block list and the redirect-revalidating fetch built on it
- * (SEC-SSRF-003).
+ * SSRF host block list, the one redirect policy built on it (as `HttpClient`
+ * middleware) and the redirect-revalidating fetch over that (SEC-SSRF-003).
  *
  * The core is an `Effect` with tagged failures ({@link UnsafeUrl},
  * {@link RedirectRejected}, {@link FetchFailed}). A plain-`Promise` /
@@ -29,38 +29,17 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
+import * as Headers from "effect/http/Headers";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as UrlParams from "effect/http/UrlParams";
+import * as IpNetwork from "effect/net/IpNetwork";
+import * as NetAddress from "effect/net/NetAddress";
 import { parseUrl } from "./internal/url.ts";
 import { optionalKey } from "./OptionalKey.ts";
-
-/** Matches IPv4 dotted-quad literals (loose — value range checked separately). */
-const IPV4_PATTERN = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-
-/**
- * Non-routable / reserved IPv4 ranges, expressed as inclusive ranges over the
- * first two octets (`a * 256 + b`).
- */
-const PRIVATE_IPV4_PREFIX_RANGES: ReadonlyArray<readonly [number, number]> = [
-  [0, 255], // 0.0.0.0/8 — "this network"
-  [10 * 256, 10 * 256 + 255], // 10.0.0.0/8 — RFC 1918
-  [100 * 256 + 64, 100 * 256 + 127], // 100.64.0.0/10 — CGNAT (RFC 6598)
-  [127 * 256, 127 * 256 + 255], // 127.0.0.0/8 — loopback
-  [169 * 256 + 254, 169 * 256 + 254], // 169.254.0.0/16 — link-local
-  [172 * 256 + 16, 172 * 256 + 31], // 172.16.0.0/12 — RFC 1918
-  [192 * 256 + 168, 192 * 256 + 168], // 192.168.0.0/16 — RFC 1918
-];
-
-const isPrivateIpv4 = (host: string): boolean => {
-  const octets = host.split(".").map(Number);
-  if (octets.length !== 4 || octets.some((octet) => Number.isNaN(octet) || octet > 255)) {
-    // Malformed dotted quad — treat as private to be safe.
-    return true;
-  }
-  // Fold the first two octets into the `a * 256 + b` prefix without indexing
-  // (and so without a non-null assertion); the length check above guarantees
-  // exactly two elements reach the reducer.
-  const prefix = octets.slice(0, 2).reduce((acc, octet) => acc * 256 + octet, 0);
-  return PRIVATE_IPV4_PREFIX_RANGES.some(([low, high]) => prefix >= low && prefix <= high);
-};
 
 /** Hostnames that always resolve to loopback / internal networks. */
 const BLOCKED_HOSTNAMES: ReadonlyArray<string> = ["localhost"];
@@ -73,50 +52,89 @@ const BLOCKED_HOST_SUFFIXES: ReadonlyArray<string> = [
   ".home.arpa",
 ];
 
-/** IPv4-mapped (`::ffff:0:0/96`) and NAT64 (`64:ff9b::/96`) IPv6 prefixes. */
-const IPV4_MAPPED_PREFIX = /^(?:::ffff:|64:ff9b::)/;
-
-/** IPv6 prefixes covering loopback, ULA (fc00::/7), and link-local (fe80::/10). */
-const BLOCKED_IPV6_PREFIXES: ReadonlyArray<string> = ["fc", "fd", "fe8", "fe9", "fea", "feb"];
-
 /**
- * Extracts the IPv4 address embedded in an IPv4-mapped (`::ffff:0:0/96`) or
- * NAT64 well-known-prefix (`64:ff9b::/96`) IPv6 literal, so the IPv4 block
- * list applies to it — `http://[::ffff:127.0.0.1]/` must be as blocked as
- * `http://127.0.0.1/`. Accepts both the dotted form (`::ffff:127.0.0.1`) and
- * the hex-group form the WHATWG URL parser canonicalises to
- * (`::ffff:7f00:1`). `None` for every other IPv6 shape.
+ * Special-purpose ranges (IANA's IPv4 and IPv6 special-purpose address
+ * registries) that `NetAddress`'s own predicates do not cover and that are
+ * never a public destination. Loopback, unspecified, link-local, multicast,
+ * RFC 1918, broadcast and unique-local are tested by those predicates.
  */
-const embeddedIpv4 = (v6: string): Option.Option<string> => {
-  if (!IPV4_MAPPED_PREFIX.test(v6)) return Option.none();
-  const rest = v6.replace(IPV4_MAPPED_PREFIX, "");
-  if (rest.includes(".")) return Option.some(rest);
-  const groups = rest.split(":");
-  if (groups.length !== 2 || groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) {
-    return Option.none();
-  }
-  // Exactly two hex groups here, each split into its high and low byte — the
-  // four dotted-quad octets, built without indexing into `groups`.
-  return Option.some(
-    groups
-      .flatMap((group) => {
-        const value = Number.parseInt(group, 16);
-        return [value >> 8, value & 0xff];
-      })
-      .join("."),
+const RESERVED_NETWORKS: ReadonlyArray<IpNetwork.IpNetwork> = /* @__PURE__ */ Arr.map(
+  [
+    "0.0.0.0/8", // "this network"
+    "100.64.0.0/10", // shared address space (CGNAT, RFC 6598)
+    "192.0.0.0/24", // IETF protocol assignments
+    "192.0.2.0/24", // TEST-NET-1
+    "198.18.0.0/15", // benchmarking
+    "198.51.100.0/24", // TEST-NET-2
+    "203.0.113.0/24", // TEST-NET-3
+    "240.0.0.0/4", // reserved, and the limited broadcast address
+    "::/96", // IPv4-compatible (deprecated), with `::` and `::1`
+    "64:ff9b:1::/48", // NAT64 local use (RFC 8215)
+    "100::/64", // discard-only
+    "2001:db8::/32", // documentation
+    "fec0::/10", // site-local (deprecated)
+  ],
+  IpNetwork.fromStringUnsafe,
+);
+
+/** The NAT64 well-known prefix (RFC 6052): its last 32 bits are an IPv4 destination. */
+const NAT64_WELL_KNOWN: IpNetwork.IpNetwork =
+  /* @__PURE__ */ IpNetwork.fromStringUnsafe("64:ff9b::/96");
+
+/** 6to4 (RFC 3056): bits 16–47 are the IPv4 address of the relay's destination. */
+const SIX_TO_FOUR: IpNetwork.IpNetwork = /* @__PURE__ */ IpNetwork.fromStringUnsafe("2002::/16");
+
+/** The IPv4 address held in octets `[start, start + 4)` of an IPv6 address. */
+const ipv4At = (v6: NetAddress.Ipv6Address, start: number): NetAddress.Ipv4Address =>
+  NetAddress.ipv4FromBytesUnsafe(
+    Uint8Array.from(NetAddress.ipv6ToOctets(v6).slice(start, start + 4)),
   );
-};
 
 /**
- * Hostnames no outbound request is ever made to: loopback/internal names,
- * private and link-local IPv4 literals, and loopback/ULA/link-local IPv6
- * literals (IPv4-mapped and NAT64 forms included).
+ * The IPv4 destination an IPv6 literal carries: IPv4-mapped
+ * (`::ffff:0:0/96`), the NAT64 well-known prefix (`64:ff9b::/96`) or 6to4
+ * (`2002::/16`). Those reach the IPv4 address they embed, so the IPv4 block
+ * list applies to it.
+ */
+const embeddedIpv4 = (v6: NetAddress.Ipv6Address): Option.Option<NetAddress.Ipv4Address> =>
+  NetAddress.isIpv4Mapped(v6) || IpNetwork.contains(NAT64_WELL_KNOWN, v6)
+    ? Option.some(ipv4At(v6, 12))
+    : IpNetwork.contains(SIX_TO_FOUR, v6)
+      ? Option.some(ipv4At(v6, 2))
+      : Option.none();
+
+/** Whether an IP address is anything other than a public unicast destination. */
+const isBlockedIp = (ip: NetAddress.IpAddress): boolean =>
+  NetAddress.isLoopback(ip) ||
+  NetAddress.isUnspecified(ip) ||
+  NetAddress.isLinkLocal(ip) ||
+  NetAddress.isMulticast(ip) ||
+  (NetAddress.isIpv4Address(ip)
+    ? NetAddress.isPrivate(ip) || NetAddress.isBroadcast(ip)
+    : NetAddress.isUniqueLocal(ip) ||
+      Option.match(embeddedIpv4(ip), { onNone: () => false, onSome: isBlockedIp })) ||
+  Arr.some(RESERVED_NETWORKS, (network) => IpNetwork.contains(network, ip));
+
+/** Whether a name (an IP literal already ruled out) is reserved for internal resolution. */
+const isBlockedName = (host: string): boolean =>
+  BLOCKED_HOSTNAMES.includes(host) ||
+  Arr.some(BLOCKED_HOST_SUFFIXES, (suffix) => host.endsWith(suffix));
+
+/**
+ * Hostnames no outbound request is ever made to: loopback and internal
+ * names, and every IP literal that is not a public unicast address —
+ * loopback, unspecified, private (RFC 1918), shared (CGNAT), link-local,
+ * multicast, broadcast, unique-local and the other special-purpose ranges
+ * (documentation, benchmarking, reserved, deprecated site-local and
+ * IPv4-compatible). An IPv6 literal that embeds an IPv4 destination
+ * (IPv4-mapped, NAT64, 6to4) is judged by that destination.
  *
- * The trailing root dot is stripped before any matching. `localhost.` is the
- * fully-qualified spelling of `localhost`: the WHATWG URL parser preserves
- * the dot in `.hostname` and DNS resolves the two identically — but it
- * defeats both the exact-match and the suffix-match arm, so without this a
- * bare `http://localhost./` walks straight through the guard.
+ * The host is first read the way the WHATWG URL parser reads it, so every
+ * spelling of an address (`0x7f.1`, `2130706433`, `[::ffff:127.0.0.1]`) is
+ * classified as the address it is; IP literals are then classified on their
+ * bits with `effect/net`'s `NetAddress` and `IpNetwork`. A host the URL
+ * parser refuses (`999.1.1.1`) is blocked. The trailing root dot is ignored:
+ * `localhost.` resolves exactly as `localhost` does.
  *
  * @example
  * ```ts
@@ -125,39 +143,31 @@ const embeddedIpv4 = (v6: string): Option.Option<string> => {
  * isBlockedHost("169.254.169.254") // true
  * isBlockedHost("localhost.") // true
  * isBlockedHost("[::ffff:7f00:1]") // true
+ * isBlockedHost("224.0.0.1") // true
  * isBlockedHost("example.com") // false
  * ```
  *
  * @since 0.1.0
  * @category predicates
  */
-export const isBlockedHost = (hostname: string): boolean => {
-  const host = hostname.toLowerCase().replace(/\.+$/, "");
-
-  if (
-    BLOCKED_HOSTNAMES.includes(host) ||
-    BLOCKED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))
-  ) {
-    return true;
-  }
-
-  if (IPV4_PATTERN.test(host)) {
-    return isPrivateIpv4(host);
-  }
-
-  // IPv6 literals appear bracketed in URL.hostname.
-  if (host.startsWith("[")) {
-    const v6 = host.slice(1, -1);
-    if (v6 === "::1" || v6 === "::" || BLOCKED_IPV6_PREFIXES.some((p) => v6.startsWith(p))) {
-      return true;
-    }
-    // IPv4-mapped / NAT64 literals smuggle an IPv4 destination past the
-    // dotted-quad check above — re-route them through the IPv4 block list.
-    return Option.match(embeddedIpv4(v6), { onNone: () => false, onSome: isPrivateIpv4 });
-  }
-
-  return false;
-};
+export const isBlockedHost = (hostname: string): boolean =>
+  Option.match(
+    Option.map(parseUrl(`http://${hostname}/`), (url) => url.hostname.replace(/\.+$/, "")),
+    {
+      // Not a host the URL parser accepts: nothing can be fetched from it.
+      onNone: () => true,
+      onSome: (host) =>
+        host.startsWith("[")
+          ? Result.match(NetAddress.ipv6FromString(host.slice(1, -1)), {
+              onFailure: () => true,
+              onSuccess: isBlockedIp,
+            })
+          : Result.match(NetAddress.ipv4FromString(host), {
+              onFailure: () => isBlockedName(host),
+              onSuccess: isBlockedIp,
+            }),
+    },
+  );
 
 /**
  * Why a URL fails the outbound-request safety policy.
@@ -319,12 +329,13 @@ export interface FollowedResponse {
 }
 
 /**
- * Options for {@link followRedirects}.
+ * The redirect policy {@link withSafeRedirects} enforces, and so
+ * {@link followRedirects} and `Crawl`'s polite client.
  *
- * @since 0.1.0
+ * @since 0.10.0
  * @category models
  */
-export interface FollowRedirectsOptions {
+export interface SafeRedirectsOptions {
   /**
    * Redirect hops followed before refusing. `0` is the shape for a POST whose
    * redirected replay would land the body at an unvalidated target: the host
@@ -333,12 +344,10 @@ export interface FollowRedirectsOptions {
    * `NaN` or infinite value reads as `0`, so every value bounds the chain.
    */
   readonly maxHops?: number;
-  /** The `fetch` to call; defaults to the global. */
-  readonly fetch?: typeof globalThis.fetch;
   /**
-   * Header names, beyond `authorization`, `cookie` and
-   * `proxy-authorization`, dropped before a hop to another origin (an API
-   * key in `x-api-key`, say). Case-insensitive.
+   * Header names, beyond `authorization`, `cookie`, `proxy-authorization`
+   * and `baggage`, dropped before a hop to another origin (an API key in
+   * `x-api-key`, say). Case-insensitive.
    */
   readonly sensitiveHeaders?: ReadonlyArray<string>;
   /**
@@ -349,11 +358,23 @@ export interface FollowRedirectsOptions {
   readonly allowCrossOriginBody?: boolean;
 }
 
+/**
+ * Options for {@link followRedirects}.
+ *
+ * @since 0.1.0
+ * @category models
+ */
+export interface FollowRedirectsOptions extends SafeRedirectsOptions {
+  /** The `fetch` to call; defaults to the global. */
+  readonly fetch?: typeof globalThis.fetch;
+}
+
 /** Headers never sent to another origin than the one they were meant for. */
 const CREDENTIAL_HEADERS: ReadonlyArray<string> = [
   "authorization",
   "cookie",
   "proxy-authorization",
+  "baggage",
 ];
 
 /** The headers that describe a request body, dropped with it (Fetch standard §4.4). */
@@ -365,54 +386,6 @@ const BODY_HEADERS: ReadonlyArray<string> = [
   "content-length",
 ];
 
-/** `init` without the named headers; `init` itself when it carries none of them. */
-const withoutHeaders = (init: RequestInit, names: ReadonlyArray<string>): RequestInit => {
-  const headers = new Headers(init.headers);
-  return Arr.match(
-    Arr.filter(names, (name) => headers.has(name)),
-    {
-      onEmpty: () => init,
-      onNonEmpty: (present) => {
-        Arr.forEach(present, (name) => headers.delete(name));
-        return { ...init, headers };
-      },
-    },
-  );
-};
-
-/**
- * The request for the next hop, as the Fetch standard's HTTP-redirect fetch
- * (§4.4) rewrites it: a `303` (other than of a GET or HEAD), and a `301` /
- * `302` of a POST, become a bodiless GET; a hop to another origin loses the
- * credential headers. A body that would still travel to another origin is
- * refused unless the caller allowed it.
- */
-const redirectedInit = (
-  init: RequestInit,
-  status: number,
-  from: URL,
-  to: URL,
-  options: FollowRedirectsOptions,
-): Option.Option<RequestInit> => {
-  const method = (init.method ?? "GET").toUpperCase();
-  const toGet =
-    (status === 303 && method !== "GET" && method !== "HEAD") ||
-    ((status === 301 || status === 302) && method === "POST");
-  const rewritten = toGet
-    ? withoutHeaders({ ...Struct.omit(init, ["body"]), method: "GET" }, BODY_HEADERS)
-    : init;
-  if (from.origin === to.origin) return Option.some(rewritten);
-  if (P.isNotNullish(rewritten.body) && options.allowCrossOriginBody !== true) {
-    return Option.none();
-  }
-  return Option.some(
-    withoutHeaders(rewritten, [
-      ...CREDENTIAL_HEADERS,
-      ...Arr.map(options.sensitiveHeaders ?? [], Str.toLowerCase),
-    ]),
-  );
-};
-
 /**
  * The hop budget a `maxHops` value allows: whole hops only, and none for a
  * value that is not a finite non-negative number. The budget counts down to
@@ -422,22 +395,262 @@ const hopBudget = (maxHops: number): number =>
   Number.isFinite(maxHops) && maxHops > 0 ? Math.floor(maxHops) : 0;
 
 /**
- * Fetches `url`, following redirects **manually** and re-running
- * {@link checkUrl} on the initial URL, every `Location` hop, and the final
- * resolved URL (SEC-SSRF-003). Auto-redirect is disabled, so a public host
+ * The request for the next hop, as the Fetch standard's HTTP-redirect fetch
+ * (§4.4) rewrites it: a `303` (other than of a GET or HEAD), and a `301` /
+ * `302` of a POST, become a bodiless GET; a hop to another origin loses the
+ * credential headers and `stripped`. A body that would still travel to
+ * another origin is refused (`None`) unless the caller allowed it.
+ */
+const redirectedRequest = (
+  request: HttpClientRequest.HttpClientRequest,
+  status: number,
+  from: URL,
+  to: URL,
+  stripped: ReadonlyArray<string>,
+  allowCrossOriginBody: boolean,
+): Option.Option<HttpClientRequest.HttpClientRequest> => {
+  const method = request.method;
+  const toGet =
+    (status === 303 && method !== "GET" && method !== "HEAD") ||
+    ((status === 301 || status === 302) && method === "POST");
+  const body = toGet ? HttpBody.empty : request.body;
+  const headers = toGet ? Headers.removeMany(request.headers, BODY_HEADERS) : request.headers;
+  const crossOrigin = from.origin !== to.origin;
+  if (crossOrigin && !P.isTagged(body, "Empty") && !allowCrossOriginBody) return Option.none();
+  // Request the Location as sent: the hash travels separately, the query in the URL.
+  const hash = to.hash === "" ? Option.none<string>() : Option.some(to.hash.slice(1));
+  const target = new URL(to.href);
+  target.hash = "";
+  return Option.some(
+    HttpClientRequest.makeWith(
+      toGet ? "GET" : method,
+      target.href,
+      UrlParams.empty,
+      hash,
+      crossOrigin ? Headers.removeMany(headers, stripped) : headers,
+      body,
+    ),
+  );
+};
+
+/** The full URL a request is sent to, as a string `checkUrl` reads. */
+const requestUrl = (request: HttpClientRequest.HttpClientRequest): string =>
+  Option.match(HttpClientRequest.toUrl(request), {
+    onNone: () => request.url,
+    onSome: (url) => url.href,
+  });
+
+/**
+ * Releases a redirect response's connection without reading its body; a
+ * failure to cancel is not a failure of the request.
+ */
+const discard = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<void> =>
+  Option.match(HttpClientResponse.toWeb(response), {
+    onNone: () => Effect.void,
+    onSome: (web) =>
+      Effect.ignore(
+        Effect.tryPromise({
+          try: () => (P.isNotNull(web.body) ? web.body.cancel() : Promise.resolve()),
+          catch: (cause) => new FetchFailed({ url: response.request.url, cause }),
+        }),
+      ),
+  });
+
+/**
+ * Makes a client follow redirects under the SSRF-safe redirect policy
+ * (SEC-SSRF-003), the one {@link followRedirects} and `Crawl`'s polite client
+ * share. The client must not follow redirects itself (with
+ * `FetchHttpClient`, provide `FetchHttpClient.RequestInit` with
+ * `{ redirect: "manual" }`), and must not already be wrapped in
+ * `HttpClient.followRedirects`.
+ *
+ * - {@link checkUrl} runs on every request before it is sent, the first
+ *   included, and fails with {@link UnsafeUrl}.
+ * - A `301`, `302`, `303`, `307` or `308` is followed, its body released
+ *   unread. Any other status, `304` included, is the final response.
+ * - Each hop is rewritten as a browser's `fetch` would: a `303` (and a
+ *   `301` / `302` of a POST) continues as a GET without the body or its
+ *   headers, and a hop to another origin drops `Authorization`, `Cookie`,
+ *   `Proxy-Authorization`, `Baggage` and any `sensitiveHeaders`, and never
+ *   gets them back.
+ * - A broken chain fails with {@link RedirectRejected}, never returns the
+ *   3xx: a 3xx with no `Location`, an unparsable target, more than `maxHops`
+ *   hops, or a hop that would replay the body to another origin unless
+ *   `allowCrossOriginBody` is set.
+ *
+ * Browsers return an opaque response for a manual redirect, so this
+ * follows redirects only server-side.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as HttpClient from "effect/http/HttpClient"
+ * import * as HttpClientResponse from "effect/http/HttpClientResponse"
+ * import { withSafeRedirects } from "@thomasfosterau/effect-ext/Net"
+ *
+ * const site = HttpClient.make((request) =>
+ *   Effect.succeed(
+ *     HttpClientResponse.fromWeb(
+ *       request,
+ *       request.url === "https://example.com/"
+ *         ? new Response(null, { status: 302, headers: { location: "http://169.254.169.254/" } })
+ *         : new Response("ok"),
+ *     ),
+ *   ),
+ * )
+ * const client = withSafeRedirects({ maxHops: 3 })(site)
+ * const refused = await Effect.runPromise(Effect.flip(client.get("https://example.com/")))
+ * refused._tag // "UnsafeUrl"
+ * ```
+ *
+ * @since 0.10.0
+ * @category fetching
+ */
+export const withSafeRedirects =
+  (options: SafeRedirectsOptions = {}) =>
+  <E, R>(
+    self: HttpClient.HttpClient.With<E, R>,
+  ): HttpClient.HttpClient.With<E | UnsafeUrl | RedirectRejected, R> => {
+    const maxHops = hopBudget(options.maxHops ?? MAX_REDIRECT_HOPS);
+    const stripped = [
+      ...CREDENTIAL_HEADERS,
+      ...Arr.map(options.sensitiveHeaders ?? [], Str.toLowerCase),
+    ];
+    const allowCrossOriginBody = options.allowCrossOriginBody === true;
+    const hop = (
+      request: HttpClientRequest.HttpClientRequest,
+      first: string,
+      remaining: number,
+    ): Effect.Effect<HttpClientResponse.HttpClientResponse, E | UnsafeUrl | RedirectRejected, R> =>
+      Effect.gen(function* () {
+        const currentUrl = requestUrl(request);
+        // Validate the URL about to be requested. For the first request this
+        // re-asserts the producer-seam guard; for a later hop it validates
+        // the redirect target before any request is made to it.
+        const current = yield* Effect.fromResult(checkUrl(currentUrl));
+        const response = yield* self.postprocess(Effect.succeed(request));
+        if (!REDIRECT_STATUSES.includes(response.status)) return response;
+        yield* discard(response);
+        const location = Option.fromNullishOr(response.headers["location"]).pipe(
+          Option.filter((value) => value !== ""),
+        );
+        if (Option.isNone(location)) {
+          return yield* new RedirectRejected({
+            url: currentUrl,
+            reason: "no-location",
+            message: `redirect with no Location from '${currentUrl}'`,
+          });
+        }
+        if (remaining <= 0) {
+          return yield* new RedirectRejected({
+            url: first,
+            reason: "too-many-hops",
+            message: `too many redirects (> ${maxHops}) from '${first}'`,
+          });
+        }
+        // Relative redirects resolve against the current URL; the next hop
+        // validates the resolved host before requesting it.
+        const next = parseUrl(location.value, current);
+        if (Option.isNone(next)) {
+          return yield* new RedirectRejected({
+            url: currentUrl,
+            reason: "invalid-target",
+            message: `invalid redirect target '${location.value}'`,
+          });
+        }
+        const nextRequest = redirectedRequest(
+          request,
+          response.status,
+          current,
+          next.value,
+          stripped,
+          allowCrossOriginBody,
+        );
+        if (Option.isNone(nextRequest)) {
+          return yield* new RedirectRejected({
+            url: currentUrl,
+            reason: "cross-origin-body",
+            message: `refusing to replay the request body to '${next.value.origin}'`,
+          });
+        }
+        return yield* hop(nextRequest.value, first, remaining - 1);
+      });
+    return HttpClient.makeWith(
+      (request) => Effect.flatMap(request, (resolved) => hop(resolved, resolved.url, maxHops)),
+      self.preprocess,
+    );
+  };
+
+/** Fetch's method normalisation: the standard methods upper-cased, any other kept as written. */
+const FETCH_NORMALISED_METHODS: ReadonlyArray<string> = [
+  "DELETE",
+  "GET",
+  "HEAD",
+  "OPTIONS",
+  "POST",
+  "PUT",
+];
+const normaliseMethod = (method: string): string => {
+  const upper = method.toUpperCase();
+  return FETCH_NORMALISED_METHODS.includes(upper) ? upper : method;
+};
+
+/**
+ * `fetchImpl` as an `HttpClient` that never follows a redirect itself
+ * (`redirect: "manual"`): the rest of `init` on every request, its body only
+ * while the request still has one, and the client's abort signal (fired on
+ * interruption) together with the caller's own `signal`.
+ */
+const manualFetchClient = (
+  fetchImpl: typeof globalThis.fetch,
+  init: RequestInit,
+): HttpClient.HttpClient => {
+  const shared = Struct.omit(init, ["method", "headers", "body", "signal"]);
+  const caller = Option.fromNullishOr(init.signal);
+  return HttpClient.make((request, url, signal) =>
+    Effect.map(
+      Effect.tryPromise({
+        try: () =>
+          fetchImpl(url, {
+            ...shared,
+            method: request.method,
+            headers: { ...request.headers },
+            body: P.isTagged(request.body, "Empty") ? null : (init.body ?? null),
+            signal: Option.match(caller, {
+              onNone: () => signal,
+              onSome: (own) => AbortSignal.any([signal, own]),
+            }),
+            redirect: "manual",
+          }),
+        catch: (cause) =>
+          new HttpClientError.HttpClientError({
+            reason: new HttpClientError.TransportError({ request, cause }),
+          }),
+      }),
+      (response) => HttpClientResponse.fromWeb(request, response),
+    ),
+  );
+};
+
+/**
+ * Fetches `url`, following redirects **manually** under the policy of
+ * {@link withSafeRedirects} (SEC-SSRF-003): {@link checkUrl} runs on the
+ * initial URL, every `Location` hop and so the final URL, so a public host
  * that 30x-redirects to a private / link-local / loopback address, a
  * credentialed URL, or a non-http(s) scheme cannot bypass the producer-seam
  * guard, and the final URL the bytes came from is always validated.
  *
  * Each hop is rewritten as a browser's `fetch` would: a `303` (and a `301` /
  * `302` of a POST) continues as a GET without the body, and a hop to another
- * origin drops `Authorization`, `Cookie`, `Proxy-Authorization` and any
- * `sensitiveHeaders`. A hop that would carry the body to another origin
- * (a `307` / `308`) fails with a `cross-origin-body` {@link RedirectRejected}
- * unless `allowCrossOriginBody` is set.
+ * origin drops `Authorization`, `Cookie`, `Proxy-Authorization`, `Baggage`
+ * and any `sensitiveHeaders`. A hop that would carry the body to another
+ * origin (a `307` / `308`) fails with a `cross-origin-body`
+ * {@link RedirectRejected} unless `allowCrossOriginBody` is set.
  *
- * Pass a single shared `signal` in `init` (e.g. `AbortSignal.timeout(...)`)
- * so the whole redirect chain shares one deadline.
+ * Each request is an `HttpClient` request over `options.fetch`, so
+ * interrupting the effect (a timeout, a cancelled fiber) aborts the request
+ * in flight. A `signal` in `init` (e.g. `AbortSignal.timeout(...)`) aborts
+ * it too, and is shared by the whole redirect chain.
  *
  * @example
  * ```ts
@@ -464,71 +677,32 @@ export const followRedirects = (
   init: RequestInit,
   options: FollowRedirectsOptions = {},
 ): Effect.Effect<FollowedResponse, UnsafeUrl | RedirectRejected | FetchFailed> => {
-  const maxHops = hopBudget(options.maxHops ?? MAX_REDIRECT_HOPS);
-  const fetchImpl = options.fetch ?? globalThis.fetch;
-  const hop = (
-    currentUrl: string,
-    hopInit: RequestInit,
-    remaining: number,
-  ): Effect.Effect<FollowedResponse, UnsafeUrl | RedirectRejected | FetchFailed> =>
-    Effect.gen(function* () {
-      // Validate the host about to be fetched. For hop 0 this re-asserts the
-      // producer-seam guard; for later hops it validates the redirect target
-      // *before* any request is made to it.
-      const current = yield* Effect.fromResult(checkUrl(currentUrl));
-      const response = yield* Effect.tryPromise({
-        try: () => fetchImpl(currentUrl, { ...hopInit, redirect: "manual" }),
-        catch: (cause) => new FetchFailed({ url: currentUrl, cause }),
-      });
-      if (!REDIRECT_STATUSES.includes(response.status)) {
-        // Final hop: `currentUrl`'s host was validated above, so the bytes come
-        // from a validated origin.
-        return { response, finalUrl: currentUrl };
-      }
-      const location = Option.fromNullishOr(response.headers.get("location")).pipe(
-        Option.filter((value) => value !== ""),
-      );
-      // Drain the redirect response body so the connection can be reused; a
-      // failure to cancel is not a failure of the fetch.
-      yield* Effect.tryPromise({
-        try: () => response.body?.cancel() ?? Promise.resolve(),
-        catch: (cause) => new FetchFailed({ url: currentUrl, cause }),
-      }).pipe(Effect.ignore);
-      if (Option.isNone(location)) {
-        return yield* new RedirectRejected({
-          url: currentUrl,
-          reason: "no-location",
-          message: `redirect with no Location from '${currentUrl}'`,
-        });
-      }
-      if (remaining <= 0) {
-        return yield* new RedirectRejected({
-          url,
-          reason: "too-many-hops",
-          message: `too many redirects (> ${maxHops}) from '${url}'`,
-        });
-      }
-      // Relative redirects resolve against the current URL; the next hop
-      // validates the resolved host before fetching it.
-      const next = parseUrl(location.value, currentUrl);
-      if (Option.isNone(next)) {
-        return yield* new RedirectRejected({
-          url: currentUrl,
-          reason: "invalid-target",
-          message: `invalid redirect target '${location.value}'`,
-        });
-      }
-      const nextInit = redirectedInit(hopInit, response.status, current, next.value, options);
-      if (Option.isNone(nextInit)) {
-        return yield* new RedirectRejected({
-          url: currentUrl,
-          reason: "cross-origin-body",
-          message: `refusing to replay the request body to '${next.value.origin}'`,
-        });
-      }
-      return yield* hop(next.value.toString(), nextInit.value, remaining - 1);
+  const request = HttpClientRequest.makeWith(
+    normaliseMethod(init.method ?? "GET"),
+    url,
+    UrlParams.empty,
+    Option.none(),
+    Headers.fromInput(init.headers),
+    P.isNullish(init.body) ? HttpBody.empty : HttpBody.raw(init.body),
+  );
+  const client = withSafeRedirects(options)(
+    manualFetchClient(options.fetch ?? globalThis.fetch, init),
+  );
+  return Effect.gen(function* () {
+    const response = yield* client.execute(request);
+    const finalUrl = Option.match(response.request.hash, {
+      onNone: () => response.request.url,
+      onSome: (hash) => `${response.request.url}#${hash}`,
     });
-  return hop(url, init, maxHops);
+    // `manualFetchClient`'s responses always wrap the `Response` `fetch`
+    // returned, so the Web response is always there to hand back.
+    const web = yield* Effect.orDie(Effect.fromOption(HttpClientResponse.toWeb(response)));
+    return { response: web, finalUrl };
+  }).pipe(
+    Effect.catchTag("HttpClientError", (error) =>
+      Effect.fail(new FetchFailed({ url: requestUrl(error.request), cause: error.cause })),
+    ),
+  );
 };
 
 /**

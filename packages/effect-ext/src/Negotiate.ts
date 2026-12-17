@@ -40,7 +40,7 @@ import * as R from "effect/Record";
 import * as Headers from "effect/http/Headers";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import { MimeType } from "./Mime.ts";
-import { isMutatingMethod } from "./web/jsonapi-error.ts";
+import { isUnsafeMethod } from "./web/jsonapi-error.ts";
 
 /**
  * The media type of the Markdown representation served to agents on
@@ -373,7 +373,7 @@ const negotiateRead = (
   return Option.getOrElse(verdict, () => Negotiation.Fallback());
 };
 
-/** Negotiate a write (`POST` / `PUT` / `PATCH` / `DELETE`) on `Content-Type`. */
+/** Negotiate a write (any unsafe method: `POST`, `PUT`, an extension method, …) on `Content-Type`. */
 const negotiateWrite = (
   request: HttpServerRequest.HttpServerRequest,
   options: NegotiationOptions,
@@ -406,8 +406,9 @@ const negotiateWrite = (
  * dependency-free beyond `options` (it reads only the request line and
  * headers), so a cache handle and a dispatch handle can share one verdict.
  * Reads (`GET` / `HEAD`) negotiate on `Accept` against `options.accept`, in
- * priority order; mutating methods negotiate on `Content-Type` against
- * `options.contentType`; anything else (`OPTIONS`, …) is `Fallback`.
+ * priority order; unsafe methods (every method but `GET`, `HEAD`, `OPTIONS`
+ * and `TRACE`, extension methods included) negotiate on `Content-Type`
+ * against `options.contentType`; `OPTIONS` and `TRACE` are `Fallback`.
  *
  * @example
  * ```ts
@@ -432,7 +433,7 @@ export const negotiateRepresentation = (
   options: NegotiationOptions,
 ): Negotiation => {
   if (request.method === "GET" || request.method === "HEAD") return negotiateRead(request, options);
-  if (isMutatingMethod(request.method)) return negotiateWrite(request, options);
+  if (isUnsafeMethod(request.method)) return negotiateWrite(request, options);
   return Negotiation.Fallback();
 };
 
@@ -481,7 +482,7 @@ export const negotiateWebRequest = (request: Request, options: NegotiationOption
 export const requestForRouter = (
   request: HttpServerRequest.HttpServerRequest,
 ): HttpServerRequest.HttpServerRequest =>
-  isMutatingMethod(request.method)
+  isUnsafeMethod(request.method)
     ? request.modify({ headers: Headers.set(request.headers, "content-type", "application/json") })
     : request;
 
@@ -502,7 +503,7 @@ export const requestForRouter = (
  * @category adapters
  */
 export const requestForRouterWeb = (request: Request): Request => {
-  if (!isMutatingMethod(request.method)) return request;
+  if (!isUnsafeMethod(request.method)) return request;
   const headers = new globalThis.Headers(request.headers);
   headers.set("content-type", "application/json");
   return new Request(request, { headers });

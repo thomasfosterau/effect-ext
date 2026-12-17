@@ -20,6 +20,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import {
   CROSS_ORIGIN_REJECTED,
   isMutatingMethod,
+  isUnsafeMethod,
   JSONAPI_MEDIA_TYPE,
   jsonApiErrorResponseWeb,
   SERVICE_UNAVAILABLE,
@@ -300,15 +301,25 @@ describe("negotiateRepresentation — writes (Content-Type)", () => {
   });
 });
 
-describe("isMutatingMethod", () => {
-  it("classifies mutating methods", () => {
-    expect(Arr.map(["POST", "put", "Patch", "DELETE"], isMutatingMethod)).toEqual([
-      true,
-      true,
-      true,
-      true,
+describe("isUnsafeMethod", () => {
+  it("treats every method but the four safe ones as unsafe, case-sensitively", () => {
+    expect(
+      Arr.map(
+        ["POST", "PUT", "PATCH", "DELETE", "PROPFIND", "PURGE", "get", "Head"],
+        isUnsafeMethod,
+      ),
+    ).toEqual([true, true, true, true, true, true, true, true]);
+    expect(Arr.map(["GET", "HEAD", "OPTIONS", "TRACE"], isUnsafeMethod)).toEqual([
+      false,
+      false,
+      false,
+      false,
     ]);
-    expect(Arr.map(["GET", "HEAD", "OPTIONS"], isMutatingMethod)).toEqual([false, false, false]);
+    expect(isMutatingMethod).toBe(isUnsafeMethod);
+  });
+
+  it("negotiates an extension method with a body on Content-Type", () => {
+    expectWriteDispatch(negotiate(write("PROPFIND", "/posts", JSONAPI_MEDIA_TYPE)));
   });
 });
 
