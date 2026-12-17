@@ -13,6 +13,7 @@ export default packageConfig({
   coverageFloor,
   entry: {
     index: "src/index.ts",
+    AppTabs: "src/AppTabs.ts",
     AudioOutput: "src/AudioOutput.ts",
     Battery: "src/Battery.ts",
     Bluetooth: "src/Bluetooth.ts",
