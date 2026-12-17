@@ -44,6 +44,7 @@
     "./BrowserTesting": "./src/BrowserTesting.ts",
     "./Credentials": "./src/Credentials.ts",
     "./CustomElements": "./src/CustomElements.ts",
+    "./Dialog": "./src/Dialog.ts",
     "./Document": "./src/Document.ts",
     "./DomEvents": "./src/DomEvents.ts",
     "./DomObservers": "./src/DomObservers.ts",
@@ -65,9 +66,11 @@
     "./Notifications": "./src/Notifications.ts",
     "./PageVisibility": "./src/PageVisibility.ts",
     "./PermissionStatus": "./src/PermissionStatus.ts",
+    "./Popover": "./src/Popover.ts",
     "./PushManager": "./src/PushManager.ts",
     "./ScreenOrientation": "./src/ScreenOrientation.ts",
     "./ServiceWorkerContainer": "./src/ServiceWorkerContainer.ts",
+    "./ShadowDom": "./src/ShadowDom.ts",
     "./SpeechRecognition": "./src/SpeechRecognition.ts",
     "./SpeechSynthesis": "./src/SpeechSynthesis.ts",
     "./TextSelection": "./src/TextSelection.ts",
@@ -119,6 +122,10 @@
       "./CustomElements": {
         "types": "./dist/CustomElements.d.ts",
         "import": "./dist/CustomElements.js"
+      },
+      "./Dialog": {
+        "types": "./dist/Dialog.d.ts",
+        "import": "./dist/Dialog.js"
       },
       "./Document": {
         "types": "./dist/Document.d.ts",
@@ -204,6 +211,10 @@
         "types": "./dist/PermissionStatus.d.ts",
         "import": "./dist/PermissionStatus.js"
       },
+      "./Popover": {
+        "types": "./dist/Popover.d.ts",
+        "import": "./dist/Popover.js"
+      },
       "./PushManager": {
         "types": "./dist/PushManager.d.ts",
         "import": "./dist/PushManager.js"
@@ -215,6 +226,10 @@
       "./ServiceWorkerContainer": {
         "types": "./dist/ServiceWorkerContainer.d.ts",
         "import": "./dist/ServiceWorkerContainer.js"
+      },
+      "./ShadowDom": {
+        "types": "./dist/ShadowDom.d.ts",
+        "import": "./dist/ShadowDom.js"
       },
       "./SpeechRecognition": {
         "types": "./dist/SpeechRecognition.d.ts",

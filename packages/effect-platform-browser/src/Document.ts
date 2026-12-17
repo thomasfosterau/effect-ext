@@ -23,6 +23,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import type * as DomEvents from "./DomEvents.ts";
 import { reasonOf, watch } from "./internal/dom.ts";
@@ -560,3 +561,147 @@ export const events = <K extends DomEvents.EventTypeOf<globalThis.Document>>(
   options?: DomEvents.EventOptions<DomEvents.EventOf<globalThis.Document, K>>,
 ): Stream.Stream<DomEvents.EventOf<globalThis.Document, K>, never, Document> =>
   Stream.unwrap(Effect.map(Document, (document) => document.events(type, options)));
+
+/** The document's `FontFaceSet` and its realm's `FontFace`, where it has both. */
+const fontsOf = (
+  service: DocumentService,
+): Option.Option<{ readonly fonts: FontFaceSet; readonly FontFace: typeof globalThis.FontFace }> =>
+  Option.flatMap(service.document, (document) =>
+    Option.zipWith(
+      Option.fromNullishOr(document.fonts),
+      Option.flatMapNullishOr(Option.fromNullOr(document.defaultView), (view) => view.FontFace),
+      (fonts, FontFace) => ({ fonts, FontFace }),
+    ),
+  );
+
+const withFonts = <A, E, R>(
+  operation: string,
+  use: (fonts: FontFaceSet, FontFace: typeof globalThis.FontFace) => Effect.Effect<A, E, R>,
+): Effect.Effect<A, E | DomError, R | Document> =>
+  Effect.flatMap(Document, (service) =>
+    Option.match(fontsOf(service), {
+      onNone: (): Effect.Effect<A, E | DomError, R> =>
+        Effect.fail(domError(operation, "Unsupported", undefined)),
+      onSome: ({ fonts, FontFace }) => use(fonts, FontFace),
+    }),
+  );
+
+const FONT_REASONS = {
+  SyntaxError: "InvalidName",
+} satisfies Readonly<Record<string, DomErrorReason>>;
+
+const tryFontPromise = <A>(operation: string, run: () => Promise<A>): Effect.Effect<A, DomError> =>
+  Effect.tryPromise({
+    try: run,
+    catch: (cause) => domError(operation, reasonOf(cause, FONT_REASONS, "Failed"), cause),
+  });
+
+/**
+ * Completes once the document has finished loading its fonts
+ * (`document.fonts.ready`): every font its layout needs so far has loaded or
+ * failed. Completes at once with no document or no Font Loading API.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { Document } from "@thomasfosterau/effect-platform-browser"
+ *
+ * // Measure text only once the web fonts are in.
+ * const program = Effect.andThen(Document.fontsReady, Effect.log("fonts ready"))
+ * Effect.runPromise(Effect.provide(program, Document.layer)) // at once under Node
+ * ```
+ *
+ * @since 0.11.0
+ * @category accessors
+ */
+export const fontsReady: Effect.Effect<void, never, Document> = Effect.catchTag(
+  withFonts("fontsReady", (fonts) => tryFontPromise("fontsReady", () => fonts.ready)),
+  "DomError",
+  () => Effect.void,
+);
+
+/**
+ * Loads the fonts `font` (a CSS `font` shorthand, `"bold 16px Inter"`) names,
+ * for `text` where given (the characters to render, which picks the
+ * `unicode-range` faces), and answers with the faces it loaded; none when no
+ * declared face matches. Fails `InvalidName` for a `font` that does not
+ * parse, `Failed` when a face fails to load, and `Unsupported` with no
+ * document or no Font Loading API.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { Document } from "@thomasfosterau/effect-platform-browser"
+ *
+ * const program = Document.loadFont("16px Inter", "Hello")
+ * Effect.runPromise(Effect.flip(Effect.provide(program, Document.layer))).then((error) =>
+ *   console.log(error.reason), // "Unsupported" under Node
+ * )
+ * ```
+ *
+ * @since 0.11.0
+ * @category accessors
+ */
+export const loadFont = (
+  font: string,
+  text?: string,
+): Effect.Effect<ReadonlyArray<FontFace>, DomError, Document> =>
+  withFonts("loadFont", (fonts) =>
+    tryFontPromise("loadFont", () =>
+      text === undefined ? fonts.load(font) : fonts.load(font, text),
+    ),
+  );
+
+/**
+ * Loads a font face, adds it to the document's fonts for the life of the
+ * scope, and removes it when the scope closes. `source` is a CSS `src`
+ * value (`url(/inter.woff2) format("woff2")`) or the font's bytes. Fails
+ * `InvalidName` for a descriptor that does not parse, `Failed` when the face
+ * fails to load, and `Unsupported` with no document or no Font Loading API.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { Document } from "@thomasfosterau/effect-platform-browser"
+ *
+ * const program = Effect.scoped(
+ *   Effect.andThen(
+ *     Document.addFont("Inter", 'url(/inter.woff2) format("woff2")', { weight: "100 900" }),
+ *     Effect.log("Inter is in the document's fonts"),
+ *   ),
+ * )
+ * Effect.runPromise(Effect.flip(Effect.provide(program, Document.layer))).then((error) =>
+ *   console.log(error.reason), // "Unsupported" under Node
+ * )
+ * ```
+ *
+ * @since 0.11.0
+ * @category accessors
+ */
+export const addFont = (
+  family: string,
+  source: string | ArrayBuffer | ArrayBufferView<ArrayBuffer>,
+  descriptors?: FontFaceDescriptors,
+): Effect.Effect<FontFace, DomError, Scope.Scope | Document> =>
+  withFonts("addFont", (fonts, FontFace) =>
+    Effect.gen(function* () {
+      const face = yield* tryDom(
+        "addFont",
+        () => new FontFace(family, source, descriptors),
+        "InvalidName",
+      );
+      // A face's bytes that do not parse reject with `SyntaxError` too: a load
+      // failure, not a bad name.
+      yield* Effect.tryPromise({
+        try: () => face.load(),
+        catch: (cause) => domError("addFont", "Failed", cause),
+      });
+      return yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          fonts.add(face);
+          return face;
+        }),
+        () => Effect.sync(() => fonts.delete(face)),
+      );
+    }),
+  );
