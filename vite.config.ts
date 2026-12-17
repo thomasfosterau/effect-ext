@@ -1030,8 +1030,13 @@ export default defineConfig({
       },
       // `TextAnchor`'s kernels: the edit-distance recurrence runs per cell
       // of a quote-by-text table, and the offset conversions per code unit.
+      // `TextSelection`'s DOM walks visit every node under the root per
+      // anchor, and DOM child lists are linked, not arrays.
       {
-        files: ["packages/effect-ext/src/internal/text-anchor/**"],
+        files: [
+          "packages/effect-ext/src/internal/text-anchor/**",
+          "packages/effect-platform-browser/src/internal/text-selection.ts",
+        ],
         rules: {
           "effect/imperative-loops": "off",
         },
