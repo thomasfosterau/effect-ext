@@ -93,7 +93,7 @@ describe("makeModel", () => {
       expect(response.results).toHaveLength(1);
       expect(response.results[0]?.isFlagged).toBe(false);
       expect(response.results[0]?.categories).toEqual({ hate: 0.01 });
-      expect(response.usage.inputTokens).toStrictEqual(Option.none());
+      expect(response.usage.inputTokens).toStrictEqual(undefined);
     }),
   );
 
@@ -282,10 +282,8 @@ describe("makeModel", () => {
 
         const response = yield* moderate(ai, ["..."]);
 
-        expect(response.results[0]?.flags).toStrictEqual(
-          Option.some({ hate: true, violence: false }),
-        );
-        expect(response.modelId).toStrictEqual(Option.some("omni-moderation-2024-09-26"));
+        expect(response.results[0]?.flags).toStrictEqual({ hate: true, violence: false });
+        expect(response.modelId).toStrictEqual("omni-moderation-2024-09-26");
       }),
   );
 
@@ -295,7 +293,7 @@ describe("makeModel", () => {
 
       const response = yield* moderate(ai, ["..."]);
 
-      expect(response.results[0]?.flags).toStrictEqual(Option.none());
+      expect(response.results[0]?.flags).toStrictEqual(undefined);
     }),
   );
 

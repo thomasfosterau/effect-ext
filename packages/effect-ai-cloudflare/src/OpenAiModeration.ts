@@ -148,8 +148,8 @@ const definedScores = (scores: WireResult["category_scores"]): Record<string, nu
   scores === undefined ? {} : R.filter(scores, P.isNotNull);
 
 /** The provider's per-category verdicts, `null` ("not assessed") dropped. */
-const definedFlags = (flags: WireResult["categories"]): Option.Option<Record<string, boolean>> =>
-  Option.map(Option.fromUndefinedOr(flags), (verdicts) => R.filter(verdicts, P.isNotNull));
+const definedFlags = (flags: WireResult["categories"]): Record<string, boolean> | undefined =>
+  flags === undefined ? undefined : R.filter(flags, P.isNotNull);
 
 /** One part of a multimodal moderations input, as OpenAI's wire carries it. */
 type WireContentPart =
@@ -266,8 +266,10 @@ const mapModerationResponse = (
       flags: definedFlags(result.categories),
     })),
   ),
-  usage: { inputTokens: Option.none() },
-  modelId: Arr.findFirst(responses, (response) => Option.fromUndefinedOr(response.model)),
+  usage: { inputTokens: undefined },
+  modelId: Option.getOrUndefined(
+    Arr.findFirst(responses, (response) => Option.fromUndefinedOr(response.model)),
+  ),
 });
 
 /**

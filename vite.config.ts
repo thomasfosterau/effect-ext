@@ -608,6 +608,17 @@ export default defineConfig({
         rules: { "effect/prefer-option-over-null": "off" },
       },
       {
+        // `effect/ai`'s contract: its models report a value a provider may
+        // not supply as `T | undefined` (`EmbeddingModel`'s `inputTokens`),
+        // so the AI model tags and the providers that fill them match it and
+        // combine with upstream models without conversion.
+        files: [
+          "packages/effect-ext/src/{Classifier,Image,Moderation,Reranker,Speech,VoiceConversion}Model.ts",
+          "packages/effect-ai-cloudflare/src/OpenAiModeration.ts",
+        ],
+        rules: { "effect/prefer-option-over-null": "off" },
+      },
+      {
         // Spec and encoding contracts: RFC 6570 §2.3 makes `null` /
         // `undefined` undefined variables that `UriTemplate.expand` must
         // accept, and the tri-state's nullable encoding (`TriState`'s

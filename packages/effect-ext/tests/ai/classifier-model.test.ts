@@ -11,7 +11,6 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { AiError, LanguageModel } from "effect/ai";
 import {
   ClassScore,
@@ -24,7 +23,7 @@ import {
 import { expectFailureInstanceOf } from "./helpers/effect";
 import { failingLanguageModel, stubLanguageModel } from "./helpers/language-model";
 
-const noUsage = { inputTokens: Option.none() } as const;
+const noUsage = { inputTokens: undefined } as const;
 
 const expectAiError = <A, R>(program: Effect.Effect<A, AiError.AiError, R>) =>
   Effect.map(expectFailureInstanceOf(program, AiError.AiError), (failure) => failure.message);
@@ -67,7 +66,7 @@ describe("ClassifierModel", () => {
                 ],
               },
             ],
-            usage: { inputTokens: Option.some(11) },
+            usage: { inputTokens: 11 },
           }),
         });
         return yield* model.classify({ inputs: ["hello"] });
@@ -77,7 +76,7 @@ describe("ClassifierModel", () => {
         new ClassScore({ label: "ham", score: 0.8 }),
         new ClassScore({ label: "spam", score: 0.2 }),
       ]);
-      expect(response.usage.inputTokens).toStrictEqual(Option.some(11));
+      expect(response.usage.inputTokens).toStrictEqual(11);
     }),
   );
 
@@ -102,14 +101,14 @@ describe("ClassifierModel", () => {
     Effect.gen(function* () {
       const { response, callCount } = yield* Effect.gen(function* () {
         const { model, calls } = yield* makeStub({
-          respond: () => ({ classifications: [], usage: { inputTokens: Option.some(1) } }),
+          respond: () => ({ classifications: [], usage: { inputTokens: 1 } }),
         });
         const result = yield* model.classify({ inputs: [] });
         return { response: result, callCount: calls.length };
       });
 
       expect(response.classifications).toEqual([]);
-      expect(response.usage.inputTokens).toStrictEqual(Option.none());
+      expect(response.usage.inputTokens).toStrictEqual(undefined);
       expect(callCount).toBe(0);
     }),
   );

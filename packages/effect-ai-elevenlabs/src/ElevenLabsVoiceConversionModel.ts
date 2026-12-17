@@ -101,7 +101,7 @@ export const make = (
             mediaType: Option.getOrElse(result.contentType, () =>
               mediaTypeForOutputFormat(outputFormat),
             ),
-            usage: { durationSeconds: Option.none() },
+            usage: { durationSeconds: undefined },
           };
         }),
     });

@@ -143,7 +143,6 @@ export const speakerFromSynthesis: Layer.Layer<Speaker.Speaker, never, SpeechSyn
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
- * import * as Option from "effect/Option"
  * import * as Stream from "effect/Stream"
  * import { Speaker, SpeechModel } from "@thomasfosterau/effect-ext"
  * import { LiveSpeech } from "@thomasfosterau/effect-platform-browser"
@@ -156,7 +155,7 @@ export const speakerFromSynthesis: Layer.Layer<Speaker.Speaker, never, SpeechSyn
  *       Effect.succeed({
  *         audio: new Uint8Array([1, 2, 3]),
  *         mediaType: "audio/mpeg",
- *         usage: { inputCharacters: Option.none() },
+ *         usage: { inputCharacters: undefined },
  *       }),
  *     stream: () => Stream.empty,
  *   }),

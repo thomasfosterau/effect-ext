@@ -56,7 +56,7 @@ export class RerankerModel extends Context.Service<RerankerModel, Service>()(
  *
  * **Details**
  *
- * `inputTokens` is `Option.none()` when the provider does not report usage or when
+ * `inputTokens` is `undefined` when the provider does not report usage or when
  * the empty input short-circuit bypassed the provider.
  *
  * @category models
@@ -66,7 +66,7 @@ export class RerankerModel extends Context.Service<RerankerModel, Service>()(
 export class RerankerUsage extends Schema.Class<RerankerUsage, { readonly brand: unique symbol }>(
   "@thomasfosterau/effect-ext/RerankerModel/RerankerUsage",
 )({
-  inputTokens: Schema.OptionFromOptionalKey(Schema.Finite),
+  inputTokens: Schema.optional(Schema.Finite),
 }) {}
 
 /**
@@ -150,7 +150,7 @@ export interface ProviderResponse {
     readonly index: number;
     readonly relevanceScore: number;
   }>;
-  readonly usage: { readonly inputTokens: Option.Option<number> };
+  readonly usage: { readonly inputTokens: number | undefined };
 }
 
 /**
@@ -174,7 +174,7 @@ const invalidProviderResponse = (description: string): AiError.AiError =>
 const emptyResponse = (): RerankResponse =>
   new RerankResponse({
     results: [],
-    usage: new RerankerUsage({ inputTokens: Option.none() }),
+    usage: new RerankerUsage({ inputTokens: undefined }),
   });
 
 /** Most relevant document first. */

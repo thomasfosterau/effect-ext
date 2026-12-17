@@ -28,7 +28,7 @@ const model = Layer.effect(
       return Effect.succeed({
         audio: new Uint8Array([1, 2, 3, 4]),
         mediaType: "audio/mpeg",
-        usage: { inputCharacters: Option.none() },
+        usage: { inputCharacters: undefined },
       });
     },
     stream: () => Stream.empty,

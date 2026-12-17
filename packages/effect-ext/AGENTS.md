@@ -345,7 +345,7 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 
 ## AI service abstractions
 
-They follow the AI provider conventions (extensionless relative imports, the scoped lint relaxations in the root `vite.config.ts`), but their option members follow the package rule: options-object settings are `x?: T`, and `ProviderResponse` fields and response-model fields a provider may not report are `Option.Option<T>` (`Schema.OptionFromOptionalKey` in the `Schema.Class` models), required, never optional; their exports carry `@since` the effect-ext release they first ship in (0.1.0; 0.5.0 for `Speaker` and `Dictation`). Their tests are `tests/ai/`.
+They follow the AI provider conventions (extensionless relative imports, the scoped lint relaxations in the root `vite.config.ts`), but their option members follow the package rule: options-object settings are `x?: T`, and `ProviderResponse` fields and response-model fields a provider may not report are `T | undefined`, as in `effect/ai`'s own `EmbeddingModel` (a required key in `ProviderResponse`, `Schema.optional` in the `Schema.Class` models), so they combine with upstream models without conversion; their exports carry `@since` the effect-ext release they first ship in (0.1.0; 0.5.0 for `Speaker` and `Dictation`). Their tests are `tests/ai/`.
 
 The provider-neutral half of the AI family: the AI service abstractions `effect/ai` lacks (`RerankerModel`, `ClassifierModel`, `SpeechModel`, `ImageModel`, `ModerationModel`, `VoiceConversionModel`, and the on-device `Speaker` and `Dictation`; speech-to-text is `effect/ai`'s own `TranscriptionModel`), each written as if it could merge into `effect/ai`. No HTTP, no provider code.
 

@@ -60,7 +60,7 @@ export class ModerationModel extends Context.Service<ModerationModel, Service>()
  *
  * **Details**
  *
- * `inputTokens` is `Option.none()` when the provider does not report usage or when
+ * `inputTokens` is `undefined` when the provider does not report usage or when
  * the empty input short-circuit bypassed the provider.
  *
  * @category models
@@ -71,7 +71,7 @@ export class ModerationUsage extends Schema.Class<
   ModerationUsage,
   { readonly brand: unique symbol }
 >("@thomasfosterau/effect-ext/ModerationModel/ModerationUsage")({
-  inputTokens: Schema.OptionFromOptionalKey(Schema.Finite),
+  inputTokens: Schema.optional(Schema.Finite),
 }) {}
 
 /**
@@ -83,7 +83,7 @@ export class ModerationUsage extends Schema.Class<
  *
  * `categories` maps a policy category name to a score in `[0, 1]`; higher means
  * more likely to violate that category. `flags` maps a category name to the
- * provider's own verdict for it; it is `Option.none()` when the provider publishes
+ * provider's own verdict for it; it is `undefined` when the provider publishes
  * scores only, since "fired" cannot be derived from a score without the
  * provider's threshold.
  *
@@ -97,7 +97,7 @@ export class ModerationResult extends Schema.Class<
 >("@thomasfosterau/effect-ext/ModerationModel/ModerationResult")({
   isFlagged: Schema.Boolean,
   categories: Schema.Record(Schema.String, Schema.Finite),
-  flags: Schema.OptionFromOptionalKey(Schema.Record(Schema.String, Schema.Boolean)),
+  flags: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
 }) {}
 
 /**
@@ -108,7 +108,7 @@ export class ModerationResult extends Schema.Class<
  * `results` preserves input order, and `usage` carries token metadata for the
  * operation. `modelId` is the model that served the call as the provider
  * reports it (for example a dated snapshot behind an alias), the name
- * `effect/ai`'s `Response.ResponseMetadataPart` uses; it is `Option.none()` when
+ * `effect/ai`'s `Response.ResponseMetadataPart` uses; it is `undefined` when
  * the provider does not report one or the empty-input short-circuit bypassed
  * the provider.
  *
@@ -125,7 +125,7 @@ export class ModerationResponse extends Schema.Class<
 >("@thomasfosterau/effect-ext/ModerationModel/ModerationResponse")({
   results: Schema.Array(ModerationResult),
   usage: ModerationUsage,
-  modelId: Schema.OptionFromOptionalKey(Schema.String),
+  modelId: Schema.optional(Schema.String),
 }) {}
 
 /**
@@ -181,10 +181,10 @@ export interface ProviderResponse {
   readonly results: ReadonlyArray<{
     readonly isFlagged: boolean;
     readonly categories: Record<string, number>;
-    readonly flags: Option.Option<Record<string, boolean>>;
+    readonly flags: Record<string, boolean> | undefined;
   }>;
-  readonly usage: { readonly inputTokens: Option.Option<number> };
-  readonly modelId: Option.Option<string>;
+  readonly usage: { readonly inputTokens: number | undefined };
+  readonly modelId: string | undefined;
 }
 
 /**
@@ -217,8 +217,8 @@ const invalidUserInput = (description: string): AiError.AiError =>
 const emptyResponse = (): ModerationResponse =>
   new ModerationResponse({
     results: [],
-    usage: new ModerationUsage({ inputTokens: Option.none() }),
-    modelId: Option.none(),
+    usage: new ModerationUsage({ inputTokens: undefined }),
+    modelId: undefined,
   });
 
 const isEmptyPartList = (input: ModerationInput): boolean =>
@@ -391,7 +391,7 @@ const responseModelId = (content: ReadonlyArray<Response.AnyPart>): Option.Optio
  * is the moderation contract; the decoded value is validated identically to a
  * native moderation provider. A multimodal input is sent as a user message's
  * parts, so the `LanguageModel` must accept the file types it carries. The
- * model's own verdicts are not asked for, so `flags` is `Option.none()`;
+ * model's own verdicts are not asked for, so `flags` is `undefined`;
  * `modelId` is the one the `LanguageModel` reports in its response metadata.
  *
  * @see {@link make} for the validation path this adapter reuses
@@ -416,10 +416,10 @@ export const fromLanguageModel: Effect.Effect<Service, never, LanguageModel.Lang
                 results: Arr.map(response.value.results, (result) => ({
                   isFlagged: result.isFlagged,
                   categories: result.categories,
-                  flags: Option.none(),
+                  flags: undefined,
                 })),
-                usage: { inputTokens: Option.none() },
-                modelId: responseModelId(response.content),
+                usage: { inputTokens: undefined },
+                modelId: Option.getOrUndefined(responseModelId(response.content)),
               })),
             ),
       }),

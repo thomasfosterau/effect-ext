@@ -219,7 +219,7 @@ describe("makeRerankerFromUrl", () => {
           [0, 0.9],
           [1, 0.2],
         ]);
-        expect(response.usage.inputTokens).toStrictEqual(Option.some(1));
+        expect(response.usage.inputTokens).toStrictEqual(1);
       }),
   );
 

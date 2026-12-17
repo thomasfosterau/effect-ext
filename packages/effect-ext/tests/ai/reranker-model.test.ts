@@ -10,13 +10,12 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { AiError } from "effect/ai";
 import { RerankedDocument } from "@thomasfosterau/effect-ext/RerankerModel";
 import { expectFailureInstanceOf } from "./helpers/effect";
 import { makeStubReranker as makeStubModel } from "./helpers/reranker";
 
-const noUsage = { inputTokens: Option.none() } as const;
+const noUsage = { inputTokens: undefined } as const;
 
 const expectAiError = <A, R>(program: Effect.Effect<A, AiError.AiError, R>) =>
   Effect.map(expectFailureInstanceOf(program, AiError.AiError), (failure) => failure.message);
@@ -34,7 +33,7 @@ describe("RerankerModel", () => {
               { index: 2, relevanceScore: 0.9 },
               { index: 1, relevanceScore: 0.5 },
             ],
-            usage: { inputTokens: Option.some(42) },
+            usage: { inputTokens: 42 },
           }),
         });
         return yield* model.rerank({ query: "which is best?", documents });
@@ -45,7 +44,7 @@ describe("RerankerModel", () => {
         new RerankedDocument({ index: 1, relevanceScore: 0.5 }),
         new RerankedDocument({ index: 0, relevanceScore: 0.1 }),
       ]);
-      expect(response.usage.inputTokens).toStrictEqual(Option.some(42));
+      expect(response.usage.inputTokens).toStrictEqual(42);
     }),
   );
 
@@ -69,14 +68,14 @@ describe("RerankerModel", () => {
       Effect.gen(function* () {
         const { response, callCount } = yield* Effect.gen(function* () {
           const { model, calls } = yield* makeStubModel({
-            respond: () => ({ results: [], usage: { inputTokens: Option.some(1) } }),
+            respond: () => ({ results: [], usage: { inputTokens: 1 } }),
           });
           const result = yield* model.rerank({ query: "anything", documents: [] });
           return { response: result, callCount: calls.length };
         });
 
         expect(response.results).toEqual([]);
-        expect(response.usage.inputTokens).toStrictEqual(Option.none());
+        expect(response.usage.inputTokens).toStrictEqual(undefined);
         expect(callCount).toBe(0);
       }),
   );

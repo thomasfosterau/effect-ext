@@ -16,7 +16,6 @@
  */
 
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Layer from "effect/Layer";
 import * as RerankerModel from "@thomasfosterau/effect-ext/RerankerModel";
 import { CohereClient } from "./CohereClient";
@@ -61,7 +60,7 @@ export const make = (
                 relevanceScore: entry.relevance_score,
               })),
               usage: {
-                inputTokens: Option.fromUndefinedOr(response.meta?.billed_units?.search_units),
+                inputTokens: response.meta?.billed_units?.search_units,
               },
             })),
           ),

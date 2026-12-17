@@ -58,7 +58,7 @@ export class ClassifierModel extends Context.Service<ClassifierModel, Service>()
  *
  * **Details**
  *
- * `inputTokens` is `Option.none()` when the provider does not report usage or when
+ * `inputTokens` is `undefined` when the provider does not report usage or when
  * the empty input short-circuit bypassed the provider.
  *
  * @category models
@@ -69,7 +69,7 @@ export class ClassifierUsage extends Schema.Class<
   ClassifierUsage,
   { readonly brand: unique symbol }
 >("@thomasfosterau/effect-ext/ClassifierModel/ClassifierUsage")({
-  inputTokens: Schema.OptionFromOptionalKey(Schema.Finite),
+  inputTokens: Schema.optional(Schema.Finite),
 }) {}
 
 /**
@@ -183,7 +183,7 @@ export interface ProviderResponse {
   readonly classifications: ReadonlyArray<{
     readonly classes: ReadonlyArray<{ readonly label: string; readonly score: number }>;
   }>;
-  readonly usage: { readonly inputTokens: Option.Option<number> };
+  readonly usage: { readonly inputTokens: number | undefined };
 }
 
 /**
@@ -207,7 +207,7 @@ const invalidProviderResponse = (description: string): AiError.AiError =>
 const emptyResponse = (): ClassifyResponse =>
   new ClassifyResponse({
     classifications: [],
-    usage: new ClassifierUsage({ inputTokens: Option.none() }),
+    usage: new ClassifierUsage({ inputTokens: undefined }),
   });
 
 /** Highest-scoring class first. */
@@ -393,7 +393,7 @@ export const fromLanguageModel: Effect.Effect<Service, never, LanguageModel.Lang
             .pipe(
               Effect.map((response): ProviderResponse => ({
                 classifications: response.value.classifications,
-                usage: { inputTokens: Option.none() },
+                usage: { inputTokens: undefined },
               })),
             ),
       }),

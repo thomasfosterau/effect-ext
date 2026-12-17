@@ -17,7 +17,6 @@
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AiError } from "effect/ai";
 
@@ -45,7 +44,7 @@ export class ImageModel extends Context.Service<ImageModel, Service>()(
  *
  * **Details**
  *
- * `inputTokens` is `Option.none()` when the provider does not report usage.
+ * `inputTokens` is `undefined` when the provider does not report usage.
  *
  * @category models
  *
@@ -54,7 +53,7 @@ export class ImageModel extends Context.Service<ImageModel, Service>()(
 export class ImageUsage extends Schema.Class<ImageUsage, { readonly brand: unique symbol }>(
   "@thomasfosterau/effect-ext/ImageModel/ImageUsage",
 )({
-  inputTokens: Schema.OptionFromOptionalKey(Schema.Finite),
+  inputTokens: Schema.optional(Schema.Finite),
 }) {}
 
 /**
@@ -134,7 +133,7 @@ export interface ProviderResponse {
     readonly data: Uint8Array | string;
     readonly mediaType: string;
   }>;
-  readonly usage: { readonly inputTokens: Option.Option<number> };
+  readonly usage: { readonly inputTokens: number | undefined };
 }
 
 /**

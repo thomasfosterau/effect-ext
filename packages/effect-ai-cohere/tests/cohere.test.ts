@@ -1358,7 +1358,7 @@ layer(rerankLayer())("CohereRerankerModel", (t) => {
 
         expect(response.results.map((result) => result.index)).toEqual([2, 1, 0]);
         expect(response.results[0]?.relevanceScore).toBe(0.9);
-        expect(response.usage.inputTokens).toStrictEqual(Option.some(1));
+        expect(response.usage.inputTokens).toStrictEqual(1);
       }),
   );
 

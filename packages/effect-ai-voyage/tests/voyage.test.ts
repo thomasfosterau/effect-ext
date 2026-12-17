@@ -368,7 +368,7 @@ layer(rerankerLayer())("VoyageRerankerModel", (t) => {
       expect(calls[0]?.body.top_k).toBe(2);
       expect(response.results.map((r) => r.index)).toEqual([2, 0]);
       expect(response.results[0]?.relevanceScore).toBe(0.9);
-      expect(response.usage.inputTokens).toStrictEqual(Option.some(26));
+      expect(response.usage.inputTokens).toStrictEqual(26);
     }),
   );
 
