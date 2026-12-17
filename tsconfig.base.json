@@ -42,6 +42,9 @@
         // but a "warning" still fails the patched tsc by default — this flag
         // is what actually makes warnings non-blocking in the check tasks.
         "ignoreEffectWarningsInTscExitCode": true,
+        // Suggestions stay in the editor; printed by every `check` task they
+        // filled thousands of CI log lines and buried real failures.
+        "includeSuggestionsInTsc": false,
         "diagnosticSeverity": {
           // Effect 4 marks much of its surface `@stability unstable` (the
           // `effect/http*` modules, `AiError`, ...), so at its default
