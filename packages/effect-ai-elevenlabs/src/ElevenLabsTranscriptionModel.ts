@@ -24,7 +24,7 @@ import { AiError, TranscriptionModel } from "effect/ai";
 import * as Base64 from "effect/encoding/Base64";
 import { ElevenLabsClient } from "./ElevenLabsClient";
 import { toBlob } from "./internal/audio";
-import { optionalField } from "@thomasfosterau/effect-ext/AiProvider";
+import { annotateCurrentSpan, optionalField } from "@thomasfosterau/effect-ext/AiProvider";
 import type * as Wire from "./internal/wire";
 
 /** The default Scribe model id. */
@@ -147,6 +147,11 @@ export const make = (
             ...optionalField("diarize", Option.fromUndefinedOr(config.diarize)),
             ...optionalField("tag_audio_events", Option.fromUndefinedOr(config.tagAudioEvents)),
           };
+          yield* annotateCurrentSpan({
+            provider: { name: "elevenlabs" },
+            operation: { name: "speech_to_text" },
+            request: { model: form.model_id },
+          });
           const [body] = yield* client.speechToText(form);
           return mapTranscript(body);
         }),

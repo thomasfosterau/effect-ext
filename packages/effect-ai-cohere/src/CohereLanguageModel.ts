@@ -56,7 +56,9 @@ import * as LanguageModel from "effect/ai/LanguageModel";
 import * as AiModel from "effect/ai/Model";
 import type * as Prompt from "effect/ai/Prompt";
 import type * as Response from "effect/ai/Response";
+import * as Telemetry from "effect/ai/Telemetry";
 import * as Tool from "effect/ai/Tool";
+import type * as Tracer from "effect/Tracer";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { CohereClient } from "./CohereClient";
 import * as Errors from "./internal/errors";
@@ -186,7 +188,13 @@ export const make = Effect.fnUntraced(function* ({
     generateText: Effect.fnUntraced(function* (options) {
       const config = yield* makeConfig;
       const request = yield* buildRequest(config, options, false);
+      annotateRequest(options.span, request);
       const [body, response] = yield* client.chat(request);
+      annotateResponse(options.span, {
+        id: body.id,
+        finishReason: body.finish_reason,
+        usage: body.usage ?? body.meta,
+      });
       return yield* makeResponse(config.model, body, response);
     }),
     streamText: (options) =>
@@ -198,6 +206,7 @@ export const make = Effect.fnUntraced(function* ({
           const timestamp = DateTime.formatIso(now);
           const config = yield* makeConfig;
           const request = yield* buildRequest(config, options, true);
+          annotateRequest(options.span, request);
           const [response, events] = yield* client.chatStream(request);
           const context: StreamContext = {
             modelId: config.model,
@@ -214,6 +223,15 @@ export const make = Effect.fnUntraced(function* ({
             toolOrder: [],
           };
           return events.pipe(
+            Stream.tap((event) =>
+              Effect.sync(() =>
+                annotateResponse(options.span, {
+                  id: event.id,
+                  finishReason: event.delta?.finish_reason,
+                  usage: event.delta?.usage,
+                }),
+              ),
+            ),
             Stream.flatMap((event) => Stream.fromArray(handleEvent(event, state, context))),
           );
         }),
@@ -534,6 +552,47 @@ const mapFinishReason = (reason: Option.Option<string>): Response.FinishReason =
 
 /** The shared usage envelope Cohere reports under either `usage` or `meta`. */
 type UsageEnvelope = Wire.ChatResponse["usage"];
+
+/** Writes the OpenTelemetry GenAI request attributes onto the call's span. */
+const annotateRequest = (span: Tracer.Span, request: Wire.ChatRequest): void =>
+  Telemetry.addGenAIAnnotations(span, {
+    provider: { name: "cohere" },
+    operation: { name: "chat" },
+    request: {
+      model: request.model,
+      temperature: request.temperature,
+      topP: request.p,
+      topK: request.k,
+      maxTokens: request.max_tokens,
+      seed: request.seed,
+      stopSequences: request.stop_sequences,
+      frequencyPenalty: request.frequency_penalty,
+      presencePenalty: request.presence_penalty,
+    },
+  });
+
+/**
+ * Writes the GenAI response attributes a chat response, or a streaming
+ * event, carries onto the call's span. An event without them leaves the span
+ * as it is.
+ */
+const annotateResponse = (
+  span: Tracer.Span,
+  fields: {
+    readonly id: Wire.ChatStreamEvent["id"];
+    readonly finishReason: Wire.ChatResponse["finish_reason"];
+    readonly usage: UsageEnvelope;
+  },
+): void => {
+  const tokens = fields.usage?.tokens ?? fields.usage?.billed_units;
+  Telemetry.addGenAIAnnotations(span, {
+    response: {
+      id: fields.id,
+      finishReasons: P.isString(fields.finishReason) ? [fields.finishReason] : undefined,
+    },
+    usage: { inputTokens: tokens?.input_tokens, outputTokens: tokens?.output_tokens },
+  });
+};
 
 const makeUsage = (usage: UsageEnvelope, meta: UsageEnvelope): typeof Response.Usage.Encoded => {
   const tokens = usage?.tokens ?? meta?.tokens ?? undefined;

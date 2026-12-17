@@ -35,10 +35,11 @@ import * as Redacted from "effect/Redacted";
 import * as Struct from "effect/Struct";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Tracer from "effect/Tracer";
 import { AiError, LanguageModel, Tool, Toolkit } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { MistralClient, MistralLanguageModel } from "@thomasfosterau/effect-ai-mistral";
-import { expectFailureInstanceOf } from "./helpers/effect";
+import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
 
@@ -741,6 +742,74 @@ describe("MistralLanguageModel tool calling", () => {
 });
 
 // ── Streaming ─────────────────────────────────────────────────────────
+
+describe("MistralLanguageModel telemetry", () => {
+  layer(modelLayer({ config: { temperature: 0.2, maxTokens: 128 } }))((t) => {
+    t.effect("writes the GenAI request, response and usage attributes on the span", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse(completion()));
+        const { tracer, spans } = recordingTracer();
+
+        yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        const attributes = spans.find(
+          (span) => span.name === "LanguageModel.generateText",
+        )?.attributes;
+        expect(R.fromEntries(attributes ?? [])).toMatchObject({
+          "gen_ai.provider.name": "mistral_ai",
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "mistral-large-latest",
+          "gen_ai.request.temperature": 0.2,
+          "gen_ai.request.max_tokens": 128,
+          "gen_ai.response.id": "cmpl_1",
+          "gen_ai.response.finish_reasons": ["stop"],
+          "gen_ai.usage.input_tokens": 10,
+          "gen_ai.usage.output_tokens": 3,
+        });
+      }),
+    );
+
+    t.effect("writes the response attributes from the final streaming chunk", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          sseResponse([
+            {
+              id: "s1",
+              model: "mistral-large-latest",
+              choices: [{ index: 0, delta: { content: "Hi" } }],
+            },
+            {
+              id: "s1",
+              choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+              usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 },
+            },
+          ]),
+        );
+        const { tracer, spans } = recordingTracer();
+
+        yield* LanguageModel.streamText({ prompt: "hi" }).pipe(
+          Stream.runDrain,
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        const attributes = spans.find(
+          (span) => span.name === "LanguageModel.streamText",
+        )?.attributes;
+        expect(R.fromEntries(attributes ?? [])).toMatchObject({
+          "gen_ai.provider.name": "mistral_ai",
+          "gen_ai.response.id": "s1",
+          "gen_ai.response.finish_reasons": ["stop"],
+          "gen_ai.usage.input_tokens": 4,
+          "gen_ai.usage.output_tokens": 1,
+        });
+      }),
+    );
+  });
+});
 
 describe("MistralLanguageModel.streamText", () => {
   layer(modelLayer())((t) => {

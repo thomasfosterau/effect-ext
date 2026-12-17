@@ -48,7 +48,9 @@ import * as LanguageModel from "effect/ai/LanguageModel";
 import * as AiModel from "effect/ai/Model";
 import type * as Prompt from "effect/ai/Prompt";
 import type * as Response from "effect/ai/Response";
+import * as Telemetry from "effect/ai/Telemetry";
 import * as Tool from "effect/ai/Tool";
+import type * as Tracer from "effect/Tracer";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { MistralClient } from "./MistralClient";
 import * as Errors from "./internal/errors";
@@ -174,7 +176,9 @@ export const make = Effect.fnUntraced(function* ({
     generateText: Effect.fnUntraced(function* (options) {
       const config = yield* makeConfig;
       const request = yield* buildRequest(config, options, false);
+      annotateRequest(options.span, request);
       const [body, response] = yield* client.createChatCompletion(request);
+      annotateResponse(options.span, body);
       return yield* makeResponse(body, response);
     }),
     streamText: (options) =>
@@ -186,6 +190,7 @@ export const make = Effect.fnUntraced(function* ({
           const timestamp = DateTime.formatIso(now);
           const config = yield* makeConfig;
           const request = yield* buildRequest(config, options, true);
+          annotateRequest(options.span, request);
           const [response, chunks] = yield* client.createChatCompletionStream(request);
           const context: StreamContext = {
             textId,
@@ -203,6 +208,7 @@ export const make = Effect.fnUntraced(function* ({
             toolOrder: [],
           };
           return chunks.pipe(
+            Stream.tap((chunk) => Effect.sync(() => annotateResponse(options.span, chunk))),
             Stream.flatMap((chunk) => Stream.fromArray(handleChunk(chunk, state, context))),
           );
         }),
@@ -508,6 +514,48 @@ const mapFinishReason = (reason: Option.Option<string>): Response.FinishReason =
     Match.when("error", (): Response.FinishReason => "error"),
     Match.orElse((other): Response.FinishReason => (P.isNullish(other) ? "unknown" : "other")),
   );
+
+/** Writes the OpenTelemetry GenAI request attributes onto the call's span. */
+const annotateRequest = (span: Tracer.Span, request: Wire.ChatCompletionRequest): void =>
+  Telemetry.addGenAIAnnotations(span, {
+    provider: { name: "mistral_ai" },
+    operation: { name: "chat" },
+    request: {
+      model: request.model,
+      temperature: request.temperature,
+      topP: request.top_p,
+      maxTokens: request.max_tokens,
+      seed: request.random_seed,
+      stopSequences: P.isString(request.stop) ? [request.stop] : request.stop,
+      frequencyPenalty: request.frequency_penalty,
+      presencePenalty: request.presence_penalty,
+    },
+  });
+
+/**
+ * Writes the GenAI response attributes a completion, or a streaming chunk,
+ * carries onto the call's span. A chunk without them leaves the span as it is.
+ */
+const annotateResponse = (
+  span: Tracer.Span,
+  body: Pick<Wire.ChatCompletionChunk, "id" | "model" | "usage"> & {
+    readonly choices: ReadonlyArray<
+      Pick<Wire.ChatCompletionChunk["choices"][number], "finish_reason">
+    >;
+  },
+): void => {
+  const finishReasons = Arr.getSomes(
+    Arr.map(body.choices, (choice) => Option.fromNullishOr(choice.finish_reason)),
+  );
+  Telemetry.addGenAIAnnotations(span, {
+    response: {
+      id: body.id,
+      model: body.model,
+      finishReasons: Arr.isReadonlyArrayNonEmpty(finishReasons) ? finishReasons : undefined,
+    },
+    usage: { inputTokens: body.usage?.prompt_tokens, outputTokens: body.usage?.completion_tokens },
+  });
+};
 
 const makeUsage = (usage: Wire.ChatCompletionResponse["usage"]): typeof Response.Usage.Encoded => ({
   inputTokens: {

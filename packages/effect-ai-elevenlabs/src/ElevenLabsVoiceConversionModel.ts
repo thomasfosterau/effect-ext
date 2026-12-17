@@ -27,7 +27,7 @@ import {
   resolveOutputFormat,
   toBlob,
 } from "./internal/audio";
-import { optionalField } from "@thomasfosterau/effect-ext/AiProvider";
+import { annotateCurrentSpan, optionalField } from "@thomasfosterau/effect-ext/AiProvider";
 import type * as Wire from "./internal/wire";
 
 /** Serialises the voice settings form field exactly as `JSON.stringify` would. */
@@ -91,6 +91,11 @@ export const make = (
             ),
             ...optionalField("seed", Option.fromUndefinedOr(config.seed)),
           };
+          yield* annotateCurrentSpan({
+            provider: { name: "elevenlabs" },
+            operation: { name: "speech_to_speech" },
+            request: { model: config.modelId },
+          });
           const result = yield* client.speechToSpeech(
             options.targetVoice,
             form,

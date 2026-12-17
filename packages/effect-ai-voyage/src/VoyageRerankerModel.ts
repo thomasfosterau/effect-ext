@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as P from "effect/Predicate";
 import * as RerankerModel from "@thomasfosterau/effect-ext/RerankerModel";
+import { annotateCurrentSpan } from "@thomasfosterau/effect-ext/AiProvider";
 import { VoyageClient } from "./VoyageClient";
 import type * as Wire from "./internal/wire";
 
@@ -83,7 +84,18 @@ export const make = Effect.fnUntraced(function* (
             ? { truncation: options.truncation }
             : undefined),
         })
-        .pipe(Effect.map(([body]) => mapResponse(body))),
+        .pipe(
+          Effect.tap(([body]) =>
+            annotateCurrentSpan({
+              provider: { name: "voyage" },
+              operation: { name: "rerank" },
+              request: { model: options.model },
+              response: { model: body.model },
+              usage: { inputTokens: body.usage?.total_tokens },
+            }),
+          ),
+          Effect.map(([body]) => mapResponse(body)),
+        ),
   });
 });
 

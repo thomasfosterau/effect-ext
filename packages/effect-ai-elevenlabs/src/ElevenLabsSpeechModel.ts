@@ -41,7 +41,7 @@ import {
   mediaTypeForOutputFormat,
   resolveOutputFormat,
 } from "./internal/audio";
-import { optionalField } from "@thomasfosterau/effect-ext/AiProvider";
+import { annotateCurrentSpan, optionalField } from "@thomasfosterau/effect-ext/AiProvider";
 import type * as Wire from "./internal/wire";
 
 const MODULE = "ElevenLabsSpeechModel";
@@ -122,6 +122,12 @@ export const make = (
         ...Struct.pick(options, ["format", "sampleRate"]),
       });
 
+    const annotate = annotateCurrentSpan({
+      provider: { name: "elevenlabs" },
+      operation: { name: "text_to_speech" },
+      request: { model: config.modelId },
+    });
+
     return yield* SpeechModel.make({
       generate: (options) =>
         Effect.gen(function* () {
@@ -131,6 +137,7 @@ export const make = (
           }
           const voice = resolved.value;
           const outputFormat = outputFormatFor(options);
+          yield* annotate;
           const result = yield* client.textToSpeech(
             voice,
             buildBody(options, config),
@@ -151,10 +158,15 @@ export const make = (
           return Stream.fail(missingVoice("stream"));
         }
         const voice = resolved.value;
-        return client.textToSpeechStream(
-          voice,
-          buildBody(options, config),
-          audioRequestOptions(outputFormatFor(options)),
+        return Stream.unwrap(
+          Effect.as(
+            annotate,
+            client.textToSpeechStream(
+              voice,
+              buildBody(options, config),
+              audioRequestOptions(outputFormatFor(options)),
+            ),
+          ),
         );
       },
     });

@@ -24,6 +24,7 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as EmbeddingModel from "effect/ai/EmbeddingModel";
 import * as AiModel from "effect/ai/Model";
+import { annotateCurrentSpan } from "@thomasfosterau/effect-ext/AiProvider";
 import { VoyageClient } from "./VoyageClient";
 import type * as Wire from "./internal/wire";
 
@@ -157,7 +158,18 @@ export const make = Effect.fnUntraced(function* (
             ? { truncation: options.truncation }
             : undefined),
         })
-        .pipe(Effect.map(([body]) => mapResponse(body))),
+        .pipe(
+          Effect.tap(([body]) =>
+            annotateCurrentSpan({
+              provider: { name: "voyage" },
+              operation: { name: "embeddings" },
+              request: { model: options.model },
+              response: { model: body.model },
+              usage: { inputTokens: body.usage?.total_tokens },
+            }),
+          ),
+          Effect.map(([body]) => mapResponse(body)),
+        ),
   });
 });
 

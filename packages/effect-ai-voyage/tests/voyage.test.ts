@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
+import * as Tracer from "effect/Tracer";
 import { AiError, EmbeddingModel } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { RerankerModel } from "@thomasfosterau/effect-ext";
@@ -29,7 +30,7 @@ import {
   VoyageEmbeddingModel,
   VoyageRerankerModel,
 } from "@thomasfosterau/effect-ai-voyage";
-import { expectFailureInstanceOf } from "./helpers/effect";
+import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
 
@@ -543,6 +544,62 @@ describe("VoyageEmbeddingModel.model", () => {
         yield* embed("x").pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
         expect(calls[0]?.body.model).toBe("voyage-3.5");
+      }),
+    );
+  });
+});
+
+// ── Telemetry ─────────────────────────────────────────────────────────
+
+const genAIAttributes = (
+  spans: ReadonlyArray<{ readonly attributes: Map<string, unknown> }>,
+  operation: string,
+) =>
+  R.fromEntries(
+    spans.find((span) => span.attributes.get("gen_ai.operation.name") === operation)?.attributes ??
+      [],
+  );
+
+describe("Voyage telemetry", () => {
+  layer(embeddingLayer())((t) => {
+    t.effect("writes the embeddings attributes and token usage", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse(embeddingBody([[0.1, 0.2]])));
+        const { tracer, spans } = recordingTracer();
+
+        yield* embedMany(["a"]).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "embeddings")).toMatchObject({
+          "gen_ai.provider.name": "voyage",
+          "gen_ai.request.model": "voyage-3-large",
+          "gen_ai.response.model": "voyage-3-large",
+          "gen_ai.usage.input_tokens": 10,
+        });
+      }),
+    );
+  });
+
+  layer(rerankerLayer())((t) => {
+    t.effect("writes the rerank attributes and token usage", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse(rerankBody([{ index: 0, relevance_score: 0.5 }])),
+        );
+        const { tracer, spans } = recordingTracer();
+
+        yield* rerank({ query: "q", documents: ["a"] }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "rerank")).toMatchObject({
+          "gen_ai.provider.name": "voyage",
+          "gen_ai.request.model": "rerank-2.5",
+          "gen_ai.usage.input_tokens": 26,
+        });
       }),
     );
   });
