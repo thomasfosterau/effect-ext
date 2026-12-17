@@ -9,7 +9,6 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { AiError } from "effect/ai";
 import {
@@ -49,7 +48,7 @@ describe("SpeechModel", () => {
           Effect.succeed({
             audio: new Uint8Array([1, 2, 3]),
             mediaType: "audio/mpeg",
-            usage: { inputCharacters: Option.some(5) },
+            usage: { inputCharacters: 5 },
           }),
         );
         const result = yield* model.generate({ text: "hello", voice: "nova", format: "mp3" });
@@ -58,7 +57,7 @@ describe("SpeechModel", () => {
 
       expect(Array.from(response.audio)).toEqual([1, 2, 3]);
       expect(response.mediaType).toBe("audio/mpeg");
-      expect(response.usage.inputCharacters).toStrictEqual(Option.some(5));
+      expect(response.usage.inputCharacters).toStrictEqual(5);
       expect(calls).toEqual([{ text: "hello", voice: "nova", format: "mp3" }]);
     }),
   );
@@ -71,7 +70,7 @@ describe("SpeechModel", () => {
             Effect.succeed({
               audio: new Uint8Array([]),
               mediaType: "audio/mpeg",
-              usage: { inputCharacters: Option.none() },
+              usage: { inputCharacters: undefined },
             }),
           );
           return yield* model.generate({ text: "hello" });
@@ -89,7 +88,7 @@ describe("SpeechModel", () => {
           Effect.succeed({
             audio: new Uint8Array([1]),
             mediaType: "audio/mpeg",
-            usage: { inputCharacters: Option.none() },
+            usage: { inputCharacters: undefined },
           }),
         );
         return yield* Stream.runCollect(model.stream({ text: "hi" }));

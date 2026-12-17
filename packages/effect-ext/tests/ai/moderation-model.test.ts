@@ -7,7 +7,6 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AiError, LanguageModel, Response } from "effect/ai";
 import {
@@ -20,8 +19,8 @@ import {
 import { expectFailureInstanceOf } from "./helpers/effect";
 import { failingLanguageModel, stubLanguageModel } from "./helpers/language-model";
 
-const noUsage = { inputTokens: Option.none() } as const;
-const unreported = { usage: noUsage, modelId: Option.none() } as const;
+const noUsage = { inputTokens: undefined } as const;
+const unreported = { usage: noUsage, modelId: undefined } as const;
 
 const expectAiError = <A, R>(program: Effect.Effect<A, AiError.AiError, R>) =>
   Effect.map(expectFailureInstanceOf(program, AiError.AiError), (failure) => failure.message);
@@ -57,10 +56,10 @@ describe("ModerationModel", () => {
         const { model } = yield* makeStub({
           respond: () => ({
             results: [
-              { isFlagged: true, categories: { hate: 0.9, violence: 0.1 }, flags: Option.none() },
+              { isFlagged: true, categories: { hate: 0.9, violence: 0.1 }, flags: undefined },
             ],
-            usage: { inputTokens: Option.some(7) },
-            modelId: Option.none(),
+            usage: { inputTokens: 7 },
+            modelId: undefined,
           }),
         });
         return yield* model.moderate({ inputs: ["nasty"] });
@@ -68,7 +67,7 @@ describe("ModerationModel", () => {
 
       expect(response.results[0].isFlagged).toBe(true);
       expect(response.results[0].categories.hate).toBe(0.9);
-      expect(response.usage.inputTokens).toStrictEqual(Option.some(7));
+      expect(response.usage.inputTokens).toStrictEqual(7);
     }),
   );
 
@@ -77,7 +76,7 @@ describe("ModerationModel", () => {
       const { response, callCount } = yield* Effect.gen(function* () {
         const { model, calls } = yield* makeStub({
           respond: () => ({
-            results: [{ isFlagged: false, categories: {}, flags: Option.none() }],
+            results: [{ isFlagged: false, categories: {}, flags: undefined }],
             ...unreported,
           }),
         });
@@ -86,7 +85,7 @@ describe("ModerationModel", () => {
       });
 
       expect(response.results).toEqual([]);
-      expect(response.usage.inputTokens).toStrictEqual(Option.none());
+      expect(response.usage.inputTokens).toStrictEqual(undefined);
       expect(callCount).toBe(0);
     }),
   );
@@ -112,7 +111,7 @@ describe("ModerationModel", () => {
         Effect.gen(function* () {
           const { model } = yield* makeStub({
             respond: () => ({
-              results: [{ isFlagged: true, categories: { hate: 1.5 }, flags: Option.none() }],
+              results: [{ isFlagged: true, categories: { hate: 1.5 }, flags: undefined }],
               ...unreported,
             }),
           });
@@ -142,18 +141,16 @@ describe("ModerationModel", () => {
       const response = yield* Effect.gen(function* () {
         const { model } = yield* makeStub({
           respond: () => ({
-            results: [
-              { isFlagged: true, categories: { hate: 0.9 }, flags: Option.some({ hate: true }) },
-            ],
+            results: [{ isFlagged: true, categories: { hate: 0.9 }, flags: { hate: true } }],
             usage: noUsage,
-            modelId: Option.some("omni-moderation-2024-09-26"),
+            modelId: "omni-moderation-2024-09-26",
           }),
         });
         return yield* model.moderate({ inputs: ["nasty"] });
       });
 
-      expect(response.results[0].flags).toStrictEqual(Option.some({ hate: true }));
-      expect(response.modelId).toStrictEqual(Option.some("omni-moderation-2024-09-26"));
+      expect(response.results[0].flags).toStrictEqual({ hate: true });
+      expect(response.modelId).toStrictEqual("omni-moderation-2024-09-26");
     }),
   );
 
@@ -162,15 +159,15 @@ describe("ModerationModel", () => {
       const response = yield* Effect.gen(function* () {
         const { model } = yield* makeStub({
           respond: () => ({
-            results: [{ isFlagged: false, categories: {}, flags: Option.none() }],
+            results: [{ isFlagged: false, categories: {}, flags: undefined }],
             ...unreported,
           }),
         });
         return yield* model.moderate({ inputs: ["fine"] });
       });
 
-      expect(response.results[0].flags).toStrictEqual(Option.none());
-      expect(response.modelId).toStrictEqual(Option.none());
+      expect(response.results[0].flags).toStrictEqual(undefined);
+      expect(response.modelId).toStrictEqual(undefined);
     }),
   );
 
@@ -183,7 +180,7 @@ describe("ModerationModel", () => {
             results: options.inputs.map(() => ({
               isFlagged: false,
               categories: {},
-              flags: Option.none(),
+              flags: undefined,
             })),
             ...unreported,
           }),
@@ -308,8 +305,8 @@ describe("ModerationModel", () => {
           ),
         );
 
-        expect(response.modelId).toStrictEqual(Option.some("lm-2026-01-01"));
-        expect(response.results[0].flags).toStrictEqual(Option.none());
+        expect(response.modelId).toStrictEqual("lm-2026-01-01");
+        expect(response.results[0].flags).toStrictEqual(undefined);
       }),
     );
 

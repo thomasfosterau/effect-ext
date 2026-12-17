@@ -16,7 +16,6 @@
 
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { AiError } from "effect/ai";
@@ -45,7 +44,7 @@ export class SpeechModel extends Context.Service<SpeechModel, Service>()(
  *
  * **Details**
  *
- * `inputCharacters` is `Option.none()` when the provider does not report usage.
+ * `inputCharacters` is `undefined` when the provider does not report usage.
  *
  * @category models
  *
@@ -54,7 +53,7 @@ export class SpeechModel extends Context.Service<SpeechModel, Service>()(
 export class SpeechUsage extends Schema.Class<SpeechUsage, { readonly brand: unique symbol }>(
   "@thomasfosterau/effect-ext/SpeechModel/SpeechUsage",
 )({
-  inputCharacters: Schema.OptionFromOptionalKey(Schema.Finite),
+  inputCharacters: Schema.optional(Schema.Finite),
 }) {}
 
 /**
@@ -118,7 +117,7 @@ export interface ProviderOptions {
 export interface ProviderResponse {
   readonly audio: Uint8Array;
   readonly mediaType: string;
-  readonly usage: { readonly inputCharacters: Option.Option<number> };
+  readonly usage: { readonly inputCharacters: number | undefined };
 }
 
 /**

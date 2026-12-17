@@ -7,7 +7,6 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { AiError } from "effect/ai";
 import {
   ImagePart,
@@ -18,7 +17,7 @@ import {
 } from "@thomasfosterau/effect-ext/ImageModel";
 import { expectFailureInstanceOf } from "./helpers/effect";
 
-const noUsage = { inputTokens: Option.none() } as const;
+const noUsage = { inputTokens: undefined } as const;
 
 const expectAiError = <A, R>(program: Effect.Effect<A, AiError.AiError, R>) =>
   Effect.map(expectFailureInstanceOf(program, AiError.AiError), (failure) => failure.message);
@@ -58,7 +57,7 @@ describe("ImageModel", () => {
               { data: "aGVsbG8=", mediaType: "image/png" },
               { data: bytes, mediaType: "image/jpeg" },
             ],
-            usage: { inputTokens: Option.some(3) },
+            usage: { inputTokens: 3 },
           }),
         });
         const result = yield* model.generate({ prompt: "a cat", size: "512x512", count: 2 });
@@ -69,7 +68,7 @@ describe("ImageModel", () => {
         new ImagePart({ data: "aGVsbG8=", mediaType: "image/png" }),
         new ImagePart({ data: bytes, mediaType: "image/jpeg" }),
       ]);
-      expect(response.usage.inputTokens).toStrictEqual(Option.some(3));
+      expect(response.usage.inputTokens).toStrictEqual(3);
       expect(calls).toEqual([{ prompt: "a cat", size: "512x512", count: 2 }]);
     }),
   );

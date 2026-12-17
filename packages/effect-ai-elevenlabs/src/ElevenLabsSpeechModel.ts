@@ -142,7 +142,7 @@ export const make = (
               mediaTypeForOutputFormat(outputFormat),
             ),
             // ElevenLabs bills per input character; report the submitted length.
-            usage: { inputCharacters: Option.some(options.text.length) },
+            usage: { inputCharacters: options.text.length },
           };
         }),
       stream: (options) => {

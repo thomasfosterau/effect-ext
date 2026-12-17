@@ -16,7 +16,6 @@
 
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 import { AiError } from "effect/ai";
@@ -45,7 +44,7 @@ export class VoiceConversionModel extends Context.Service<VoiceConversionModel, 
  *
  * **Details**
  *
- * `durationSeconds` is `Option.none()` when the provider does not report the
+ * `durationSeconds` is `undefined` when the provider does not report the
  * processed audio duration.
  *
  * @category models
@@ -56,7 +55,7 @@ export class VoiceConversionUsage extends Schema.Class<
   VoiceConversionUsage,
   { readonly brand: unique symbol }
 >("@thomasfosterau/effect-ext/VoiceConversionModel/VoiceConversionUsage")({
-  durationSeconds: Schema.OptionFromOptionalKey(Schema.Finite),
+  durationSeconds: Schema.optional(Schema.Finite),
 }) {}
 
 /**
@@ -118,7 +117,7 @@ export interface ProviderOptions {
 export interface ProviderResponse {
   readonly audio: Uint8Array;
   readonly mediaType: string;
-  readonly usage: { readonly durationSeconds: Option.Option<number> };
+  readonly usage: { readonly durationSeconds: number | undefined };
 }
 
 /**

@@ -158,7 +158,7 @@ describe("ElevenLabsSpeechModel.generate", () => {
 
         expect(Array.from(response.audio)).toEqual([1, 2, 3, 4]);
         expect(response.mediaType).toBe("audio/mpeg");
-        expect(response.usage.inputCharacters).toStrictEqual(Option.some("hello world".length));
+        expect(response.usage.inputCharacters).toStrictEqual("hello world".length);
       }),
     );
   });
