@@ -94,6 +94,7 @@ export default distExportsPackageConfig({
     "Crawl",
     "Css",
     "Dataflow",
+    "Edtf",
     "Encoding",
     "EncodingBig5",
     "EncodingEucKr",

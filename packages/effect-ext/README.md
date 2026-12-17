@@ -166,6 +166,12 @@ All eight need `@thomasfosterau/effect-parse`. Guide: [time](https://github.com/
 | `IanaTimeZone` | IANA time zone names checked against the runtime's tz data. |
 | `Tzif` | Compiled TZif zone files (RFC 8536). |
 
+`Edtf` needs no peer and is on the `.` barrel:
+
+| Subpath | What it is |
+| --- | --- |
+| `Edtf` | Extended Date/Time Format (ISO 8601-2, levels 0 to 2): uncertain, approximate and unspecified dates, intervals and sets, with their day bounds, a sort order and the conversion to and from a date with a precision (Wikibase's). |
+
 ### AI service abstractions
 
 Guide: [ai](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/guides/ai.md).

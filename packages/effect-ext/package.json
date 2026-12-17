@@ -165,6 +165,10 @@
       "types": "./dist/Dictation.d.ts",
       "default": "./dist/Dictation.js"
     },
+    "./Edtf": {
+      "types": "./dist/Edtf.d.ts",
+      "default": "./dist/Edtf.js"
+    },
     "./Encoding": {
       "types": "./dist/Encoding.d.ts",
       "default": "./dist/Encoding.js"

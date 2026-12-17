@@ -256,6 +256,13 @@ export * as Integer from "./Integer.ts";
 export * as Issues from "./Issues.ts";
 
 /**
+ * Extended Date/Time Format (ISO 8601-2) values, their bounds and ordering.
+ *
+ * @since 0.11.0
+ */
+export * as Edtf from "./Edtf.ts";
+
+/**
  * A JSON Feed 1.1 document, rendered, served and parsed.
  *
  * @since 0.1.0
