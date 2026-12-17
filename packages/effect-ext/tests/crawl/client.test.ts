@@ -177,6 +177,38 @@ describe("PoliteClient", () => {
     }).pipe(withStores),
   );
 
+  it.effect("does not hold a global slot while waiting out one origin's crawl delay", () =>
+    Effect.gen(function* () {
+      const starts: Array<string> = [];
+      const origin = site(robotsTxt("User-agent: *\nCrawl-delay: 5"), (request) =>
+        Effect.map(
+          Effect.clockWith((clock) => clock.currentTimeMillis),
+          (now) => {
+            starts.push(`${new URL(request.url).host}@${now}`);
+            return new Response("page");
+          },
+        ),
+      );
+      const client = yield* politeOver(origin, { cache: false, maxConcurrency: 1 });
+      yield* settled(
+        Effect.all(
+          [
+            client.get("https://a.example/1"),
+            client.get("https://a.example/2"),
+            client.get("https://b.example/1"),
+          ],
+          { concurrency: "unbounded" },
+        ),
+      );
+      // b runs while a waits out its delay, not after it.
+      const hosts = starts.map((entry) => entry.split("@")[0]);
+      const times = starts.map((entry) => Number(entry.split("@")[1]));
+      expect(hosts).toStrictEqual(["a.example", "b.example", "a.example"]);
+      expect(Math.max(...times.slice(0, 2))).toBeLessThan(5000);
+      expect(times.slice(2)).toStrictEqual([5000]);
+    }).pipe(withStores),
+  );
+
   it.effect("waits out a 429's Retry-After before retrying", () =>
     Effect.gen(function* () {
       const times: Array<number> = [];
