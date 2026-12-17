@@ -397,6 +397,14 @@
       "types": "./dist/Rfc9557.d.ts",
       "default": "./dist/Rfc9557.js"
     },
+    "./Feed": {
+      "types": "./dist/Feed.d.ts",
+      "default": "./dist/Feed.js"
+    },
+    "./Opml": {
+      "types": "./dist/Opml.d.ts",
+      "default": "./dist/Opml.js"
+    },
     "./Robots": {
       "types": "./dist/Robots.d.ts",
       "default": "./dist/Robots.js"
@@ -642,6 +650,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@thomasfosterau/effect-parse": "catalog:",
+    "@thomasfosterau/effect-xml": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "effect": "catalog:",
@@ -650,6 +659,7 @@
   "peerDependencies": {
     "@effect/platform-node": "catalog:peers",
     "@thomasfosterau/effect-parse": "catalog:peers",
+    "@thomasfosterau/effect-xml": "catalog:peers",
     "effect": "catalog:peers"
   },
   "peerDependenciesMeta": {
@@ -657,6 +667,9 @@
       "optional": true
     },
     "@thomasfosterau/effect-parse": {
+      "optional": true
+    },
+    "@thomasfosterau/effect-xml": {
       "optional": true
     }
   },

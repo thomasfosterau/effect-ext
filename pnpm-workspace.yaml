@@ -68,6 +68,8 @@ catalogs:
     "@effect/platform-node": ^4.0.0
     # Each 0.x minor in the union passed the gates.
     "@thomasfosterau/effect-parse": ^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0
+    # Feed and Opml read XML through effect-xml's `Xml` tree (0.6.0).
+    "@thomasfosterau/effect-xml": ^0.6.0
     effect: ^4.2.0
   # effect-ai-cloudflare: AI Gateway routing (`gatewayId`) first shipped in
   # @effect/ai-cloudflare 4.0.6.

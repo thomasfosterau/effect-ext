@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-ext
 
-The published package: one subpath per module plus the `.` barrel. Peer: `effect` — two copies break `Context` / `Layer` / `Schema` identity, so the consumer owns the singleton — plus two optional peers, each needed only by the modules that import it: `@thomasfosterau/effect-parse` (`Robots`, `Crawl`, which imports it, and the eight time modules) and `@effect/platform-node` (`src/evals/cli/main.ts` alone, the `effect-evals` bin's entry). Those modules are subpaths only: the `.` barrel does not re-export them, so importing it never needs a peer the consumer did not install. The evals toolkit is not on the `.` barrel either: it has its own, `./evals`, and one subpath per module under `./evals/` (see [Evals](#evals)).
+The published package: one subpath per module plus the `.` barrel. Peer: `effect` — two copies break `Context` / `Layer` / `Schema` identity, so the consumer owns the singleton — plus three optional peers, each needed only by the modules that import it: `@thomasfosterau/effect-parse` (`Robots`, `Crawl`, which imports it, and the eight time modules), `@thomasfosterau/effect-xml` (`Feed` and `Opml`) and `@effect/platform-node` (`src/evals/cli/main.ts` alone, the `effect-evals` bin's entry). Those modules are subpaths only: the `.` barrel does not re-export them, so importing it never needs a peer the consumer did not install. The evals toolkit is not on the `.` barrel either: it has its own, `./evals`, and one subpath per module under `./evals/` (see [Evals](#evals)).
 
 Seven families share the package: binary data, Schema, web platform, numeric, time, the AI abstractions and the evals toolkit; the module list is the [README](README.md). The web, numeric and time suites still run their programs with `Effect.runPromise` rather than `@effect/vitest`, and the web modules keep `SAFETY:`-commented assertions; their lint allowances are scoped by file in the root `vite.config.ts`. An invariant id (`CACHE-AUTH-003`) names a rule defined in [docs/SECURITY.md](../../docs/SECURITY.md#invariant-ids).
 
@@ -233,6 +233,16 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **Entry** — a site-root-relative `path` plus what the document shows of the row. The map from a resource type to its route segment is the application's.
 - **Canonical origin** — the `base` every URL is resolved on: the configured production origin, never the request origin (CANON-001).
 - **Low-churn document** — one the edge caches an hour (`LOW_CHURN_CACHE_CONTROL`, PERF-CACHE-002) and a mutation purges by `Cache-Tag` (the purge itself is `Sitemap`'s `purgeCacheTags`).
+
+### Feed, Opml
+
+**Invariants.**
+
+- **Readers, never writers.** `Feed` and `Opml` parse; rendering stays in `RssFeed`, `AtomFeed` and `JsonFeed`. They import `effect-xml` (an optional peer, so subpaths only) and `Feed` imports `JsonFeed`'s reader for JSON Feed, never a second one.
+- **Lenient about content, strict about the document.** Only input that is not a feed (`InvalidXml`, `InvalidJson`, `UnknownFormat`; for OPML `InvalidXml`, `NotOpml`) fails; a missing or malformed member is `None` and, where something was dropped (an unreadable date, an item with no title, link or content), a `FeedDiagnostic` with its path.
+- **Elements are matched by namespace**, never by prefix: Atom, RSS 1.0 / 0.90, `content`, Dublin Core, iTunes and Media RSS each by their namespace URI.
+- **URLs are resolved**, against `xml:base` (nested, per RFC 3986) and then the caller's `base`; one that does not resolve is `None`.
+- **Dates are parsed, never read from a clock**: W3CDTF first, then RFC 822 with its named zones (military letters read as UTC, as RFC 1123 advises).
 
 ### UriTemplate
 

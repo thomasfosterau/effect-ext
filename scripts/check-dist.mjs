@@ -417,6 +417,7 @@ const optionalPeerSubpaths = {
       "./Robots",
       "./Tzif",
     ],
+    "@thomasfosterau/effect-xml": ["./Feed", "./Opml"],
   },
 };
 

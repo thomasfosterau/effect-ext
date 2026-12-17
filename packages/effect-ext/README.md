@@ -13,6 +13,7 @@ pnpm add @thomasfosterau/effect-ext effect
 `effect` (`^4.2.0`) is a peer dependency: it must be a single copy across your app. Optional peers, each needed only by the subpaths that import it (those subpaths are not on the root barrel, so importing it never needs a peer you did not install):
 
 - `@thomasfosterau/effect-parse` `^0.4.1 || ^0.5.0 || ^0.6.0`: `Robots`, `Crawl` and the eight time modules.
+- `@thomasfosterau/effect-xml` `^0.6.0`: `Feed` and `Opml`.
 - `@effect/platform-node` `^4.0.0`: the `effect-evals` CLI only.
 
 Node.js 22 or later for the library; the CLI needs 22.18 or later. ESM only, `"sideEffects": false`.
@@ -103,6 +104,8 @@ Guide: [feeds](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/
 | `RssFeed` | An RSS 2.0 feed, rendered and served. |
 | `AtomFeed` | An Atom (RFC 4287) feed, rendered and served. |
 | `JsonFeed` | A JSON Feed 1.1 document, rendered and served, and a lenient reader. |
+| `Feed` | Reads RSS 0.9x / 2.0, RSS 1.0 (RDF), Atom and JSON Feed into one model: format detection, the common extensions (`content`, Dublin Core, iTunes, Media RSS), `xml:base` and relative URL resolution, lenient RFC 822 and W3C dates, and diagnostics for what it drops. Needs `@thomasfosterau/effect-xml`. |
+| `Opml` | Reads OPML 1.0 / 2.0 outlines, and the feed subscriptions in them. Needs `@thomasfosterau/effect-xml`. |
 
 ### Text formats
 
