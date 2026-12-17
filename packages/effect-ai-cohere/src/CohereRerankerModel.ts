@@ -16,6 +16,7 @@
  */
 
 import * as Effect from "effect/Effect";
+import * as P from "effect/Predicate";
 import * as Layer from "effect/Layer";
 import * as RerankerModel from "@thomasfosterau/effect-ext/RerankerModel";
 import { annotateCurrentSpan } from "@thomasfosterau/effect-ext/AiProvider";
@@ -70,6 +71,7 @@ export const make = (
               usage: {
                 inputTokens: response.meta?.billed_units?.search_units,
               },
+              metadata: P.isString(response.id) ? { cohere: { id: response.id } } : undefined,
             })),
           ),
     });

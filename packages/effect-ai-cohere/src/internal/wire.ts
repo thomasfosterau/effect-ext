@@ -280,6 +280,7 @@ export interface RerankRequest {
 
 /** The decoded body of a `/v2/rerank` response. */
 export const RerankResponse = Schema.Struct({
+  id: Schema.optional(Schema.NullOr(Schema.String)),
   results: Schema.Array(
     Schema.Struct({
       index: Schema.Int,

@@ -29,8 +29,27 @@ import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import { AiError } from "effect/ai";
+import { AiError, Response } from "effect/ai";
+
+/**
+ * Brand carried by every `RerankerModel` service built with {@link make}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export const TypeId = "~@thomasfosterau/effect-ext/RerankerModel";
+
+/**
+ * The type of {@link TypeId}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export type TypeId = typeof TypeId;
 
 /**
  * Service tag for reranker model operations.
@@ -85,6 +104,8 @@ export class RerankedDocument extends Schema.Class<
   index: Schema.Int,
   /** Provider relevance score for the query; higher is more relevant. */
   relevanceScore: Schema.Finite,
+  /** The caller's `id` for the document, when it gave one. */
+  id: Schema.optional(Schema.String),
 }) {}
 
 /**
@@ -107,7 +128,25 @@ export class RerankResponse extends Schema.Class<RerankResponse, { readonly bran
 )({
   results: Schema.Array(RerankedDocument),
   usage: RerankerUsage,
+  /** Provider-specific response metadata (request ids and the like), keyed by provider. */
+  metadata: Schema.optional(Response.ProviderMetadata),
 }) {}
+
+/**
+ * One candidate document: its text, or its text with the caller's own `id`,
+ * which the matching {@link RerankedDocument} carries back.
+ *
+ * @category options
+ *
+ * @since 0.11.0
+ */
+export type RerankDocument = string | { readonly text: string; readonly id?: string };
+
+const documentText = (document: RerankDocument): string =>
+  P.isString(document) ? document : document.text;
+
+const documentId = (document: RerankDocument | undefined): string | undefined =>
+  document === undefined || P.isString(document) ? undefined : document.id;
 
 /**
  * Caller-facing input options for a rerank request.
@@ -120,7 +159,7 @@ export interface RerankOptions {
   /** The query to rank the documents against. */
   readonly query: string;
   /** Candidate documents, referenced by index in the results. */
-  readonly documents: ReadonlyArray<string>;
+  readonly documents: ReadonlyArray<RerankDocument>;
   /** Return at most this many results (all documents when omitted). */
   readonly topN?: number;
 }
@@ -151,6 +190,7 @@ export interface ProviderResponse {
     readonly relevanceScore: number;
   }>;
   readonly usage: { readonly inputTokens: number | undefined };
+  readonly metadata?: Response.ProviderMetadata | undefined;
 }
 
 /**
@@ -161,6 +201,7 @@ export interface ProviderResponse {
  * @since 0.1.0
  */
 export interface Service {
+  readonly [TypeId]: TypeId;
   readonly rerank: (options: RerankOptions) => Effect.Effect<RerankResponse, AiError.AiError>;
 }
 
@@ -187,10 +228,11 @@ const byRelevanceDescending: Order.Order<RerankedDocument> = Order.flip(
  * it to a {@link RerankResponse} sorted by descending relevance.
  */
 const mapProviderResponse = (
-  documentCount: number,
+  documents: ReadonlyArray<RerankDocument>,
   response: ProviderResponse,
   topN?: number,
 ): Effect.Effect<RerankResponse, AiError.AiError> => {
+  const documentCount = documents.length;
   const limit = topN === undefined ? documentCount : Math.min(topN, documentCount);
   if (response.results.length > limit) {
     return Effect.fail(
@@ -214,7 +256,11 @@ const mapProviderResponse = (
   const results = Arr.sort(
     response.results.map(
       (result) =>
-        new RerankedDocument({ index: result.index, relevanceScore: result.relevanceScore }),
+        new RerankedDocument({
+          index: result.index,
+          relevanceScore: result.relevanceScore,
+          id: documentId(documents[result.index]),
+        }),
     ),
     byRelevanceDescending,
   );
@@ -222,6 +268,7 @@ const mapProviderResponse = (
     new RerankResponse({
       results,
       usage: new RerankerUsage({ inputTokens: response.usage.inputTokens }),
+      metadata: response.metadata,
     }),
   );
 };
@@ -251,16 +298,78 @@ export const make = (params: {
 }): Effect.Effect<Service> =>
   Effect.sync(() =>
     RerankerModel.of({
+      [TypeId]: TypeId,
       rerank: (options) =>
         (Arr.isReadonlyArrayEmpty(options.documents)
           ? Effect.succeed(emptyResponse())
           : params
-              .rerank(options)
+              .rerank({ ...options, documents: Arr.map(options.documents, documentText) })
               .pipe(
                 Effect.flatMap((response) =>
-                  mapProviderResponse(options.documents.length, response, options.topN),
+                  mapProviderResponse(options.documents, response, options.topN),
                 ),
               )
-        ).pipe(Effect.withSpan("RerankerModel.rerank")),
+        ).pipe((effect) =>
+          Effect.withSpan(effect, "RerankerModel.rerank", {
+            attributes: { "gen_ai.operation.name": "rerank" },
+            captureStackTrace: false,
+          }),
+        ),
     }),
   );
+
+/**
+ * Whether `u` is a `RerankerModel` service built with {@link make}.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import * as Effect from "effect/Effect";
+ * import { RerankerModel } from "@thomasfosterau/effect-ext";
+ *
+ * const model = Effect.runSync(
+ *   RerankerModel.make({ rerank: () => Effect.succeed({ results: [], usage: { inputTokens: undefined } }) }),
+ * );
+ * assert.ok(RerankerModel.isRerankerModel(model));
+ * assert.ok(!RerankerModel.isRerankerModel({}));
+ * ```
+ *
+ * @category guards
+ *
+ * @since 0.11.0
+ */
+export const isRerankerModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+
+/**
+ * Reranks documents with the current `RerankerModel` service.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import * as Effect from "effect/Effect";
+ * import { RerankerModel } from "@thomasfosterau/effect-ext";
+ *
+ * const model = RerankerModel.make({
+ *   rerank: ({ documents }) =>
+ *     Effect.succeed({
+ *       results: documents.map((_, index) => ({ index, relevanceScore: 1 / (index + 1) })),
+ *       usage: { inputTokens: undefined },
+ *     }),
+ * });
+ *
+ * const response = Effect.runSync(
+ *   RerankerModel.rerank({ query: "q", documents: ["a", "b"] }).pipe(
+ *     Effect.provideServiceEffect(RerankerModel.RerankerModel, model),
+ *   ),
+ * );
+ * assert.deepStrictEqual(response.results.map((result) => result.index), [0, 1]);
+ * ```
+ *
+ * @category accessors
+ *
+ * @since 0.11.0
+ */
+export const rerank = (
+  options: RerankOptions,
+): Effect.Effect<RerankResponse, AiError.AiError, RerankerModel> =>
+  Effect.flatMap(RerankerModel, (model) => model.rerank(options));

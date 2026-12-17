@@ -33,7 +33,25 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
-import { AiError, LanguageModel, type Prompt, type Response } from "effect/ai";
+import { AiError, LanguageModel, type Prompt, Response } from "effect/ai";
+
+/**
+ * Brand carried by every `ModerationModel` service built with {@link make}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export const TypeId = "~@thomasfosterau/effect-ext/ModerationModel";
+
+/**
+ * The type of {@link TypeId}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export type TypeId = typeof TypeId;
 
 /**
  * Service tag for moderation model operations.
@@ -125,6 +143,8 @@ export class ModerationResponse extends Schema.Class<
 >("@thomasfosterau/effect-ext/ModerationModel/ModerationResponse")({
   results: Schema.Array(ModerationResult),
   usage: ModerationUsage,
+  /** Provider-specific response metadata (request ids and the like), keyed by provider. */
+  metadata: Schema.optional(Response.ProviderMetadata),
   modelId: Schema.optional(Schema.String),
 }) {}
 
@@ -185,6 +205,7 @@ export interface ProviderResponse {
   }>;
   readonly usage: { readonly inputTokens: number | undefined };
   readonly modelId: string | undefined;
+  readonly metadata?: Response.ProviderMetadata | undefined;
 }
 
 /**
@@ -195,6 +216,7 @@ export interface ProviderResponse {
  * @since 0.1.0
  */
 export interface Service {
+  readonly [TypeId]: TypeId;
   readonly moderate: (
     options: ModerationOptions,
   ) => Effect.Effect<ModerationResponse, AiError.AiError>;
@@ -260,6 +282,7 @@ const mapProviderResponse = (
     new ModerationResponse({
       results,
       usage: new ModerationUsage({ inputTokens: response.usage.inputTokens }),
+      metadata: response.metadata,
       modelId: response.modelId,
     }),
   );
@@ -292,6 +315,7 @@ export const make = (params: {
 }): Effect.Effect<Service> =>
   Effect.sync(() =>
     ModerationModel.of({
+      [TypeId]: TypeId,
       moderate: (options) =>
         (Arr.isReadonlyArrayEmpty(options.inputs)
           ? Effect.succeed(emptyResponse())
@@ -304,7 +328,12 @@ export const make = (params: {
                     mapProviderResponse(options.inputs.length, response),
                   ),
                 )
-        ).pipe(Effect.withSpan("ModerationModel.moderate")),
+        ).pipe((effect) =>
+          Effect.withSpan(effect, "ModerationModel.moderate", {
+            attributes: { "gen_ai.operation.name": "moderation" },
+            captureStackTrace: false,
+          }),
+        ),
     }),
   );
 
@@ -425,3 +454,40 @@ export const fromLanguageModel: Effect.Effect<Service, never, LanguageModel.Lang
       }),
     ),
   );
+
+/**
+ * Whether `u` is a `ModerationModel` service built with {@link make}.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import { ModerationModel } from "@thomasfosterau/effect-ext";
+ *
+ * assert.ok(!ModerationModel.isModerationModel({}));
+ * ```
+ *
+ * @category guards
+ *
+ * @since 0.11.0
+ */
+export const isModerationModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+
+/**
+ * Calls `moderate` on the current `ModerationModel` service.
+ *
+ * @example
+ * ```ts
+ * import { ModerationModel } from "@thomasfosterau/effect-ext";
+ *
+ * // Provide a `ModerationModel` layer (a provider package's) to run it.
+ * const program = ModerationModel.moderate({ inputs: ["hello"] });
+ * ```
+ *
+ * @category accessors
+ *
+ * @since 0.11.0
+ */
+export const moderate = (
+  options: ModerationOptions,
+): Effect.Effect<ModerationResponse, AiError.AiError, ModerationModel> =>
+  Effect.flatMap(ModerationModel, (model) => model.moderate(options));

@@ -1347,6 +1347,7 @@ layer(rerankLayer())("CohereRerankerModel", (t) => {
               { index: 2, relevance_score: 0.9 },
               { index: 1, relevance_score: 0.5 },
             ],
+            id: "rr_1",
             meta: { billed_units: { search_units: 1 } },
           }),
         );
@@ -1368,6 +1369,7 @@ layer(rerankLayer())("CohereRerankerModel", (t) => {
         expect(response.results.map((result) => result.index)).toEqual([2, 1, 0]);
         expect(response.results[0]?.relevanceScore).toBe(0.9);
         expect(response.usage.inputTokens).toStrictEqual(1);
+        expect(response.metadata).toEqual({ cohere: { id: "rr_1" } });
       }),
   );
 
