@@ -4,6 +4,21 @@
 
 This package was published as `@thomasfosterau/effect-ai-gateway` until 0.5.1 and renamed before its first release under this name (0.1.0). The entries below are that package's.
 
+## 0.11.0
+
+### Minor Changes
+
+- [#384](https://github.com/thomasfosterau/effect-ext/pull/384) [`f35c4d9`](https://github.com/thomasfosterau/effect-ext/commit/f35c4d9697a8898d05c00ea3a5c4afa7c7cbb137) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - **Breaking:** the AI model tags now report fields a provider may not supply as `T | undefined`, as `effect/ai`'s own `EmbeddingModel` does, instead of `Option<T>`. This covers `usage.inputTokens` (`RerankerModel`, `ClassifierModel`, `ImageModel`, `ModerationModel`), `usage.inputCharacters` (`SpeechModel`), `usage.durationSeconds` (`VoiceConversionModel`), and a moderation result's `flags` and a moderation response's `modelId`. Both the `ProviderResponse` contracts and the `Schema.Class` response models change. The encoded form is unchanged: an unreported value is still an omitted key.
+  
+  To migrate, read these fields as plain values: replace `Option.getOrUndefined(response.usage.inputTokens)` with `response.usage.inputTokens`, or wrap the field with `Option.fromUndefinedOr(...)` where you still want an `Option`. A provider built with `make` now returns `undefined` (or the number) in place of `Option.none()` (or `Option.some(n)`).
+
+- [#386](https://github.com/thomasfosterau/effect-ext/pull/386) [`f66ec9b`](https://github.com/thomasfosterau/effect-ext/commit/f66ec9b5bddc73cc6d975176e09097e0ca69e379) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - The Cohere and OpenAI moderation gateway routes now classify failures the way every other provider does, through effect-ext's `AiProvider` mapping. A dropped connection (a rejected binding `run()` or a transport failure over HTTPS) is a retryable `NetworkError` with reason `TransportError`, where it was a non-retryable `UnknownError`. An unreadable 2xx body is an `InvalidOutputError`, where it was an `UnknownError`. A non-2xx status carries `http` (status, body and redacted response headers) on its reason, and a schema mismatch keeps its structured issue (`InvalidOutputError.fromSchemaError`). Code that matched `UnknownError` from these routes should match `NetworkError` or `InvalidOutputError`.
+
+### Patch Changes
+
+- Updated dependencies [[`f8cdfb4`](https://github.com/thomasfosterau/effect-ext/commit/f8cdfb4532019feb832e68842379861eb97d0537), [`f35c4d9`](https://github.com/thomasfosterau/effect-ext/commit/f35c4d9697a8898d05c00ea3a5c4afa7c7cbb137), [`6342746`](https://github.com/thomasfosterau/effect-ext/commit/6342746b87dfd0ff7a3b5074a482773ae06c8882), [`af4059b`](https://github.com/thomasfosterau/effect-ext/commit/af4059befeea60c797645fefbabf4121519793bd), [`7acb694`](https://github.com/thomasfosterau/effect-ext/commit/7acb694e12bdede27250383e3611123de60cf8c9), [`7a22b8e`](https://github.com/thomasfosterau/effect-ext/commit/7a22b8e4b27dd4347ccc973b9554db0e16084dbd)]:
+  - @thomasfosterau/effect-ext@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes
