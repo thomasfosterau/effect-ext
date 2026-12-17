@@ -1,4 +1,9 @@
 /**
+ * @since 0.11.0
+ */
+export * as AppTabs from "./AppTabs.ts";
+
+/**
  * @since 0.2.0
  */
 export * as AudioOutput from "./AudioOutput.ts";

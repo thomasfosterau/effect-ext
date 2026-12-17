@@ -24,6 +24,7 @@ The platform services were `@thomasfosterau/effect-ext/Browser` and `/BrowserTes
 | `WebVitals` | LCP, CLS, INP, FCP and TTFB as streams over the performance timeline, each a pure `Fold` you can run over fixture entries. |
 | `Browser` | `layer`: every live service, plus `@effect/platform-browser`'s `Clipboard`, `Geolocation` and `Permissions`. |
 | `BrowserTesting` | In-memory doubles for every service, each with a `Control`; `observe`. Not on the barrel. |
+| `AppTabs` | App-level tabs for a Safari-style tab switcher: each tab keeps its own back and forward history, captured page state and scroll position, persisted through any `KeyValueStore` (IndexedDB in a browser). Router-agnostic: the router reports each navigation and writes the returned `Tag` into the entry's state, and a Back that would leave the tab steps back within it instead. See [App tabs](#app-tabs). |
 | `ServiceWorkerContainer` | `navigator.serviceWorker` as typed effects: `register`, `ready`, `getRegistration`, `update`, `unregister`; the `controller` and `controllerChanges`; `waitingWorker` ("a new version is ready"); and `controllerEndpoint`, the controller as a `WorkerMessaging` endpoint. Every failure is a `ContainerError`. |
 | `PushManager` | `registration.pushManager`: `subscribe`, `getSubscription`, `unsubscribe`, `permissionState`, and `toJson` checked against the `SubscriptionJson` schema a server can decode with too. Every failure is a `PushError`. |
 
@@ -108,6 +109,16 @@ Each module is a namespace on the barrel and its own subpath: `import { Locks } 
 - `WebVitals` — the Core Web Vitals and their diagnostics over [`effect-platform-worker-shared`](../effect-platform-worker-shared)'s `Performance` (a context reference defaulting to the page's own `performance`, so it needs no layer). Each metric is a `Fold` (`largestContentfulPaint`, `cumulativeLayoutShift`, `interactionToNextPaint`, `firstContentfulPaint`, `timeToFirstByte`): the entry type it observes, a pure `step`, and its `value`. `fold(metric, entries)` computes one from fixtures; `observe(metric)` emits a `Metric` (`name`, `value`, `rating` against `thresholds`) from the buffered entries on, each time the value changes, and ends empty where the browser does not record the entry type; `all` merges the five and `report(f)` runs `f` on each. Values follow the `web-vitals` library's definitions without its page-lifecycle handling: LCP is the latest candidate, CLS the largest session window, INP the slowest interaction less one outlier per 50.
 - `PermissionStatus` — over `@effect/platform-browser`'s `Permissions`: `state(name)`, `changes(name)` (follows the status's `change` event), `awaitGranted(name)`.
 - `Browser.layer` — every live service above plus `@effect/platform-browser`'s `Clipboard`, `Geolocation` and `Permissions`. Prefer the per-service layers where bundle size matters.
+
+## App tabs
+
+`AppTabs` keeps the tabs; the router drives the browser. Provide `AppTabs.layer(options)` over `BrowserKeyValueStore.layerIndexedDb()` (with `IndexedDb.layerWindow`), then:
+
+- After every navigation, call `navigated({ page, kind, tag })` with the page arrived at, how (`push`, `replace`, `traverse`, `reload`) and the `Tag` read from the entry's state (`None` for a new entry), and write the answer's `tag` into the entry's state (SvelteKit: `page.state`, through `replaceState`). If the answer has a `go`, navigate there: the browser's Back or Forward left the current tab, and the tab steps within its own history instead, while it can.
+- `open(page, { newTab })`, `back`, `forward`, `switchTo(id)`, `close(id)` and `restore` answer with a `Go` (`url`, `replace`) for the router to perform; the navigation it makes is reported like any other. `move`, `closeAll`, `describe` (title, description, image for the overview's cards) and `scroll` change the tabs in place.
+- `capture(tag, value)` stores JSON a page captured (a draft, open sections) for one entry, up to `maxCapturedLength` characters, and `captured(tag)` reads it back after a switch or a reload. It is dropped with its entry.
+- `changes` is the tabs now, then after each change. `maxTabs` (50), `maxEntries` (50) and `maxClosed` (10) cap what is kept: the least recently shown tab, the oldest entry and the oldest closed tab go first.
+- `AppTabsError.reason`: `NotFound` (no such tab, entry or closed tab), `TooLarge` (captured state past the limit or not JSON), `Storage`.
 
 ## `BrowserTesting` — doubles
 

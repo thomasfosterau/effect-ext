@@ -35,6 +35,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./AppTabs": "./src/AppTabs.ts",
     "./AudioOutput": "./src/AudioOutput.ts",
     "./Battery": "./src/Battery.ts",
     "./Bluetooth": "./src/Bluetooth.ts",
@@ -80,6 +81,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./AppTabs": {
+        "types": "./dist/AppTabs.d.ts",
+        "import": "./dist/AppTabs.js"
       },
       "./AudioOutput": {
         "types": "./dist/AudioOutput.d.ts",
