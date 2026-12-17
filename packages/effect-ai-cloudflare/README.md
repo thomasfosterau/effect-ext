@@ -35,7 +35,7 @@ Each module is a namespace on the root (`import { Cohere } from "@thomasfosterau
 | Module | What it is |
 | --- | --- |
 | `Anthropic` | `languageModelLayer` / `…FromUrl`: repoints `@effect/ai-anthropic`'s client at the gateway's Anthropic route. |
-| `Cohere` | `makeEmbeddingModel` (`embed-v4.0`) and `makeReranker` (`rerank-v3.5`) through the gateway's universal endpoint. |
+| `Cohere` | `makeEmbeddingModel` (`embed-v5.0-pro`) and `makeReranker` (`rerank-v5.0-pro`) through the gateway's universal endpoint. |
 | `OpenAiModeration` | `makeModel`: a `ModerationModel` over `omni-moderation-latest`, for text and images. |
 | `WorkersAi` | `@effect/ai-cloudflare`'s `CloudflareClient` and `CloudflareDecisionModel`, wired to the gateway (REST only). |
 | `Binding` | The Worker-binding transport: `GatewayBinding`, `gatewayUrl`, `gatewayRun`. |

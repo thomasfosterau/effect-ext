@@ -37,9 +37,9 @@ const program = LanguageModel.generateText({ prompt: "Explain Effect in one line
 | Module | What it is |
 | --- | --- |
 | `CohereClient` | The HTTP client service for `/v2/chat` (with SSE), `/v2/embed` and `/v2/rerank` (`make` / `layer` / `layerConfig`). |
-| `CohereLanguageModel` | The `LanguageModel` layer over Command chat models, with request `Config` and `withConfigOverride`. |
-| `CohereEmbeddingModel` | The `EmbeddingModel` layer over `/v2/embed` (default `embed-v4.0`, 1024 dimensions). |
-| `CohereRerankerModel` | The `RerankerModel` layer over `/v2/rerank` (default `rerank-v3.5`). |
+| `CohereLanguageModel` | The `LanguageModel` layer over Command chat models, with request `Config` (grounding `documents` and citations, `thinking`, `safetyMode`, `strictTools`) and `withConfigOverride`. |
+| `CohereEmbeddingModel` | The `EmbeddingModel` layer over `/v2/embed` (default `embed-v5.0-pro`, 1024 dimensions), and `embedQuantized` for `int8` / `uint8` / `binary` / `ubinary` vectors. |
+| `CohereRerankerModel` | The `RerankerModel` layer over `/v2/rerank` (default `rerank-v5.0-pro`). |
 | `CohereClassifierModel` | The `ClassifierModel` layer, backed by chat with structured output. |
 
 Every failure leaves the provider as an `AiError`. Per-export detail is in the [source doc comments](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ai-cohere/src).

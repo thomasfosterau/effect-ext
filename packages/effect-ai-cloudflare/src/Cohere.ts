@@ -39,14 +39,14 @@ const COHERE_PROVIDER: GatewayProvider = "cohere";
 const MODULE = "Cohere";
 
 /** Cohere's embedding model. A single constant so rotation is one edit. */
-export const EMBEDDING_MODEL = "embed-v4.0";
+export const EMBEDDING_MODEL = "embed-v5.0-pro";
 
 /** Cohere's reranker model. A single constant so rotation is one edit. */
-export const RERANK_MODEL = "rerank-v3.5";
+export const RERANK_MODEL = "rerank-v5.0-pro";
 
 /**
- * embed-v4's output dimension, pinned explicitly on every request rather
- * than trusting the model's default (1536) — must match `packages/database`'s
+ * The embedding output dimension, pinned explicitly on every request rather
+ * than trusting the model's default (2048 on embed-v5.0) — must match `packages/database`'s
  * `EMBEDDING_DIMENSIONS`, the `vector(n)` columns' actual source of truth.
  * Kept as an independent literal (not imported from `@thomasfosterau/database`)
  * because this package stays app-schema-agnostic; a dedicated test pins the
@@ -138,7 +138,7 @@ const mapEmbedResponse = (response: typeof CohereEmbedResponse.Type) => ({
 });
 
 /**
- * Builds an `EmbeddingModel` service backed by Cohere `embed-v4.0` over the
+ * Builds an `EmbeddingModel` service backed by Cohere `embed-v5.0-pro` over the
  * gateway. `inputType` sets Cohere's retrieval-aware input type — embed
  * stored documents with `"search_document"` and search queries with
  * `"search_query"`.
@@ -159,7 +159,7 @@ export const makeEmbeddingModel = (
   });
 
 /**
- * Builds an `EmbeddingModel` service backed by Cohere `embed-v4.0` over the
+ * Builds an `EmbeddingModel` service backed by Cohere `embed-v5.0-pro` over the
  * AI Gateway's **public HTTPS endpoint** — the binding-free sibling of
  * {@link makeEmbeddingModel}, usable from a plain Node process, a
  * local CLI, or CI. `inputType` sets Cohere's retrieval-aware input type,
@@ -230,7 +230,7 @@ const mapRerankResponse = (
   usage: { inputTokens: response.meta?.billed_units?.search_units },
 });
 
-/** Builds a `RerankerModel.Service` backed by Cohere `rerank-v3.5` over the gateway. */
+/** Builds a `RerankerModel.Service` backed by Cohere `rerank-v5.0-pro` over the gateway. */
 export const makeReranker = (binding: GatewayBinding): Effect.Effect<RerankerModel.Service> =>
   RerankerModel.make({
     rerank: (options) =>
@@ -244,7 +244,7 @@ export const makeReranker = (binding: GatewayBinding): Effect.Effect<RerankerMod
   });
 
 /**
- * Builds a `RerankerModel.Service` backed by Cohere `rerank-v3.5` over the
+ * Builds a `RerankerModel.Service` backed by Cohere `rerank-v5.0-pro` over the
  * AI Gateway's **public HTTPS endpoint** — the binding-free sibling of
  * {@link makeReranker}, usable from a plain Node process, a local
  * CLI, or CI (an offline evaluation harness, say).
