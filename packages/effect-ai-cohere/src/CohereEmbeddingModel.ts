@@ -19,6 +19,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as EmbeddingModel from "effect/ai/EmbeddingModel";
+import { annotateCurrentSpan } from "@thomasfosterau/effect-ext/AiProvider";
 import { CohereClient } from "./CohereClient";
 
 /** Cohere's embedding model. A single constant so rotation is one edit. */
@@ -83,6 +84,14 @@ export const make = (
             embedding_types: ["float"],
           })
           .pipe(
+            Effect.tap((response) =>
+              annotateCurrentSpan({
+                provider: { name: "cohere" },
+                operation: { name: "embeddings" },
+                request: { model, encodingFormats: ["float"] },
+                usage: { inputTokens: response.meta?.billed_units?.input_tokens },
+              }),
+            ),
             Effect.map((response) => ({
               results: response.embeddings.float.map((vector) => [...vector]),
               usage: { inputTokens: response.meta?.billed_units?.input_tokens },

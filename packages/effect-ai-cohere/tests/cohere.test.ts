@@ -36,6 +36,7 @@ import * as Redacted from "effect/Redacted";
 import * as Struct from "effect/Struct";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Tracer from "effect/Tracer";
 import { AiError, EmbeddingModel, LanguageModel, Tool, Toolkit } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { ClassifierModel, RerankerModel } from "@thomasfosterau/effect-ext";
@@ -46,7 +47,7 @@ import {
   CohereLanguageModel,
   CohereRerankerModel,
 } from "@thomasfosterau/effect-ai-cohere";
-import { expectFailureInstanceOf } from "./helpers/effect";
+import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
 
@@ -1616,6 +1617,97 @@ describe("CohereLanguageModel minimal tools and turns", () => {
         expect(body?.messages?.[1]).toEqual({ role: "assistant", content: "hello" });
         expect(response.toolCalls[0]?.params).toEqual({});
         expect(response.toolResults[0]?.result).toBe("pong");
+      }),
+    );
+  });
+});
+
+// ── Telemetry ─────────────────────────────────────────────────────────
+
+const genAIAttributes = (
+  spans: ReadonlyArray<{ readonly attributes: Map<string, unknown> }>,
+  operation: string,
+) =>
+  R.fromEntries(
+    spans.find((span) => span.attributes.get("gen_ai.operation.name") === operation)?.attributes ??
+      [],
+  );
+
+describe("Cohere telemetry", () => {
+  layer(modelLayer({ config: { temperature: 0.2, topP: 0.9, topK: 40 } }))((t) => {
+    t.effect("writes the GenAI request, response and usage attributes on a chat span", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse(chatReply()));
+        const { tracer, spans } = recordingTracer();
+
+        yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "chat")).toMatchObject({
+          "gen_ai.provider.name": "cohere",
+          "gen_ai.request.model": "command-a-03-2025",
+          "gen_ai.request.temperature": 0.2,
+          "gen_ai.request.top_p": 0.9,
+          "gen_ai.request.top_k": 40,
+          "gen_ai.response.id": "c1",
+          "gen_ai.response.finish_reasons": ["COMPLETE"],
+          "gen_ai.usage.input_tokens": 10,
+          "gen_ai.usage.output_tokens": 3,
+        });
+      }),
+    );
+  });
+
+  layer(embedLayer())((t) => {
+    t.effect("writes the embeddings attributes and billed input tokens", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse({
+            embeddings: { float: [[0.1, 0.2]] },
+            meta: { billed_units: { input_tokens: 4 } },
+          }),
+        );
+        const { tracer, spans } = recordingTracer();
+
+        yield* Effect.gen(function* () {
+          const model = yield* EmbeddingModel.EmbeddingModel;
+          return yield* model.embedMany(["alpha"]);
+        }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "embeddings")).toMatchObject({
+          "gen_ai.provider.name": "cohere",
+          "gen_ai.request.model": "embed-v4.0",
+          "gen_ai.usage.input_tokens": 4,
+        });
+      }),
+    );
+  });
+
+  layer(rerankLayer())((t) => {
+    t.effect("writes the rerank attributes", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse({ results: [{ index: 0, relevance_score: 0.5 }] }),
+        );
+        const { tracer, spans } = recordingTracer();
+
+        yield* Effect.gen(function* () {
+          const model = yield* RerankerModel.RerankerModel;
+          return yield* model.rerank({ query: "q", documents: ["a"] });
+        }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "rerank")).toMatchObject({
+          "gen_ai.provider.name": "cohere",
+          "gen_ai.request.model": "rerank-v3.5",
+        });
       }),
     );
   });

@@ -18,6 +18,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as RerankerModel from "@thomasfosterau/effect-ext/RerankerModel";
+import { annotateCurrentSpan } from "@thomasfosterau/effect-ext/AiProvider";
 import { CohereClient } from "./CohereClient";
 
 /** Cohere's reranker model. A single constant so rotation is one edit. */
@@ -54,6 +55,13 @@ export const make = (
             ...(topN !== undefined ? { top_n: topN } : undefined),
           })
           .pipe(
+            Effect.tap(() =>
+              annotateCurrentSpan({
+                provider: { name: "cohere" },
+                operation: { name: "rerank" },
+                request: { model },
+              }),
+            ),
             Effect.map((response) => ({
               results: response.results.map((entry) => ({
                 index: entry.index,

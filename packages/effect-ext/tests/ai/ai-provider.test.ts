@@ -11,16 +11,18 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Sse from "effect/encoding/Sse";
 import * as Option from "effect/Option";
+import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
+import * as Tracer from "effect/Tracer";
 import { AiError } from "effect/ai";
 import * as Headers from "effect/http/Headers";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as AiProvider from "@thomasfosterau/effect-ext/AiProvider";
-import { expectFailureInstanceOf } from "./helpers/effect";
+import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
 
 const Errors = AiProvider.makeErrorMappers({ module: "ExampleClient", provider: "Example" });
 const request = HttpClientRequest.post("https://api.example.com/v1/chat");
@@ -204,4 +206,30 @@ describe("AiProvider helpers", () => {
   ] as const)("fileToImageUrl(%o) is %s", (part, expected) => {
     expect(AiProvider.fileToImageUrl(part)).toBe(expected);
   });
+});
+
+describe("AiProvider.annotateCurrentSpan", () => {
+  it.effect("writes GenAI attributes on the current span", () =>
+    Effect.gen(function* () {
+      const { tracer, spans } = recordingTracer();
+
+      yield* AiProvider.annotateCurrentSpan({
+        provider: { name: "cohere" },
+        operation: { name: "embeddings" },
+        request: { model: "embed-v4.0" },
+        usage: { inputTokens: 4 },
+      }).pipe(Effect.withSpan("embed"), Effect.provideService(Tracer.Tracer, tracer));
+
+      expect(R.fromEntries(spans[0]?.attributes ?? [])).toMatchObject({
+        "gen_ai.provider.name": "cohere",
+        "gen_ai.operation.name": "embeddings",
+        "gen_ai.request.model": "embed-v4.0",
+        "gen_ai.usage.input_tokens": 4,
+      });
+    }),
+  );
+
+  it.effect("succeeds without a span", () =>
+    AiProvider.annotateCurrentSpan({ provider: { name: "cohere" } }),
+  );
 });

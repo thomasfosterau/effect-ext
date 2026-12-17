@@ -29,6 +29,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -825,6 +826,96 @@ describe("ElevenLabsClient", () => {
         ).pipe(Effect.provideService(FetchHttpClient.Fetch, networkDownFetch)),
         AiError.AiError,
       ),
+    );
+  });
+});
+
+// ── Telemetry ─────────────────────────────────────────────────────────
+
+const genAIAttributes = (
+  spans: ReadonlyArray<{ readonly attributes: Map<string, unknown> }>,
+  operation: string,
+) =>
+  R.fromEntries(
+    spans.find((span) => span.attributes.get("gen_ai.operation.name") === operation)?.attributes ??
+      [],
+  );
+
+describe("ElevenLabs telemetry", () => {
+  layer(speechLayer({ voiceId: "voice_1", modelId: "eleven_multilingual_v2" }))((t) => {
+    t.effect("writes the text-to-speech attributes on a generate span", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => audioResponse(bytes(1)));
+        const { tracer, spans } = recordingTracer();
+
+        yield* generate({ text: "hi" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "text_to_speech")).toMatchObject({
+          "gen_ai.provider.name": "elevenlabs",
+          "gen_ai.request.model": "eleven_multilingual_v2",
+        });
+      }),
+    );
+
+    t.effect("writes the text-to-speech attributes on a stream span", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => audioResponse(bytes(1)));
+        const { tracer, spans } = recordingTracer();
+
+        yield* Effect.flatMap(SpeechModel.SpeechModel, (model) =>
+          Stream.runDrain(model.stream({ text: "hi" })),
+        ).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "text_to_speech")).toMatchObject({
+          "gen_ai.provider.name": "elevenlabs",
+        });
+      }),
+    );
+  });
+
+  layer(transcriptionLayer())((t) => {
+    t.effect("writes the speech-to-text attributes with the default model", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse(scribeResponse()));
+        const { tracer, spans } = recordingTracer();
+
+        yield* TranscriptionModel.transcribe(recording(bytes(1))).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "speech_to_text")).toMatchObject({
+          "gen_ai.provider.name": "elevenlabs",
+          "gen_ai.request.model": "scribe_v1",
+        });
+      }),
+    );
+  });
+
+  layer(voiceConversionLayer({ modelId: "eleven_multilingual_sts_v2" }))((t) => {
+    t.effect("writes the speech-to-speech attributes", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => audioResponse(bytes(1)));
+        const { tracer, spans } = recordingTracer();
+
+        yield* Effect.flatMap(VoiceConversionModel.VoiceConversionModel, (model) =>
+          model.convert({ audio: bytes(1), targetVoice: "target_voice" }),
+        ).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "speech_to_speech")).toMatchObject({
+          "gen_ai.provider.name": "elevenlabs",
+          "gen_ai.request.model": "eleven_multilingual_sts_v2",
+        });
+      }),
     );
   });
 });
