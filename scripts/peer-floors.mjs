@@ -4,16 +4,22 @@
  * The peer ranges in `pnpm-workspace.yaml` (`catalogs.*`) are tested claims.
  * Packages are grouped by the catalog their `effect` peer names (`peers`,
  * `ai-cloudflare-peers`, …), since the workspace holds one copy of `effect`.
- * For each group, this rewrites the default `catalog` to the lowest version
- * each of the group's peer ranges allows (the whole Effect line, the entries
- * pinned with `effect`, moving to the `effect` floor), installs, checks that
- * the floors are what got installed, and runs each package's `check` and
+ * The Effect line moves in lockstep: an `@effect/*` peer whose floor is not
+ * the group's `effect` floor is an error, and the Effect-line packages a group
+ * installs for itself move to that floor too.
+ *
+ * Each group is one run, except that a `||` union in a peer range is one run
+ * per alternative's floor, over the packages that name that peer. Runs with
+ * the same floors are merged, and a run whose floors are all the default
+ * catalog's is dropped, since the main CI job already tests those. A run
+ * rewrites the default `catalog` to its floors, installs, checks that the
+ * floors are what got installed, and runs each package's `check` and
  * `test:unit`.
  *
- * With no argument every group runs in turn; `--list` only prints the
- * groups and their floors. Outside CI the workspace file and lockfile are
- * restored and the catalog versions reinstalled afterwards; `--keep` leaves
- * the last group's floors in place.
+ * With no argument every run goes in turn; `--list` only prints the runs and
+ * their floors, and `--list --json` prints their ids (the CI matrix). Outside
+ * CI the workspace file and lockfile are restored and the catalog versions
+ * reinstalled afterwards; `--keep` leaves the last run's floors in place.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -122,11 +128,20 @@ for (const manifest of publishedPackages) {
   const peers = manifest.peerDependencies ?? {};
   if (!peers.effect) continue;
   const group = catalogName(peers.effect);
-  const entry = groups.get(group) ?? { packages: [], floors: new Map() };
+  const entry = groups.get(group) ?? { packages: [], floors: new Map(), unions: new Map() };
   entry.packages.push(manifest.name);
   for (const [name, spec] of Object.entries(peers)) {
     const range = named.get(catalogName(spec))?.get(name);
     if (!range) throw new Error(`peer-floors: ${manifest.name}: no catalog range for ${name}`);
+    if (range.includes("||")) {
+      const union = entry.unions.get(name) ?? { range, users: [] };
+      if (union.range !== range) {
+        throw new Error(
+          `peer-floors: ${group}: ${name} has two unions, ${union.range} and ${range}`,
+        );
+      }
+      entry.unions.set(name, { range, users: [...union.users, manifest.name] });
+    }
     const floor = lowest(range);
     const previous = entry.floors.get(name);
     if (!previous || compareVersions(floor, previous) > 0) entry.floors.set(name, floor);
@@ -158,35 +173,81 @@ for (const [group, { packages, floors }] of groups) {
     }
   }
   // Only the Effect-line packages this group installs for itself: the rest
-  // need not exist at its floor (`@effect/ai-cloudflare` has no 4.0.0).
+  // need not exist at its floor.
   for (const [name] of effectLine.filter(([entry]) => used.has(entry))) {
     const own = floors.get(name);
-    if (own && compareVersions(own, effectFloor) > 0) {
+    if (own && compareVersions(own, effectFloor) !== 0) {
       throw new Error(
-        `peer-floors: ${group}: ${name} ${own} is above its effect floor ${effectFloor}`,
+        `peer-floors: ${group}: ${name} ${own} is not its effect floor ${effectFloor}; the Effect line moves in lockstep`,
       );
     }
     floors.set(name, effectFloor);
   }
 }
 
-const unknown = requested.filter((group) => !groups.has(group));
+/** The floor of each alternative of a `||` union. */
+const alternatives = (range) => range.split("||").map((part) => lowest(part));
+
+/** The default catalog's own floor for `name`, if it lists it. */
+const defaultFloor = (name) => {
+  const spec = catalog.get(name);
+  return spec === undefined || /^(catalog|npm|workspace):/.test(spec) ? undefined : lowest(spec);
+};
+
+/**
+ * The runs: one per group, or one per alternative of each `||` union in it.
+ * Merged when their floors agree, and dropped when they are the default
+ * catalog's.
+ */
+const runs = new Map();
+for (const [group, { packages, floors, unions }] of groups) {
+  const variants =
+    unions.size === 0
+      ? [{ id: group, packages, floors }]
+      : [...unions].flatMap(([name, { range, users }]) =>
+          alternatives(range).map((floor) => ({
+            id: `${group}+${name.replace(/^@[^/]+\//, "")}@${floor}`,
+            packages: users,
+            floors: new Map([...floors, [name, floor]]),
+          })),
+        );
+  for (const variant of variants) {
+    const entries = [...variant.floors].toSorted(([a], [b]) => a.localeCompare(b));
+    if (entries.every(([name, floor]) => defaultFloor(name) === floor)) continue;
+    const key = JSON.stringify(entries);
+    const existing = runs.get(key);
+    runs.set(
+      key,
+      existing === undefined
+        ? { ...variant, packages: [...variant.packages] }
+        : {
+            id: `${existing.id},${variant.id}`,
+            packages: [...new Set([...existing.packages, ...variant.packages])],
+            floors: existing.floors,
+          },
+    );
+  }
+}
+const byId = new Map([...runs.values()].map((run) => [run.id, run]));
+
+const unknown = requested.filter((id) => !byId.has(id));
 if (unknown.length > 0) {
   console.error(
-    `peer-floors: unknown group(s) ${unknown.join(", ")}; known: ${[...groups.keys()].join(", ")}`,
+    `peer-floors: unknown run(s) ${unknown.join(", ")}; known: ${[...byId.keys()].join(", ")}`,
   );
   process.exit(2);
 }
-const selected = requested.length > 0 ? requested : [...groups.keys()];
+const selected = requested.length > 0 ? requested : [...byId.keys()];
 
-const describe = (group) => {
-  const { packages, floors } = groups.get(group);
-  console.log(`\n== peer floors: ${group} (${packages.join(", ")})`);
+const describe = (id) => {
+  const { packages, floors } = byId.get(id);
+  console.log(`\n== peer floors: ${id} (${packages.join(", ")})`);
   for (const [name, floor] of floors) console.log(`   ${name} ${floor}`);
 };
 
 if (args.includes("--list")) {
-  selected.forEach(describe);
+  if (args.includes("--json")) console.log(JSON.stringify(selected));
+  else selected.forEach(describe);
   process.exit(0);
 }
 
@@ -230,7 +291,7 @@ const originalLock = readFileSync(lockFile, "utf8");
 const failures = [];
 try {
   for (const group of selected) {
-    const { packages, floors } = groups.get(group);
+    const { packages, floors } = byId.get(group);
     describe(group);
     writeFileSync(workspaceFile, withFloors(originalText, floors));
     if (!vp(["install", "--no-frozen-lockfile"])) {
