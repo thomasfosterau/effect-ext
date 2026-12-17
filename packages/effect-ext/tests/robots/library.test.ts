@@ -327,12 +327,11 @@ describe("Matcher", () => {
     expect(isAllowed(robotsTxt, "googlebot", "/private")).toBe(true);
     expect(isAllowed(robotsTxt, "googlebot", "/admin")).toBe(false);
 
-    expect(isAllowed(robotsTxt, "googlebot-news", "/admin")).toBe(false);
-    expect(isAllowed(robotsTxt, "googlebot-news", "/")).toBe(true);
-    expect(isAllowed(robotsTxt, "googlebot-news", "/private")).toBe(true);
-
+    // Whole-token matching: neither `google` nor `googlebot` binds these.
+    expect(isAllowed(robotsTxt, "googlebot-news", "/")).toBe(false);
     expect(isAllowed(robotsTxt, "google-something", "/private")).toBe(false);
-    expect(isAllowed(robotsTxt, "google-something", "/admin")).toBe(true);
+    expect(isAllowed(robotsTxt, "google", "/private")).toBe(false);
+    expect(isAllowed(robotsTxt, "google", "/admin")).toBe(true);
 
     expect(isAllowed(robotsTxt, "otherbot", "/")).toBe(false);
   });
