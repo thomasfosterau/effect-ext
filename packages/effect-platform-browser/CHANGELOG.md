@@ -1,5 +1,26 @@
 # @thomasfosterau/effect-platform-browser
 
+## 0.11.0
+
+### Minor Changes
+
+- [#379](https://github.com/thomasfosterau/effect-ext/pull/379) [`c5e6b29`](https://github.com/thomasfosterau/effect-ext/commit/c5e6b29c5908652c05f6cd67dbf259a818d6a3e8) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `AppTabs`: app-level tabs that each keep their own back and forward history, captured page state and scroll position, persisted through a `KeyValueStore`, for a Safari-style tab switcher. The router reports each navigation and writes the returned tag into the entry's state; a browser Back that would leave the current tab steps back within it instead.
+
+- [#383](https://github.com/thomasfosterau/effect-ext/pull/383) [`941c56a`](https://github.com/thomasfosterau/effect-ext/commit/941c56aef64f6aff502d89b9ba8d2f82d4632e17) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `PlatformAdapter`, the shared kernel for the web platform modules (unstable): `listen` and `once`, `watch`, `observer`, `tryPlatform` with `reasonOf`, `ambient` and `signalOf`. `AppBadge`, `CookieStore`, `Performance`, the device modules, `DomObservers` and the service worker modules now build on it.
+  
+  `DomEvents` gains a sliding `buffer` option, `perFrame` (at most the latest event per animation frame), `delegate` (one listener on a root, with the matching element), typed custom events (`customEvent`, `dispatch`, `custom`) and pointer `drags` under pointer capture.
+
+- [#387](https://github.com/thomasfosterau/effect-ext/pull/387) [`206033b`](https://github.com/thomasfosterau/effect-ext/commit/206033b92f9b7295d631ef762f1272df42fb6e12) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `TextSelection`: Web Annotation selectors over the DOM, on effect-ext's `TextAnchor`. `describe` turns a `Range` (or the user's `Selection`) under a root into quote and position selectors, plus a `RangeSelector` over the nearest elements with an `id`; `anchor` finds the passage again as a `Range` after edits before, inside or after it, failing with `TextAnchor.AnchorError` when it is gone; `Highlighter` draws ranges with the CSS Custom Highlight API, or wraps their text in `<mark>` elements where the browser lacks it.
+
+### Patch Changes
+
+- [#384](https://github.com/thomasfosterau/effect-ext/pull/384) [`f35c4d9`](https://github.com/thomasfosterau/effect-ext/commit/f35c4d9697a8898d05c00ea3a5c4afa7c7cbb137) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - **Breaking:** the AI model tags now report fields a provider may not supply as `T | undefined`, as `effect/ai`'s own `EmbeddingModel` does, instead of `Option<T>`. This covers `usage.inputTokens` (`RerankerModel`, `ClassifierModel`, `ImageModel`, `ModerationModel`), `usage.inputCharacters` (`SpeechModel`), `usage.durationSeconds` (`VoiceConversionModel`), and a moderation result's `flags` and a moderation response's `modelId`. Both the `ProviderResponse` contracts and the `Schema.Class` response models change. The encoded form is unchanged: an unreported value is still an omitted key.
+  
+  To migrate, read these fields as plain values: replace `Option.getOrUndefined(response.usage.inputTokens)` with `response.usage.inputTokens`, or wrap the field with `Option.fromUndefinedOr(...)` where you still want an `Option`. A provider built with `make` now returns `undefined` (or the number) in place of `Option.none()` (or `Option.some(n)`).
+- Updated dependencies [[`f8cdfb4`](https://github.com/thomasfosterau/effect-ext/commit/f8cdfb4532019feb832e68842379861eb97d0537), [`f35c4d9`](https://github.com/thomasfosterau/effect-ext/commit/f35c4d9697a8898d05c00ea3a5c4afa7c7cbb137), [`6342746`](https://github.com/thomasfosterau/effect-ext/commit/6342746b87dfd0ff7a3b5074a482773ae06c8882), [`941c56a`](https://github.com/thomasfosterau/effect-ext/commit/941c56aef64f6aff502d89b9ba8d2f82d4632e17), [`af4059b`](https://github.com/thomasfosterau/effect-ext/commit/af4059befeea60c797645fefbabf4121519793bd), [`7acb694`](https://github.com/thomasfosterau/effect-ext/commit/7acb694e12bdede27250383e3611123de60cf8c9), [`7a22b8e`](https://github.com/thomasfosterau/effect-ext/commit/7a22b8e4b27dd4347ccc973b9554db0e16084dbd)]:
+  - @thomasfosterau/effect-ext@0.11.0
+  - @thomasfosterau/effect-platform-worker-shared@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

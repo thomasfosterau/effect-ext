@@ -1,8 +1,10 @@
 import * as Arr from "effect/Array";
+import * as JsonPointer from "effect/JsonPointer";
 import type * as JsonSchema from "effect/JsonSchema";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 /** A document the generator cannot read; its message says where and why. */
@@ -10,6 +12,12 @@ export class DocumentError extends Schema.TaggedError<
   DocumentError,
   { readonly brand: unique symbol }
 >()("DocumentError", { message: Schema.String }) {}
+
+/** A bug in the generator, never the document's fault: thrown, it stays a defect. */
+export class GeneratorDefect extends Schema.TaggedError<
+  GeneratorDefect,
+  { readonly brand: unique symbol }
+>()("GeneratorDefect", { message: Schema.String }) {}
 
 type JsonObject = { readonly [key: string]: unknown };
 
@@ -52,7 +60,8 @@ export interface DocumentModel {
   readonly warnings: ReadonlyArray<string>;
 }
 
-const fail = (message: string): never => {
+/** Throws a `DocumentError`; `generate` turns it into its typed failure, and any other throw into a defect. */
+export const fail = (message: string): never => {
   throw new DocumentError({ message });
 };
 
@@ -76,21 +85,34 @@ const arrayMember = (object: JsonObject, key: string): ReadonlyArray<unknown> =>
     onSome: (value) => (Arr.isArray(value) ? value : []),
   });
 
-const decodePointer = (segment: string): string =>
-  decodeURIComponent(segment).replace(/~1/g, "/").replace(/~0/g, "~");
+const decodeFragment = ($ref: string): string =>
+  Result.getOrElse(
+    Result.try({ try: () => decodeURIComponent($ref), catch: () => undefined }),
+    () => fail(`${$ref}: the reference is not a valid URI fragment`),
+  );
 
-const encodePointer = (segment: string): string => segment.replace(/~/g, "~0").replace(/\//g, "~1");
+/**
+ * A local reference's tokens. Lenient where `JsonPointer.parseUriFragment` is
+ * strict: hand-written documents leave characters such as `{` unencoded.
+ */
+const referenceTokens = ($ref: string): ReadonlyArray<string> => {
+  if (!$ref.startsWith("#/")) fail(`${$ref}: only references within the document are supported`);
+  return Arr.map(decodeFragment($ref).slice(2).split("/"), JsonPointer.unescapeToken);
+};
 
 /** Follows a local JSON Pointer reference (`#/a/b`) through the document. */
 const follow = (document: JsonObject, $ref: string): unknown => {
-  if (!$ref.startsWith("#/")) fail(`${$ref}: only references within the document are supported`);
   const root: unknown = document;
-  return Arr.reduce($ref.slice(2).split("/"), root, (node, segment) =>
-    isJsonObject(node) && Object.hasOwn(node, decodePointer(segment))
-      ? node[decodePointer(segment)]
+  return Arr.reduce(referenceTokens($ref), root, (node, token) =>
+    isJsonObject(node) && Object.hasOwn(node, token)
+      ? node[token]
       : fail(`${$ref}: the reference does not resolve`),
   );
 };
+
+/** Appends tokens to a pointer fragment, escaped as `JsonPointer.formatUriFragment` writes them. */
+const pointerTo = (pointer: string, ...tokens: ReadonlyArray<string>): string =>
+  `${pointer}${JsonPointer.formatUriFragment(tokens).slice(1)}`;
 
 const isReference = (u: unknown): u is { readonly $ref: string } =>
   isJsonObject(u) && P.isString(u.$ref);
@@ -113,7 +135,13 @@ const locate = (
 ): Located => {
   if (!isReference(value)) return { value, pointer };
   if (Arr.contains(seen, value.$ref)) fail(`${value.$ref}: the reference is circular`);
-  return locate(document, follow(document, value.$ref), value.$ref, Arr.append(seen, value.$ref));
+  return locate(
+    document,
+    follow(document, value.$ref),
+    // One spelling per place, however the reference wrote it.
+    JsonPointer.formatUriFragment(referenceTokens(value.$ref)),
+    Arr.append(seen, value.$ref),
+  );
 };
 
 const resolve = (document: JsonObject, value: unknown): unknown =>
@@ -210,7 +238,7 @@ export const readDocument = (input: unknown): DocumentModel => {
     });
   };
   Arr.forEach(recordMember(components, "messages"), ([key, value]) =>
-    message(value, key, `#/components/messages/${encodePointer(key)}`),
+    message(value, key, pointerTo("#", "components", "messages", key)),
   );
 
   interface ChannelState {
@@ -221,11 +249,11 @@ export const readDocument = (input: unknown): DocumentModel => {
   }
   const channels: Record<string, ChannelState> = {};
   Arr.forEach(recordMember(document, "channels"), ([id, value]) => {
-    const located = locate(document, value, `#/channels/${encodePointer(id)}`);
+    const located = locate(document, value, pointerTo("#", "channels", id));
     const channel = located.value;
     if (!isJsonObject(channel)) return fail(`channel ${id}: the channel is not an object`);
     Arr.forEach(recordMember(channel, "messages"), ([key, message_]) =>
-      message(message_, key, `${located.pointer}/messages/${encodePointer(key)}`),
+      message(message_, key, pointerTo(located.pointer, "messages", key)),
     );
     channels[located.pointer] = { id, channel, received: [], sent: [] };
     return undefined;
@@ -239,13 +267,13 @@ export const readDocument = (input: unknown): DocumentModel => {
     const channelPointer = locate(
       document,
       Option.getOrUndefined(R.get(operation, "channel")),
-      `#/operations/${encodePointer(id)}/channel`,
+      pointerTo("#", "operations", id, "channel"),
     ).pointer;
     const state = Option.getOrElse(R.get(channels, channelPointer), () =>
       fail(`operation ${id}: its channel is not one of the document's channels`),
     );
     const operationMessages = Arr.map(arrayMember(operation, "messages"), (value_, i) =>
-      message(value_, `${id}.${i}`, `#/operations/${encodePointer(id)}/messages/${i}`),
+      message(value_, `${id}.${i}`, pointerTo("#", "operations", id, "messages", String(i))),
     );
     const side = Option.contains(action, "send") ? state.sent : state.received;
     Arr.forEach(operationMessages, (model) => {

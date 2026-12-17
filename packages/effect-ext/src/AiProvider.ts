@@ -37,6 +37,7 @@ import type * as Redacted from "effect/Redacted";
 import type * as Schema from "effect/Schema";
 import * as AiError from "effect/ai/AiError";
 import type * as Prompt from "effect/ai/Prompt";
+import * as Telemetry from "effect/ai/Telemetry";
 import * as Headers from "effect/http/Headers";
 import type * as HttpClientError from "effect/http/HttpClientError";
 
@@ -363,3 +364,35 @@ export const fileToImageUrl = (part: Pick<Prompt.FilePart, "data" | "mediaType">
   }
   return `data:${mediaType};base64,${Base64.encode(data)}`;
 };
+
+/**
+ * Writes OpenTelemetry GenAI attributes (`gen_ai.*`) onto the current span,
+ * for a provider operation that `effect/ai` does not hand a span to (an
+ * embedding, rerank, speech or transcription call). Does nothing outside a
+ * span.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import * as Effect from "effect/Effect";
+ * import { annotateCurrentSpan } from "@thomasfosterau/effect-ext/AiProvider";
+ *
+ * const program = annotateCurrentSpan({
+ *   provider: { name: "cohere" },
+ *   operation: { name: "embeddings" },
+ *   request: { model: "embed-v4.0" },
+ * }).pipe(Effect.withSpan("EmbeddingModel.embedMany"));
+ * assert.strictEqual(Effect.runSync(program), undefined);
+ * ```
+ *
+ * @category telemetry
+ *
+ * @since 0.11.0
+ */
+export const annotateCurrentSpan = (
+  attributes: Telemetry.GenAITelemetryAttributeOptions,
+): Effect.Effect<void> =>
+  Effect.currentSpan.pipe(
+    Effect.tap((span) => Effect.sync(() => Telemetry.addGenAIAnnotations(span, attributes))),
+    Effect.ignore,
+  );

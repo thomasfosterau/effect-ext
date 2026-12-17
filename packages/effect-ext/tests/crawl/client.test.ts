@@ -5,6 +5,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as TestClock from "effect/testing/TestClock";
 import { PoliteClient } from "@thomasfosterau/effect-ext/Crawl";
+import { HostResolver } from "@thomasfosterau/effect-ext/Net";
 import { pathsOf, scripted, settled, withStores } from "./support.ts";
 
 const identity = {
@@ -113,6 +114,21 @@ describe("PoliteClient", () => {
     }).pipe(withStores),
   );
 
+  it.effect("judges resolved addresses when a HostResolver is in context", () =>
+    Effect.gen(function* () {
+      const origin = site(anyRobots, () => new Response("page"));
+      const rebinding = HostResolver.of({
+        resolve: (host) =>
+          Effect.succeed(host === "rebind.example" ? ["169.254.169.254"] : ["93.184.216.34"]),
+      });
+      const client = yield* politeOver(origin).pipe(Effect.provideService(HostResolver, rebinding));
+      const refused = yield* Effect.flip(client.get("https://rebind.example/"));
+      expect(refused._tag).toBe("UnsafeUrl");
+      expect((yield* settled(client.get("https://example.com/"))).status).toBe(200);
+      expect(origin.requests.some((request) => request.url.includes("rebind"))).toBe(false);
+    }).pipe(withStores),
+  );
+
   it.effect(
     "follows redirects under Net's policy: credentials stay home, a broken chain fails",
     () =>
@@ -158,6 +174,38 @@ describe("PoliteClient", () => {
         }),
       );
       expect(starts).toStrictEqual([0, 5000]);
+    }).pipe(withStores),
+  );
+
+  it.effect("does not hold a global slot while waiting out one origin's crawl delay", () =>
+    Effect.gen(function* () {
+      const starts: Array<string> = [];
+      const origin = site(robotsTxt("User-agent: *\nCrawl-delay: 5"), (request) =>
+        Effect.map(
+          Effect.clockWith((clock) => clock.currentTimeMillis),
+          (now) => {
+            starts.push(`${new URL(request.url).host}@${now}`);
+            return new Response("page");
+          },
+        ),
+      );
+      const client = yield* politeOver(origin, { cache: false, maxConcurrency: 1 });
+      yield* settled(
+        Effect.all(
+          [
+            client.get("https://a.example/1"),
+            client.get("https://a.example/2"),
+            client.get("https://b.example/1"),
+          ],
+          { concurrency: "unbounded" },
+        ),
+      );
+      // b runs while a waits out its delay, not after it.
+      const hosts = starts.map((entry) => entry.split("@")[0]);
+      const times = starts.map((entry) => Number(entry.split("@")[1]));
+      expect(hosts).toStrictEqual(["a.example", "b.example", "a.example"]);
+      expect(Math.max(...times.slice(0, 2))).toBeLessThan(5000);
+      expect(times.slice(2)).toStrictEqual([5000]);
     }).pipe(withStores),
   );
 

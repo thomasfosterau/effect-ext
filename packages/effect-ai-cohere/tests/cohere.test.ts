@@ -36,6 +36,7 @@ import * as Redacted from "effect/Redacted";
 import * as Struct from "effect/Struct";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Tracer from "effect/Tracer";
 import { AiError, EmbeddingModel, LanguageModel, Tool, Toolkit } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { ClassifierModel, RerankerModel } from "@thomasfosterau/effect-ext";
@@ -46,7 +47,7 @@ import {
   CohereLanguageModel,
   CohereRerankerModel,
 } from "@thomasfosterau/effect-ai-cohere";
-import { expectFailureInstanceOf } from "./helpers/effect";
+import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
 
@@ -77,7 +78,7 @@ const RequestBody = Schema.StructWithRest(
     output_dimension: Schema.optionalKey(Schema.Finite),
     embedding_types: Schema.optionalKey(Schema.Array(Schema.String)),
     query: Schema.optionalKey(Schema.String),
-    documents: Schema.optionalKey(Schema.Array(Schema.String)),
+    documents: Schema.optionalKey(Schema.Array(Schema.Json)),
     top_n: Schema.optionalKey(Schema.Finite),
   }),
   [Schema.Record(Schema.String, Schema.Json)],
@@ -1273,7 +1274,7 @@ describe("CohereEmbeddingModel", () => {
 
           expect(calls[0]?.url).toBe("https://api.cohere.com/v2/embed");
           expect(calls[0]?.body.model).toBe(CohereEmbeddingModel.EMBEDDING_MODEL);
-          expect(calls[0]?.body.model).toBe("embed-v4.0");
+          expect(calls[0]?.body.model).toBe("embed-v5.0-pro");
           expect(calls[0]?.body.input_type).toBe("search_document");
           expect(calls[0]?.body.output_dimension).toBe(1024);
           expect(calls[0]?.body.output_dimension).toBe(CohereEmbeddingModel.EMBEDDING_DIMENSIONS);
@@ -1346,6 +1347,7 @@ layer(rerankLayer())("CohereRerankerModel", (t) => {
               { index: 2, relevance_score: 0.9 },
               { index: 1, relevance_score: 0.5 },
             ],
+            id: "rr_1",
             meta: { billed_units: { search_units: 1 } },
           }),
         );
@@ -1360,13 +1362,14 @@ layer(rerankLayer())("CohereRerankerModel", (t) => {
 
         expect(calls[0]?.url).toBe("https://api.cohere.com/v2/rerank");
         expect(calls[0]?.body.model).toBe(CohereRerankerModel.RERANK_MODEL);
-        expect(calls[0]?.body.model).toBe("rerank-v3.5");
+        expect(calls[0]?.body.model).toBe("rerank-v5.0-pro");
         expect(calls[0]?.body.query).toBe("which is best?");
         expect(calls[0]?.body.documents).toEqual(["alpha", "bravo", "charlie"]);
 
         expect(response.results.map((result) => result.index)).toEqual([2, 1, 0]);
         expect(response.results[0]?.relevanceScore).toBe(0.9);
         expect(response.usage.inputTokens).toStrictEqual(1);
+        expect(response.metadata).toEqual({ cohere: { id: "rr_1" } });
       }),
   );
 
@@ -1616,6 +1619,390 @@ describe("CohereLanguageModel minimal tools and turns", () => {
         expect(body?.messages?.[1]).toEqual({ role: "assistant", content: "hello" });
         expect(response.toolCalls[0]?.params).toEqual({});
         expect(response.toolResults[0]?.result).toBe("pong");
+      }),
+    );
+  });
+});
+
+// ── Telemetry ─────────────────────────────────────────────────────────
+
+const genAIAttributes = (
+  spans: ReadonlyArray<{ readonly attributes: Map<string, unknown> }>,
+  operation: string,
+) =>
+  R.fromEntries(
+    spans.find((span) => span.attributes.get("gen_ai.operation.name") === operation)?.attributes ??
+      [],
+  );
+
+describe("Cohere telemetry", () => {
+  layer(modelLayer({ config: { temperature: 0.2, topP: 0.9, topK: 40 } }))((t) => {
+    t.effect("writes the GenAI request, response and usage attributes on a chat span", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse(chatReply()));
+        const { tracer, spans } = recordingTracer();
+
+        yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "chat")).toMatchObject({
+          "gen_ai.provider.name": "cohere",
+          "gen_ai.request.model": "command-a-03-2025",
+          "gen_ai.request.temperature": 0.2,
+          "gen_ai.request.top_p": 0.9,
+          "gen_ai.request.top_k": 40,
+          "gen_ai.response.id": "c1",
+          "gen_ai.response.finish_reasons": ["COMPLETE"],
+          "gen_ai.usage.input_tokens": 10,
+          "gen_ai.usage.output_tokens": 3,
+        });
+      }),
+    );
+  });
+
+  layer(embedLayer())((t) => {
+    t.effect("writes the embeddings attributes and billed input tokens", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse({
+            embeddings: { float: [[0.1, 0.2]] },
+            meta: { billed_units: { input_tokens: 4 } },
+          }),
+        );
+        const { tracer, spans } = recordingTracer();
+
+        yield* Effect.gen(function* () {
+          const model = yield* EmbeddingModel.EmbeddingModel;
+          return yield* model.embedMany(["alpha"]);
+        }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "embeddings")).toMatchObject({
+          "gen_ai.provider.name": "cohere",
+          "gen_ai.request.model": "embed-v5.0-pro",
+          "gen_ai.usage.input_tokens": 4,
+        });
+      }),
+    );
+  });
+
+  layer(rerankLayer())((t) => {
+    t.effect("writes the rerank attributes", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse({ results: [{ index: 0, relevance_score: 0.5 }] }),
+        );
+        const { tracer, spans } = recordingTracer();
+
+        yield* Effect.gen(function* () {
+          const model = yield* RerankerModel.RerankerModel;
+          return yield* model.rerank({ query: "q", documents: ["a"] });
+        }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "rerank")).toMatchObject({
+          "gen_ai.provider.name": "cohere",
+          "gen_ai.request.model": "rerank-v5.0-pro",
+        });
+      }),
+    );
+  });
+});
+
+// ── Grounding, thinking and safety ────────────────────────────────────
+
+const groundedDocuments = [
+  { id: "doc-1", data: { title: "Tides", text: "The moon drives the tides." } },
+  "Plain text document",
+];
+
+describe("CohereLanguageModel grounding and thinking", () => {
+  layer(
+    modelLayer({
+      config: {
+        documents: groundedDocuments,
+        citationMode: "accurate",
+        thinking: { type: "enabled", tokenBudget: 512 },
+        safetyMode: "STRICT",
+        strictTools: true,
+      },
+    }),
+  )((t) => {
+    t.effect("sends documents, citation, thinking and safety options", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
+
+        yield* LanguageModel.generateText({ prompt: "why tides?" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(calls[0]?.body).toMatchObject({
+          documents: groundedDocuments,
+          citation_options: { mode: "ACCURATE" },
+          thinking: { type: "enabled", token_budget: 512 },
+          safety_mode: "STRICT",
+          strict_tools: true,
+        });
+      }),
+    );
+
+    t.effect("returns reasoning, text and a source part per cited document", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse(
+            chatReply({
+              message: {
+                role: "assistant",
+                content: [
+                  { type: "thinking", thinking: "The document says the moon." },
+                  { type: "text", text: "The moon drives the tides." },
+                ],
+                citations: [
+                  {
+                    start: 4,
+                    end: 8,
+                    text: "moon",
+                    type: "TEXT_CONTENT",
+                    sources: [
+                      { type: "document", id: "doc-1", document: { title: "Tides" } },
+                      { type: "document", id: "doc-2", document: { snippet: "x" } },
+                      { type: "tool", id: "tool-1", tool_output: { a: 1 } },
+                    ],
+                  },
+                ],
+              },
+            }),
+          ),
+        );
+
+        const response = yield* LanguageModel.generateText({ prompt: "why tides?" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(response.reasoningText).toBe("The document says the moon.");
+        expect(response.text).toBe("The moon drives the tides.");
+        const sources = response.content.filter((part) => part.type === "source");
+        expect(sources.map((part) => [part.id, part.title])).toEqual([
+          ["doc-1", "Tides"],
+          ["doc-2", "doc-2"],
+        ]);
+        expect(sources[0]?.metadata).toEqual({ cohere: { start: 4, end: 8, text: "moon" } });
+      }),
+    );
+
+    t.effect("rejects structured output alongside documents before any request", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
+
+        const failure = yield* expectFailureInstanceOf(
+          LanguageModel.generateObject({
+            prompt: "why tides?",
+            schema: Schema.Struct({ answer: Schema.String }),
+          }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+          AiError.AiError,
+        );
+
+        expect(failure.reason._tag).toBe("InvalidUserInputError");
+        expect(calls).toHaveLength(0);
+      }),
+    );
+  });
+
+  layer(Layer.merge(modelLayer({ config: { thinking: { type: "disabled" } } }), weatherHandlers))(
+    (t) => {
+      t.effect("sends a disabled thinking directive and rejects structured output with tools", () =>
+        Effect.gen(function* () {
+          const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
+
+          yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+            Effect.provideService(FetchHttpClient.Fetch, fetch),
+          );
+          expect(calls[0]?.body).toMatchObject({ thinking: { type: "disabled" } });
+
+          const failure = yield* expectFailureInstanceOf(
+            LanguageModel.generateObject({
+              prompt: "weather?",
+              toolkit: weatherToolkit,
+              schema: Schema.Struct({ answer: Schema.String }),
+            }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+            AiError.AiError,
+          );
+          expect(failure.reason._tag).toBe("InvalidUserInputError");
+          expect(calls).toHaveLength(1);
+        }),
+      );
+    },
+  );
+
+  layer(modelLayer({ config: { documents: groundedDocuments } }))((t) => {
+    t.effect("streams thinking as reasoning parts and citations as source parts", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          sseResponse([
+            { type: "message-start", id: "s1", delta: { message: { role: "assistant" } } },
+            {
+              type: "content-start",
+              index: 0,
+              delta: { message: { content: { type: "thinking", thinking: "" } } },
+            },
+            {
+              type: "content-delta",
+              index: 0,
+              delta: { message: { content: { thinking: "Check the doc." } } },
+            },
+            { type: "content-end", index: 0 },
+            {
+              type: "content-start",
+              index: 1,
+              delta: { message: { content: { type: "text", text: "" } } },
+            },
+            {
+              type: "content-delta",
+              index: 1,
+              delta: { message: { content: { text: "The moon." } } },
+            },
+            {
+              type: "citation-start",
+              index: 0,
+              delta: {
+                message: {
+                  citations: {
+                    start: 4,
+                    end: 8,
+                    text: "moon",
+                    sources: [{ type: "document", id: "doc-1", document: { title: "Tides" } }],
+                  },
+                },
+              },
+            },
+            { type: "citation-end", index: 0 },
+            { type: "content-end", index: 1 },
+            { type: "message-end", delta: { finish_reason: "COMPLETE" } },
+          ]),
+        );
+
+        const parts = yield* LanguageModel.streamText({ prompt: "why tides?" }).pipe(
+          Stream.runCollect,
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(parts.map((part) => part.type)).toEqual([
+          "response-metadata",
+          "reasoning-start",
+          "reasoning-delta",
+          "reasoning-end",
+          "text-start",
+          "text-delta",
+          "source",
+          "text-end",
+          "finish",
+        ]);
+        const reasoning = parts.find((part) => part.type === "reasoning-delta");
+        expect(reasoning?.delta).toBe("Check the doc.");
+        const source = parts.find((part) => part.type === "source");
+        expect(source?.id).toBe("doc-1");
+        expect(source?.title).toBe("Tides");
+      }),
+    );
+
+    t.effect("closes an open reasoning block when the stream ends", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          sseResponse([
+            { type: "message-start", id: "s2", delta: { message: { role: "assistant" } } },
+            {
+              type: "content-delta",
+              index: 0,
+              delta: { message: { content: { thinking: "Hmm." } } },
+            },
+            { type: "message-end", delta: { finish_reason: "COMPLETE" } },
+          ]),
+        );
+
+        const parts = yield* LanguageModel.streamText({ prompt: "x" }).pipe(
+          Stream.runCollect,
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(parts.map((part) => part.type)).toEqual([
+          "response-metadata",
+          "reasoning-start",
+          "reasoning-delta",
+          "reasoning-end",
+          "finish",
+        ]);
+      }),
+    );
+  });
+});
+
+// ── Quantised embeddings ──────────────────────────────────────────────
+
+describe("CohereEmbeddingModel.embedQuantized", () => {
+  layer(clientLayer())((t) => {
+    t.effect("returns typed arrays of the requested type", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() =>
+          jsonResponse({
+            embeddings: { int8: [[-128, 0, 127, 5]], ubinary: [[255]] },
+            meta: { billed_units: { input_tokens: 2 } },
+          }),
+        );
+
+        const int8 = yield* CohereEmbeddingModel.embedQuantized(["a"], {
+          inputType: "search_document",
+          embeddingType: "int8",
+          outputDimension: 4,
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+        const ubinary = yield* CohereEmbeddingModel.embedQuantized(["a"], {
+          inputType: "search_document",
+          embeddingType: "ubinary",
+          outputDimension: 8,
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(calls[0]?.body.embedding_types).toEqual(["int8"]);
+        expect(calls[0]?.body.model).toBe("embed-v5.0-pro");
+        expect(int8[0]).toBeInstanceOf(Int8Array);
+        expect([...(int8[0] ?? [])]).toEqual([-128, 0, 127, 5]);
+        expect(ubinary[0]).toBeInstanceOf(Uint8Array);
+        expect(ubinary[0]).toHaveLength(1);
+      }),
+    );
+
+    t.effect("fails when Cohere omits the requested type", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse({ embeddings: { float: [[1]] } }));
+
+        const failure = yield* expectFailureInstanceOf(
+          CohereEmbeddingModel.embedQuantized(["a"], {
+            inputType: "search_document",
+            embeddingType: "binary",
+          }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+          AiError.AiError,
+        );
+        expect(failure.reason._tag).toBe("InvalidOutputError");
+      }),
+    );
+  });
+
+  layer(embedLayer())((t) => {
+    t.effect("fails embedMany when Cohere omits float embeddings", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse({ embeddings: { int8: [[1]] } }));
+
+        yield* expectFailureInstanceOf(
+          Effect.gen(function* () {
+            const model = yield* EmbeddingModel.EmbeddingModel;
+            return yield* model.embedMany(["x"]);
+          }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+          AiError.AiError,
+        );
       }),
     );
   });

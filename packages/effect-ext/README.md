@@ -54,7 +54,7 @@ Guide: [binary-data](https://github.com/thomasfosterau/effect-ext/blob/trunk/pac
 | `StringBuf` | A growable, Allocator-backed UTF-8 string, like Rust's `String`. |
 | `Str` | An immutable UTF-8 string slice, like Rust's `str`; usable as a `HashMap` key. |
 | `Recyclable` | A trait for objects that reset themselves for reuse. |
-| `Pool` | Pools of reusable objects that a reset frees all at once (a frame, a parse), with `Scope` integration and stale-use checks. |
+| `ObjectPool` | Pools of reusable objects that a reset frees all at once (a frame, a parse), with `Scope` integration and stale-use checks. `Pool` is its deprecated old name, removed in 0.12.0. |
 | `Panic` | The tagged errors the binary-data modules throw or die with on misuse (Rust's panics). |
 
 ### Schema
@@ -83,6 +83,7 @@ Guide: [web](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/ef
 | --- | --- |
 | `Web` | Response-header policies, the cross-origin mutation guard, the trusted client address, the canonical site base, the JSON:API guard responses and the Fetch adapters. |
 | `Net` | The SSRF host block list, the URL safety check and the redirect-revalidating fetch. |
+| `NetNode` | A `Net.HostResolver` over `node:dns`, for the resolved-address SSRF check on Node. Not on the barrel. |
 | `Observability` | The structured JSON-line sink, the allow-listed span tracer, the `logEvent` trio, `describeError`, the auth-outcome signal and per-request metrics. |
 | `Negotiate` | The content-negotiation verdict over the representations you declare. |
 | `Robots` | The Robots Exclusion Protocol (RFC 9309): the library, the crawler side and the serving side. Needs `@thomasfosterau/effect-parse`. |
@@ -165,6 +166,12 @@ All eight need `@thomasfosterau/effect-parse`. Guide: [time](https://github.com/
 | `RRule` | iCalendar recurrence rules (RFC 5545 `recur`). |
 | `IanaTimeZone` | IANA time zone names checked against the runtime's tz data. |
 | `Tzif` | Compiled TZif zone files (RFC 8536). |
+
+`Edtf` needs no peer and is on the `.` barrel:
+
+| Subpath | What it is |
+| --- | --- |
+| `Edtf` | Extended Date/Time Format (ISO 8601-2, levels 0 to 2): uncertain, approximate and unspecified dates, intervals and sets, with their day bounds, a sort order and the conversion to and from a date with a precision (Wikibase's). |
 
 ### AI service abstractions
 

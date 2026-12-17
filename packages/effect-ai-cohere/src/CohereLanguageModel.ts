@@ -27,6 +27,12 @@
  * newer; on older models (`command-r`, `command-r-plus` and their dated
  * releases) use `"auto"`.
  *
+ * Grounded generation: `documents` in {@link Config} are sent with every
+ * request, and the citations Cohere returns become `source` parts, one per
+ * cited document, with the cited span under `metadata.cohere`. `thinking`
+ * content becomes reasoning parts. Cohere rejects `response_format` alongside
+ * documents or tools, so that combination fails before the request.
+ *
  * User messages accept image file parts; any other media type fails with an
  * `AiError`. Every transport, HTTP-status and decoding failure leaves the
  * model as an `AiError`, its reason derived from the HTTP status.
@@ -48,6 +54,7 @@ import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
+import type * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type * as AiError from "effect/ai/AiError";
 import * as AiErrorNs from "effect/ai/AiError";
@@ -56,7 +63,9 @@ import * as LanguageModel from "effect/ai/LanguageModel";
 import * as AiModel from "effect/ai/Model";
 import type * as Prompt from "effect/ai/Prompt";
 import type * as Response from "effect/ai/Response";
+import * as Telemetry from "effect/ai/Telemetry";
 import * as Tool from "effect/ai/Tool";
+import type * as Tracer from "effect/Tracer";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { CohereClient } from "./CohereClient";
 import * as Errors from "./internal/errors";
@@ -74,6 +83,7 @@ const MODULE = "CohereLanguageModel";
 export type Model =
   | "command-a-03-2025"
   | "command-a-vision-07-2025"
+  | "command-a-reasoning-08-2025"
   | "command-r-plus"
   | "command-r-plus-08-2024"
   | "command-r"
@@ -102,6 +112,20 @@ export interface ConfigService {
   readonly stopSequences?: ReadonlyArray<string>;
   readonly presencePenalty?: number;
   readonly frequencyPenalty?: number;
+  /** Documents to ground the answer in; the response cites them as `source` parts. */
+  readonly documents?: ReadonlyArray<
+    string | { readonly id?: string; readonly data: { readonly [key: string]: Schema.Json } }
+  >;
+  /** How Cohere generates citations for a grounded answer. */
+  readonly citationMode?: "fast" | "accurate" | "off";
+  /** Turns reasoning on (with an optional token budget) or off, on models that reason. */
+  readonly thinking?:
+    | { readonly type: "enabled"; readonly tokenBudget?: number }
+    | { readonly type: "disabled" };
+  /** Cohere's safety instruction: `CONTEXTUAL` by default on the API. */
+  readonly safetyMode?: "CONTEXTUAL" | "STRICT" | "OFF";
+  /** Constrains tool calls to the tools' JSON schemas exactly. */
+  readonly strictTools?: boolean;
 }
 
 /**
@@ -163,6 +187,7 @@ export const make = Effect.fnUntraced(function* ({
       const messages = yield* prepareMessages(options.prompt);
       const { tools, toolChoice } = yield* prepareTools(options);
       const responseFormat = yield* prepareResponseFormat(options);
+      yield* checkResponseFormat(config, tools ?? [], responseFormat);
       // An unset field is `undefined`, which the JSON body leaves out.
       return {
         model: config.model,
@@ -179,6 +204,13 @@ export const make = Effect.fnUntraced(function* ({
         tools,
         tool_choice: toolChoice,
         response_format: Option.getOrUndefined(responseFormat),
+        documents: config.documents,
+        citation_options: P.isUndefined(config.citationMode)
+          ? undefined
+          : { mode: citationModes[config.citationMode] },
+        thinking: P.isUndefined(config.thinking) ? undefined : thinkingRequest(config.thinking),
+        safety_mode: config.safetyMode,
+        strict_tools: config.strictTools,
       };
     });
 
@@ -186,7 +218,13 @@ export const make = Effect.fnUntraced(function* ({
     generateText: Effect.fnUntraced(function* (options) {
       const config = yield* makeConfig;
       const request = yield* buildRequest(config, options, false);
+      annotateRequest(options.span, request);
       const [body, response] = yield* client.chat(request);
+      annotateResponse(options.span, {
+        id: body.id,
+        finishReason: body.finish_reason,
+        usage: body.usage ?? body.meta,
+      });
       return yield* makeResponse(config.model, body, response);
     }),
     streamText: (options) =>
@@ -198,6 +236,7 @@ export const make = Effect.fnUntraced(function* ({
           const timestamp = DateTime.formatIso(now);
           const config = yield* makeConfig;
           const request = yield* buildRequest(config, options, true);
+          annotateRequest(options.span, request);
           const [response, events] = yield* client.chatStream(request);
           const context: StreamContext = {
             modelId: config.model,
@@ -206,6 +245,8 @@ export const make = Effect.fnUntraced(function* ({
             response: yield* buildResponseDetails(response),
           };
           const state: StreamState = {
+            reasoning: Option.none(),
+            reasoningIndex: 0,
             metadataEmitted: false,
             textStarted: false,
             textEnded: false,
@@ -214,6 +255,15 @@ export const make = Effect.fnUntraced(function* ({
             toolOrder: [],
           };
           return events.pipe(
+            Stream.tap((event) =>
+              Effect.sync(() =>
+                annotateResponse(options.span, {
+                  id: event.id,
+                  finishReason: event.delta?.finish_reason,
+                  usage: event.delta?.usage,
+                }),
+              ),
+            ),
             Stream.flatMap((event) => Stream.fromArray(handleEvent(event, state, context))),
           );
         }),
@@ -485,6 +535,39 @@ const prepareTools = (
 // Response Format (structured output)
 // =============================================================================
 
+const citationModes = { fast: "FAST", accurate: "ACCURATE", off: "OFF" } as const;
+
+const thinkingRequest = (thinking: NonNullable<ConfigService["thinking"]>): Wire.ThinkingRequest =>
+  thinking.type === "disabled"
+    ? { type: "disabled" }
+    : {
+        type: "enabled",
+        ...optionalField("token_budget", Option.fromUndefinedOr(thinking.tokenBudget)),
+      };
+
+/** Cohere rejects `response_format` with documents or tools, so the request fails here instead. */
+const checkResponseFormat = (
+  config: ConfigService,
+  tools: ReadonlyArray<Wire.ToolRequest>,
+  responseFormat: Option.Option<Wire.ResponseFormatRequest>,
+): Effect.Effect<void, AiError.AiError> => {
+  const conflict = Arr.isReadonlyArrayNonEmpty(config.documents ?? [])
+    ? Option.some("documents")
+    : Arr.isReadonlyArrayNonEmpty(tools)
+      ? Option.some("tools")
+      : Option.none();
+  return Option.isSome(responseFormat) && Option.isSome(conflict)
+    ? Effect.fail(
+        failure(
+          "prepareResponseFormat",
+          new AiErrorNs.InvalidUserInputError({
+            description: `Cohere does not accept structured output together with ${conflict.value}`,
+          }),
+        ),
+      )
+    : Effect.void;
+};
+
 const prepareResponseFormat = (
   options: LanguageModel.ProviderOptions,
 ): Effect.Effect<Option.Option<Wire.ResponseFormatRequest>, AiError.AiError> =>
@@ -535,6 +618,47 @@ const mapFinishReason = (reason: Option.Option<string>): Response.FinishReason =
 /** The shared usage envelope Cohere reports under either `usage` or `meta`. */
 type UsageEnvelope = Wire.ChatResponse["usage"];
 
+/** Writes the OpenTelemetry GenAI request attributes onto the call's span. */
+const annotateRequest = (span: Tracer.Span, request: Wire.ChatRequest): void =>
+  Telemetry.addGenAIAnnotations(span, {
+    provider: { name: "cohere" },
+    operation: { name: "chat" },
+    request: {
+      model: request.model,
+      temperature: request.temperature,
+      topP: request.p,
+      topK: request.k,
+      maxTokens: request.max_tokens,
+      seed: request.seed,
+      stopSequences: request.stop_sequences,
+      frequencyPenalty: request.frequency_penalty,
+      presencePenalty: request.presence_penalty,
+    },
+  });
+
+/**
+ * Writes the GenAI response attributes a chat response, or a streaming
+ * event, carries onto the call's span. An event without them leaves the span
+ * as it is.
+ */
+const annotateResponse = (
+  span: Tracer.Span,
+  fields: {
+    readonly id: Wire.ChatStreamEvent["id"];
+    readonly finishReason: Wire.ChatResponse["finish_reason"];
+    readonly usage: UsageEnvelope;
+  },
+): void => {
+  const tokens = fields.usage?.tokens ?? fields.usage?.billed_units;
+  Telemetry.addGenAIAnnotations(span, {
+    response: {
+      id: fields.id,
+      finishReasons: P.isString(fields.finishReason) ? [fields.finishReason] : undefined,
+    },
+    usage: { inputTokens: tokens?.input_tokens, outputTokens: tokens?.output_tokens },
+  });
+};
+
 const makeUsage = (usage: UsageEnvelope, meta: UsageEnvelope): typeof Response.Usage.Encoded => {
   const tokens = usage?.tokens ?? meta?.tokens ?? undefined;
   return {
@@ -564,6 +688,44 @@ const buildResponseDetails = (
 // Non-streaming Response Conversion
 // =============================================================================
 
+const collectThinking = (content: Wire.ChatResponse["message"]["content"]): string =>
+  Arr.flatMap(content ?? [], (part) =>
+    part.type === "thinking" && P.isNotNullish(part.thinking) ? [part.thinking] : [],
+  ).join("");
+
+/** A document's display title: its `title` field when it has one, otherwise its id. */
+const documentTitle = (id: string, source: Wire.CitationSource): string => {
+  const title = source.document?.["title"];
+  return P.isString(title) ? title : id;
+};
+
+/**
+ * One `source` part per document a citation cites, with the cited span under
+ * `metadata.cohere`. Tool-result sources have no document to point at and are
+ * left out.
+ */
+const citationSources = (citation: Wire.Citation): Array<Response.DocumentSourcePartEncoded> =>
+  Arr.flatMap(citation.sources ?? [], (source): Array<Response.DocumentSourcePartEncoded> =>
+    source.type !== "tool" && P.isNotNullish(source.id)
+      ? [
+          {
+            type: "source",
+            sourceType: "document",
+            id: source.id,
+            mediaType: "text/plain",
+            title: documentTitle(source.id, source),
+            metadata: {
+              cohere: {
+                start: citation.start ?? null,
+                end: citation.end ?? null,
+                text: citation.text ?? null,
+              },
+            },
+          },
+        ]
+      : [],
+  );
+
 const collectText = (content: Wire.ChatResponse["message"]["content"]): string => {
   if (P.isNullish(content)) {
     return "";
@@ -592,10 +754,17 @@ const makeResponse = (
       timestamp: DateTime.formatIso(now),
     });
 
+    const reasoning = collectThinking(body.message.content);
+    if (Str.isNonEmpty(reasoning)) {
+      parts.push({ type: "reasoning", text: reasoning });
+    }
+
     const text = collectText(body.message.content);
     if (Str.isNonEmpty(text)) {
       parts.push({ type: "text", text });
     }
+
+    parts.push(...Arr.flatMap(body.message.citations ?? [], citationSources));
 
     const toolCalls = body.message.tool_calls;
     if (P.isNotNullish(toolCalls)) {
@@ -652,6 +821,9 @@ interface ToolAccumulator {
 
 /** Mutable per-stream state threaded across events. */
 interface StreamState {
+  /** The id of the reasoning block being streamed, if one is open. */
+  reasoning: Option.Option<string>;
+  reasoningIndex: number;
   metadataEmitted: boolean;
   textStarted: boolean;
   textEnded: boolean;
@@ -697,6 +869,31 @@ const handleTextDelta = (
   }
   if (Option.isSome(text) && Str.isNonEmpty(text.value)) {
     out.push({ type: "text-delta", id: context.textId, delta: text.value });
+  }
+};
+
+const endReasoning = (state: StreamState, out: Array<Response.StreamPartEncoded>): void => {
+  if (Option.isSome(state.reasoning)) {
+    out.push({ type: "reasoning-end", id: state.reasoning.value });
+    state.reasoning = Option.none();
+  }
+};
+
+const handleThinkingDelta = (
+  thinking: Option.Option<string>,
+  state: StreamState,
+  context: StreamContext,
+  out: Array<Response.StreamPartEncoded>,
+): void => {
+  const id = Option.getOrElse(state.reasoning, () => {
+    const next = `${context.textId}-reasoning-${state.reasoningIndex}`;
+    state.reasoningIndex += 1;
+    state.reasoning = Option.some(next);
+    out.push({ type: "reasoning-start", id: next });
+    return next;
+  });
+  if (Option.isSome(thinking) && Str.isNonEmpty(thinking.value)) {
+    out.push({ type: "reasoning-delta", id, delta: thinking.value });
   }
 };
 
@@ -775,14 +972,25 @@ const handleEvent = (
 
   Match.value(event.type).pipe(
     Match.when(Match.is("content-start", "content-delta"), () => {
-      if (P.isNullish(content) || content.type === undefined || content.type === "text") {
+      if (content?.type === "thinking" || P.isString(content?.thinking)) {
+        handleThinkingDelta(Option.fromNullishOr(content?.thinking), state, context, out);
+      } else if (P.isNullish(content) || content.type === undefined || content.type === "text") {
+        endReasoning(state, out);
         handleTextDelta(Option.fromNullishOr(content?.text), state, context, out);
       }
     }),
     Match.when("content-end", () => {
-      if (state.textStarted && !state.textEnded) {
+      if (Option.isSome(state.reasoning)) {
+        endReasoning(state, out);
+      } else if (state.textStarted && !state.textEnded) {
         state.textEnded = true;
         out.push({ type: "text-end", id: context.textId });
+      }
+    }),
+    Match.when("citation-start", () => {
+      const citations = event.delta?.message?.citations;
+      if (P.isNotNullish(citations)) {
+        out.push(...Arr.flatMap(Arr.ensure(citations), citationSources));
       }
     }),
     Match.when(Match.is("tool-call-start", "tool-call-delta"), () =>
@@ -816,6 +1024,7 @@ const finalize = (
   }
   state.finished = true;
 
+  endReasoning(state, out);
   if (state.textStarted && !state.textEnded) {
     state.textEnded = true;
     out.push({ type: "text-end", id: context.textId });

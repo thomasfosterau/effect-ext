@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as R from "effect/Record";
@@ -31,6 +32,13 @@ const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown
 const asJson = (spec: AsyncApi.AsyncAPISpec): unknown => decodeJson(encodeJson(spec));
 
 const generate = AsyncApiGenerator.generate;
+
+/** A document whose reading throws something other than a `DocumentError`, as a generator bug would. */
+const hostile = {
+  get asyncapi(): string {
+    throw new TypeError("boom");
+  },
+};
 
 const failure = (spec: unknown, options?: AsyncApiGenerator.GenerateOptions) =>
   Effect.map(Effect.exit(AsyncApiGenerator.generate(spec, options)), (exit) =>
@@ -125,6 +133,30 @@ describe("generate", () => {
       ]);
       const leave = yield* Schema.decodeEffect(generated.Chat.client)({ _tag: "Leave" });
       expect(leave).toEqual({ _tag: "Leave" });
+    }),
+  );
+
+  it.effect("follows percent-encoded references to keys with `%`, spaces and `#`", () =>
+    Effect.gen(function* () {
+      const document = {
+        asyncapi: "3.0.0",
+        info,
+        channels: {
+          "50% off/now #1": {
+            address: "/deals",
+            messages: { Say: { payload: { type: "string" } } },
+          },
+        },
+        operations: {
+          onDeal: {
+            action: "send",
+            channel: { $ref: "#/channels/50%25%20off~1now%20%231" },
+            messages: [{ $ref: "#/channels/50%25%20off~1now%20%231/messages/Say" }],
+          },
+        },
+      };
+      const { warnings } = yield* generate(document);
+      expect(warnings).toEqual([]);
     }),
   );
 
@@ -241,9 +273,22 @@ describe("reading a hand-written document", () => {
       "does not resolve",
     ],
     [
+      "a reference that is not a URI fragment",
+      { asyncapi: "3.0.0", channels: { a: { $ref: "#/channels/%E0" } } },
+      "not a valid URI fragment",
+    ],
+    [
       "a circular reference",
       { asyncapi: "3.0.0", channels: { a: { $ref: "#/channels/b" }, b: { $ref: "#/channels/a" } } },
       "circular",
+    ],
+    [
+      "a payload whose reference into components.schemas dangles",
+      {
+        asyncapi: "3.0.0",
+        components: { messages: { m: { payload: { $ref: "#/components/schemas/missing" } } } },
+      },
+      "a payload or component schema cannot be read",
     ],
     [
       "a channel that is not an object",
@@ -266,6 +311,14 @@ describe("reading a hand-written document", () => {
       "components.schemas.s: the schema is not an object",
     ],
   ];
+  it.effect("keeps a throw that is not a document problem a defect", () =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(AsyncApiGenerator.generate(hostile));
+      expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
+      expect(Exit.isFailure(exit) && Cause.hasFails(exit.cause)).toBe(false);
+    }),
+  );
+
   Arr.forEach(refusals, ([label, spec, message]) =>
     it.effect(`refuses ${label}`, () =>
       Effect.map(failure(spec), (failed) => {

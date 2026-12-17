@@ -1035,8 +1035,13 @@ export default defineConfig({
       },
       // `TextAnchor`'s kernels: the edit-distance recurrence runs per cell
       // of a quote-by-text table, and the offset conversions per code unit.
+      // `TextSelection`'s DOM walks visit every node under the root per
+      // anchor, and DOM child lists are linked, not arrays.
       {
-        files: ["packages/effect-ext/src/internal/text-anchor/**"],
+        files: [
+          "packages/effect-ext/src/internal/text-anchor/**",
+          "packages/effect-platform-browser/src/internal/text-selection.ts",
+        ],
         rules: {
           "effect/imperative-loops": "off",
         },
@@ -1081,6 +1086,14 @@ export default defineConfig({
         files: ["packages/effect-ext/src/{Float,F32,Complex,Clamped,Column,DataFrameCsv}.ts"],
         rules: {
           "effecttsgo/schema-number": "off",
+        },
+      },
+      // `NetNode` is Node's resolver for `Net.HostResolver`: `node:dns` is
+      // the thing it adapts, and it is a subpath Workers never import.
+      {
+        files: ["packages/effect-ext/src/NetNode.ts"],
+        rules: {
+          "effect/avoid-node-imports": "off",
         },
       },
       // This suite tests the serialisation protocols consumers hit:
@@ -1255,7 +1268,7 @@ export default defineConfig({
       },
       // Each package's type gate and unit tests on the lowest versions its
       // peer ranges allow (scripts/peer-floors.mjs). Reinstalls, so it stays
-      // out of `ci`; the `peer-floors` CI job runs it once per group.
+      // out of `ci`; the `peer-floors` CI job runs it once per set of floors.
       "peer-floors": {
         command: "node scripts/peer-floors.mjs",
         cache: false,

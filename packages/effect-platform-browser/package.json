@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-platform-browser",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Effect services for browser main-thread APIs beyond @effect/platform-browser.",
   "keywords": [
     "bluetooth",
@@ -70,6 +70,7 @@
     "./ServiceWorkerContainer": "./src/ServiceWorkerContainer.ts",
     "./SpeechRecognition": "./src/SpeechRecognition.ts",
     "./SpeechSynthesis": "./src/SpeechSynthesis.ts",
+    "./TextSelection": "./src/TextSelection.ts",
     "./WakeLock": "./src/WakeLock.ts",
     "./UiSources": "./src/UiSources.ts",
     "./WebVitals": "./src/WebVitals.ts"
@@ -222,6 +223,10 @@
       "./SpeechSynthesis": {
         "types": "./dist/SpeechSynthesis.d.ts",
         "import": "./dist/SpeechSynthesis.js"
+      },
+      "./TextSelection": {
+        "types": "./dist/TextSelection.d.ts",
+        "import": "./dist/TextSelection.js"
       },
       "./WakeLock": {
         "types": "./dist/WakeLock.d.ts",

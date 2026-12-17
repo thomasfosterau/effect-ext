@@ -29,9 +29,30 @@ import * as Order from "effect/Order";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
-import { AiError, LanguageModel } from "effect/ai";
+import { AiError, Decision, DecisionModel, LanguageModel, Response } from "effect/ai";
+
+/**
+ * Brand carried by every `ClassifierModel` service built with {@link make}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export const TypeId = "~@thomasfosterau/effect-ext/ClassifierModel";
+
+/**
+ * The type of {@link TypeId}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export type TypeId = typeof TypeId;
 
 /**
  * Service tag for classifier model operations.
@@ -126,6 +147,8 @@ export class ClassifyResponse extends Schema.Class<
 >("@thomasfosterau/effect-ext/ClassifierModel/ClassifyResponse")({
   classifications: Schema.Array(Classification),
   usage: ClassifierUsage,
+  /** Provider-specific response metadata (request ids and the like), keyed by provider. */
+  metadata: Schema.optional(Response.ProviderMetadata),
 }) {}
 
 /**
@@ -184,6 +207,7 @@ export interface ProviderResponse {
     readonly classes: ReadonlyArray<{ readonly label: string; readonly score: number }>;
   }>;
   readonly usage: { readonly inputTokens: number | undefined };
+  readonly metadata?: Response.ProviderMetadata | undefined;
 }
 
 /**
@@ -194,6 +218,7 @@ export interface ProviderResponse {
  * @since 0.1.0
  */
 export interface Service {
+  readonly [TypeId]: TypeId;
   readonly classify: (options: ClassifyOptions) => Effect.Effect<ClassifyResponse, AiError.AiError>;
 }
 
@@ -261,6 +286,7 @@ const mapProviderResponse = (
     new ClassifyResponse({
       classifications,
       usage: new ClassifierUsage({ inputTokens: response.usage.inputTokens }),
+      metadata: response.metadata,
     }),
   );
 };
@@ -290,6 +316,7 @@ export const make = (params: {
 }): Effect.Effect<Service> =>
   Effect.sync(() =>
     ClassifierModel.of({
+      [TypeId]: TypeId,
       classify: (options) =>
         (Arr.isReadonlyArrayEmpty(options.inputs)
           ? Effect.succeed(emptyResponse())
@@ -304,7 +331,12 @@ export const make = (params: {
                   ),
                 ),
               )
-        ).pipe(Effect.withSpan("ClassifierModel.classify")),
+        ).pipe((effect) =>
+          Effect.withSpan(effect, "ClassifierModel.classify", {
+            attributes: { "gen_ai.operation.name": "classify" },
+            captureStackTrace: false,
+          }),
+        ),
     }),
   );
 
@@ -399,3 +431,181 @@ export const fromLanguageModel: Effect.Effect<Service, never, LanguageModel.Lang
       }),
     ),
   );
+
+const decisionInstructions = (examples: ReadonlyArray<ClassifyExample> | undefined): string =>
+  Arr.join(
+    [
+      "Choose the label that best fits the input text.",
+      ...(examples === undefined || Arr.isReadonlyArrayEmpty(examples)
+        ? []
+        : [
+            "Examples:",
+            ...Arr.map(
+              examples,
+              (example) => `- ${encodeJsonString(example.text)} => ${example.label}`,
+            ),
+          ]),
+    ],
+    "\n",
+  );
+
+const decisionDefinition = (
+  labels: ReadonlyArray<string>,
+  examples?: ReadonlyArray<ClassifyExample>,
+) =>
+  Effect.try({
+    try: () =>
+      Decision.make({
+        input: Schema.String,
+        decisions: {
+          label: Decision.classify({
+            instructions: decisionInstructions(examples),
+            criteria: R.fromEntries(Arr.map(labels, (label) => [label, null] as const)),
+          }),
+        },
+      }),
+    catch: (cause) =>
+      AiError.make({
+        module: "ClassifierModel",
+        method: "classify",
+        reason: new AiError.InvalidUserInputError({
+          description: `A decision model needs at least two distinct labels: ${String(cause)}`,
+        }),
+      }),
+  });
+
+/**
+ * Backs a {@link ClassifierModel} with an `effect/ai` `DecisionModel`.
+ *
+ * **When to use**
+ *
+ * Use when the classifier is a `DecisionModel` (a Workers AI decision model,
+ * say) and the code that calls it speaks `ClassifierModel`. A `DecisionModel`
+ * answers one closed question about one input; `ClassifierModel` classifies a
+ * batch of texts against a label set, so this adapter asks one `Classify`
+ * decision per input.
+ *
+ * **Details**
+ *
+ * `labels` is the default label set; a call's own `labels` replaces it. Each
+ * classification lists every label with the decision's probability as its
+ * score, so `multiLabel` reads the same scores. `examples` are added to the
+ * decision's instructions. Fewer than two distinct labels fail with
+ * `AiError.InvalidUserInputError`.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import * as Effect from "effect/Effect";
+ * import * as Layer from "effect/Layer";
+ * import { DecisionModel } from "effect/ai";
+ * import { ClassifierModel } from "@thomasfosterau/effect-ext";
+ *
+ * const decisions = Layer.effect(
+ *   DecisionModel.DecisionModel,
+ *   DecisionModel.make({
+ *     decide: () =>
+ *       Effect.succeed({
+ *         answers: {
+ *           label: {
+ *             _tag: "Classify",
+ *             label: "positive",
+ *             probabilities: { positive: 0.9, negative: 0.1 },
+ *           },
+ *         },
+ *         usage: { inputTokens: 4, outputTokens: 1 },
+ *       }),
+ *   }),
+ * );
+ *
+ * const response = Effect.runSync(
+ *   ClassifierModel.classify({ inputs: ["Love it"] }).pipe(
+ *     Effect.provide(
+ *       ClassifierModel.fromDecisionModel(["positive", "negative"]).pipe(Layer.provide(decisions)),
+ *     ),
+ *   ),
+ * );
+ * assert.strictEqual(response.classifications[0]?.classes[0]?.label, "positive");
+ * ```
+ *
+ * @see {@link fromLanguageModel} for a `LanguageModel`-backed classifier
+ *
+ * @category constructors
+ *
+ * @since 0.11.0
+ */
+export const fromDecisionModel = (
+  labels: ReadonlyArray<string>,
+): Layer.Layer<ClassifierModel, never, DecisionModel.DecisionModel> =>
+  Layer.effect(
+    ClassifierModel,
+    Effect.gen(function* () {
+      const decisions = yield* DecisionModel.DecisionModel;
+      return yield* make({
+        classify: Effect.fnUntraced(function* (options) {
+          const definition = yield* decisionDefinition(options.labels ?? labels, options.examples);
+          const responses = yield* Effect.forEach(
+            options.inputs,
+            (input) => decisions.decide(definition, { input }),
+            { concurrency: 1 },
+          );
+          const reported = Arr.getSomes(
+            Arr.map(responses, (response) => Option.fromUndefinedOr(response.usage.inputTokens)),
+          );
+          return {
+            classifications: Arr.map(responses, (response) => ({
+              classes: Arr.map(
+                R.toEntries(response.answers.label.probabilities),
+                ([label, score]) => ({
+                  label,
+                  score,
+                }),
+              ),
+            })),
+            usage: {
+              inputTokens: Arr.isReadonlyArrayEmpty(reported)
+                ? undefined
+                : Arr.reduce(reported, 0, (sum, tokens) => sum + tokens),
+            },
+          };
+        }),
+      });
+    }),
+  );
+
+/**
+ * Whether `u` is a `ClassifierModel` service built with {@link make}.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import { ClassifierModel } from "@thomasfosterau/effect-ext";
+ *
+ * assert.ok(!ClassifierModel.isClassifierModel({}));
+ * ```
+ *
+ * @category guards
+ *
+ * @since 0.11.0
+ */
+export const isClassifierModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+
+/**
+ * Calls `classify` on the current `ClassifierModel` service.
+ *
+ * @example
+ * ```ts
+ * import { ClassifierModel } from "@thomasfosterau/effect-ext";
+ *
+ * // Provide a `ClassifierModel` layer (a provider package's) to run it.
+ * const program = ClassifierModel.classify({ inputs: ["great product"], labels: ["positive", "negative"] });
+ * ```
+ *
+ * @category accessors
+ *
+ * @since 0.11.0
+ */
+export const classify = (
+  options: ClassifyOptions,
+): Effect.Effect<ClassifyResponse, AiError.AiError, ClassifierModel> =>
+  Effect.flatMap(ClassifierModel, (model) => model.classify(options));

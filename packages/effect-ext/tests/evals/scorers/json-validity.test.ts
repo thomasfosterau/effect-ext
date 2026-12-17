@@ -75,14 +75,7 @@ describe("JsonValidity.jsonValidity", () => {
     Effect.gen(function* () {
       const score = yield* JsonValidity.jsonValidity.evaluate({ output: "{not valid json" });
       expect(score.score).toBe(0);
-      expect(score.reason).toBeTruthy();
-    }),
-  );
-
-  it.effect("reports the SyntaxError's own message as the reason", () =>
-    Effect.gen(function* () {
-      const score = yield* JsonValidity.jsonValidity.evaluate({ output: "{not valid json" });
-      expect(score.reason).toMatch(/JSON/);
+      expect(score.reason).toBe("Expected a valid JSON string");
     }),
   );
 

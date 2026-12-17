@@ -187,14 +187,53 @@ export interface Failure {
 }
 
 /**
- * A worker failed or exited while running a chunk, or could not be started.
+ * Why a {@link ParallelError} was raised: a worker failed or exited
+ * (`WorkerFailed`), the worker has no handler for the task (`UnknownTask`),
+ * or a value crossing the thread boundary did not encode (`Encode`) or
+ * decode (`Decode`) with the task's schemas. The last three usually mean the
+ * page and the worker were built from different copies of the task, such as a
+ * cached worker bundle after a deploy.
+ *
+ * @example
+ * ```ts
+ * import { Schema } from "effect"
+ * import * as Parallel from "@thomasfosterau/effect-ext/Parallel"
+ *
+ * console.log(Schema.is(Parallel.ParallelErrorReason)("UnknownTask"))
+ * // → true
+ * ```
+ *
+ * @category errors
+ * @since 0.11.0
+ */
+export const ParallelErrorReason = Schema.Literals([
+  "WorkerFailed",
+  "UnknownTask",
+  "Encode",
+  "Decode",
+]);
+
+/**
+ * The type of {@link ParallelErrorReason}.
+ *
+ * @category errors
+ * @since 0.11.0
+ */
+export type ParallelErrorReason = typeof ParallelErrorReason.Type;
+
+/**
+ * A chunk could not run: a worker failed or exited, or could not be started;
+ * the worker has no handler for the task; or the page's and the worker's
+ * schemas for the task disagree. `reason` tells them apart, and defaults to
+ * `WorkerFailed`.
  *
  * @example
  * ```ts
  * import * as Parallel from "@thomasfosterau/effect-ext/Parallel"
  *
- * console.log(new Parallel.ParallelError({ message: "worker exited" }).message)
- * // → worker exited
+ * const error = new Parallel.ParallelError({ message: "worker exited" })
+ * console.log(error.reason, error.message)
+ * // → WorkerFailed worker exited
  * ```
  *
  * @category errors
@@ -204,6 +243,9 @@ export class ParallelError extends Schema.TaggedError<
   ParallelError,
   { readonly brand: unique symbol }
 >()("ParallelError", {
+  reason: ParallelErrorReason.pipe(
+    Schema.withConstructorDefault(Effect.succeed<ParallelErrorReason>("WorkerFailed")),
+  ),
   message: Schema.String,
 }) {}
 
@@ -296,7 +338,7 @@ export class Parallel extends Context.Service<
  */
 export interface Handler<Env> {
   readonly name: string;
-  readonly run: (request: Request) => Effect.Effect<Response, Failure, Env>;
+  readonly run: (request: Request) => Effect.Effect<Response, Failure | ParallelError, Env>;
 }
 
 const encode = <S extends Codec>(schema: S) =>
@@ -305,12 +347,20 @@ const encode = <S extends Codec>(schema: S) =>
 const decode = <S extends Codec>(schema: S) =>
   Schema.decodeUnknownEffect(Schema.toCodecJson(schema));
 
+const mismatch =
+  (definition: AnyTask, reason: "Encode" | "Decode", what: string) => (error: Schema.SchemaError) =>
+    new ParallelError({
+      reason,
+      message: `Parallel.${definition.name}: ${what} did not ${reason === "Encode" ? "encode" : "decode"}: ${error.message}`,
+    });
+
 const failWith = <T extends AnyTask>(
   definition: T,
   { failure }: Failure,
-): Effect.Effect<never, T["error"]["Type"]> =>
-  Effect.flatMap(Effect.orDie(decode(definition.error)(failure)), (error: T["error"]["Type"]) =>
-    Effect.fail(error),
+): Effect.Effect<never, T["error"]["Type"] | ParallelError> =>
+  Effect.flatMap(
+    Effect.mapError(decode(definition.error)(failure), mismatch(definition, "Decode", "the error")),
+    (error: T["error"]["Type"]) => Effect.fail(error),
   );
 
 const perIndex = (array: TypedArray, size: number) => array.length / size;
@@ -341,7 +391,10 @@ export const handle = <T extends AnyTask, Env>(
   name: definition.name,
   run: (request) =>
     Effect.gen(function* () {
-      const args = yield* Effect.orDie(decode(definition.args)(request.args));
+      const args = yield* Effect.mapError(
+        decode(definition.args)(request.args),
+        mismatch(definition, "Decode", "the arguments"),
+      );
       const given = yield* checkArrays(definition, request.arrays);
       const value = yield* run({
         start: request.start,
@@ -351,13 +404,20 @@ export const handle = <T extends AnyTask, Env>(
         arrays: given,
       }).pipe(
         Effect.catch((error) =>
-          Effect.flatMap(Effect.orDie(encode(definition.error)(error)), (failure) =>
-            Effect.fail({ failure }),
+          Effect.flatMap(
+            Effect.mapError(
+              encode(definition.error)(error),
+              mismatch(definition, "Encode", "the error"),
+            ),
+            (failure) => Effect.fail({ failure }),
           ),
         ),
       );
       return {
-        value: yield* Effect.orDie(encode(definition.success)(value)),
+        value: yield* Effect.mapError(
+          encode(definition.success)(value),
+          mismatch(definition, "Encode", "the result"),
+        ),
         arrays: request.copied ? written(definition, request) : {},
       };
     }),
@@ -397,15 +457,15 @@ const written = (definition: AnyTask, request: Request) =>
 
 const serve =
   <Env>(handlers: ReadonlyArray<Handler<Env>>) =>
-  (request: Request): Effect.Effect<Response, Failure, Env> =>
+  (request: Request): Effect.Effect<Response, Failure | ParallelError, Env> =>
     Option.match(
       Arr.findFirst(handlers, (handler) => handler.name === request.task),
       {
         onNone: () =>
-          Effect.die(
-            new InvalidArgumentError({
-              operation: "Parallel",
-              reason: `no handler for task ${request.task}`,
+          Effect.fail(
+            new ParallelError({
+              reason: "UnknownTask",
+              message: `Parallel: no handler for task ${request.task}`,
             }),
           ),
         onSome: (handler) => handler.run(request),
@@ -439,7 +499,7 @@ const ChunkRpc = Rpc.make("Chunk", {
     copied: Schema.Boolean,
   },
   success: Schema.Struct({ value: Schema.Any, arrays: ArraysSchema }),
-  error: Schema.Struct({ failure: Schema.Any }),
+  error: Schema.Union([ParallelError, Schema.Struct({ failure: Schema.Any })]),
 });
 
 const Group = RpcGroup.make(ChunkRpc);
@@ -559,6 +619,12 @@ const ranges = (size: number, count: number): ReadonlyArray<readonly [number, nu
  * caller interrupts every chunk in flight. A written array's length must be
  * a multiple of `size`.
  *
+ * Misuse dies with an `InvalidArgumentError`: a bad `size`, a written array
+ * of the wrong length, an array of the wrong type. A value that does not
+ * encode or decode with the task's schemas, on either side, or a worker with
+ * no handler for the task, fails with a {@link ParallelError} whose `reason`
+ * says which.
+ *
  * @category running
  * @since 0.6.0
  */
@@ -583,7 +649,10 @@ export const forRange = <T extends AnyTask>(
       );
     }
     const pool = yield* Parallel;
-    const args = yield* Effect.orDie(encode(definition.args)(input.args));
+    const args = yield* Effect.mapError(
+      encode(definition.args)(input.args),
+      mismatch(definition, "Encode", "the arguments"),
+    );
     const count = Math.min(size, Math.max(1, input.chunks ?? pool.size * 4));
     return yield* Effect.forEach(
       ranges(size, count),
@@ -634,5 +703,8 @@ const runChunk = <T extends AnyTask>(
         }),
       { concurrency: 1, discard: true },
     );
-    return yield* Effect.orDie(decode(definition.success)(response.value));
+    return yield* Effect.mapError(
+      decode(definition.success)(response.value),
+      mismatch(definition, "Decode", "the result"),
+    );
   });

@@ -2,8 +2,10 @@ import * as Arr from "effect/Array";
 import * as JsonSchema from "effect/JsonSchema";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaRepresentation from "effect/SchemaRepresentation";
+import { fail } from "./document.ts";
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodeJson = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -49,13 +51,22 @@ export const toRepresentations = (
           return { ...all, ...document.definitions, [key]: document.schema };
         },
       );
-      const imported = SchemaRepresentation.fromJsonSchemaMultiDocument(
-        {
-          dialect: "draft-2020-12",
-          schemas: Arr.map(documents, (document) => document.schema),
-          definitions,
-        },
-        { patterns: "apply", closeObjects: true },
+      // Effect's importer throws on a schema it cannot read (a dangling
+      // `$ref`, say): that is the document's fault, not a generator bug.
+      const imported = Result.getOrElse(
+        Result.try({
+          try: () =>
+            SchemaRepresentation.fromJsonSchemaMultiDocument(
+              {
+                dialect: "draft-2020-12",
+                schemas: Arr.map(documents, (document) => document.schema),
+                definitions,
+              },
+              { patterns: "apply", closeObjects: true },
+            ),
+          catch: (cause) => (P.isError(cause) ? cause.message : String(cause)),
+        }),
+        (message) => fail(`a payload or component schema cannot be read: ${message}`),
       );
       const representation = SchemaRepresentation.toRepresentations(
         Arr.map(imported, (schema) => schema.ast),

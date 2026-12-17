@@ -15,13 +15,17 @@
  * be read in the same realm only: across `structuredClone` / `postMessage` /
  * Workers RPC it arrives as a plain `Error` that keeps only its message.
  *
- * DNS rebinding to a private IP is moot: Workers' outbound `fetch` runs on
- * Cloudflare's edge with no private network behind it, so the lexical block
- * list is the operative guard.
+ * On Workers, DNS rebinding to a private IP is moot: outbound `fetch` runs
+ * on Cloudflare's edge with no private network behind it, so the lexical
+ * block list is the operative guard. A runtime with a private network
+ * behind it (Node) provides a {@link HostResolver} too, and
+ * {@link checkUrlResolved} then judges every address a name resolves to
+ * (SEC-SSRF-006).
  *
  * @since 0.1.0
  */
 import * as Arr from "effect/Array";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -84,24 +88,35 @@ const NAT64_WELL_KNOWN: IpNetwork.IpNetwork =
 /** 6to4 (RFC 3056): bits 16–47 are the IPv4 address of the relay's destination. */
 const SIX_TO_FOUR: IpNetwork.IpNetwork = /* @__PURE__ */ IpNetwork.fromStringUnsafe("2002::/16");
 
+/** Teredo (RFC 4380): the last 32 bits are the client's IPv4 address, inverted. */
+const TEREDO: IpNetwork.IpNetwork = /* @__PURE__ */ IpNetwork.fromStringUnsafe("2001::/32");
+
 /** The IPv4 address held in octets `[start, start + 4)` of an IPv6 address. */
 const ipv4At = (v6: NetAddress.Ipv6Address, start: number): NetAddress.Ipv4Address =>
   NetAddress.ipv4FromBytesUnsafe(
     Uint8Array.from(NetAddress.ipv6ToOctets(v6).slice(start, start + 4)),
   );
 
+/** A Teredo address's client IPv4 address: its last 32 bits, inverted. */
+const teredoClient = (v6: NetAddress.Ipv6Address): NetAddress.Ipv4Address =>
+  NetAddress.ipv4FromBytesUnsafe(
+    Uint8Array.from(NetAddress.ipv6ToOctets(v6).slice(12, 16), (octet) => ~octet & 0xff),
+  );
+
 /**
  * The IPv4 destination an IPv6 literal carries: IPv4-mapped
- * (`::ffff:0:0/96`), the NAT64 well-known prefix (`64:ff9b::/96`) or 6to4
- * (`2002::/16`). Those reach the IPv4 address they embed, so the IPv4 block
- * list applies to it.
+ * (`::ffff:0:0/96`), the NAT64 well-known prefix (`64:ff9b::/96`), 6to4
+ * (`2002::/16`) or Teredo's client (`2001::/32`). Those reach the IPv4
+ * address they embed, so the IPv4 block list applies to it.
  */
 const embeddedIpv4 = (v6: NetAddress.Ipv6Address): Option.Option<NetAddress.Ipv4Address> =>
   NetAddress.isIpv4Mapped(v6) || IpNetwork.contains(NAT64_WELL_KNOWN, v6)
     ? Option.some(ipv4At(v6, 12))
     : IpNetwork.contains(SIX_TO_FOUR, v6)
       ? Option.some(ipv4At(v6, 2))
-      : Option.none();
+      : IpNetwork.contains(TEREDO, v6)
+        ? Option.some(teredoClient(v6))
+        : Option.none();
 
 /** Whether an IP address is anything other than a public unicast destination. */
 const isBlockedIp = (ip: NetAddress.IpAddress): boolean =>
@@ -127,7 +142,7 @@ const isBlockedName = (host: string): boolean =>
  * multicast, broadcast, unique-local and the other special-purpose ranges
  * (documentation, benchmarking, reserved, deprecated site-local and
  * IPv4-compatible). An IPv6 literal that embeds an IPv4 destination
- * (IPv4-mapped, NAT64, 6to4) is judged by that destination.
+ * (IPv4-mapped, NAT64, 6to4, Teredo's client) is judged by that destination.
  *
  * The host is first read the way the WHATWG URL parser reads it, so every
  * spelling of an address (`0x7f.1`, `2130706433`, `[::ffff:127.0.0.1]`) is
@@ -175,12 +190,13 @@ export const isBlockedHost = (hostname: string): boolean =>
  * @since 0.1.0
  * @category models
  */
-export type UnsafeUrlReason = "invalid" | "scheme" | "credentials" | "blocked-host";
+export type UnsafeUrlReason = "invalid" | "scheme" | "credentials" | "blocked-host" | "unresolved";
 
 /**
  * A URL that fails the outbound-request safety policy ({@link checkUrl}).
  * `message` carries fixed wording (`invalid URL '…'`, `unsupported scheme
- * '…'`, `embedded credentials in '…'`, `blocked host '…'`), kept stable
+ * '…'`, `embedded credentials in '…'`, `blocked host '…'`, `unresolved host
+ * '…'`), kept stable
  * because callers' tests pin it.
  *
  * @since 0.1.0
@@ -190,7 +206,7 @@ export class UnsafeUrl extends Schema.TaggedError<UnsafeUrl, { readonly brand: u
   "UnsafeUrl",
   {
     url: Schema.String,
-    reason: Schema.Literals(["invalid", "scheme", "credentials", "blocked-host"]),
+    reason: Schema.Literals(["invalid", "scheme", "credentials", "blocked-host", "unresolved"]),
     message: Schema.String,
   },
 ) {}
@@ -238,6 +254,85 @@ export const checkUrl = (url: string): Result.Result<URL, UnsafeUrl> => {
   }
   return Result.succeed(parsed);
 };
+
+/**
+ * Resolves a hostname to the addresses a request to it would reach, for
+ * {@link checkUrlResolved}. No default is provided: on Workers there is no
+ * private network to reach, so nothing needs one. `NetNode.layerResolver`
+ * resolves through Node's `dns`. A name that does not resolve fails with an
+ * `unresolved` {@link UnsafeUrl}.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { HostResolver } from "@thomasfosterau/effect-ext/Net"
+ *
+ * const fixed = HostResolver.of({ resolve: () => Effect.succeed(["93.184.216.34"]) })
+ * ```
+ *
+ * @since 0.11.0
+ * @category resolution
+ */
+export class HostResolver extends Context.Service<
+  HostResolver,
+  {
+    readonly resolve: (hostname: string) => Effect.Effect<ReadonlyArray<string>, UnsafeUrl>;
+  }
+>()("@thomasfosterau/effect-ext/Net/HostResolver") {}
+
+/**
+ * {@link checkUrl}, then every address the host resolves to (through the
+ * {@link HostResolver}) judged by {@link isBlockedHost}: a public name that
+ * resolves to a private, loopback or link-local address, even one among
+ * public ones, fails with a `blocked-host` {@link UnsafeUrl} (SEC-SSRF-006).
+ * An IP literal is not resolved.
+ *
+ * The HTTP client resolves the name again when it connects, so a name whose
+ * answer changes between the check and the connection (time-of-check to
+ * time-of-use) is not caught; pin the checked address in the client's
+ * `lookup` where the runtime allows it.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { checkUrlResolved, HostResolver } from "@thomasfosterau/effect-ext/Net"
+ *
+ * const rebinding = HostResolver.of({ resolve: () => Effect.succeed(["93.184.216.34", "10.0.0.5"]) })
+ * const refused = await Effect.runPromise(
+ *   Effect.flip(checkUrlResolved("https://example.com/")).pipe(Effect.provideService(HostResolver, rebinding)),
+ * )
+ * refused.reason // "blocked-host"
+ * ```
+ *
+ * @since 0.11.0
+ * @category validation
+ */
+export const checkUrlResolved = (url: string): Effect.Effect<URL, UnsafeUrl, HostResolver> =>
+  Effect.gen(function* () {
+    const parsed = yield* Effect.fromResult(checkUrl(url));
+    const host = parsed.hostname.replace(/\.+$/, "");
+    if (host.startsWith("[") || Result.isSuccess(NetAddress.ipv4FromString(host))) return parsed;
+    const resolver = yield* HostResolver;
+    const addresses = yield* resolver.resolve(host);
+    if (Arr.isReadonlyArrayEmpty(addresses)) {
+      return yield* new UnsafeUrl({
+        url,
+        reason: "unresolved",
+        message: `unresolved host '${parsed.hostname}'`,
+      });
+    }
+    const blocked = Arr.findFirst(addresses, (address) =>
+      isBlockedHost(address.includes(":") ? `[${address}]` : address),
+    );
+    if (Option.isSome(blocked)) {
+      return yield* new UnsafeUrl({
+        url,
+        reason: "blocked-host",
+        message: `blocked host '${parsed.hostname}' (resolves to ${blocked.value})`,
+      });
+    }
+    return parsed;
+  });
 
 /**
  * {@link checkUrl} for plain (non-Effect) callers: returns the parsed URL or

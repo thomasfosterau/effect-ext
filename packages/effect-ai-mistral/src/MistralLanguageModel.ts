@@ -48,7 +48,9 @@ import * as LanguageModel from "effect/ai/LanguageModel";
 import * as AiModel from "effect/ai/Model";
 import type * as Prompt from "effect/ai/Prompt";
 import type * as Response from "effect/ai/Response";
+import * as Telemetry from "effect/ai/Telemetry";
 import * as Tool from "effect/ai/Tool";
+import type * as Tracer from "effect/Tracer";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { MistralClient } from "./MistralClient";
 import * as Errors from "./internal/errors";
@@ -65,6 +67,7 @@ export type Model =
   | "mistral-large-latest"
   | "mistral-medium-latest"
   | "mistral-small-latest"
+  | "mistral-small-2603"
   | "magistral-medium-latest"
   | "magistral-small-latest"
   | "ministral-8b-latest"
@@ -91,6 +94,12 @@ export interface ConfigService {
   readonly stop?: string | ReadonlyArray<string>;
   readonly presencePenalty?: number;
   readonly frequencyPenalty?: number;
+  /** How much the model reasons before answering, on models with adjustable reasoning. */
+  readonly reasoningEffort?: "low" | "medium" | "high";
+  /** Whether the model may return several tool calls in one turn. */
+  readonly parallelToolCalls?: boolean;
+  /** Prepends Mistral's safety system prompt. */
+  readonly safePrompt?: boolean;
 }
 
 /**
@@ -167,6 +176,9 @@ export const make = Effect.fnUntraced(function* ({
         tools,
         tool_choice: toolChoice,
         response_format: Option.getOrUndefined(responseFormat),
+        reasoning_effort: config.reasoningEffort,
+        parallel_tool_calls: config.parallelToolCalls,
+        safe_prompt: config.safePrompt,
       };
     });
 
@@ -174,7 +186,9 @@ export const make = Effect.fnUntraced(function* ({
     generateText: Effect.fnUntraced(function* (options) {
       const config = yield* makeConfig;
       const request = yield* buildRequest(config, options, false);
+      annotateRequest(options.span, request);
       const [body, response] = yield* client.createChatCompletion(request);
+      annotateResponse(options.span, body);
       return yield* makeResponse(body, response);
     }),
     streamText: (options) =>
@@ -186,6 +200,7 @@ export const make = Effect.fnUntraced(function* ({
           const timestamp = DateTime.formatIso(now);
           const config = yield* makeConfig;
           const request = yield* buildRequest(config, options, true);
+          annotateRequest(options.span, request);
           const [response, chunks] = yield* client.createChatCompletionStream(request);
           const context: StreamContext = {
             textId,
@@ -203,6 +218,7 @@ export const make = Effect.fnUntraced(function* ({
             toolOrder: [],
           };
           return chunks.pipe(
+            Stream.tap((chunk) => Effect.sync(() => annotateResponse(options.span, chunk))),
             Stream.flatMap((chunk) => Stream.fromArray(handleChunk(chunk, state, context))),
           );
         }),
@@ -250,24 +266,24 @@ const failure = (method: string, reason: AiError.AiErrorReason): AiError.AiError
   AiErrorNs.make({ module: MODULE, method, reason });
 
 /**
- * Converts a `user` message, mapping text parts through and image files to
- * `image_url` blocks. A text-only message collapses to a plain string. A
- * non-image file part is rejected — Mistral chat completions accept images
- * only.
+ * One user content part as a request part: text, an image as `image_url`, or
+ * a PDF as `document_url`. Any other file type is rejected.
  */
-/** One user content part as a request part: text, or an image (the only file type Mistral accepts). */
 const convertUserPart = (
   part: Prompt.UserMessage["content"][number],
 ): Effect.Effect<Wire.RequestContentPart, AiError.AiError> => {
   if (part.type === "text") {
     return Effect.succeed({ type: "text", text: part.text });
   }
+  if (part.mediaType === "application/pdf") {
+    return Effect.succeed({ type: "document_url", document_url: fileToImageUrl(part) });
+  }
   if (!part.mediaType.startsWith("image/")) {
     return Effect.fail(
       failure(
         "prepareMessages",
         new AiErrorNs.InvalidUserInputError({
-          description: `Mistral chat completions support image files only; received '${part.mediaType}'`,
+          description: `Mistral chat completions support image and PDF files only; received '${part.mediaType}'`,
         }),
       ),
     );
@@ -509,6 +525,48 @@ const mapFinishReason = (reason: Option.Option<string>): Response.FinishReason =
     Match.orElse((other): Response.FinishReason => (P.isNullish(other) ? "unknown" : "other")),
   );
 
+/** Writes the OpenTelemetry GenAI request attributes onto the call's span. */
+const annotateRequest = (span: Tracer.Span, request: Wire.ChatCompletionRequest): void =>
+  Telemetry.addGenAIAnnotations(span, {
+    provider: { name: "mistral_ai" },
+    operation: { name: "chat" },
+    request: {
+      model: request.model,
+      temperature: request.temperature,
+      topP: request.top_p,
+      maxTokens: request.max_tokens,
+      seed: request.random_seed,
+      stopSequences: P.isString(request.stop) ? [request.stop] : request.stop,
+      frequencyPenalty: request.frequency_penalty,
+      presencePenalty: request.presence_penalty,
+    },
+  });
+
+/**
+ * Writes the GenAI response attributes a completion, or a streaming chunk,
+ * carries onto the call's span. A chunk without them leaves the span as it is.
+ */
+const annotateResponse = (
+  span: Tracer.Span,
+  body: Pick<Wire.ChatCompletionChunk, "id" | "model" | "usage"> & {
+    readonly choices: ReadonlyArray<
+      Pick<Wire.ChatCompletionChunk["choices"][number], "finish_reason">
+    >;
+  },
+): void => {
+  const finishReasons = Arr.getSomes(
+    Arr.map(body.choices, (choice) => Option.fromNullishOr(choice.finish_reason)),
+  );
+  Telemetry.addGenAIAnnotations(span, {
+    response: {
+      id: body.id,
+      model: body.model,
+      finishReasons: Arr.isReadonlyArrayNonEmpty(finishReasons) ? finishReasons : undefined,
+    },
+    usage: { inputTokens: body.usage?.prompt_tokens, outputTokens: body.usage?.completion_tokens },
+  });
+};
+
 const makeUsage = (usage: Wire.ChatCompletionResponse["usage"]): typeof Response.Usage.Encoded => ({
   inputTokens: {
     uncached: undefined,
@@ -519,7 +577,7 @@ const makeUsage = (usage: Wire.ChatCompletionResponse["usage"]): typeof Response
   outputTokens: {
     total: usage?.completion_tokens,
     text: undefined,
-    reasoning: undefined,
+    reasoning: usage?.completion_tokens_details?.reasoning_tokens ?? undefined,
   },
 });
 

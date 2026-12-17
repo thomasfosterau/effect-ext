@@ -23,8 +23,10 @@ import {
   applyToWebHeaders,
   cacheControlForViewer,
   classifyRoute,
+  CROSS_ORIGIN_REJECTED,
   crossOriginMutationRejectionWeb,
   ensureCacheControl,
+  jsonApiErrorResponseWeb,
   responseVary,
   securityHeaders,
   stageNoindex,
@@ -92,7 +94,10 @@ export const makeHandle = (app: App): Handle => {
     if (!Negotiation.$is("Selected")(verdict) || verdict.representation !== jsonApi) {
       return resolve(event);
     }
-    const rejected = crossOriginMutationRejectionWeb(event.request);
+    // A JSON:API surface answers in JSON:API; the default is an RFC 9457 problem.
+    const rejected = crossOriginMutationRejectionWeb(event.request, undefined, {
+      reject: () => jsonApiErrorResponseWeb(CROSS_ORIGIN_REJECTED),
+    });
     if (Option.isSome(rejected)) return rejected.value;
     return updateWebHeaders(await app.forwardJsonApi(event.request), ensureCacheControl);
   };
@@ -139,7 +144,7 @@ Pure `(headers: Headers.Headers) => Headers.Headers` functions; compose them and
 ##### Guards and resolvers
 
 - `isCrossOrigin(origin: Option<string>, expectedOrigin)`, `isCrossOriginRejected(request, expectedOrigin)` — the predicate an API applies per route, one for every route (a CSRF guard that differs between routes can't be audited): a present `Origin` that is not the Worker's own is refused; absent passes (a server-to-server caller). `isCrossOriginRejected` is the SEC-CSRF-001 check over a request; `expectedOrigin` is explicit because an `HttpServerRequest`'s `url` is its path. `isCrossOriginRejectedWeb(request, expectedOrigin = new URL(request.url).origin)` is the same check over a Fetch `Request`; never cast a Fetch `Request` to `isCrossOriginRejected`, whose record-shaped `headers` read no `Origin` from a Fetch `Headers`.
-- `crossOriginMutationRejection(request, expectedOrigin): Option<HttpServerResponse>` — the front door's SEC-CSRF-001 guard for a dispatched JSON:API request: `Some(403 CROSS_ORIGIN_REJECTED, already private, no-store)` for a cross-origin request with an unsafe method (`isUnsafeMethod`), `None` to proceed. `crossOriginMutationRejectionWeb(request, expectedOrigin = new URL(request.url).origin)` over Fetch types.
+- `crossOriginMutationRejection(request, expectedOrigin, { reject? }): Option<HttpServerResponse>` — the front door's SEC-CSRF-001 guard: `Some(403, stamped private, no-store)` for a cross-origin request with an unsafe method (`isUnsafeMethod`), `None` to proceed. The body is `reject()`, by default `CROSS_ORIGIN_PROBLEM` as an RFC 9457 `application/problem+json` response (Effect's `ProblemDetails`); a JSON:API app passes `() => jsonApiErrorResponse(CROSS_ORIGIN_REJECTED)`. `crossOriginMutationRejectionWeb(request, expectedOrigin = new URL(request.url).origin, { reject? })` over Fetch types, where `reject` returns a Fetch `Response`.
 - `resolveClientIp(getClientAddress): Option<string>` — the platform-resolved address or `None`, never the spoofable inbound `x-forwarded-for` (SEC-SSRF-005).
 - `describeSessionDegraded(error)` / `SESSION_DEGRADED_LOG_MESSAGE` — what a fail-open session resolution reports: the fixed message plus the error for the Worker log, the error verbatim for the tracker.
 - `isUnsafeMethod(method)` — every method but the safe `GET`, `HEAD`, `OPTIONS` and `TRACE` (RFC 9110 §9.2.1), compared case-sensitively, so extension methods (`MKCOL`, `PURGE`, …) are unsafe and the CSRF guard applies to them. `isMutatingMethod` is its deprecated earlier name.
@@ -147,13 +152,16 @@ Pure `(headers: Headers.Headers) => Headers.Headers` functions; compose them and
 
 ##### JSON:API seam errors
 
+For a front door that speaks JSON:API; none of them is a default.
+
 - `NegotiationError` (`{ status, code, title, detail }`), `CROSS_ORIGIN_REJECTED` (403 `auth.forbidden`), `SERVICE_UNAVAILABLE` (503 `unavailable`), `JSONAPI_MEDIA_TYPE`.
 - `jsonApiErrorDocument(error)`, `jsonApiErrorResponse(error): HttpServerResponse`, `jsonApiErrorResponseWeb(error): Response` — the `{ errors: [...], jsonapi: { version: "1.1" } }` document.
 
 #### `Net` — the SSRF guard
 
-- `isBlockedHost(hostname)` — loopback / internal names (trailing root dot normalised), and every IP literal that is not public unicast, classified on its bits with `effect/net`'s `NetAddress` / `IpNetwork`: loopback, unspecified, private, CGNAT, link-local, multicast, broadcast, unique-local and the IANA special-purpose ranges (documentation, benchmarking, `240.0.0.0/4`, site-local, IPv4-compatible, NAT64 local use). IPv4-mapped, NAT64 and 6to4 literals are judged by the IPv4 address they carry. The host is read as the WHATWG URL parser reads it, so `0x7f.1` and `2130706433` are `127.0.0.1`; a host it refuses is blocked.
-- `checkUrl(url): Result<URL, UnsafeUrl>` — http(s) only, no embedded credentials, host not blocked (SEC-SSRF-003). `UnsafeUrl` is a tagged error with `reason: "invalid" | "scheme" | "credentials" | "blocked-host"` and fixed message wording, kept stable because callers' tests pin it. `assertAllowedUrl(url): URL` is the same check for plain callers: it throws a plain `Error` carrying the message, whose `cause` is the `UnsafeUrl`.
+- `isBlockedHost(hostname)` — loopback / internal names (trailing root dot normalised), and every IP literal that is not public unicast, classified on its bits with `effect/net`'s `NetAddress` / `IpNetwork`: loopback, unspecified, private, CGNAT, link-local, multicast, broadcast, unique-local and the IANA special-purpose ranges (documentation, benchmarking, `240.0.0.0/4`, site-local, IPv4-compatible, NAT64 local use). IPv4-mapped, NAT64, 6to4 and Teredo literals are judged by the IPv4 address they carry (Teredo's client address, un-inverted). The host is read as the WHATWG URL parser reads it, so `0x7f.1` and `2130706433` are `127.0.0.1`; a host it refuses is blocked.
+- `checkUrl(url): Result<URL, UnsafeUrl>` — http(s) only, no embedded credentials, host not blocked (SEC-SSRF-003). `UnsafeUrl` is a tagged error with `reason: "invalid" | "scheme" | "credentials" | "blocked-host" | "unresolved"` and fixed message wording, kept stable because callers' tests pin it. `assertAllowedUrl(url): URL` is the same check for plain callers: it throws a plain `Error` carrying the message, whose `cause` is the `UnsafeUrl`.
+- `checkUrlResolved(url): Effect<URL, UnsafeUrl, HostResolver>` — `checkUrl`, then every address the name resolves to through the `HostResolver` service, judged by `isBlockedHost` (SEC-SSRF-006); an IP literal is not resolved, and a name with no answer is `unresolved`. For runtimes with a private network behind them: `NetNode.layerResolver` (`@thomasfosterau/effect-ext/NetNode`) resolves through `node:dns`; Workers need none. The client resolves again when it connects, so pin the checked addresses in its `lookup` to close the time-of-check gap. `Crawl`'s polite client uses it whenever a `HostResolver` is in context.
 - `withSafeRedirects({ maxHops?, sensitiveHeaders?, allowCrossOriginBody? })(client)` — the one SSRF-safe redirect policy, as `HttpClient` middleware (SEC-SSRF-003): `checkUrl` on every hop, Fetch's method rewrite, credential headers (`authorization`, `cookie`, `proxy-authorization`, `baggage`, plus `sensitiveHeaders`) dropped across origins, no cross-origin body replay unless allowed, and a broken chain (no `Location`, bad target, too many hops) failing with `RedirectRejected` rather than returning the 3xx. `Crawl`'s polite client follows redirects with it.
 - `followRedirects(url, init, { maxHops?, fetch?, sensitiveHeaders?, allowCrossOriginBody? }): Effect<FollowedResponse, UnsafeUrl | RedirectRejected | FetchFailed>` — `withSafeRedirects` over `FetchHttpClient` with `redirect: "manual"`, re-checking the initial URL, every `Location` hop and the final URL. `maxHops: 0` refuses any redirect (the shape for a POST). Interrupting the effect aborts the request in flight; a `signal` in `init` aborts it too, across the whole chain. `fetchFollowingRedirects(url, init, maxHops?, fetch?): Promise<FollowedResponse>` is the same for plain callers, rejecting with a plain `Error` carrying the failure's message, whose `cause` is the tagged `UnsafeUrl` / `RedirectRejected` (a `fetch` failure rejects with the original `fetch` cause instead).
 
@@ -320,7 +328,7 @@ Effect.runPromise(Effect.provide(program, Crawler));
 
 Each request, and each redirect hop, then goes through:
 
-1. the SSRF check (`Net.checkUrl`) and your `inScope` predicate (`OutOfScope`);
+1. the SSRF check (`Net.checkUrl`, or `Net.checkUrlResolved` when a `HostResolver` is provided) and your `inScope` predicate (`OutOfScope`);
 2. robots.txt for your token, fetched once per origin and cached for its TTL (`RobotsDisallowed`, also when robots.txt cannot be read);
 3. the HTTP cache: a fresh `GET` is answered without a request, a stale one is revalidated with `If-None-Match` / `If-Modified-Since`;
 4. retries of `408`, `429`, `5xx` and network faults, honouring `Retry-After` up to `maxRetryAfter` (5 minutes; a longer one returns the response);

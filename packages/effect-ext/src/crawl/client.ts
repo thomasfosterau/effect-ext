@@ -23,7 +23,14 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { around, memoryRobotsCache, readBounded, rebuild } from "../internal/crawl.ts";
-import { checkUrl, type RedirectRejected, UnsafeUrl, withSafeRedirects } from "../Net.ts";
+import {
+  checkUrl,
+  checkUrlResolved,
+  HostResolver,
+  type RedirectRejected,
+  UnsafeUrl,
+  withSafeRedirects,
+} from "../Net.ts";
 // oxlint-disable-next-line effect/no-service-constructor-imports -- `makeRobotsChecker` builds a plain decision function over the cache it is given, not a service.
 import { makeRobotsChecker, MAX_CRAWL_DELAY_SECONDS, type RobotsCache } from "../Robots.ts";
 import { cached, HttpCacheStore, layerMemory as cacheLayerMemory } from "./cache.ts";
@@ -253,23 +260,47 @@ const pacedClient = <E, R>(
     readonly maxRetryAfter: Duration.Duration;
   },
 ) => {
-  const semaphores = MutableHashMap.empty<string, Semaphore.Semaphore>();
-  const semaphoreFor = (origin: string) =>
-    Option.getOrElse(MutableHashMap.get(semaphores, origin), () => {
-      const semaphore = Semaphore.makeUnsafe(options.perOrigin);
-      MutableHashMap.set(semaphores, origin, semaphore);
-      return semaphore;
-    });
+  // One semaphore per origin with a request in progress or waiting: the
+  // last user out removes it, so a broad crawl does not keep one per origin
+  // it has ever seen.
+  const semaphores = MutableHashMap.empty<
+    string,
+    { readonly semaphore: Semaphore.Semaphore; users: number }
+  >();
+  const withOriginPermit =
+    (origin: string) =>
+    <A, E2, R2>(effect: Effect.Effect<A, E2, R2>): Effect.Effect<A, E2, R2> =>
+      Effect.suspend(() => {
+        const slot = Option.getOrElse(MutableHashMap.get(semaphores, origin), () => {
+          const created = { semaphore: Semaphore.makeUnsafe(options.perOrigin), users: 0 };
+          MutableHashMap.set(semaphores, origin, created);
+          return created;
+        });
+        slot.users += 1;
+        return effect.pipe(
+          Semaphore.withPermit(slot.semaphore),
+          Effect.ensuring(
+            Effect.sync(() => {
+              slot.users -= 1;
+              if (slot.users === 0) MutableHashMap.remove(semaphores, origin);
+            }),
+          ),
+        );
+      });
   return around(client, (request, execute) =>
     Effect.gen(function* () {
       const origin = new URL(request.url).origin;
       const interval = yield* CurrentInterval;
       const store = yield* PacingStore;
+      // The origin's permit and its pacing come first; the global permit is
+      // held only while the request is in flight, so requests queued behind
+      // one origin never keep the others waiting.
       return yield* Effect.gen(function* () {
         const now = yield* Effect.clockWith((clock) => clock.currentTimeMillis);
         const start = yield* store.reserve(origin, Duration.toMillis(interval), now);
         if (start > now) yield* Effect.sleep(Duration.millis(start - now));
         const response = yield* execute(request).pipe(
+          Semaphore.withPermit(options.global),
           Effect.ensuring(
             Effect.flatMap(
               Effect.clockWith((clock) => clock.currentTimeMillis),
@@ -281,7 +312,7 @@ const pacedClient = <E, R>(
         const throttle = throttleOf(response, after, options.throttlePause, options.maxRetryAfter);
         if (Option.isSome(throttle)) yield* pause(origin, throttle.value);
         return response;
-      }).pipe(Semaphore.withPermit(semaphoreFor(origin)), Semaphore.withPermit(options.global));
+      }).pipe(withOriginPermit(origin));
     }),
   );
 };
@@ -300,7 +331,9 @@ const refusedHop = (cause: UnsafeUrl | RedirectRejected): HttpClientError.HttpCl
  * Builds the polite client over the `HttpClient` in context. Each request,
  * and each redirect hop, goes through, in order:
  *
- * 1. the SSRF check (`Net.checkUrl`) and `inScope`;
+ * 1. the SSRF check (`Net.checkUrl`, or `Net.checkUrlResolved` when a
+ *    `Net.HostResolver` is in context, as `NetNode.layerResolver` provides
+ *    on Node) and `inScope`;
  * 2. robots.txt for the identity's token, fetched once per origin and
  *    cached; a disallow, or an unreadable robots.txt, fails with
  *    {@link RobotsDisallowed}, and a `Crawl-delay` lengthens the gap;
@@ -404,6 +437,14 @@ export const make = (
         : cached(retried);
 
     const robotsCache = options.robotsCache ?? (yield* memoryRobotsCache);
+    // On a runtime with a private network (Node), a `HostResolver` in context
+    // makes the SSRF check judge the addresses a name resolves to too.
+    const resolver = yield* Effect.serviceOption(HostResolver);
+    const checkTarget = (target: string) =>
+      Option.match(resolver, {
+        onNone: () => Effect.fromResult(checkUrl(target)),
+        onSome: (service) => Effect.provideService(checkUrlResolved(target), HostResolver, service),
+      });
     // robots.txt itself is fetched identified, SSRF-checked per hop and
     // bounded in time (and in size, by `fetchRobots`, which truncates rather
     // than refuses an oversized body), but neither paced nor checked
@@ -431,7 +472,7 @@ export const make = (
 
     const policy = around(withCache, (request, execute) =>
       Effect.gen(function* () {
-        const url = yield* Effect.fromResult(checkUrl(request.url));
+        const url = yield* checkTarget(request.url);
         if (options.inScope !== undefined && !options.inScope(url)) {
           return yield* new OutOfScope({ url: request.url });
         }

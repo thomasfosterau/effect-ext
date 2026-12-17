@@ -47,6 +47,12 @@ const defectOf = <A, E>(self: Effect.Effect<A, E, Parallel.Parallel>) =>
     Exit.isFailure(exit) ? String(Cause.squash(exit.cause)) : "succeeded",
   );
 
+/** Why `self` failed with a `ParallelError`. */
+const reasonOf = <A, E>(self: Effect.Effect<A, E, Parallel.Parallel>) =>
+  Effect.map(Effect.flip(self), (error) =>
+    error instanceof Parallel.ParallelError ? error.reason : "not a ParallelError",
+  );
+
 const isolation = (isolated: boolean) =>
   Effect.acquireRelease(
     Effect.sync(() => {
@@ -116,6 +122,16 @@ describe("Parallel", () => {
       Effect.gen(function* () {
         const error = yield* Effect.flip(Parallel.forRange(Crash, 1, { arrays: {} }));
         expect(error).toBeInstanceOf(Parallel.ParallelError);
+        expect(error).toMatchObject({ reason: "WorkerFailed" });
+      }),
+    );
+
+    it.effect("carries a worker's UnknownTask failure back to the caller", () =>
+      Effect.gen(function* () {
+        const Unknown = Parallel.task("Unknown", { arrays: {} });
+        const error = yield* Effect.flip(Parallel.forRange(Unknown, 1, { arrays: {} }));
+        expect(error).toBeInstanceOf(Parallel.ParallelError);
+        expect(error).toMatchObject({ reason: "UnknownTask" });
       }),
     );
 
@@ -184,12 +200,43 @@ describe("Parallel", () => {
       }),
     );
 
-    it.effect("dies on a task it has no handler for", () =>
+    it.effect("fails with UnknownTask on a task it has no handler for", () =>
       Effect.gen(function* () {
         const Unknown = Parallel.task("Unknown", { arrays: {} });
-        expect(yield* defectOf(Parallel.forRange(Unknown, 1, { arrays: {} }))).toBe(
-          "InvalidArgumentError: Parallel: no handler for task Unknown",
-        );
+        const error = yield* Effect.flip(Parallel.forRange(Unknown, 1, { arrays: {} }));
+        expect(error).toBeInstanceOf(Parallel.ParallelError);
+        expect(error).toMatchObject({
+          reason: "UnknownTask",
+          message: "Parallel: no handler for task Unknown",
+        });
+      }),
+    );
+
+    it.effect("fails with Encode or Decode when the two sides' schemas disagree", () =>
+      Effect.gen(function* () {
+        const xs = iota(4);
+        const out = Parallel.alloc(Float64Array, 4);
+        // Named like the handled tasks, with schemas a stale bundle might hold.
+        const StaleScale = Parallel.task("Scale", {
+          arrays: { xs: Float64Array, out: Float64Array },
+          writes: ["out"],
+          args: Schema.Struct({ factor: Schema.String }),
+        });
+        const StaleSum = Parallel.task("Sum", {
+          arrays: { xs: Float64Array },
+          success: Schema.String,
+        });
+        expect(
+          yield* reasonOf(
+            Parallel.forRange(StaleScale, 4, { arrays: { xs, out }, args: { factor: "2" } }),
+          ),
+        ).toBe("Decode");
+        expect(yield* reasonOf(Parallel.forRange(StaleSum, 4, { arrays: { xs } }))).toBe("Decode");
+        expect(
+          yield* reasonOf(
+            Parallel.forRange(Scale, 4, { arrays: { xs, out }, args: { factor: Number.NaN } }),
+          ),
+        ).toBe("Encode");
       }),
     );
   });

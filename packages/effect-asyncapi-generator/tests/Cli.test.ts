@@ -26,7 +26,7 @@ const asyncapigen = Effect.fn(function* (...args: ReadonlyArray<string>) {
   };
 });
 
-layer(NodeServices.layer)("asyncapigen", (it) => {
+layer(NodeServices.layer, { buildPerTest: true })("asyncapigen", (it) => {
   it.effect("prints the generated module and each warning", () =>
     Effect.gen(function* () {
       const { exit, stdout, stderr } = yield* asyncapigen("--spec", fixture("echo.asyncapi.yaml"));

@@ -17,8 +17,27 @@
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import { AiError } from "effect/ai";
+import { AiError, Response } from "effect/ai";
+
+/**
+ * Brand carried by every `ImageModel` service built with {@link make}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export const TypeId = "~@thomasfosterau/effect-ext/ImageModel";
+
+/**
+ * The type of {@link TypeId}.
+ *
+ * @category type IDs
+ *
+ * @since 0.11.0
+ */
+export type TypeId = typeof TypeId;
 
 /**
  * Service tag for image model operations.
@@ -87,6 +106,8 @@ export class ImageResponse extends Schema.Class<ImageResponse, { readonly brand:
 )({
   images: Schema.Array(ImagePart),
   usage: ImageUsage,
+  /** Provider-specific response metadata (request ids and the like), keyed by provider. */
+  metadata: Schema.optional(Response.ProviderMetadata),
 }) {}
 
 /**
@@ -134,6 +155,7 @@ export interface ProviderResponse {
     readonly mediaType: string;
   }>;
   readonly usage: { readonly inputTokens: number | undefined };
+  readonly metadata?: Response.ProviderMetadata | undefined;
 }
 
 /**
@@ -144,6 +166,7 @@ export interface ProviderResponse {
  * @since 0.1.0
  */
 export interface Service {
+  readonly [TypeId]: TypeId;
   readonly generate: (options: ImageOptions) => Effect.Effect<ImageResponse, AiError.AiError>;
 }
 
@@ -175,6 +198,7 @@ const mapProviderResponse = (
     new ImageResponse({
       images,
       usage: new ImageUsage({ inputTokens: response.usage.inputTokens }),
+      metadata: response.metadata,
     }),
   );
 };
@@ -201,10 +225,52 @@ export const make = (params: {
 }): Effect.Effect<Service> =>
   Effect.sync(() =>
     ImageModel.of({
+      [TypeId]: TypeId,
       generate: (options) =>
         params.generate(options).pipe(
           Effect.flatMap((response) => mapProviderResponse(response, options.count)),
-          Effect.withSpan("ImageModel.generate"),
+          (effect) =>
+            Effect.withSpan(effect, "ImageModel.generate", {
+              attributes: { "gen_ai.operation.name": "image_generation" },
+              captureStackTrace: false,
+            }),
         ),
     }),
   );
+
+/**
+ * Whether `u` is a `ImageModel` service built with {@link make}.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import { ImageModel } from "@thomasfosterau/effect-ext";
+ *
+ * assert.ok(!ImageModel.isImageModel({}));
+ * ```
+ *
+ * @category guards
+ *
+ * @since 0.11.0
+ */
+export const isImageModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+
+/**
+ * Calls `generate` on the current `ImageModel` service.
+ *
+ * @example
+ * ```ts
+ * import { ImageModel } from "@thomasfosterau/effect-ext";
+ *
+ * // Provide a `ImageModel` layer (a provider package's) to run it.
+ * const program = ImageModel.generate({ prompt: "a lighthouse at dusk" });
+ * ```
+ *
+ * @category accessors
+ *
+ * @since 0.11.0
+ */
+export const generate = (
+  options: ImageOptions,
+): Effect.Effect<ImageResponse, AiError.AiError, ImageModel> =>
+  Effect.flatMap(ImageModel, (model) => model.generate(options));

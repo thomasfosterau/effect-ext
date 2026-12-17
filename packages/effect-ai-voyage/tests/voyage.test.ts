@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
+import * as Tracer from "effect/Tracer";
 import { AiError, EmbeddingModel } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { RerankerModel } from "@thomasfosterau/effect-ext";
@@ -29,7 +30,7 @@ import {
   VoyageEmbeddingModel,
   VoyageRerankerModel,
 } from "@thomasfosterau/effect-ai-voyage";
-import { expectFailureInstanceOf } from "./helpers/effect";
+import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
 
@@ -543,6 +544,237 @@ describe("VoyageEmbeddingModel.model", () => {
         yield* embed("x").pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
         expect(calls[0]?.body.model).toBe("voyage-3.5");
+      }),
+    );
+  });
+});
+
+// ── Telemetry ─────────────────────────────────────────────────────────
+
+const genAIAttributes = (
+  spans: ReadonlyArray<{ readonly attributes: Map<string, unknown> }>,
+  operation: string,
+) =>
+  R.fromEntries(
+    spans.find((span) => span.attributes.get("gen_ai.operation.name") === operation)?.attributes ??
+      [],
+  );
+
+describe("Voyage telemetry", () => {
+  layer(embeddingLayer())((t) => {
+    t.effect("writes the embeddings attributes and token usage", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse(embeddingBody([[0.1, 0.2]])));
+        const { tracer, spans } = recordingTracer();
+
+        yield* embedMany(["a"]).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "embeddings")).toMatchObject({
+          "gen_ai.provider.name": "voyage",
+          "gen_ai.request.model": "voyage-3-large",
+          "gen_ai.response.model": "voyage-3-large",
+          "gen_ai.usage.input_tokens": 10,
+        });
+      }),
+    );
+  });
+
+  layer(rerankerLayer())((t) => {
+    t.effect("writes the rerank attributes and token usage", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse(rerankBody([{ index: 0, relevance_score: 0.5 }])),
+        );
+        const { tracer, spans } = recordingTracer();
+
+        yield* rerank({ query: "q", documents: ["a"] }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideService(Tracer.Tracer, tracer),
+        );
+
+        expect(genAIAttributes(spans, "rerank")).toMatchObject({
+          "gen_ai.provider.name": "voyage",
+          "gen_ai.request.model": "rerank-2.5",
+          "gen_ai.usage.input_tokens": 26,
+        });
+      }),
+    );
+  });
+});
+
+// ── Batching, validation and the non-EmbeddingModel helpers ──────────────
+
+/** Answers every embeddings request with one vector per input: `[i]` for the `i`th input. */
+const echoFetch = () =>
+  makeFetch((captured) => {
+    const input = captured.body["input"];
+    const count = Array.isArray(input) ? input.length : 0;
+    return jsonResponse(
+      embeddingBody(
+        Array.from({ length: count }, (_, i) => [i]),
+        { model: "voyage-4-large", usage: { total_tokens: count } },
+      ),
+    );
+  });
+
+const clientLayer = VoyageClient.layer({ apiKey: Redacted.make("test-key") }).pipe(
+  Layer.provide(FetchHttpClient.layer),
+);
+
+describe("VoyageEmbeddingModel batching", () => {
+  layer(embeddingLayer({ model: { model: "voyage-4-large" } }))((t) => {
+    t.effect("splits past 1000 inputs, keeps input order and sums usage", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = echoFetch();
+        const inputs = Array.from({ length: 1001 }, (_, i) => `text ${i}`);
+
+        const response = yield* Effect.flatMap(EmbeddingModel.EmbeddingModel, (model) =>
+          model.embedMany(inputs),
+        ).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(
+          calls.map((call) => {
+            const input = call.body["input"];
+            return Array.isArray(input) ? input.length : 0;
+          }),
+        ).toEqual([1000, 1]);
+        expect(response.embeddings).toHaveLength(1001);
+        expect(response.embeddings[999]?.vector).toEqual([999]);
+        expect(response.embeddings[1000]?.vector).toEqual([0]);
+        expect(response.usage.inputTokens).toBe(1001);
+      }),
+    );
+
+    t.effect("splits before the model's per-request token limit", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = echoFetch();
+        const long = "x".repeat(200_000);
+
+        yield* embedMany([long, long]).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(calls).toHaveLength(2);
+      }),
+    );
+  });
+
+  layer(embeddingLayer({ model: { model: "voyage-4-large", outputDimension: 300 } }))((t) => {
+    t.effect("rejects a dimension the model does not offer before any request", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = echoFetch();
+
+        const error = yield* expectFailureInstanceOf(
+          embed("a").pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+          AiError.AiError,
+        );
+
+        expect(error.reason._tag).toBe("InvalidUserInputError");
+        expect(calls).toHaveLength(0);
+      }),
+    );
+  });
+});
+
+describe("VoyageEmbeddingModel.embedQuantized", () => {
+  layer(clientLayer)((t) => {
+    t.effect("returns signed and unsigned typed arrays and sends output_dtype", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() =>
+          jsonResponse(embeddingBody([[-3, 5]], { model: "voyage-4-large" })),
+        );
+
+        const signed = yield* VoyageEmbeddingModel.embedQuantized(["a"], {
+          model: "voyage-4-large",
+          outputDtype: "binary",
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+        const unsigned = yield* VoyageEmbeddingModel.embedQuantized(["a"], {
+          model: "voyage-4-large",
+          outputDtype: "uint8",
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(signed[0]).toBeInstanceOf(Int8Array);
+        expect(Array.from(signed[0] ?? [])).toEqual([-3, 5]);
+        expect(unsigned[0]).toBeInstanceOf(Uint8Array);
+        expect(calls.map((call) => call.body["output_dtype"])).toEqual(["binary", "uint8"]);
+      }),
+    );
+  });
+});
+
+describe("VoyageEmbeddingModel.embedContextualized", () => {
+  layer(clientLayer)((t) => {
+    t.effect("keeps one array per document, in order, by the reported indexes", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() =>
+          jsonResponse({
+            object: "list",
+            data: [
+              { index: 1, data: [{ embedding: [3], index: 0 }] },
+              {
+                index: 0,
+                data: [
+                  { embedding: [2], index: 1 },
+                  { embedding: [1], index: 0 },
+                ],
+              },
+            ],
+            model: "voyage-context-3",
+            usage: { total_tokens: 7 },
+          }),
+        );
+
+        const result = yield* VoyageEmbeddingModel.embedContextualized([["a1", "a2"], ["b1"]], {
+          inputType: "document",
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(result).toEqual([[[1], [2]], [[3]]]);
+        expect(calls[0]?.url).toContain("/v1/contextualizedembeddings");
+        expect(calls[0]?.body).toEqual({
+          model: "voyage-context-3",
+          inputs: [["a1", "a2"], ["b1"]],
+          input_type: "document",
+        });
+      }),
+    );
+
+    t.effect("keeps arrival order when Voyage reports no index", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse({
+            data: [{ data: [{ embedding: [1] }] }, { data: [{ embedding: [2] }] }],
+          }),
+        );
+
+        const result = yield* VoyageEmbeddingModel.embedContextualized([["a"], ["b"]]).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(result).toEqual([[[1]], [[2]]]);
+      }),
+    );
+
+    t.effect("maps an HTTP failure and a malformed body to AiError", () =>
+      Effect.gen(function* () {
+        const failing = makeFetch(() => jsonResponse({ detail: "boom" }, 500));
+        const malformed = makeFetch(() => jsonResponse({ data: "nope" }));
+
+        const http = yield* expectFailureInstanceOf(
+          VoyageEmbeddingModel.embedContextualized([["a"]]).pipe(
+            Effect.provideService(FetchHttpClient.Fetch, failing.fetch),
+          ),
+          AiError.AiError,
+        );
+        const decode = yield* expectFailureInstanceOf(
+          VoyageEmbeddingModel.embedContextualized([["a"]]).pipe(
+            Effect.provideService(FetchHttpClient.Fetch, malformed.fetch),
+          ),
+          AiError.AiError,
+        );
+
+        expect(http.method).toBe("createContextualizedEmbeddings");
+        expect(decode.method).toBe("createContextualizedEmbeddings");
       }),
     );
   });

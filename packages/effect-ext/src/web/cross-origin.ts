@@ -30,14 +30,10 @@
 import * as Option from "effect/Option";
 import * as Headers from "effect/http/Headers";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
-import type * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as ProblemDetails from "effect/http/ProblemDetails";
 import { ensureCacheControl, updateHeaders } from "./headers.ts";
-import {
-  CROSS_ORIGIN_REJECTED,
-  isUnsafeMethod,
-  jsonApiErrorResponse,
-  jsonApiErrorResponseWeb,
-} from "./jsonapi-error.ts";
+import { isUnsafeMethod } from "./method.ts";
 import { updateWebHeaders } from "./web.ts";
 
 /**
@@ -117,10 +113,49 @@ export const isCrossOriginRejectedWeb = (
 ): boolean => isCrossOrigin(Option.fromNullishOr(request.headers.get("origin")), expectedOrigin);
 
 /**
+ * The RFC 9457 problem the cross-origin mutation guard answers with unless
+ * given a `reject`: a 403 `about:blank` problem, served as
+ * `application/problem+json`.
+ *
+ * @example
+ * ```ts
+ * import { CROSS_ORIGIN_PROBLEM } from "@thomasfosterau/effect-ext/Web"
+ *
+ * CROSS_ORIGIN_PROBLEM.status // 403
+ * ```
+ *
+ * @since 0.11.0
+ * @category constants
+ */
+export const CROSS_ORIGIN_PROBLEM: ProblemDetails.ProblemDetails = {
+  type: ProblemDetails.blankType,
+  status: 403,
+  title: "Forbidden",
+  detail: "Cross-origin request rejected.",
+};
+
+/**
+ * The options of {@link crossOriginMutationRejection}: `reject` builds the
+ * rejection response, by default {@link CROSS_ORIGIN_PROBLEM} as
+ * `application/problem+json`. A JSON:API app passes
+ * `() => jsonApiErrorResponse(CROSS_ORIGIN_REJECTED)`. The guard stamps
+ * `Cache-Control: private, no-store` on whatever it returns, unless the
+ * response sets its own.
+ *
+ * @since 0.11.0
+ * @category models
+ */
+export interface CrossOriginRejectionOptions<Res> {
+  readonly reject?: () => Res;
+}
+
+const problemResponse = () => ProblemDetails.toResponse(CROSS_ORIGIN_PROBLEM);
+
+/**
  * The web front door's SEC-CSRF-001 guard for a dispatched JSON:API request
- * before it is forwarded to the API Worker: a 403
- * {@link CROSS_ORIGIN_REJECTED} response (already stamped `private,
- * no-store`) when `request` uses an unsafe method (anything but `GET`,
+ * before it is forwarded to the API Worker: a 403 rejection (by default
+ * {@link CROSS_ORIGIN_PROBLEM}; see {@link CrossOriginRejectionOptions}),
+ * stamped `private, no-store`, when `request` uses an unsafe method (anything but `GET`,
  * `HEAD`, `OPTIONS` and `TRACE`; see {@link isUnsafeMethod}) and carries an `Origin`
  * that doesn't match `expectedOrigin`, and `None` when the request should
  * proceed (same-origin, a safe method, or no `Origin` header at all
@@ -147,14 +182,16 @@ export const isCrossOriginRejectedWeb = (
 export const crossOriginMutationRejection = (
   request: HttpServerRequest.HttpServerRequest,
   expectedOrigin: string,
+  options?: CrossOriginRejectionOptions<HttpServerResponse.HttpServerResponse>,
 ): Option.Option<HttpServerResponse.HttpServerResponse> =>
   isUnsafeMethod(request.method) && isCrossOriginRejected(request, expectedOrigin)
-    ? Option.some(updateHeaders(jsonApiErrorResponse(CROSS_ORIGIN_REJECTED), ensureCacheControl))
+    ? Option.some(updateHeaders((options?.reject ?? problemResponse)(), ensureCacheControl))
     : Option.none();
 
 /**
  * {@link crossOriginMutationRejection} over Fetch types, for a framework
- * hook, with the expected origin defaulting to the request URL's own.
+ * hook, with the expected origin defaulting to the request URL's own. A
+ * JSON:API app passes `{ reject: () => jsonApiErrorResponseWeb(CROSS_ORIGIN_REJECTED) }`.
  *
  * @example
  * ```ts
@@ -172,11 +209,15 @@ export const crossOriginMutationRejection = (
 export const crossOriginMutationRejectionWeb = (
   request: Request,
   expectedOrigin: string = new URL(request.url).origin,
+  options?: CrossOriginRejectionOptions<Response>,
 ): Option.Option<Response> => {
   if (!isUnsafeMethod(request.method)) return Option.none();
   return isCrossOriginRejectedWeb(request, expectedOrigin)
     ? Option.some(
-        updateWebHeaders(jsonApiErrorResponseWeb(CROSS_ORIGIN_REJECTED), ensureCacheControl),
+        updateWebHeaders(
+          options?.reject?.() ?? HttpServerResponse.toWeb(problemResponse()),
+          ensureCacheControl,
+        ),
       )
     : Option.none();
 };

@@ -5,6 +5,7 @@ import * as HashSet from "effect/HashSet";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
@@ -53,8 +54,12 @@ export const rebuild = (
       name !== "content-encoding" && name !== "transfer-encoding" && name !== "content-length",
   );
   const framed = empty ? kept : R.set(kept, "content-length", String(body.byteLength));
-  // `Response` wants an `ArrayBuffer`-backed view.
-  const bytes = new Uint8Array(body);
+  // `Response` wants an `ArrayBuffer`-backed view, and copies the bytes it
+  // is given (Fetch Standard), so only a view over anything else is copied.
+  const bytes =
+    body.buffer instanceof ArrayBuffer
+      ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength)
+      : new Uint8Array(body);
   return HttpClientResponse.fromWeb(
     request,
     new Response(empty ? undefined : bytes, { status, headers: framed }),
@@ -68,6 +73,7 @@ class Overflow extends Schema.TaggedError<Overflow, { readonly brand: unique sym
 ) {}
 
 const concat = (chunks: ReadonlyArray<Uint8Array>, size: number): Uint8Array => {
+  if (chunks.length === 1 && chunks[0] !== undefined) return chunks[0];
   const out = new Uint8Array(size);
   Arr.reduce(chunks, 0, (offset, chunk) => {
     out.set(chunk, offset);
@@ -111,9 +117,15 @@ export const readBounded = (
   );
 };
 
+/** Entries past which {@link memoryRobotsCache} sweeps out expired ones on a write. */
+const ROBOTS_SWEEP_THRESHOLD = 1000;
+
 /**
  * An in-memory robots.txt cache that honours the TTLs it is given, unlike
  * `Robots.memoryRobotsCache`, so a long-running crawler rereads robots.txt.
+ * Once it holds more than {@link ROBOTS_SWEEP_THRESHOLD} origins, a write
+ * drops every expired entry, so origins never visited again do not keep
+ * their bodies.
  */
 export const memoryRobotsCache: Effect.Effect<RobotsCache> = Effect.sync(() => {
   const entries = MutableHashMap.empty<
@@ -131,6 +143,12 @@ export const memoryRobotsCache: Effect.Effect<RobotsCache> = Effect.sync(() => {
       ),
     put: (origin, value, ttlSeconds) =>
       Effect.map(Clock.currentTimeMillis, (now) => {
+        if (MutableHashMap.size(entries) >= ROBOTS_SWEEP_THRESHOLD) {
+          const expired = Arr.filterMap(Arr.fromIterable(entries), ([key, entry]) =>
+            entry.expires > now ? Result.failVoid : Result.succeed(key),
+          );
+          Arr.forEach(expired, (key) => MutableHashMap.remove(entries, key));
+        }
         MutableHashMap.set(entries, origin, { value, expires: now + ttlSeconds * 1000 });
       }),
   };

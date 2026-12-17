@@ -133,7 +133,7 @@ describe("notification listeners", () => {
     );
     const failing: Array<Promise<unknown>> = [];
     onClick(notificationEvent(1, failing));
-    await expect(failing[0]).rejects.toBeDefined();
+    await expect(failing[0]).rejects.toThrow("nope");
 
     const dismissed: Array<unknown> = [];
     const onClose = Effect.runSync(

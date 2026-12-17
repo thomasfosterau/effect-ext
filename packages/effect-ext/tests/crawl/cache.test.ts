@@ -17,6 +17,11 @@ const entry = (headers: Record<string, string>, status = 200): HttpCache.CachedR
   vary: {},
 });
 
+const sized = (bytes: number): HttpCache.CachedResponse => ({
+  ...entry({}),
+  body: new Uint8Array(bytes),
+});
+
 describe("HttpCache freshness", () => {
   it("prefers max-age, then Expires less Date, then the Last-Modified heuristic", () => {
     expect(
@@ -69,6 +74,12 @@ describe("HttpCache freshness", () => {
     expect(HttpCache.isStorable({}, 200, { vary: "Accept, *" })).toBe(false);
     expect(HttpCache.isStorable({}, 500, {})).toBe(false);
     expect(HttpCache.isStorable({}, 500, { "cache-control": "max-age=5" })).toBe(true);
+    // A validator alone is no permission to store, and a partial response never is.
+    expect(HttpCache.isStorable({}, 503, { etag: '"a"' })).toBe(false);
+    expect(
+      HttpCache.isStorable({}, 206, { "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT" }),
+    ).toBe(false);
+    expect(HttpCache.isStorable({}, 500, { "cache-control": "private" })).toBe(true);
   });
 });
 
@@ -179,6 +190,59 @@ describe("HttpCache.cached", () => {
       yield* store.remove("a");
       yield* store.remove("missing");
       expect(Option.isNone(yield* store.get("a"))).toBe(true);
+    }),
+  );
+
+  it.effect("bypasses the cache for a Range request", () =>
+    Effect.gen(function* () {
+      const site = scripted((request) =>
+        request.headers["range"] === undefined
+          ? new Response("whole", { headers: { "cache-control": "max-age=60" } })
+          : new Response("part", {
+              status: 206,
+              headers: {
+                "cache-control": "max-age=60",
+                "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT",
+              },
+            }),
+      );
+      const client = HttpCache.cached(site.client);
+      yield* client.execute(HttpClientRequest.get(PAGE, { headers: { range: "bytes=0-3" } }));
+      const whole = yield* client.get(PAGE);
+      expect(whole.status).toBe(200);
+      expect(yield* whole.text).toBe("whole");
+      // The stored whole response does not answer a later range request either.
+      yield* client.execute(HttpClientRequest.get(PAGE, { headers: { range: "bytes=0-3" } }));
+      expect(site.requests).toHaveLength(3);
+    }).pipe(withStores),
+  );
+
+  it.effect("does not store a response it could never reuse", () =>
+    Effect.gen(function* () {
+      const site = scripted(() => new Response("dynamic"));
+      const client = HttpCache.cached(site.client);
+      yield* client.get(PAGE);
+      const store = yield* HttpCache.HttpCacheStore;
+      expect(Option.isNone(yield* store.get(PAGE))).toBe(true);
+    }).pipe(withStores),
+  );
+
+  it.effect("evicts the least recently used entry, and keeps bodies under maxBytes", () =>
+    Effect.gen(function* () {
+      const store = yield* HttpCache.makeMemory({ maxEntries: 2, maxBytes: 10 });
+      yield* store.set("a", sized(4));
+      yield* store.set("b", sized(4));
+      yield* store.get("a");
+      yield* store.set("c", sized(4));
+      expect(Option.isSome(yield* store.get("a"))).toBe(true);
+      expect(Option.isNone(yield* store.get("b"))).toBe(true);
+      yield* store.set("d", sized(8));
+      expect(Option.isNone(yield* store.get("a"))).toBe(true);
+      expect(Option.isNone(yield* store.get("c"))).toBe(true);
+      expect(Option.isSome(yield* store.get("d"))).toBe(true);
+      yield* store.set("huge", sized(11));
+      expect(Option.isNone(yield* store.get("huge"))).toBe(true);
+      expect(Option.isSome(yield* store.get("d"))).toBe(true);
     }),
   );
 

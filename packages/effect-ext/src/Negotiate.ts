@@ -40,7 +40,7 @@ import * as R from "effect/Record";
 import * as Headers from "effect/http/Headers";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import { MimeType } from "./Mime.ts";
-import { isUnsafeMethod } from "./web/jsonapi-error.ts";
+import { isUnsafeMethod } from "./web/method.ts";
 
 /**
  * The media type of the Markdown representation served to agents on

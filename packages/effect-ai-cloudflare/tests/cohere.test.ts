@@ -25,7 +25,7 @@ import {
 import { stubAiBinding, stubRun } from "./helpers/ai";
 import { expectFailureInstanceOf } from "./helpers/effect";
 
-/** Expected embedding width for `embed-v4.0`. */
+/** Expected embedding width for the pinned embedding model. */
 const EXPECTED_DIMENSIONS = 1024;
 
 /** Builds a stub binding whose `gateway(id).run(data)` rejects. */

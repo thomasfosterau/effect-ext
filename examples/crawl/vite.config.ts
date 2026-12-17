@@ -17,6 +17,12 @@ export default defineConfig({
         command: "vp test run tests",
         cache: { input: [{ auto: true }, "!node_modules/**"], output: [] },
       },
+      // No coverage floor: the examples aren't published. The name puts them
+      // in `vp run -r test:coverage`, the task CI runs.
+      "test:coverage": {
+        command: "vp test run tests",
+        cache: { input: [{ auto: true }, "!node_modules/**"], output: [] },
+      },
     },
   },
   resolve: { alias: effectExtAlias },

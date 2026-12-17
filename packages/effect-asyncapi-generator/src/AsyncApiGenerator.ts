@@ -11,6 +11,7 @@
 import * as Arr from "effect/Array";
 import * as Codegen from "effect/Codegen";
 import * as Effect from "effect/Effect";
+import * as JsonPointer from "effect/JsonPointer";
 import type * as JsonSchema from "effect/JsonSchema";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
@@ -19,6 +20,7 @@ import * as Str from "effect/String";
 import {
   type ChannelModel,
   DocumentError,
+  GeneratorDefect,
   type MessageModel,
   readDocument,
   type RpcModel,
@@ -117,7 +119,7 @@ const nameAllocator = (): ((preferred: string) => string) => {
 };
 
 const componentRef = (key: string): JsonSchema.JsonSchema => ({
-  $ref: `#/components/schemas/${key.replace(/~/g, "~0").replace(/\//g, "~1")}`,
+  $ref: JsonPointer.formatUriFragment(["components", "schemas", key]),
 });
 
 const withDoc = (
@@ -174,8 +176,10 @@ const generateSync = (spec: unknown, options: GenerateOptions): Generated => {
   });
   const binding = (declared: string): Codegen.DeclarationBinding => {
     const found = bindings.get(declared);
-    if (found === undefined)
-      throw new DocumentError({ message: `schema ${declared} was not generated` });
+    // Every declared root was passed to `addSchemas`, so a miss is a bug here.
+    if (found === undefined) {
+      throw new GeneratorDefect({ message: `schema ${declared} was not generated` });
+    }
     return found;
   };
 
@@ -320,10 +324,12 @@ export const generate = (
   spec: unknown,
   options: GenerateOptions = {},
 ): Effect.Effect<Generated, AsyncApiGeneratorError> =>
-  Effect.try({
-    try: () => generateSync(spec, options),
-    catch: (cause) =>
-      new AsyncApiGeneratorError({
-        message: cause instanceof DocumentError ? cause.message : String(cause),
-      }),
-  });
+  // A `DocumentError` is the document's fault and the typed failure; any
+  // other throw is a generator bug and stays a defect.
+  Effect.sync(() => generateSync(spec, options)).pipe(
+    Effect.catchDefect((defect) =>
+      defect instanceof DocumentError
+        ? Effect.fail(new AsyncApiGeneratorError({ message: defect.message }))
+        : Effect.die(defect),
+    ),
+  );

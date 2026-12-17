@@ -188,6 +188,10 @@ describe("isBlockedHost", () => {
         "[64:ff9b::e000:1]",
         "[2002:7f00:1::1]",
         "[2002:a9fe:a9fe::]",
+        // Teredo: the client IPv4 address is the last 32 bits, inverted
+        // (127.0.0.1 → 80ff:fffe, 10.0.0.5 → f5ff:fffa).
+        "[2001:0:4136:e378:8000:63bf:80ff:fffe]",
+        "[2001::f5ff:fffa]",
         "[::ffff:e000:1]",
         "[::ffff:ffff:ffff]",
       ],
@@ -237,6 +241,8 @@ describe("isBlockedHost", () => {
         "[fc::1]",
         "[2002:808:808::1]",
         "[2001:4860:4860::8888]",
+        // Teredo whose client is 8.8.8.8 (inverted f7f7:f7f7).
+        "[2001:0:4136:e378:8000:63bf:f7f7:f7f7]",
       ],
       (host) => {
         expect(isBlockedHost(host), host).toBe(false);

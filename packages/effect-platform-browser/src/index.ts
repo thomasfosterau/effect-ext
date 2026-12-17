@@ -158,6 +158,15 @@ export * as SpeechRecognition from "./SpeechRecognition.ts";
 export * as SpeechSynthesis from "./SpeechSynthesis.ts";
 
 /**
+ * Web Annotation selectors over the DOM: describe a `Range` as quote and
+ * position selectors, anchor them back to a `Range` after edits, and draw
+ * highlights.
+ *
+ * @since 0.11.0
+ */
+export * as TextSelection from "./TextSelection.ts";
+
+/**
  * @since 0.1.0
  */
 export * as WakeLock from "./WakeLock.ts";

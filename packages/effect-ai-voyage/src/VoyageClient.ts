@@ -40,6 +40,9 @@ export const defaultApiUrl = "https://api.voyageai.com";
 /** The embeddings endpoint path, appended to the base URL. */
 const EMBEDDINGS_PATH = "/v1/embeddings";
 
+/** The contextualized chunk embeddings endpoint path, appended to the base URL. */
+const CONTEXTUALIZED_EMBEDDINGS_PATH = "/v1/contextualizedembeddings";
+
 /** The rerank endpoint path, appended to the base URL. */
 const RERANK_PATH = "/v1/rerank";
 
@@ -62,6 +65,20 @@ export interface Service {
     request: Wire.EmbeddingRequest,
   ) => Effect.Effect<
     readonly [body: Wire.EmbeddingResponse, response: HttpClientResponse.HttpClientResponse],
+    AiError.AiError
+  >;
+
+  /**
+   * Requests contextualized chunk embeddings, one list of chunks per
+   * document, returning the decoded body paired with the raw HTTP response.
+   */
+  readonly createContextualizedEmbeddings: (
+    request: Wire.ContextualizedEmbeddingRequest,
+  ) => Effect.Effect<
+    readonly [
+      body: Wire.ContextualizedEmbeddingResponse,
+      response: HttpClientResponse.HttpClientResponse,
+    ],
     AiError.AiError
   >;
 
@@ -181,7 +198,26 @@ export const make = Effect.fnUntraced(function* (
     );
   };
 
-  return VoyageClient.of({ createEmbeddings, createRerank });
+  const createContextualizedEmbeddings: Service["createContextualizedEmbeddings"] = (request) => {
+    const httpRequest = HttpClientRequest.post(CONTEXTUALIZED_EMBEDDINGS_PATH, {
+      body: HttpBody.jsonUnsafe(request),
+    });
+    return httpClientOk.execute(httpRequest).pipe(
+      Effect.flatMap((response) =>
+        HttpClientResponse.schemaBodyJson(Wire.ContextualizedEmbeddingResponse)(response).pipe(
+          Effect.map((body) => [body, response] as const),
+        ),
+      ),
+      Effect.catchTags({
+        HttpClientError: (error: HttpClientError.HttpClientError) =>
+          Errors.mapHttpClientError(error, "createContextualizedEmbeddings"),
+        SchemaError: (error) =>
+          Effect.fail(Errors.mapSchemaError(error, "createContextualizedEmbeddings")),
+      }),
+    );
+  };
+
+  return VoyageClient.of({ createEmbeddings, createContextualizedEmbeddings, createRerank });
 });
 
 // =============================================================================
