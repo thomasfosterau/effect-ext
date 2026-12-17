@@ -17,7 +17,7 @@ import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as WorkerMessaging from "@thomasfosterau/effect-platform-worker-shared/WorkerMessaging";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
-import { reasonOf } from "./internal/dom.ts";
+import { reasonOf } from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
 
 /**
  * The structural slice of a `Client` this module uses.

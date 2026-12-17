@@ -589,6 +589,11 @@ export default defineConfig({
           // `FileSystem`'s own option types (`recursive?: boolean | undefined`,
           // `prefix?: string | undefined`), which the OPFS adapter implements.
           "packages/effect-platform-worker-shared/src/BrowserFileSystem.ts",
+          // `PlatformAdapter.ambient`'s reader, which returns the global as
+          // `globalThis` spells it (`undefined` where it is missing), and
+          // `Element.closest`, `null` where no ancestor matches.
+          "packages/effect-platform-worker-shared/src/PlatformAdapter.ts",
+          "packages/effect-platform-browser/src/DomEvents.ts",
         ],
         rules: { "effect/prefer-option-over-null": "off" },
       },

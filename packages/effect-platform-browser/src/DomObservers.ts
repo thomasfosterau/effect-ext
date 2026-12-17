@@ -12,10 +12,12 @@ import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { reasonOf } from "./internal/dom.ts";
+import {
+  observer as observerStream,
+  reasonOf,
+} from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
 import {
   ambientIntersectionObserver,
   ambientMutationObserver,
@@ -353,19 +355,9 @@ const observe = <Entry, A>(
   ) => Pick<ObserverLike<void>, "disconnect">,
   convert: (entries: ReadonlyArray<Entry>) => Iterable<A>,
 ): Stream.Stream<A, DomObserverError> =>
-  Stream.callback<A, DomObserverError>((queue) =>
-    Effect.acquireRelease(
-      Effect.try({
-        try: () =>
-          start((entries) => {
-            Queue.offerAllUnsafe(queue, convert(entries));
-          }),
-        catch: (cause) =>
-          domObserverError(kind, reasonOf(cause, REJECTION_REASONS, "Failed"), cause),
-      }),
-      (observer) => Effect.sync(() => observer.disconnect()),
-    ).pipe(Effect.catch((error) => Queue.fail(queue, error))),
-  );
+  observerStream<Entry, DomObserverError>(start, (cause) =>
+    domObserverError(kind, reasonOf(cause, REJECTION_REASONS, "Failed"), cause),
+  ).pipe(Stream.map(convert), Stream.flattenIterable);
 
 const unsupported = (kind: Kind) => Stream.fail(domObserverError(kind, "Unsupported", undefined));
 

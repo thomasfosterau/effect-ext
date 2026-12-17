@@ -23,8 +23,8 @@ import {
   connections as connectionsOf,
   type DeviceEvent,
   type DeviceManagerLike,
-  reasonOf,
 } from "./internal/device.ts";
+import { reasonOf } from "./PlatformAdapter.ts";
 
 /**
  * What a port reports about itself: the USB ids of a USB adapter, or the

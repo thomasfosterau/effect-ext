@@ -17,13 +17,13 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Cookies from "effect/http/Cookies";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
+import { tryPlatform } from "./PlatformAdapter.ts";
 
 /**
  * A cookie as the platform reports one: its name and value. The Cookie
@@ -236,14 +236,13 @@ const failure = (
 ): CookieStoreError =>
   new CookieStoreError({ operation, reason, cause, message: `cookies ${operation}: ${reason}` });
 
-const reasonOf = (cause: unknown): CookieStoreErrorReason => {
-  const name = P.hasProperty(cause, "name") && P.isString(cause.name) ? cause.name : "";
-  if (name === "TypeError") return "InvalidCookie";
-  return name === "SecurityError" ? "Security" : "Failed";
-};
+const REJECTIONS = {
+  TypeError: "InvalidCookie",
+  SecurityError: "Security",
+} as const satisfies Record<string, CookieStoreErrorReason>;
 
 const attempt = <A>(operation: Operation, call: () => PromiseLike<A>) =>
-  Effect.tryPromise({ try: call, catch: (cause) => failure(operation, reasonOf(cause), cause) });
+  tryPlatform(call, REJECTIONS, "Failed", (reason, cause) => failure(operation, reason, cause));
 
 const toCookie = (item: CookieListItemLike): Cookie => ({
   name: item.name ?? "",

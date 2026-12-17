@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import { tryPlatform } from "./PlatformAdapter.ts";
 
 /**
  * The slice of a `navigator` (a window's, or a worker's) this module calls.
@@ -79,14 +80,14 @@ export interface AppBadgeService {
 const failure = (reason: AppBadgeErrorReason, cause: unknown): AppBadgeError =>
   new AppBadgeError({ reason, cause, message: `app badge: ${reason}` });
 
-const reasonOf = (cause: unknown): AppBadgeErrorReason => {
-  const name = P.hasProperty(cause, "name") && P.isString(cause.name) ? cause.name : "";
-  if (name === "TypeError") return "InvalidCount";
-  return name === "NotAllowedError" || name === "SecurityError" ? "NotAllowed" : "Failed";
-};
+const REJECTIONS = {
+  TypeError: "InvalidCount",
+  NotAllowedError: "NotAllowed",
+  SecurityError: "NotAllowed",
+} as const satisfies Record<string, AppBadgeErrorReason>;
 
 const attempt = (call: () => PromiseLike<void>): Effect.Effect<void, AppBadgeError> =>
-  Effect.tryPromise({ try: call, catch: (cause) => failure(reasonOf(cause), cause) });
+  tryPlatform(call, REJECTIONS, "Failed", failure);
 
 const isCount = (count: number): boolean => Number.isSafeInteger(count) && count >= 0;
 

@@ -15,7 +15,7 @@ Peer: `effect`. Dependency: `@thomasfosterau/effect-platform-worker-shared` (`.f
 - **A received payload is untrusted.** `messageListener`, `pushListener` and the notification listeners decode with the caller's schema and drop, with a warning log, what cannot be read or does not decode.
 - **A tag with no handler settles at once** (`syncListener`, `periodicSyncListener`), logged at `Warning`: it is not retried, while a failed handler rejects `waitUntil` so the browser retries the sync.
 - **The runner serves until it is interrupted.** A page's close or `messageerror` ends only that page's requests and releases the `waitUntil` that kept the worker alive for it; pages that connect later are served by the same run.
-- **Rejections map onto reasons by `DOMException` name** (`internal/dom.ts` `reasonOf`), read structurally; anything unmapped is `Failed` with the `cause` kept.
+- **Rejections map onto reasons by `DOMException` name** (`effect-platform-worker-shared`'s `PlatformAdapter.reasonOf`, a table per module), read structurally; anything unmapped is `Failed` with the `cause` kept.
 - **The `*Like` interfaces keep the platform's `T | null` / `T | undefined`** where the DOM spells it so (`openWindow`, `navigate`, `Clients.get`, `Cache.match`), so the real objects stay assignable; every reading past the adapter is an `Option`.
 - **Messages go through `WorkerMessaging`**: `postTo` and `broadcast` are its `sender`, never a second encoder.
 

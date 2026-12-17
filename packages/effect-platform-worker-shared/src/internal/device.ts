@@ -6,7 +6,6 @@
  */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
@@ -69,13 +68,3 @@ export const COMMON_REASONS = {
   NetworkError: "Network",
   AbortError: "Aborted",
 } as const;
-
-/** The reason `table` gives a rejection's `name`, read structurally; `fallback` for anything else. */
-export const reasonOf = <Reason extends string>(
-  cause: unknown,
-  table: Readonly<Partial<Record<string, Reason>>>,
-  fallback: Reason,
-): Reason =>
-  P.hasProperty(cause, "name") && P.isString(cause.name)
-    ? (table[cause.name] ?? fallback)
-    : fallback;

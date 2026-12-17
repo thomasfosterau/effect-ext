@@ -332,3 +332,10 @@ export const ambientCustomElements = (): Option.Option<{
     ]),
     ([registry, HTMLElement]) => ({ registry, HTMLElement }),
   );
+
+/**
+ * `globalThis.CustomEvent`, where the context has one (every browser scope,
+ * and Node 19 on). Read when `DomEvents.dispatch` runs.
+ */
+export const ambientCustomEvent = (): Option.Option<typeof globalThis.CustomEvent> =>
+  Option.fromUndefinedOr<typeof globalThis.CustomEvent>(globalThis.CustomEvent);

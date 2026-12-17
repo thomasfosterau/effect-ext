@@ -16,12 +16,12 @@ import { dual } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
-import * as Queue from "effect/Queue";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
+import { observer, reasonOf } from "./PlatformAdapter.ts";
 
 /**
  * The fields every performance entry carries. A `PerformanceEntry`
@@ -214,11 +214,11 @@ export interface PerformanceService {
   ) => Stream.Stream<EntryLike, PerformanceError>;
 }
 
-const reasonOf = (cause: unknown): PerformanceErrorReason => {
-  const name = P.hasProperty(cause, "name") && P.isString(cause.name) ? cause.name : "";
-  if (name === "SyntaxError") return "InvalidName";
-  return name === "TypeError" || name === "RangeError" ? "InvalidOptions" : "Failed";
-};
+const REJECTIONS = {
+  SyntaxError: "InvalidName",
+  TypeError: "InvalidOptions",
+  RangeError: "InvalidOptions",
+} as const satisfies Record<string, PerformanceErrorReason>;
 
 const failure = (
   operation: PerformanceError["operation"],
@@ -242,7 +242,7 @@ const record = (
     onSome: (self) =>
       Effect.try({
         try: () => Option.fromUndefinedOr(call(self)),
-        catch: (cause) => failure(operation, reasonOf(cause), cause),
+        catch: (cause) => failure(operation, reasonOf(cause, REJECTIONS, "Failed"), cause),
       }),
   });
 
@@ -254,25 +254,18 @@ const observeWith = (
   type: string,
   options?: ObserveOptions,
 ): Stream.Stream<EntryLike, PerformanceError> =>
-  Stream.callback<EntryLike, PerformanceError>((queue) =>
-    Effect.acquireRelease(
-      Effect.try({
-        try: () => {
-          const observer = new Observer((list) => {
-            Queue.offerAllUnsafe(queue, list.getEntries());
-          });
-          observer.observe({
-            type,
-            buffered: options?.buffered ?? true,
-            durationThreshold: options?.durationThreshold ?? DEFAULT_DURATION_THRESHOLD,
-          });
-          return observer;
-        },
-        catch: (cause) => failure("observe", reasonOf(cause), cause),
-      }),
-      (observer) => Effect.sync(() => observer.disconnect()),
-    ).pipe(Effect.catch((error) => Queue.fail(queue, error))),
-  );
+  observer<EntryLike, PerformanceError>(
+    (deliver) => {
+      const self = new Observer((list) => deliver(list.getEntries()));
+      self.observe({
+        type,
+        buffered: options?.buffered ?? true,
+        durationThreshold: options?.durationThreshold ?? DEFAULT_DURATION_THRESHOLD,
+      });
+      return self;
+    },
+    (cause) => failure("observe", reasonOf(cause, REJECTIONS, "Failed"), cause),
+  ).pipe(Stream.flattenIterable);
 
 /**
  * Builds a {@link PerformanceService} over the given platform objects.
