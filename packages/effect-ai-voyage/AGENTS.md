@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-ai-voyage
 
-A first-party provider over Voyage AI: `VoyageClient` (`/v1/embeddings`, `/v1/rerank`), `VoyageEmbeddingModel` (an `effect/ai` `EmbeddingModel`) and `VoyageRerankerModel` (an `effect-ext` `RerankerModel`). Shaped like `effect-ai-mistral`.
+A first-party provider over Voyage AI: `VoyageClient` (`/v1/embeddings`, `/v1/contextualizedembeddings`, `/v1/rerank`), `VoyageEmbeddingModel` (an `effect/ai` `EmbeddingModel`) and `VoyageRerankerModel` (an `effect-ext` `RerankerModel`). Shaped like `effect-ai-mistral`.
 
 ## Boundary
 
@@ -13,4 +13,5 @@ Peer: `effect`. May import `@thomasfosterau/effect-ext` (a `workspace:*` depende
 - **Lenient decoding** (`internal/wire.ts`), so a new Voyage field never fails a valid response.
 - **Optional request fields are omitted, not sent as `undefined` / `null`**: `input_type`, `output_dimension`, `truncation` and `top_k` appear only when the caller set them, so Voyage applies its own defaults.
 - **Embeddings come back in input order**, sorted by Voyage's reported `index` (arrival order when absent); `EmbeddingModel.make` checks one result per input.
-- **`EMBEDDING_MODELS` is documentation, not a gate**: any model id is accepted, and an unknown id's dimension is Voyage's default.
+- **`EMBEDDING_MODELS` gates only what it knows**: any model id is accepted and an unknown id goes to Voyage as-is, but a known model's `outputDimension` must be one it lists (checked before any request), and its `maxTotalTokens` sizes the batches.
+- **Batches stay within Voyage's per-request limits**: at most 1000 inputs, and estimated tokens (one per three characters, deliberately high) within `maxTotalTokens`; batches run in order and usage is summed.

@@ -1,6 +1,6 @@
 /**
- * Wire-format definitions for Voyage AI's `/v1/embeddings` and `/v1/rerank`
- * endpoints.
+ * Wire-format definitions for Voyage AI's `/v1/embeddings`,
+ * `/v1/contextualizedembeddings` and `/v1/rerank` endpoints.
  *
  * Request payloads are hand-built plain objects (typed by the `*Request`
  * interfaces here) rather than encoded through a schema — the provider
@@ -30,6 +30,9 @@ import * as Schema from "effect/Schema";
  */
 export type InputType = "query" | "document";
 
+/** The numeric type of returned embeddings. `binary` / `ubinary` pack eight dimensions per value. */
+export type OutputDtype = "float" | "int8" | "uint8" | "binary" | "ubinary";
+
 /** The full `/v1/embeddings` request body. */
 export interface EmbeddingRequest {
   readonly model: string;
@@ -41,10 +44,19 @@ export interface EmbeddingRequest {
    * dimensions honour it; omit to take the model's native default.
    */
   readonly output_dimension?: number;
-  /** Numeric type of the returned embeddings. Only `"float"` is decoded here. */
-  readonly output_dtype?: "float";
+  /** Numeric type of the returned embeddings; Voyage defaults to `"float"`. */
+  readonly output_dtype?: OutputDtype;
   /** Whether to truncate over-length inputs rather than error. */
   readonly truncation?: boolean;
+}
+
+/** The `/v1/contextualizedembeddings` request body: each input is one document's chunks. */
+export interface ContextualizedEmbeddingRequest {
+  readonly model: string;
+  readonly inputs: ReadonlyArray<ReadonlyArray<string>>;
+  readonly input_type?: InputType;
+  readonly output_dimension?: number;
+  readonly output_dtype?: OutputDtype;
 }
 
 /** The full `/v1/rerank` request body. */
@@ -91,6 +103,25 @@ export const EmbeddingResponse = Schema.Struct({
 
 /** Decoded embeddings response type. */
 export type EmbeddingResponse = typeof EmbeddingResponse.Type;
+
+/** One document's chunk embeddings in a `/v1/contextualizedembeddings` response. */
+const ContextualizedDocument = Schema.Struct({
+  object: Schema.optional(Schema.String),
+  data: Schema.Array(EmbeddingDatum),
+  /** Position of this document in the request's `inputs` array. */
+  index: Schema.optional(Schema.Finite),
+});
+
+/** The decoded body of a `/v1/contextualizedembeddings` response. */
+export const ContextualizedEmbeddingResponse = Schema.Struct({
+  object: Schema.optional(Schema.String),
+  data: Schema.Array(ContextualizedDocument),
+  model: Schema.optional(Schema.String),
+  usage: Schema.optional(Schema.NullOr(Usage)),
+});
+
+/** Decoded contextualized embeddings response type. */
+export type ContextualizedEmbeddingResponse = typeof ContextualizedEmbeddingResponse.Type;
 
 // ── Rerank response ───────────────────────────────────────────────────
 
