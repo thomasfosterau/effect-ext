@@ -48,6 +48,7 @@
     "./CookieStore": "./src/CookieStore.ts",
     "./EventSource": "./src/EventSource.ts",
     "./Performance": "./src/Performance.ts",
+    "./PlatformAdapter": "./src/PlatformAdapter.ts",
     "./TaskScheduler": "./src/TaskScheduler.ts",
     "./BrowserFileSystem": "./src/BrowserFileSystem.ts",
     "./MemoryFileSystemHandle": "./src/MemoryFileSystemHandle.ts",
@@ -108,6 +109,10 @@
       "./Performance": {
         "types": "./dist/Performance.d.ts",
         "import": "./dist/Performance.js"
+      },
+      "./PlatformAdapter": {
+        "types": "./dist/PlatformAdapter.d.ts",
+        "import": "./dist/PlatformAdapter.js"
       },
       "./TaskScheduler": {
         "types": "./dist/TaskScheduler.d.ts",

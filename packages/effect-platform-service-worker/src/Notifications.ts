@@ -15,7 +15,7 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
-import { reasonOf } from "./internal/dom.ts";
+import { reasonOf } from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
 import { decodedListener, type ExtendableEventLike } from "./internal/events.ts";
 
 /**

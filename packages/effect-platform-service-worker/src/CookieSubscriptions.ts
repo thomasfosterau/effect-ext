@@ -25,7 +25,7 @@ import type {
   CookieListItemLike,
 } from "@thomasfosterau/effect-platform-worker-shared/CookieStore";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
-import { reasonOf } from "./internal/dom.ts";
+import { reasonOf } from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
 import * as internal from "./internal/events.ts";
 
 /**

@@ -20,8 +20,8 @@ import {
   connections as connectionsOf,
   type DeviceEvent,
   type DeviceManagerLike,
-  reasonOf,
 } from "./internal/device.ts";
+import { reasonOf } from "./PlatformAdapter.ts";
 
 /**
  * Which devices the picker offers: those matching any filter, on each
