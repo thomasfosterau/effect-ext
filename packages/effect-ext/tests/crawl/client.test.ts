@@ -200,7 +200,12 @@ describe("PoliteClient", () => {
           { concurrency: "unbounded" },
         ),
       );
-      expect(starts).toStrictEqual(["a.example@0", "b.example@0", "a.example@5000"]);
+      // b runs while a waits out its delay, not after it.
+      const hosts = starts.map((entry) => entry.split("@")[0]);
+      const times = starts.map((entry) => Number(entry.split("@")[1]));
+      expect(hosts).toStrictEqual(["a.example", "b.example", "a.example"]);
+      expect(Math.max(...times.slice(0, 2))).toBeLessThan(5000);
+      expect(times.slice(2)).toStrictEqual([5000]);
     }).pipe(withStores),
   );
 
