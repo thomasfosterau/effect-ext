@@ -14,6 +14,7 @@
 
 import { describe, expect, it, layer } from "@effect/vitest";
 import * as Config from "effect/Config";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -251,14 +252,21 @@ describe("VoyageEmbeddingModel", () => {
   });
 
   layer(embeddingLayer())((t) => {
-    t.effect("maps a non-2xx status to an AiError", () =>
+    t.effect("maps a 429 to a RateLimitError with its Retry-After delay", () =>
       Effect.gen(function* () {
-        const { fetch } = makeFetch(() => jsonResponse({ detail: "rate limited" }, 429));
+        const { fetch } = makeFetch(() =>
+          Response.json(
+            { detail: "rate limited" },
+            { status: 429, headers: { "retry-after": "7" } },
+          ),
+        );
 
-        yield* expectFailureInstanceOf(
+        const failure = yield* expectFailureInstanceOf(
           embedMany(["x"]).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
           AiError.AiError,
         );
+        expect(failure.reason._tag).toBe("RateLimitError");
+        expect(failure.retryAfter && Duration.toSeconds(failure.retryAfter)).toBe(7);
       }),
     );
 

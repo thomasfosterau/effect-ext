@@ -10,13 +10,19 @@
  * - transport, encode and invalid-URL failures become a `NetworkError`
  *   (retryable for a transport failure);
  * - a non-2xx status is classified by `AiError.reasonFromHttpStatus`, with the
- *   status, the response body and the redacted response headers;
+ *   status, the response body and the redacted response headers; a 429 (or a
+ *   503 that sends `Retry-After`) is a `RateLimitError` whose `retryAfter`
+ *   comes from the `Retry-After` header, with the provider's rate-limit
+ *   headers in its metadata;
  * - an unreadable 2xx body, an undecodable payload or broken SSE framing
  *   becomes an `InvalidOutputError`.
  *
  * @since 0.11.0
  */
 
+import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import type * as Sse from "effect/encoding/Sse";
@@ -25,6 +31,8 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
+import * as Result from "effect/Result";
+import * as Str from "effect/String";
 import type * as Redacted from "effect/Redacted";
 import type * as Schema from "effect/Schema";
 import * as AiError from "effect/ai/AiError";
@@ -40,7 +48,10 @@ import type * as HttpClientError from "effect/http/HttpClientError";
  * @example
  * ```ts
  * import * as assert from "node:assert";
- * import * as Effect from "effect/Effect";
+ * import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import type * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
  * import * as Redacted from "effect/Redacted";
  * import * as Headers from "effect/http/Headers";
  * import { redactHeaders } from "@thomasfosterau/effect-ext/AiProvider";
@@ -64,6 +75,42 @@ export const redactHeaders = (
   );
 
 /**
+ * The delay a response's `Retry-After` header asks for, given as whole
+ * seconds or as an HTTP date (measured from `Clock`); `None` when the header
+ * is absent or unreadable.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import * as Duration from "effect/Duration";
+ * import * as Effect from "effect/Effect";
+ * import * as Option from "effect/Option";
+ * import * as Headers from "effect/http/Headers";
+ * import { retryAfterFromHeaders } from "@thomasfosterau/effect-ext/AiProvider";
+ *
+ * const delay = Effect.runSync(retryAfterFromHeaders(Headers.fromInput({ "retry-after": "7" })));
+ * assert.deepStrictEqual(Option.map(delay, Duration.toSeconds), Option.some(7));
+ * ```
+ *
+ * @category headers
+ *
+ * @since 0.11.0
+ */
+export const retryAfterFromHeaders = (
+  headers: Headers.Headers,
+): Effect.Effect<Option.Option<Duration.Duration>> =>
+  Option.match(Option.fromUndefinedOr(headers["retry-after"]), {
+    onNone: () => Effect.succeedNone,
+    onSome: (raw) =>
+      Effect.map(Clock.currentTimeMillis, (now) =>
+        Result.match(Headers.parseRetryAfter(raw), {
+          onFailure: () => Option.none(),
+          onSuccess: (value) => Option.some(Headers.retryAfterDelay(value, now)),
+        }),
+      ),
+  });
+
+/**
  * Options for {@link makeErrorMappers}.
  *
  * @category models
@@ -75,6 +122,31 @@ export interface ErrorMapperOptions {
   readonly module: string;
   /** The provider's display name, used in descriptions, such as `"Mistral"`. */
   readonly provider: string;
+  /**
+   * The `RateLimitError.metadata` key the provider's rate-limit headers are
+   * recorded under. Defaults to `provider` in lower case.
+   */
+  readonly metadataKey?: string;
+  /**
+   * Response headers recorded in a `RateLimitError`'s metadata besides the
+   * `ratelimit-*` and `x-ratelimit-*` families, such as a provider's
+   * concurrency headers.
+   */
+  readonly rateLimitHeaders?: ReadonlyArray<string>;
+}
+
+/**
+ * A non-2xx response, as {@link ErrorMappers.reasonFromResponse} classifies it.
+ *
+ * @category models
+ *
+ * @since 0.11.0
+ */
+export interface FailedResponse {
+  readonly status: number;
+  readonly headers: Headers.Headers;
+  /** The response body, when it could be read. */
+  readonly body: Option.Option<string>;
 }
 
 /**
@@ -86,6 +158,14 @@ export interface ErrorMapperOptions {
  * @since 0.11.0
  */
 export interface ErrorMappers {
+  /**
+   * The `AiError` reason for a non-2xx response: `AiError.reasonFromHttpStatus`
+   * with the status, body and redacted headers, and for a rate limit the
+   * `Retry-After` delay (seconds or an HTTP date) and the rate-limit headers.
+   * For a transport that reads its own responses rather than an
+   * `HttpClientError`.
+   */
+  readonly reasonFromResponse: (response: FailedResponse) => Effect.Effect<AiError.AiErrorReason>;
   /** Wraps a schema decode failure as an `InvalidOutputError`. */
   readonly mapSchemaError: {
     (method: string): (error: Schema.SchemaError) => AiError.AiError;
@@ -118,7 +198,10 @@ export interface ErrorMappers {
  * @example
  * ```ts
  * import * as assert from "node:assert";
- * import * as Effect from "effect/Effect";
+ * import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import type * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
  * import * as Exit from "effect/Exit";
  * import * as HttpClientError from "effect/http/HttpClientError";
  * import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -139,24 +222,48 @@ export interface ErrorMappers {
 export const makeErrorMappers = (options: ErrorMapperOptions): ErrorMappers => {
   const { module, provider } = options;
 
+  const metadataKey = options.metadataKey ?? Str.toLowerCase(provider);
+  const extraHeaders: ReadonlyArray<string> = Arr.map(
+    options.rateLimitHeaders ?? [],
+    Str.toLowerCase,
+  );
+  const isRateLimitHeader = (name: string): boolean =>
+    name.startsWith("ratelimit-") ||
+    name.startsWith("x-ratelimit-") ||
+    Arr.contains(extraHeaders, name);
+
+  const reasonFromResponse = Effect.fnUntraced(function* (response: FailedResponse) {
+    const { status, headers } = response;
+    const body = Option.getOrUndefined(response.body);
+    const http = { response: { status, headers: yield* redactHeaders(headers) }, body };
+    const retryAfter = yield* retryAfterFromHeaders(headers);
+    if (status === 429 || (status === 503 && Option.isSome(retryAfter))) {
+      const rateLimit = R.filter(headers, (_, name) => isRateLimitHeader(name));
+      return new AiError.RateLimitError({
+        retryAfter: Option.getOrUndefined(retryAfter),
+        metadata: R.isEmptyRecord(rateLimit) ? {} : { [metadataKey]: { ...rateLimit } },
+        http,
+      });
+    }
+    return AiError.reasonFromHttpStatus({ status, body, http });
+  });
+
   const mapStatusCodeError = Effect.fnUntraced(function* (
     error: HttpClientError.StatusCodeError,
     method: string,
   ) {
     const { response } = error;
-    const body = Option.getOrUndefined(yield* Effect.option(response.text));
-    const reason = AiError.reasonFromHttpStatus({
+    const body = yield* Effect.option(response.text);
+    const reason = yield* reasonFromResponse({
       status: response.status,
+      headers: response.headers,
       body,
-      http: {
-        response: { status: response.status, headers: yield* redactHeaders(response.headers) },
-        body,
-      },
     });
     return yield* AiError.make({ module, method, reason });
   });
 
   return {
+    reasonFromResponse,
     mapSchemaError: dual(2, (error: Schema.SchemaError, method: string) =>
       AiError.make({ module, method, reason: AiError.InvalidOutputError.fromSchemaError(error) }),
     ),

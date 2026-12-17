@@ -6,11 +6,14 @@
  */
 
 import { assert, describe, expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Sse from "effect/encoding/Sse";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import { AiError } from "effect/ai";
 import * as Headers from "effect/http/Headers";
 import * as HttpClientError from "effect/http/HttpClientError";
@@ -94,6 +97,84 @@ describe("AiProvider.makeErrorMappers", () => {
       const fromSse = Errors.mapSseError(sseError, "stream");
       assert(fromSse.reason instanceof AiError.InvalidOutputError);
       expect(fromSse.reason.description).toBe(sseError.message);
+    }),
+  );
+});
+
+const statusFailure = (status: number, headers: Record<string, string>) =>
+  failWith(
+    new HttpClientError.StatusCodeError({ request, response: response(status, "", headers) }),
+  );
+
+describe("AiProvider rate limits", () => {
+  it.effect("reads Retry-After seconds into RateLimitError.retryAfter", () =>
+    Effect.gen(function* () {
+      const error = yield* statusFailure(429, { "retry-after": "7" });
+      assert(error.reason instanceof AiError.RateLimitError);
+      expect(error.retryAfter && Duration.toSeconds(error.retryAfter)).toBe(7);
+    }),
+  );
+
+  it.effect("reads an HTTP-date Retry-After as the delay from Clock", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-17T09:00:00Z")));
+      const error = yield* statusFailure(429, { "retry-after": "Thu, 17 Dec 2026 09:00:30 GMT" });
+      expect(error.retryAfter && Duration.toSeconds(error.retryAfter)).toBe(30);
+    }),
+  );
+
+  it.effect("ignores an unreadable Retry-After", () =>
+    Effect.gen(function* () {
+      const error = yield* statusFailure(429, { "retry-after": "soon" });
+      assert(error.reason instanceof AiError.RateLimitError);
+      expect(error.retryAfter).toBeUndefined();
+    }),
+  );
+
+  it.effect(
+    "treats a 503 with Retry-After as a rate limit, and one without as a server error",
+    () =>
+      Effect.gen(function* () {
+        const limited = yield* statusFailure(503, { "retry-after": "2" });
+        assert(limited.reason instanceof AiError.RateLimitError);
+        expect(limited.retryAfter && Duration.toSeconds(limited.retryAfter)).toBe(2);
+        const down = yield* statusFailure(503, {});
+        expect(down.reason._tag).toBe("InternalProviderError");
+      }),
+  );
+
+  it.effect("records the rate-limit headers in metadata under the provider's key", () =>
+    Effect.gen(function* () {
+      const Mappers = AiProvider.makeErrorMappers({
+        module: "ExampleClient",
+        provider: "Example",
+        rateLimitHeaders: ["Current-Concurrent-Requests"],
+      });
+      const error = yield* expectFailureInstanceOf(
+        Mappers.mapHttpClientError(
+          new HttpClientError.HttpClientError({
+            reason: new HttpClientError.StatusCodeError({
+              request,
+              response: response(429, "", {
+                "x-ratelimit-remaining": "0",
+                "ratelimit-reset": "5",
+                "current-concurrent-requests": "4",
+                authorization: "Bearer secret",
+              }),
+            }),
+          }),
+          "chat",
+        ),
+        AiError.AiError,
+      );
+      assert(error.reason instanceof AiError.RateLimitError);
+      expect(error.reason.metadata).toEqual({
+        example: {
+          "x-ratelimit-remaining": "0",
+          "ratelimit-reset": "5",
+          "current-concurrent-requests": "4",
+        },
+      });
     }),
   );
 });
