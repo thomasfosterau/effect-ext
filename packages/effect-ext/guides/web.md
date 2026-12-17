@@ -23,8 +23,10 @@ import {
   applyToWebHeaders,
   cacheControlForViewer,
   classifyRoute,
+  CROSS_ORIGIN_REJECTED,
   crossOriginMutationRejectionWeb,
   ensureCacheControl,
+  jsonApiErrorResponseWeb,
   responseVary,
   securityHeaders,
   stageNoindex,
@@ -92,7 +94,10 @@ export const makeHandle = (app: App): Handle => {
     if (!Negotiation.$is("Selected")(verdict) || verdict.representation !== jsonApi) {
       return resolve(event);
     }
-    const rejected = crossOriginMutationRejectionWeb(event.request);
+    // A JSON:API surface answers in JSON:API; the default is an RFC 9457 problem.
+    const rejected = crossOriginMutationRejectionWeb(event.request, undefined, {
+      reject: () => jsonApiErrorResponseWeb(CROSS_ORIGIN_REJECTED),
+    });
     if (Option.isSome(rejected)) return rejected.value;
     return updateWebHeaders(await app.forwardJsonApi(event.request), ensureCacheControl);
   };
@@ -139,13 +144,15 @@ Pure `(headers: Headers.Headers) => Headers.Headers` functions; compose them and
 ##### Guards and resolvers
 
 - `isCrossOrigin(origin: Option<string>, expectedOrigin)`, `isCrossOriginRejected(request, expectedOrigin)` — the predicate an API applies per route, one for every route (a CSRF guard that differs between routes can't be audited): a present `Origin` that is not the Worker's own is refused; absent passes (a server-to-server caller). `isCrossOriginRejected` is the SEC-CSRF-001 check over a request; `expectedOrigin` is explicit because an `HttpServerRequest`'s `url` is its path. `isCrossOriginRejectedWeb(request, expectedOrigin = new URL(request.url).origin)` is the same check over a Fetch `Request`; never cast a Fetch `Request` to `isCrossOriginRejected`, whose record-shaped `headers` read no `Origin` from a Fetch `Headers`.
-- `crossOriginMutationRejection(request, expectedOrigin): Option<HttpServerResponse>` — the front door's SEC-CSRF-001 guard for a dispatched JSON:API request: `Some(403 CROSS_ORIGIN_REJECTED, already private, no-store)` for a cross-origin request with an unsafe method (`isUnsafeMethod`), `None` to proceed. `crossOriginMutationRejectionWeb(request, expectedOrigin = new URL(request.url).origin)` over Fetch types.
+- `crossOriginMutationRejection(request, expectedOrigin, { reject? }): Option<HttpServerResponse>` — the front door's SEC-CSRF-001 guard: `Some(403, stamped private, no-store)` for a cross-origin request with an unsafe method (`isUnsafeMethod`), `None` to proceed. The body is `reject()`, by default `CROSS_ORIGIN_PROBLEM` as an RFC 9457 `application/problem+json` response (Effect's `ProblemDetails`); a JSON:API app passes `() => jsonApiErrorResponse(CROSS_ORIGIN_REJECTED)`. `crossOriginMutationRejectionWeb(request, expectedOrigin = new URL(request.url).origin, { reject? })` over Fetch types, where `reject` returns a Fetch `Response`.
 - `resolveClientIp(getClientAddress): Option<string>` — the platform-resolved address or `None`, never the spoofable inbound `x-forwarded-for` (SEC-SSRF-005).
 - `describeSessionDegraded(error)` / `SESSION_DEGRADED_LOG_MESSAGE` — what a fail-open session resolution reports: the fixed message plus the error for the Worker log, the error verbatim for the tracker.
 - `isUnsafeMethod(method)` — every method but the safe `GET`, `HEAD`, `OPTIONS` and `TRACE` (RFC 9110 §9.2.1), compared case-sensitively, so extension methods (`MKCOL`, `PURGE`, …) are unsafe and the CSRF guard applies to them. `isMutatingMethod` is its deprecated earlier name.
 - `siteBase({ key, fallback }): Effect<string>` — the canonical site base every absolute URL about the site is built on (CANON-001): `key` (`PUBLIC_SITE_URL`) read through the ambient `ConfigProvider`, never the request origin, so a preview host still names production. Total (error channel `never`): a missing key or a provider error yields `fallback`, the application's own production origin; an invalid value yields it too, after a `site-base.invalid` warning. `normalizeSiteBase(value): Option<string>` is the check: an absolute `http(s)` URL with no credentials, path, query or fragment, returned as its origin (no trailing slash).
 
 ##### JSON:API seam errors
+
+For a front door that speaks JSON:API; none of them is a default.
 
 - `NegotiationError` (`{ status, code, title, detail }`), `CROSS_ORIGIN_REJECTED` (403 `auth.forbidden`), `SERVICE_UNAVAILABLE` (503 `unavailable`), `JSONAPI_MEDIA_TYPE`.
 - `jsonApiErrorDocument(error)`, `jsonApiErrorResponse(error): HttpServerResponse`, `jsonApiErrorResponseWeb(error): Response` — the `{ errors: [...], jsonapi: { version: "1.1" } }` document.

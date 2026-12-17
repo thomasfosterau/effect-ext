@@ -1,11 +1,11 @@
 /**
- * The JSON:API error responses a web front door emits at its seam — the
- * guard statuses (403 cross-origin, 503 no runtime) and their serialiser.
- * Dependency-free; the `Negotiate` module builds on it.
+ * JSON:API error responses for a front door that speaks JSON:API: the
+ * 403 cross-origin and 503 no-runtime errors and their serialiser. Nothing
+ * here is a default; a JSON:API app passes `jsonApiErrorResponse` as the
+ * cross-origin guard's `reject`.
  *
  * @since 0.1.0
  */
-import * as HashSet from "effect/HashSet";
 import * as Schema from "effect/Schema";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
@@ -32,8 +32,9 @@ export interface NegotiationError {
 }
 
 /**
- * The 403 error the cross-origin mutation guard
- * (`crossOriginMutationRejection`) answers with.
+ * A JSON:API 403 for the cross-origin mutation guard: pass
+ * `() => jsonApiErrorResponse(CROSS_ORIGIN_REJECTED)` as
+ * `crossOriginMutationRejection`'s `reject`.
  *
  * @since 0.1.0
  * @category constants
@@ -58,49 +59,6 @@ export const SERVICE_UNAVAILABLE: NegotiationError = {
   title: "Service Unavailable",
   detail: "The API is temporarily unavailable.",
 };
-
-/** The safe methods (RFC 9110 §9.2.1): every other method may change state. */
-const SAFE_METHODS = HashSet.make("GET", "HEAD", "OPTIONS", "TRACE");
-
-/**
- * Whether a method is unsafe (RFC 9110 §9.2.1): anything but `GET`, `HEAD`,
- * `OPTIONS` and `TRACE`, so the cross-origin guard applies and negotiation
- * runs on `Content-Type` rather than `Accept`. Extension methods (`MKCOL`,
- * `PROPFIND`, `PURGE`, …) are unsafe. Method names are case-sensitive
- * (RFC 9110 §9.1; Fetch upper-cases only the standard ones), so a lowercase
- * `get` is an extension method, and unsafe.
- *
- * @example
- * ```ts
- * import { isUnsafeMethod } from "@thomasfosterau/effect-ext/Web"
- *
- * isUnsafeMethod("POST") // true
- * isUnsafeMethod("PROPPATCH") // true
- * isUnsafeMethod("GET") // false
- * isUnsafeMethod("OPTIONS") // false
- * ```
- *
- * @since 0.10.0
- * @category predicates
- */
-export const isUnsafeMethod = (method: string): boolean => !HashSet.has(SAFE_METHODS, method);
-
-/**
- * {@link isUnsafeMethod} under its earlier name.
- *
- * @example
- * ```ts
- * import { isMutatingMethod } from "@thomasfosterau/effect-ext/Web"
- *
- * isMutatingMethod("PATCH") // true
- * isMutatingMethod("GET") // false
- * ```
- *
- * @deprecated Use {@link isUnsafeMethod}.
- * @since 0.1.0
- * @category predicates
- */
-export const isMutatingMethod: (method: string) => boolean = isUnsafeMethod;
 
 /**
  * Encode a JSON:API document to its wire string. `Schema.fromJsonString` is
