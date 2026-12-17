@@ -177,7 +177,7 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **Escape XML at serialization**: resolve each `<loc>` as a URL first, then escape it and the optional `<lastmod>` as XML text. This preserves URL percent encoding and lets query separators round-trip through an XML parser.
 - **`lastmodOf` is a parse, never a clock read**; `None` means leave `lastmod` off the `SitemapUrl`, and `renderUrl` omits the element.
 - **`purgeCacheTags` never fails**: a rejection or a `success: false` is one error-level event (`cache-purge.failed` / `cache-purge.rejected`), and the mutation that triggered it completes.
-- **The stream form never materialises the enumeration**: `sitemapStream` maps the source stream one entry per chunk; the caller runs any database enumeration before the response is built, never inside the body stream.
+- **The stream form never materialises the enumeration**: `sitemapStream` renders each chunk of the source stream into one string (one `ReadableStream` chunk per `<url>` made Node's response assembly superlinear); the caller runs any database enumeration before the response is built, never inside the body stream.
 
 **Terms.**
 
