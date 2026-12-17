@@ -15,7 +15,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Layer from "effect/Layer";
-import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
@@ -62,8 +61,19 @@ export class HttpCacheStore extends Context.Service<
 >()("@thomasfosterau/effect-ext/Crawl/HttpCacheStore") {}
 
 /**
+ * The default {@link makeMemory} byte bound: room for a crawl's pages
+ * inside a Worker isolate's 128 MB.
+ *
+ * @since 0.11.0
+ * @category constants
+ */
+export const DEFAULT_MEMORY_MAX_BYTES = 32 * 1024 * 1024;
+
+/**
  * Builds an in-memory {@link HttpCacheStore} holding at most `maxEntries`
- * responses (default 1000), dropping the least recently stored first.
+ * responses (default 1000) whose bodies total at most `maxBytes` (default
+ * {@link DEFAULT_MEMORY_MAX_BYTES}), dropping the least recently used first.
+ * A body larger than `maxBytes` on its own is not kept.
  *
  * @example
  * ```ts
@@ -71,7 +81,7 @@ export class HttpCacheStore extends Context.Service<
  * import { HttpCache } from "@thomasfosterau/effect-ext/Crawl"
  *
  * const program = Effect.gen(function* () {
- *   const store = yield* HttpCache.makeMemory({ maxEntries: 10 })
+ *   const store = yield* HttpCache.makeMemory({ maxEntries: 10, maxBytes: 1024 * 1024 })
  *   return yield* store.get("https://example.com/")
  * })
  * console.log(Effect.runSync(program)._tag) // "None"
@@ -81,32 +91,61 @@ export class HttpCacheStore extends Context.Service<
  * @category constructors
  */
 export const makeMemory = (
-  options: { readonly maxEntries?: number } = {},
+  options: { readonly maxEntries?: number; readonly maxBytes?: number } = {},
 ): Effect.Effect<HttpCacheStore["Service"]> =>
   Effect.sync(() => {
     const maxEntries = Math.max(1, options.maxEntries ?? 1000);
-    const entries = MutableHashMap.empty<string, CachedResponse>();
-    const order: Array<string> = [];
+    const maxBytes = Math.max(0, options.maxBytes ?? DEFAULT_MEMORY_MAX_BYTES);
+    // oxlint-disable-next-line effect/avoid-native-object-helpers -- an LRU needs insertion order and delete-and-reinsert, which a native Map gives.
+    const entries = new Map<string, CachedResponse>();
+    let bytes = 0;
+    const drop = (url: string): void => {
+      const entry = entries.get(url);
+      if (entry === undefined) return;
+      entries.delete(url);
+      bytes -= entry.body.byteLength;
+    };
+    /** Drops the least recently used entries until both bounds hold. */
+    const evict = (): void => {
+      if (entries.size <= maxEntries && bytes <= maxBytes) return;
+      const { urls } = Arr.reduce(
+        Arr.fromIterable(entries),
+        { size: entries.size, held: bytes, urls: Arr.empty<string>() },
+        (state, [url, entry]) =>
+          state.size > maxEntries || state.held > maxBytes
+            ? {
+                size: state.size - 1,
+                held: state.held - entry.body.byteLength,
+                urls: Arr.append(state.urls, url),
+              }
+            : state,
+      );
+      Arr.forEach(urls, drop);
+    };
     return HttpCacheStore.of({
-      get: (url) => Effect.sync(() => MutableHashMap.get(entries, url)),
+      get: (url) =>
+        Effect.sync(() => {
+          const entry = entries.get(url);
+          if (entry === undefined) return Option.none();
+          entries.delete(url);
+          entries.set(url, entry);
+          return Option.some(entry);
+        }),
       set: (url, entry) =>
         Effect.sync(() => {
-          if (!MutableHashMap.has(entries, url)) order.push(url);
-          MutableHashMap.set(entries, url, entry);
-          const evicted = order.splice(0, Math.max(0, order.length - maxEntries));
-          Arr.forEach(evicted, (oldest) => MutableHashMap.remove(entries, oldest));
+          drop(url);
+          if (entry.body.byteLength > maxBytes) return;
+          entries.set(url, entry);
+          bytes += entry.body.byteLength;
+          evict();
         }),
-      remove: (url) =>
-        Effect.sync(() => {
-          MutableHashMap.remove(entries, url);
-          const index = order.indexOf(url);
-          if (index >= 0) order.splice(index, 1);
-        }),
+      remove: (url) => Effect.sync(() => drop(url)),
     });
   });
 
 /**
- * An in-memory {@link HttpCacheStore} of up to 1000 responses.
+ * An in-memory {@link HttpCacheStore} of up to 1000 responses and
+ * {@link DEFAULT_MEMORY_MAX_BYTES} of bodies.
  *
  * @example
  * ```ts
@@ -170,8 +209,11 @@ const dateMillis = (value: Option.Option<string>): Option.Option<number> =>
     }),
   );
 
-/** Statuses cacheable by default (RFC 9110 §15.1), so a heuristic freshness applies. */
-const HEURISTIC_STATUSES = HashSet.make(200, 203, 204, 206, 300, 301, 308, 404, 405, 410, 414, 501);
+/**
+ * Statuses cacheable by default (RFC 9110 §15.1), so a heuristic freshness
+ * applies. `206` is left out: this cache never stores a partial response.
+ */
+const HEURISTIC_STATUSES = HashSet.make(200, 203, 204, 300, 301, 308, 404, 405, 410, 414, 501);
 
 /** The heuristic: a tenth of the time since `Last-Modified`, at most a day (RFC 9111 §4.2.2). */
 const HEURISTIC_FRACTION = 0.1;
@@ -262,16 +304,17 @@ const hasValidator = (headers: Readonly<Record<string, string>>): boolean =>
   headers["etag"] !== undefined || headers["last-modified"] !== undefined;
 
 /**
- * Whether a response to a `GET` may be stored (RFC 9111 §3): no `no-store`
- * on either side, no `Vary: *`, and something to gain from it (an explicit
- * lifetime, a status cacheable by default, or a validator to revalidate
- * with).
+ * Whether a response to a `GET` may be stored (RFC 9111 §3): not partial
+ * (`206`), no `no-store` on either side, no `Vary: *`, and either explicit
+ * permission (`max-age`, `Expires`, `public` or `private`) or a status
+ * cacheable by default. A validator alone does not make a response storable.
  *
  * @example
  * ```ts
  * import { HttpCache } from "@thomasfosterau/effect-ext/Crawl"
  *
  * console.log(HttpCache.isStorable({}, 200, { etag: '"v1"' })) // true
+ * console.log(HttpCache.isStorable({}, 503, { etag: '"v1"' })) // false
  * console.log(HttpCache.isStorable({}, 200, { "cache-control": "no-store" })) // false
  * ```
  *
@@ -283,12 +326,16 @@ export const isStorable = (
   status: number,
   responseHeaders: Readonly<Record<string, string>>,
 ): boolean => {
+  if (status === 206) return false;
   const response = directivesOf(responseHeaders);
   if ("no-store" in response || "no-store" in directivesOf(requestHeaders)) return false;
   if (Arr.some(varyNames(responseHeaders), (name) => name === "*")) return false;
   const explicit =
-    "max-age" in response || responseHeaders["expires"] !== undefined || "public" in response;
-  return explicit || HashSet.has(HEURISTIC_STATUSES, status) || hasValidator(responseHeaders);
+    "max-age" in response ||
+    responseHeaders["expires"] !== undefined ||
+    "public" in response ||
+    "private" in response;
+  return explicit || HashSet.has(HEURISTIC_STATUSES, status);
 };
 
 const varyNames = (headers: Readonly<Record<string, string>>): ReadonlyArray<string> =>
@@ -333,7 +380,8 @@ const methodInvalidates = (method: string): boolean =>
 /**
  * Wraps a client with the cache. `GET` requests are answered from
  * {@link HttpCacheStore} while fresh and revalidated when stale; storable
- * responses are stored; a successful unsafe request (`POST`, `PUT`,
+ * responses are stored when they can be reused (a freshness lifetime or a
+ * validator); a `Range` request bypasses the cache; a successful unsafe request (`POST`, `PUT`,
  * `DELETE`, …) drops its URL's entry. Each body is read once into memory, so
  * put a body cap (`PoliteClient.make` has one) inside it.
  *
@@ -376,7 +424,10 @@ export const cached = <E, R>(
         if (response.status < 400) yield* store.remove(url);
         return response;
       }
-      if (request.method !== "GET") return yield* execute(request);
+      // A range request's answer is partial: never served from the cache or stored.
+      if (request.method !== "GET" || requestHeaders["range"] !== undefined) {
+        return yield* execute(request);
+      }
       const stored = Option.filter(yield* store.get(url), (entry) =>
         matchesVary(entry, requestHeaders),
       );
@@ -412,19 +463,27 @@ export const cached = <E, R>(
         yield* store.set(url, refreshed);
         return fromEntry(request, refreshed);
       }
-      if (!isStorable(requestHeaders, response.status, responseHeaders)) {
-        if (Option.isSome(stored)) yield* store.remove(url);
-        return response;
-      }
-      const body = new Uint8Array(yield* response.arrayBuffer);
-      const entry: CachedResponse = {
+      const metadata = {
         url,
         status: response.status,
         headers: responseHeaders,
-        body,
         requestTime,
         responseTime,
         vary: varyValues(requestHeaders, responseHeaders),
+      };
+      // Storable, and worth storing: an entry that is never fresh and has no
+      // validator could only ever be fetched again in full.
+      const keep =
+        isStorable(requestHeaders, response.status, responseHeaders) &&
+        (hasValidator(responseHeaders) ||
+          freshnessLifetime({ ...metadata, body: new Uint8Array() }) > 0);
+      if (!keep) {
+        if (Option.isSome(stored)) yield* store.remove(url);
+        return response;
+      }
+      const entry: CachedResponse = {
+        ...metadata,
+        body: new Uint8Array(yield* response.arrayBuffer),
       };
       yield* store.set(url, entry);
       return fromEntry(request, entry);
