@@ -162,6 +162,7 @@ export default distExportsPackageConfig({
     "Str",
     "StringBuf",
     "StructOfArrays",
+    "StructuredField",
     "TextAnchor",
     "TriState",
     "Tzif",

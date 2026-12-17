@@ -68,7 +68,7 @@ const generatorSnapshots = "packages/effect-asyncapi-generator/tests/fixtures/*.
 /** effect-ext's web-platform modules and their tests. */
 const webDirs = "{css,encoding,json-feed,langtag,mime,observability,uri-template,web}";
 const webTests =
-  "packages/effect-ext/tests/{atom-feed,css,encoding,har,json-feed,langtag,mime,robots,rss-feed,sitemap,uri-template,warc,web}/**";
+  "packages/effect-ext/tests/{atom-feed,css,encoding,har,json-feed,langtag,mime,robots,rss-feed,sitemap,structured-field,uri-template,warc,web}/**";
 /**
  * effect-platform-browser's platform services and doubles, which were
  * effect-ext's `Browser` / `BrowserTesting` and keep those modules' web
@@ -119,13 +119,15 @@ export default defineConfig({
   fmt: {
     // CHANGELOG.md files are written by `changeset version` and never
     // hand-edited, so the formatter leaves them as Changesets wrote them;
-    // the generator's fixtures are file snapshots of its output, byte for byte.
+    // the generator's fixtures are file snapshots of its output, byte for byte;
+    // the vendored structured-field-tests stay as upstream wrote them.
     ignorePatterns: [
       "**/dist/**",
       "packages/*/docs/**",
       "**/coverage/**",
       "**/CHANGELOG.md",
       generatorSnapshots,
+      "packages/effect-ext/tests/structured-field/fixtures/structured-field-tests/**",
     ],
     overrides: [
       {
@@ -1032,6 +1034,14 @@ export default defineConfig({
       // of a quote-by-text table, and the offset conversions per code unit.
       // `TextSelection`'s DOM walks visit every node under the root per
       // anchor, and DOM child lists are linked, not arrays.
+      // `StructuredField`'s parser and serialiser transcribe RFC 9651 §4's
+      // algorithms, which walk the field a character at a time.
+      {
+        files: ["packages/effect-ext/src/internal/structured-field/**"],
+        rules: {
+          "effect/imperative-loops": "off",
+        },
+      },
       {
         files: [
           "packages/effect-ext/src/internal/text-anchor/**",
