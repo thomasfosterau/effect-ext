@@ -629,7 +629,7 @@ describe("extendableListener", () => {
     onInstall({ waitUntil, fail: true });
     expect(pending).toHaveLength(2);
     await expect(pending[0]).resolves.toStrictEqual(["shell"]);
-    await expect(pending[1]).rejects.toBeDefined();
+    await expect(pending[1]).rejects.toThrow("nope");
   });
 });
 
@@ -660,7 +660,7 @@ describe("messageListener", () => {
       data: { type: "PING", id: 1 },
       waitUntil: (promise) => void pending.push(promise),
     });
-    await expect(pending[0]).rejects.toBeDefined();
+    await expect(pending[0]).rejects.toThrow("handler failed");
   });
 });
 

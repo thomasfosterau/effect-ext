@@ -128,6 +128,30 @@ describe("generate", () => {
     }),
   );
 
+  it.effect("follows percent-encoded references to keys with `%`, spaces and `#`", () =>
+    Effect.gen(function* () {
+      const document = {
+        asyncapi: "3.0.0",
+        info,
+        channels: {
+          "50% off/now #1": {
+            address: "/deals",
+            messages: { Say: { payload: { type: "string" } } },
+          },
+        },
+        operations: {
+          onDeal: {
+            action: "send",
+            channel: { $ref: "#/channels/50%25%20off~1now%20%231" },
+            messages: [{ $ref: "#/channels/50%25%20off~1now%20%231/messages/Say" }],
+          },
+        },
+      };
+      const { warnings } = yield* generate(document);
+      expect(warnings).toEqual([]);
+    }),
+  );
+
   it.effect("generates schemas alone", () =>
     Effect.gen(function* () {
       const { source } = yield* generate(usersDoc, { format: "schema" });
@@ -239,6 +263,11 @@ describe("reading a hand-written document", () => {
       "a dangling reference",
       { asyncapi: "3.0.0", channels: { a: { $ref: "#/nowhere" } } },
       "does not resolve",
+    ],
+    [
+      "a reference that is not a URI fragment",
+      { asyncapi: "3.0.0", channels: { a: { $ref: "#/channels/%E0" } } },
+      "not a valid URI fragment",
     ],
     [
       "a circular reference",

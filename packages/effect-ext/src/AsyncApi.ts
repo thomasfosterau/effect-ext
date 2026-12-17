@@ -15,6 +15,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
+import * as JsonPointer from "effect/JsonPointer";
 import type * as JsonSchema from "effect/JsonSchema";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -520,8 +521,6 @@ export interface FromRpcGroupOptions extends DocumentOptions {
 
 const ref = ($ref: string): AsyncAPIReference => ({ $ref });
 
-const pointerSegment = (key: string): string => key.replace(/~/g, "~0").replace(/\//g, "~1");
-
 const RequestId = Schema.Union([Schema.String, Schema.Finite]);
 
 /** A document under construction: compiles every schema in one batch at the end. */
@@ -576,7 +575,7 @@ export const fromRpcGroup = <R extends Rpc.Any>(
   options: FromRpcGroupOptions,
 ): AsyncAPISpec => {
   const channelId = options.channel?.id ?? "rpc";
-  const channelRef = ref(`#/channels/${pointerSegment(channelId)}`);
+  const channelRef = ref(JsonPointer.formatUriFragment(["channels", channelId]));
   const builder = makeBuilder();
   const operationKey = keyAllocator();
 
@@ -856,7 +855,7 @@ export const fromSocketApi = (
   const operations: Record<string, AsyncAPIOperation> = {};
 
   Arr.forEach(endpoints, ({ api, id, client, server }) => {
-    const channelRef = ref(`#/channels/${pointerSegment(id)}`);
+    const channelRef = ref(JsonPointer.formatUriFragment(["channels", id]));
     const channelMessages: Record<string, AsyncAPIReference> = {};
     const describe = (
       entries: ReadonlyArray<{ readonly member: Schema.Top; readonly index: number }>,

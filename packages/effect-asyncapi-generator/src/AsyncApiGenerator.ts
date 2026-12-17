@@ -11,6 +11,7 @@
 import * as Arr from "effect/Array";
 import * as Codegen from "effect/Codegen";
 import * as Effect from "effect/Effect";
+import * as JsonPointer from "effect/JsonPointer";
 import type * as JsonSchema from "effect/JsonSchema";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
@@ -117,7 +118,7 @@ const nameAllocator = (): ((preferred: string) => string) => {
 };
 
 const componentRef = (key: string): JsonSchema.JsonSchema => ({
-  $ref: `#/components/schemas/${key.replace(/~/g, "~0").replace(/\//g, "~1")}`,
+  $ref: JsonPointer.formatUriFragment(["components", "schemas", key]),
 });
 
 const withDoc = (

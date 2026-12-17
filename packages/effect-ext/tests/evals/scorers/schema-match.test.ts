@@ -55,7 +55,7 @@ describe("SchemaMatch.schemaMatch", () => {
       const scorer = SchemaMatch.schemaMatch(Person);
       const score = yield* scorer.evaluate({ output: '{"name":"Alice"}' });
       expect(score.score).toBe(0);
-      expect(score.reason).toBeTruthy();
+      expect(score.reason).toBe('Missing key\n  at ["age"]');
     }),
   );
 
@@ -64,16 +64,16 @@ describe("SchemaMatch.schemaMatch", () => {
       const scorer = SchemaMatch.schemaMatch(Person);
       const score = yield* scorer.evaluate({ output: '{"name":"Alice","age":"thirty"}' });
       expect(score.score).toBe(0);
-      expect(score.reason).toBeTruthy();
+      expect(score.reason).toBe('Expected number\n  at ["age"]');
     }),
   );
 
-  it.effect("scores 0 when output isn't valid JSON at all", () =>
+  it.effect("scores 0 with the parse error as reason when output isn't valid JSON at all", () =>
     Effect.gen(function* () {
       const scorer = SchemaMatch.schemaMatch(Person);
       const score = yield* scorer.evaluate({ output: "not json" });
       expect(score.score).toBe(0);
-      expect(score.reason).toBeTruthy();
+      expect(score.reason).toBe("Expected a valid JSON string");
     }),
   );
 
@@ -96,7 +96,7 @@ describe("SchemaMatch.schemaMatchValue", () => {
       const scorer = SchemaMatch.schemaMatchValue(Person);
       const score = yield* scorer.evaluate({ output: { name: "Alice" } });
       expect(score.score).toBe(0);
-      expect(score.reason).toBeTruthy();
+      expect(score.reason).toBe('Missing key\n  at ["age"]');
     }),
   );
 
@@ -105,7 +105,7 @@ describe("SchemaMatch.schemaMatchValue", () => {
       const scorer = SchemaMatch.schemaMatchValue(Person);
       const score = yield* scorer.evaluate({ output: { name: "Alice", age: "thirty" } });
       expect(score.score).toBe(0);
-      expect(score.reason).toBeTruthy();
+      expect(score.reason).toBe('Expected number\n  at ["age"]');
     }),
   );
 

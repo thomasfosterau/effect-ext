@@ -14,8 +14,8 @@ const settle = Effect.repeat(Effect.yieldNow, { times: 20 });
 
 /**
  * Polls until `ready` holds: messages cross real `MessageChannel`s, so a fixed
- * wait is too short under load. A fixed sleep stays only where a test checks
- * that nothing arrives.
+ * wait is too short under load. No test sleeps to check that nothing arrives:
+ * a later message's reply shows the earlier ones were handled.
  */
 const until = (ready: () => boolean) =>
   Effect.sync(ready).pipe(
@@ -80,7 +80,12 @@ describe("ServiceWorkerRunner", () => {
     Effect.gen(function* () {
       const self = new EventTarget();
       const runner = yield* make(self).start<string, string>();
-      const fiber = yield* Effect.forkChild(runner.run<never, never, never>(() => {}));
+      const handled: Array<string> = [];
+      const fiber = yield* Effect.forkChild(
+        runner.run<never, never, never>((_, request) => {
+          handled.push(request);
+        }),
+      );
       yield* settle;
       const tab = page();
       const connected = connectEvent(tab.workerEnd);
@@ -88,8 +93,8 @@ describe("ServiceWorkerRunner", () => {
       yield* until(() => hasReceived(tab, 1));
       let released = false;
       void connected.extended[0]?.then(() => (released = true));
-      tab.port.postMessage([0, "ignored by a void handler"], []);
-      yield* Effect.sleep("20 millis");
+      tab.port.postMessage([0, "answered by a void handler"], []);
+      yield* until(() => handled.length === 1);
       expect(released).toBe(false);
       tab.port.postMessage([1], []);
       expect(yield* Queue.take(runner.disconnects ?? (yield* Queue.make<number>()))).toBe(0);
@@ -106,23 +111,29 @@ describe("ServiceWorkerRunner", () => {
     Effect.gen(function* () {
       const self = new EventTarget();
       const runner = yield* make(self).start<string, string>();
-      const fiber = yield* Effect.forkChild(runner.run(() => Effect.fail("handler failed")));
+      const fiber = yield* Effect.forkChild(
+        runner.run((portId, request) =>
+          request === "fails" ? Effect.fail("handler failed") : runner.send(portId, request),
+        ),
+      );
       yield* settle;
       const tab = page();
       self.dispatchEvent(connectEvent(tab.workerEnd, "hello").event);
       self.dispatchEvent(connectEvent("not a port").event);
       self.dispatchEvent(new MessageEvent("message", { data: CONNECT }));
-      yield* Effect.sleep("20 millis");
-      expect(tab.received).toEqual([]);
-      // A page whose connect event cannot be extended still connects.
+      // A page whose connect event cannot be extended still connects. Its port
+      // delivers in order, so its one `[0]` shows the events before it were
+      // ignored, and the reply to "ok" shows the two messages before it were.
       self.dispatchEvent(
         Object.assign(new Event("message"), { data: CONNECT, ports: [tab.workerEnd] }),
       );
       yield* until(() => hasReceived(tab, 1));
+      expect(tab.received).toEqual([[0]]);
       tab.port.postMessage("not a runner message", []);
       tab.port.postMessage([0, "fails"], []);
-      yield* Effect.sleep("20 millis");
-      expect(tab.received).toEqual([[0]]);
+      tab.port.postMessage([0, "ok"], []);
+      yield* until(() => hasReceived(tab, 2));
+      expect(tab.received).toEqual([[0], [1, "ok"]]);
       tab.workerEnd.dispatchEvent(new MessageEvent("messageerror"));
       expect(yield* Queue.take(runner.disconnects ?? (yield* Queue.make<number>()))).toBe(0);
       yield* Fiber.interrupt(fiber);

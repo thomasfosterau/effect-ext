@@ -60,13 +60,14 @@ export const resolveCoverageThresholds = (floor: CoverageFloor = {}): CoverageTh
 /**
  * Input fingerprint for a package's cached tasks: auto tracking minus
  * node_modules bookkeeping churn (pnpm rewrites `.modules.yaml` on every
- * install) and docgen's own output, with the lockfile back explicitly so a
+ * install), docgen's and coverage's own output, with the lockfile back explicitly so a
  * dependency upgrade still invalidates a type-check or a test run.
  */
 const cacheInputs = [
   { auto: true },
   "!node_modules/**",
   "!docs/**",
+  "!coverage/**",
   { pattern: "!node_modules/**", base: "workspace" as const },
   { pattern: "pnpm-lock.yaml", base: "workspace" as const },
 ];
