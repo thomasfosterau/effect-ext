@@ -15,6 +15,7 @@ import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { element, escapeXml, optionalElement, XML_DECLARATION } from "./internal/xml.ts";
+import { siteUrl } from "./internal/site-url.ts";
 
 // ── Models ─────────────────────────────────────────────────────────────
 
@@ -118,7 +119,7 @@ const guid = (url: string, item: RssItem): string =>
  * @category rendering
  */
 export const renderRssItem = (base: string, item: RssItem): string => {
-  const url = new URL(item.path, base).toString();
+  const url = siteUrl(base, item.path);
   return [
     "<item>",
     optionalElement("title", item.title),
@@ -156,12 +157,12 @@ export const renderRssItem = (base: string, item: RssItem): string => {
  * @category rendering
  */
 export const renderRss = (channel: RssChannel, items: Iterable<RssItem>): string => {
-  const feedUrl = new URL(channel.feedPath ?? "/rss.xml", channel.base).toString();
+  const feedUrl = siteUrl(channel.base, channel.feedPath ?? "/rss.xml");
   return [
     XML_DECLARATION,
     `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>`,
     element("title", channel.title),
-    element("link", new URL(channel.homePath ?? "/", channel.base).toString()),
+    element("link", siteUrl(channel.base, channel.homePath ?? "/")),
     element("description", channel.description),
     `<atom:link href="${escapeXml(feedUrl)}" rel="self" type="${RSS_CONTENT_TYPE}"/>`,
     optionalElement("language", channel.language),

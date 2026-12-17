@@ -23,6 +23,7 @@ import * as Stream from "effect/Stream";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as JsonFeedDocument from "./JsonFeed.ts";
 import { describeError, logErrorEvent } from "./Observability.ts";
+import { siteUrl } from "./internal/site-url.ts";
 
 // ── Sitemaps ───────────────────────────────────────────────────────────
 
@@ -156,7 +157,7 @@ export const lastmodOf = (value: unknown): Option.Option<string> => {
  * @category rendering
  */
 export const renderUrl = (base: string, entry: SitemapUrl): string => {
-  const loc = escapeXml(new URL(entry.path, base).toString());
+  const loc = escapeXml(siteUrl(base, entry.path));
   const lastmod =
     entry.lastmod === undefined ? "" : `<lastmod>${escapeXml(entry.lastmod)}</lastmod>`;
   return `<url><loc>${loc}</loc>${lastmod}</url>`;
@@ -313,7 +314,7 @@ export const renderSitemapIndex = (base: string, sitemaps: Iterable<SitemapUrl>)
   [
     `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
     ...Arr.map(Arr.fromIterable(sitemaps), (sitemap) => {
-      const loc = escapeXml(new URL(sitemap.path, base).toString());
+      const loc = escapeXml(siteUrl(base, sitemap.path));
       const lastmod =
         sitemap.lastmod === undefined ? "" : `<lastmod>${escapeXml(sitemap.lastmod)}</lastmod>`;
       return `<sitemap><loc>${loc}</loc>${lastmod}</sitemap>`;

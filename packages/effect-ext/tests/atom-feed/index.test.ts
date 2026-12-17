@@ -120,3 +120,19 @@ describe("atomResponse", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
   });
 });
+
+describe("paths stay on the canonical origin", () => {
+  it("resolves entry, home and feed paths starting with // under the base", () => {
+    const xml = renderAtom(
+      { ...options, homePath: "//evil.test/", feedPath: "//evil.test/atom.xml" },
+      [{ path: "//evil.test/x", title: "t", updated: UPDATED }],
+    );
+    expect(xml).not.toContain("://evil.test");
+  });
+
+  it("keeps an absolute icon URL, which may be on another host", () => {
+    expect(renderAtom({ ...options, icon: "https://cdn.test/i.png" }, [])).toContain(
+      "<icon>https://cdn.test/i.png</icon>",
+    );
+  });
+});

@@ -175,3 +175,23 @@ describe("escapeXml", () => {
     );
   });
 });
+
+describe("paths stay on the canonical origin", () => {
+  it.each(["//evil.test/x", "/\\evil.test/x", "///evil.test/x", "https://evil.test/x"])(
+    "resolves %s under the base",
+    (path) => {
+      expect(renderUrl("https://example.com", { path })).toMatch(
+        /^<url><loc>https:\/\/example\.com\//,
+      );
+      expect(renderSitemapIndex("https://example.com", [{ path }])).toContain(
+        "<sitemap><loc>https://example.com/",
+      );
+    },
+  );
+
+  it("reads a path without a leading slash from the root", () => {
+    expect(renderUrl("https://example.com/blog/", { path: "posts/1" })).toBe(
+      "<url><loc>https://example.com/posts/1</loc></url>",
+    );
+  });
+});

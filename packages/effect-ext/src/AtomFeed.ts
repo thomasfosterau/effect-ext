@@ -15,6 +15,7 @@ import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { element, escapeXml, optionalElement, XML_DECLARATION } from "./internal/xml.ts";
+import { siteUrl } from "./internal/site-url.ts";
 
 // ── Models ─────────────────────────────────────────────────────────────
 
@@ -143,7 +144,7 @@ const persons = (base: string, people?: ReadonlyArray<AtomPerson>): string =>
  * @category rendering
  */
 export const renderAtomEntry = (base: string, entry: AtomEntry): string => {
-  const url = absolute(base, entry.path);
+  const url = siteUrl(base, entry.path);
   return [
     "<entry>",
     element("id", entry.id ?? url),
@@ -184,7 +185,7 @@ export const renderAtomEntry = (base: string, entry: AtomEntry): string => {
  */
 export const renderAtom = (options: AtomFeedOptions, entries: Iterable<AtomEntry>): string => {
   const { base } = options;
-  const feedUrl = absolute(base, options.feedPath ?? "/atom.xml");
+  const feedUrl = siteUrl(base, options.feedPath ?? "/atom.xml");
   const lang = options.language === undefined ? "" : ` xml:lang="${escapeXml(options.language)}"`;
   return [
     XML_DECLARATION,
@@ -193,7 +194,7 @@ export const renderAtom = (options: AtomFeedOptions, entries: Iterable<AtomEntry
     element("title", options.title),
     optionalElement("subtitle", options.subtitle),
     element("updated", DateTime.formatIso(options.updated)),
-    link("alternate", absolute(base, options.homePath ?? "/"), "text/html"),
+    link("alternate", siteUrl(base, options.homePath ?? "/"), "text/html"),
     link("self", feedUrl, ATOM_CONTENT_TYPE),
     persons(base, options.authors),
     optionalElement("rights", options.rights),
