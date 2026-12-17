@@ -122,6 +122,7 @@ export default distExportsPackageConfig({
     "Negotiate",
     "Net",
     "Num",
+    "ObjectPool",
     "Observability",
     "OptionalKey",
     "Overflowing",
