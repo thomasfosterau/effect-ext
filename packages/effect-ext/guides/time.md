@@ -138,3 +138,22 @@ IsoDuration.format({ days: 1, hours: -1 }); // Option.none(): mixed signs
 ```
 
 A parsed duration is every amount `DateTime.add` takes (`years` through `milliseconds`), unnormalised: `PT90M` is 90 minutes. The grammar is `PnW`, or `PnYnMnDTnHnMnS` with any amounts left out (at least one, and at least one after a `T`). It also accepts a leading sign, a `.` or `,` fraction on the seconds (truncated to milliseconds) and lower-case letters. `IsoDuration.FromString` is the `Schema` from the string.
+
+## `Edtf`
+
+The Library of Congress's Extended Date/Time Format, ISO 8601-2's levels 0 to 2: dates that are uncertain (`1984?`), approximate (`2004-06~`), both (`2004%`), partly unspecified (`19XX`, `1985-XX-XX`), seasons and other sub-year groupings (`2001-21`), years past four digits (`Y170000002`, `Y17E7`, `1950S2`), intervals (`1964/2008`, `1985/..`, `../1985`) and sets (`[1667,1668,1670..1672]`, `{1960,1961-12}`). Unlike the modules above it needs no peer: it imports only `effect` and is on the `.` barrel.
+
+```ts
+import { Option, Result } from "effect";
+import * as Edtf from "@thomasfosterau/effect-ext/Edtf";
+
+const value = Result.getOrThrow(Edtf.parse("2004-06~"));
+Edtf.format(value); // "2004-06~", exactly as written
+const { lower, upper } = Edtf.bounds(value); // days from 1970-01-01: June 2003 to June 2005
+```
+
+A parse failure is an `EdtfError` with the input, the character offset and a reason. `Edtf.Date`, `Edtf.Period` and `Edtf.Value` are `Schema`s from the string.
+
+- **Bounds** are inclusive day numbers from 1970-01-01 in the proleptic Gregorian calendar, so a value can be stored as two integers and searched with a range index. A qualified component widens the range by one of its coarsest qualified unit on each side; an open or unknown end is `None`.
+- **Order** sorts by lower bound, then upper bound, then the printed string, and agrees with `Equivalence`. `sortKey` gives the two bounds as 64-bit integers, unbounded ends as their extremes.
+- **Precision.** `fromDated` and `toDated` convert to and from a year, month and day with a Wikibase precision (0, a billion years, to 11, a day) and calendar. Decades, centuries and millennia become unspecified digits (`201X`, `19XX`, `1XXX`), which group centuries by digits (1900 to 1999) where Wikibase counts them from 1901; deep time becomes significant digits (`Y-13800000000S3`). A Julian date converts to the Gregorian one only at day precision; coarser Julian values keep their year.
