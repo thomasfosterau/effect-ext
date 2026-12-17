@@ -12,7 +12,7 @@
  * @module tests/unit/cohere-url
  */
 
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -142,6 +142,7 @@ describe("makeEmbeddingModelFromUrl", () => {
         AiError.AiError,
       );
 
+      expect(failure.reason._tag).toBe("InvalidOutputError");
       expect(failure.message).toContain("response body");
     }),
   );
@@ -159,7 +160,8 @@ describe("makeEmbeddingModelFromUrl", () => {
         AiError.AiError,
       );
 
-      expect(failure.message).toContain("gateway call failed");
+      expect(failure.reason._tag).toBe("NetworkError");
+      expect(failure.isRetryable).toBe(true);
     }),
   );
 
@@ -271,7 +273,9 @@ describe("makeRerankerFromUrl", () => {
 
       expect(failure.module).toBe("Cohere");
       expect(failure.method).toBe("rerank");
-      expect(failure.reason._tag).toBe("RateLimitError");
+      assert(failure.reason instanceof AiError.RateLimitError);
+      expect(failure.reason.http?.response?.status).toBe(429);
+      expect(failure.reason.http?.body).toContain("slow down");
     }),
   );
 
@@ -288,6 +292,7 @@ describe("makeRerankerFromUrl", () => {
         AiError.AiError,
       );
 
+      expect(failure.reason._tag).toBe("InvalidOutputError");
       expect(failure.message).toContain("response body");
     }),
   );
@@ -305,7 +310,8 @@ describe("makeRerankerFromUrl", () => {
         AiError.AiError,
       );
 
-      expect(failure.message).toContain("gateway call failed");
+      expect(failure.reason._tag).toBe("NetworkError");
+      expect(failure.isRetryable).toBe(true);
     }),
   );
 
