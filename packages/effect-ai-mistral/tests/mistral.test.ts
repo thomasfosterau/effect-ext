@@ -140,6 +140,43 @@ const modelLayer = (options?: {
 
 describe("MistralLanguageModel.generateText", () => {
   layer(modelLayer())((t) => {
+    t.effect("decodes mixed reasoning and answer chunks without mixing their text", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse(
+            completion({
+              choices: [
+                {
+                  index: 0,
+                  message: {
+                    role: "assistant",
+                    content: [
+                      { type: "reference", reference_ids: ["source"] },
+                      {
+                        type: "thinking",
+                        thinking: [{ type: "text", text: "Compare the values." }],
+                        closed: true,
+                      },
+                      { type: "text", text: "The answer is 7." },
+                    ],
+                  },
+                  finish_reason: "stop",
+                },
+              ],
+            }),
+          ),
+        );
+
+        const response = yield* LanguageModel.generateText({ prompt: "Calculate 3 + 4" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(response.text).toBe("The answer is 7.");
+        expect(response.reasoningText).toBe("Compare the values.");
+        expect(response.finishReason).toBe("stop");
+      }),
+    );
+
     t.effect(
       "posts to the chat-completions endpoint with a bearer token and decodes the reply",
       () =>
@@ -698,6 +735,107 @@ describe("MistralLanguageModel tool calling", () => {
 // ── Streaming ─────────────────────────────────────────────────────────
 
 describe("MistralLanguageModel.streamText", () => {
+  layer(modelLayer())((t) => {
+    t.effect("closes pending reasoning even when the stream finishes without answer text", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          sseResponse([
+            {
+              id: "s-reasoning-only",
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    content: [{ type: "thinking", thinking: [{ type: "text", text: "Partial." }] }],
+                  },
+                },
+              ],
+            },
+            {
+              id: "s-reasoning-only",
+              choices: [{ index: 0, delta: {}, finish_reason: "length" }],
+            },
+          ]),
+        );
+
+        const parts = yield* LanguageModel.streamText({ prompt: "Calculate 3 + 4" }).pipe(
+          Stream.runCollect,
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(parts.map((part) => part.type)).toEqual([
+          "response-metadata",
+          "reasoning-start",
+          "reasoning-delta",
+          "reasoning-end",
+          "finish",
+        ]);
+        expect(parts.find((part) => part.type === "finish")?.reason).toBe("length");
+      }),
+    );
+
+    t.effect("ends reasoning before mixed-chunk answer text and keeps later string deltas", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          sseResponse([
+            {
+              id: "s-reasoning",
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    content: [{ type: "thinking", thinking: [{ type: "text", text: "Check." }] }],
+                  },
+                },
+              ],
+            },
+            {
+              id: "s-reasoning",
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    content: [
+                      { type: "thinking", thinking: [], closed: true },
+                      { type: "text", text: "Answer" },
+                    ],
+                  },
+                },
+              ],
+            },
+            {
+              id: "s-reasoning",
+              choices: [{ index: 0, delta: { content: " here." }, finish_reason: "stop" }],
+            },
+          ]),
+        );
+
+        const parts = yield* LanguageModel.streamText({ prompt: "Calculate 3 + 4" }).pipe(
+          Stream.runCollect,
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(parts.map((part) => part.type)).toEqual([
+          "response-metadata",
+          "reasoning-start",
+          "reasoning-delta",
+          "reasoning-end",
+          "text-start",
+          "text-delta",
+          "text-delta",
+          "text-end",
+          "finish",
+        ]);
+        expect(
+          parts.filter((part) => part.type === "reasoning-delta").map((part) => part.delta),
+        ).toEqual(["Check."]);
+        expect(
+          parts.filter((part) => part.type === "text-delta").map((part) => part.delta),
+        ).toEqual(["Answer", " here."]);
+      }),
+    );
+  });
+
   layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
     t.effect('streams with the full tool set and Mistral\'s "none" for a none tool choice', () =>
       Effect.gen(function* () {

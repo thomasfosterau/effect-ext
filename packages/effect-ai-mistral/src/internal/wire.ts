@@ -19,6 +19,7 @@
  * @copyright Thomas Foster
  */
 
+import * as Arr from "effect/Array";
 import { flow } from "effect/Function";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -156,10 +157,55 @@ const ResponseToolCall = Schema.Struct({
   }),
 });
 
+const ResponseContent = Schema.NullOr(Schema.Union([Schema.String, Schema.Array(Schema.Unknown)]));
+const decodeTextChunk = Schema.decodeUnknownOption(
+  Schema.Struct({ type: Schema.Literal("text"), text: Schema.String }),
+);
+const decodeThinkingChunk = Schema.decodeUnknownOption(
+  Schema.Struct({
+    type: Schema.Literal("thinking"),
+    thinking: Schema.Array(Schema.Unknown),
+    closed: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  }),
+);
+
+type ContentPart =
+  | { readonly type: "text"; readonly text: string }
+  | { readonly type: "reasoning"; readonly text: string; readonly closed: boolean };
+
+/** Select text and reasoning without making new provider chunk types decode failures. */
+export const contentParts = (
+  content: typeof ResponseContent.Type | undefined,
+): Array<ContentPart> => {
+  if (P.isNullish(content)) {
+    return [];
+  }
+  if (P.isString(content)) {
+    return [{ type: "text", text: content }];
+  }
+  return Arr.flatMap(content, (chunk): Array<ContentPart> => {
+    const text = decodeTextChunk(chunk);
+    if (Option.isSome(text)) {
+      return [text.value];
+    }
+    return Arr.fromOption(
+      Option.map(decodeThinkingChunk(chunk), (thinking): ContentPart => ({
+        type: "reasoning",
+        text: Arr.getSomes(
+          Arr.map(thinking.thinking, (nested) =>
+            Option.map(decodeTextChunk(nested), (part) => part.text),
+          ),
+        ).join(""),
+        closed: thinking.closed === true,
+      })),
+    );
+  });
+};
+
 /** The assistant message body of a non-streaming choice. */
 const ResponseMessage = Schema.Struct({
   role: Schema.optional(Schema.String),
-  content: Schema.optional(Schema.NullOr(Schema.String)),
+  content: Schema.optional(ResponseContent),
   tool_calls: Schema.optional(Schema.NullOr(Schema.Array(ResponseToolCall))),
 });
 
@@ -212,7 +258,7 @@ export type ChunkToolCall = typeof DeltaToolCall.Type;
 /** The incremental message delta carried by a streaming choice. */
 const ChunkDelta = Schema.Struct({
   role: Schema.optional(Schema.String),
-  content: Schema.optional(Schema.NullOr(Schema.String)),
+  content: Schema.optional(ResponseContent),
   tool_calls: Schema.optional(Schema.NullOr(Schema.Array(DeltaToolCall))),
 });
 

@@ -194,6 +194,8 @@ export const make = Effect.fnUntraced(function* ({
           };
           const state: StreamState = {
             metadataEmitted: false,
+            reasoningId: Option.none(),
+            reasoningIndex: 0,
             textStarted: false,
             textEnded: false,
             finished: false,
@@ -551,10 +553,14 @@ const makeResponse = (
 
     const choice = body.choices[0];
     if (P.isNotUndefined(choice)) {
-      const content = choice.message.content;
-      if (P.isNotNullish(content) && Str.isNonEmpty(content)) {
-        parts.push({ type: "text", text: content });
-      }
+      parts.push(
+        ...Arr.map(
+          Arr.filter(Wire.contentParts(choice.message.content), (part) =>
+            Str.isNonEmpty(part.text),
+          ),
+          (part): Response.PartEncoded => ({ type: part.type, text: part.text }),
+        ),
+      );
       const toolCalls = choice.message.tool_calls;
       if (P.isNotNullish(toolCalls)) {
         const toolCallParts = yield* Effect.forEach(
@@ -617,6 +623,8 @@ interface ToolAccumulator {
 /** Mutable per-stream state threaded across chunks. */
 interface StreamState {
   metadataEmitted: boolean;
+  reasoningId: Option.Option<string>;
+  reasoningIndex: number;
   textStarted: boolean;
   textEnded: boolean;
   finished: boolean;
@@ -648,6 +656,34 @@ const emitResponseMetadata = (
     modelId: chunk.model,
     timestamp: context.timestamp,
   });
+};
+
+const endReasoning = (state: StreamState, out: Array<Response.StreamPartEncoded>): void => {
+  if (Option.isSome(state.reasoningId)) {
+    out.push({ type: "reasoning-end", id: state.reasoningId.value });
+    state.reasoningId = Option.none();
+  }
+};
+
+const handleReasoningDelta = (
+  part: { readonly text: string; readonly closed: boolean },
+  state: StreamState,
+  context: StreamContext,
+  out: Array<Response.StreamPartEncoded>,
+): void => {
+  if (Str.isNonEmpty(part.text)) {
+    const id = Option.getOrElse(state.reasoningId, () => {
+      const nextId = `${context.textId}-reasoning-${state.reasoningIndex}`;
+      state.reasoningIndex += 1;
+      state.reasoningId = Option.some(nextId);
+      out.push({ type: "reasoning-start", id: nextId });
+      return nextId;
+    });
+    out.push({ type: "reasoning-delta", id, delta: part.text });
+  }
+  if (part.closed) {
+    endReasoning(state, out);
+  }
 };
 
 const handleTextDelta = (
@@ -732,10 +768,18 @@ const handleChunk = (
     return out;
   }
 
-  handleTextDelta(Option.fromNullishOr(choice.delta.content), state, context, out);
+  Arr.forEach(Wire.contentParts(choice.delta.content), (part) => {
+    if (part.type === "reasoning") {
+      handleReasoningDelta(part, state, context, out);
+    } else if (Str.isNonEmpty(part.text)) {
+      endReasoning(state, out);
+      handleTextDelta(Option.some(part.text), state, context, out);
+    }
+  });
 
   const toolCalls = choice.delta.tool_calls;
-  if (P.isNotNullish(toolCalls)) {
+  if (P.isNotNullish(toolCalls) && Arr.isReadonlyArrayNonEmpty(toolCalls)) {
+    endReasoning(state, out);
     Arr.forEach(toolCalls, (toolCall) => handleToolCallDelta(toolCall, state, context, out));
   }
 
@@ -759,6 +803,7 @@ const finalize = (
   }
   state.finished = true;
 
+  endReasoning(state, out);
   if (state.textStarted && !state.textEnded) {
     state.textEnded = true;
     out.push({ type: "text-end", id: context.textId });
