@@ -7,12 +7,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as fc from "fast-check";
 import {
+  encode,
   evaluateRobots,
   fetchRobots,
   isAllowed,
@@ -21,6 +23,7 @@ import {
   memoryRobotsCache,
   parse,
   ROBOTS_CACHE_TTL_SECONDS,
+  ROBOTS_INVALID_URL_REASON,
   ROBOTS_NO_RESTRICTIONS,
   ROBOTS_REFUSED_REASON,
   ROBOTS_REFUSED_SENTINEL,
@@ -221,7 +224,7 @@ describe("evaluateRobots", () => {
     expect(result.crawlDelaySeconds).toEqual(Option.none());
   });
 
-  it("picks the most specific agent token when several match as a prefix", () => {
+  it("binds the whole token only, never a group whose token is a prefix of it", () => {
     const body = [
       "User-agent: thomasfoster",
       "Disallow: /",
@@ -267,6 +270,47 @@ describe("evaluateRobots", () => {
 
   it("ignores an empty Allow pattern as a non-match", () => {
     expect(evaluate("User-agent: *\nAllow:\nDisallow: /x", "/x").allowed).toBe(false);
+  });
+
+  it("ends a group at an empty Disallow, so the next group's rules stay its own", () => {
+    const body = "User-agent: Googlebot\nDisallow:\n\nUser-agent: *\nDisallow: /";
+    expect(parse(body).groups.length).toBe(2);
+    expect(evaluateRobots(parse(body), "Googlebot", "/page").allowed).toBe(true);
+    expect(evaluateRobots(parse(body), "OtherBot", "/page").allowed).toBe(false);
+  });
+
+  it("round-trips a group with no rules through encode", () => {
+    const robots = parse("User-agent: Googlebot\nDisallow:\n\nUser-agent: *\nDisallow: /");
+    expect(parse(encode(robots)).groups.map((group) => group.userAgents)).toEqual([
+      ["Googlebot"],
+      ["*"],
+    ]);
+  });
+
+  it("combines every group for the same user agent", () => {
+    const body = "User-agent: *\nDisallow: /a\n\nUser-agent: *\nDisallow: /b\nCrawl-delay: 4";
+    expect(evaluate(body, "/a").allowed).toBe(false);
+    expect(evaluate(body, "/b").allowed).toBe(false);
+    expect(evaluate(body, "/c").crawlDelaySeconds).toEqual(Option.some(4));
+    const named = `User-agent: ${UA}\nDisallow: /a\n\nUser-agent: *\nDisallow: /\n\nUser-agent: ${UA}\nDisallow: /b`;
+    expect(evaluate(named, "/b").allowed).toBe(false);
+    expect(evaluate(named, "/c").allowed).toBe(true);
+  });
+
+  it("does not bind a crawler to a group whose token is only a prefix of its own", () => {
+    const body = "User-agent: Google\nDisallow: /\n\nUser-agent: *\nAllow: /";
+    expect(evaluateRobots(parse(body), "googlebot", "/x").allowed).toBe(true);
+    expect(evaluateRobots(parse(body), "google", "/x").allowed).toBe(false);
+  });
+
+  it("compares paths and patterns after percent-encoding normalisation", () => {
+    expect(evaluate("User-agent: *\nDisallow: /café", "/caf%C3%A9").allowed).toBe(false);
+    expect(evaluate("User-agent: *\nDisallow: /caf%c3%a9", "/café").allowed).toBe(false);
+    expect(evaluate("User-agent: *\nDisallow: /%7Euser", "/~user").allowed).toBe(false);
+    expect(evaluate("User-agent: *\nDisallow: /~user", "/%7euser").allowed).toBe(false);
+    // An escaped `*` is a literal, not a wildcard.
+    expect(evaluate("User-agent: *\nDisallow: /a%2Ab", "/axb").allowed).toBe(true);
+    expect(evaluate("User-agent: *\nDisallow: /a%2Ab", "/a%2ab").allowed).toBe(false);
   });
 });
 
@@ -557,6 +601,64 @@ describe("makeRobotsChecker", () => {
     );
     expect(a.allowed).toBe(false);
     expect(b.allowed).toBe(true);
+  });
+
+  it("decides an unparseable URL as disallowed rather than dying", async () => {
+    const site = siteFrom({});
+    const decision = await Effect.runPromise(
+      checker(memoryRobotsCache())("not a url").pipe(
+        Effect.provideService(HttpClient.HttpClient, site.client),
+      ),
+    );
+    expect(decision).toEqual({ allowed: false, reason: ROBOTS_INVALID_URL_REASON });
+    expect(site.requests).toEqual([]);
+  });
+
+  it("shares one robots.txt fetch among concurrent checks on an origin", async () => {
+    let fetches = 0;
+    const slow = HttpClient.make((request) =>
+      Effect.sync(() => {
+        fetches += 1;
+      }).pipe(
+        Effect.andThen(Effect.sleep("20 millis")),
+        Effect.as(HttpClientResponse.fromWeb(request, new Response("User-agent: *\nDisallow: /x"))),
+      ),
+    );
+    const check = checker(memoryRobotsCache());
+    const decisions = await Effect.runPromise(
+      Effect.forEach(
+        Arr.makeBy(16, (i) => `https://feed.test/${i % 2 === 0 ? "x" : "y"}/${i}`),
+        check,
+        { concurrency: "unbounded" },
+      ).pipe(Effect.provideService(HttpClient.HttpClient, slow)),
+    );
+    expect(fetches).toBe(1);
+    expect(decisions.filter((decision) => decision.allowed).length).toBe(8);
+  });
+
+  it("keeps the shared load running when the caller that started it is interrupted", async () => {
+    let fetches = 0;
+    const slow = HttpClient.make((request) =>
+      Effect.sync(() => {
+        fetches += 1;
+      }).pipe(
+        Effect.andThen(Effect.sleep("20 millis")),
+        Effect.as(HttpClientResponse.fromWeb(request, new Response("User-agent: *\nAllow: /"))),
+      ),
+    );
+    const check = checker(memoryRobotsCache());
+    const decision = await Effect.runPromise(
+      Effect.gen(function* () {
+        const first = yield* Effect.forkChild(check("https://feed.test/a"));
+        yield* Effect.sleep("5 millis");
+        const second = yield* Effect.forkChild(check("https://feed.test/b"));
+        yield* Effect.sleep("1 millis");
+        yield* Fiber.interrupt(first);
+        return yield* Fiber.join(second);
+      }).pipe(Effect.provideService(HttpClient.HttpClient, slow)),
+    );
+    expect(decision).toEqual({ allowed: true, crawlDelaySeconds: Option.none() });
+    expect(fetches).toBe(1);
   });
 
   it("fetches every time with no cache configured", async () => {

@@ -24,6 +24,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as MutableHashMap from "effect/MutableHashMap";
@@ -39,6 +40,7 @@ import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as ParserSchema from "@thomasfosterau/effect-parse/ParserSchema";
 import * as Token from "@thomasfosterau/effect-parse/Token";
+import { parseUrl } from "./internal/url.ts";
 
 // ── Types (Effect Data structures) ─────────────────────────────────────
 
@@ -168,7 +170,7 @@ const line: Parser.Parser<Line> = Parser.terminated(
 /** Prints a line back to text; `None` is a blank line. */
 const printLine: (line: Line) => string = Option.match({
   onNone: () => "",
-  onSome: ({ field, value }) => `${field}: ${value}`,
+  onSome: ({ field, value }) => (Str.isEmpty(value) ? `${field}:` : `${field}: ${value}`),
 });
 
 /**
@@ -217,8 +219,16 @@ const finishGroup = (state: ParserState): void => {
 
 /** Applies one directive to the parser state (RFC 9309 group rules; fields are case-insensitive). */
 const applyDirective = (state: ParserState, { field: rawField, value }: DirectiveLine): void => {
-  if (Str.isEmpty(value)) return;
   const field = rawField.toLowerCase();
+  if (field === "disallow" || field === "allow") {
+    // An empty pattern is still a rule line (RFC 9309 §2.2): it ends the
+    // group's run of `User-agent` lines, and matches nothing.
+    if (Str.isNonEmpty(value))
+      state.rules.push(new Rule({ path: value, allow: field === "allow" }));
+    state.hasDirectives = true;
+    return;
+  }
+  if (Str.isEmpty(value)) return;
   if (field === "user-agent") {
     // A `User-agent` after any directive starts a new group.
     if (state.hasDirectives) finishGroup(state);
@@ -227,11 +237,6 @@ const applyDirective = (state: ParserState, { field: rawField, value }: Directiv
   }
   if (field === "sitemap") {
     state.sitemaps.push(value);
-    return;
-  }
-  if (field === "disallow" || field === "allow") {
-    state.rules.push(new Rule({ path: value, allow: field === "allow" }));
-    state.hasDirectives = true;
     return;
   }
   if (field === "crawl-delay") {
@@ -265,10 +270,16 @@ const groupLines = (lines: ReadonlyArray<Line>): RobotsTxt => {
 /** A canonical directive line for the encoder. */
 const directiveLine = (field: string, value: string): Line => Option.some({ field, value });
 
-/** Encodes a group as its `User-agent` / rule / `Crawl-delay` lines and a closing blank line. */
+/**
+ * Encodes a group as its `User-agent` / rule / `Crawl-delay` lines and a
+ * closing blank line. A group with neither a rule nor a delay is written
+ * with an empty `Disallow:`, so it still parses back as a group of its own.
+ */
 const encodeGroup = (group: RobotGroup): Array<Line> => [
   ...Arr.map(group.userAgents, (userAgent) => directiveLine("User-agent", userAgent)),
-  ...Arr.map(group.rules, (rule) => directiveLine(rule.allow ? "Allow" : "Disallow", rule.path)),
+  ...(Arr.isReadonlyArrayEmpty(group.rules) && Option.isNone(group.crawlDelay)
+    ? [directiveLine("Disallow", "")]
+    : Arr.map(group.rules, (rule) => directiveLine(rule.allow ? "Allow" : "Disallow", rule.path))),
   ...Arr.fromOption(
     Option.map(group.crawlDelay, (delay) => directiveLine("Crawl-delay", `${delay}`)),
   ),
@@ -364,18 +375,57 @@ export const encode = (robotsTxt: RobotsTxt): string =>
  * anchors the end.
  */
 interface PathPattern {
+  /** The normalised pattern's length, which ranks rules (longest match wins). */
+  readonly length: number;
   readonly prefix: string;
   readonly middle: ReadonlyArray<string>;
   readonly suffix: Option.Option<string>;
   readonly anchored: boolean;
 }
 
-const compilePattern = (rulePath: string): PathPattern => {
+/** RFC 3986 §2.3's unreserved characters, which a percent-encoding never needs. */
+const isUnreserved = (code: number): boolean =>
+  (code >= 0x30 && code <= 0x39) ||
+  (code >= 0x41 && code <= 0x5a) ||
+  (code >= 0x61 && code <= 0x7a) ||
+  code === 0x2d ||
+  code === 0x2e ||
+  code === 0x5f ||
+  code === 0x7e;
+
+const utf8 = new TextEncoder();
+
+/** `%XX` with upper-case hex. */
+const percentByte = (byte: number): string =>
+  `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
+
+/**
+ * A path or rule pattern in the one form RFC 9309 §2.2.2 compares: non-ASCII
+ * characters percent-encoded as UTF-8, percent-encoded unreserved characters
+ * decoded, and every remaining escape in upper-case hex. `*` and `$` are
+ * ASCII and kept, so an escaped `%2A` stays a literal rather than becoming a
+ * wildcard.
+ */
+const normalizeEncoding = (value: string): string =>
+  /[%\u0080-\uffff]/.test(value)
+    ? value.replace(/%[0-9A-Fa-f]{2}|[\u0080-\uffff]+/g, (match: string) => {
+        if (!match.startsWith("%")) {
+          return Arr.map(Arr.fromIterable(utf8.encode(match)), percentByte).join("");
+        }
+        const byte = Number.parseInt(match.slice(1), 16);
+        return isUnreserved(byte) ? String.fromCharCode(byte) : percentByte(byte);
+      })
+    : value;
+
+const compilePattern = (rawPath: string): PathPattern => {
+  const rulePath = normalizeEncoding(rawPath);
+  const length = rulePath.length;
   const anchored = rulePath.endsWith("$");
   const segments = (anchored ? rulePath.slice(0, -1) : rulePath).split("*");
   const prefix = segments[0] ?? "";
-  if (segments.length === 1) return { prefix, middle: [], suffix: Option.none(), anchored };
+  if (segments.length === 1) return { length, prefix, middle: [], suffix: Option.none(), anchored };
   return {
+    length,
     prefix,
     middle: Arr.filter(segments.slice(1, -1), Str.isNonEmpty),
     suffix: Option.some(segments.at(-1) ?? ""),
@@ -436,48 +486,74 @@ const productToken = (value: string): string =>
   (/^[A-Za-z_-]*/.exec(value.trim())?.[0] ?? "").toLowerCase();
 
 /**
- * The specificity of a group's claim on a crawler's product token: the
- * length of the group's longest matching product token (case-insensitive,
- * exact or prefix), `0` for the `*` wildcard, `-1` for no match (RFC 9309
- * §2.2.1). A line whose value has no product token matches nothing.
+ * A group's claim on a crawler's product token (RFC 9309 §2.2.1): `1` when
+ * one of its product tokens equals the crawler's (case-insensitive, the
+ * whole token: `Google` does not bind `googlebot`), `0` for the `*`
+ * wildcard, `-1` for no match. A line whose value has no product token
+ * matches nothing.
  */
 const groupSpecificity = (group: RobotGroup, crawlerToken: string): number =>
   Arr.reduce(group.userAgents, -1, (specificity, userAgent) => {
     if (userAgent.trim() === "*") return Math.max(specificity, 0);
     const pattern = productToken(userAgent);
-    if (pattern !== "" && crawlerToken.startsWith(pattern)) {
-      return Math.max(specificity, pattern.length);
-    }
-    return specificity;
+    return pattern !== "" && pattern === crawlerToken ? 1 : specificity;
   });
 
+/** The groups that tie for a crawler so far, and how specifically they match it. */
+interface Matching {
+  readonly groups: ReadonlyArray<RobotGroup>;
+  readonly specificity: number;
+}
+
+const matchingNone: Matching = { groups: [], specificity: -1 };
+
 /**
- * The group whose user-agent token most specifically matches — the
- * longest matching token wins, ties keep the first group.
+ * The group that applies to a crawler: every group naming its product token,
+ * else every `*` group, combined into one (RFC 9309 §2.2.1: "the matching
+ * groups' rules MUST be combined"). The combined group's crawl delay is the
+ * first one declared. `None` when no group matches.
  */
 const findMatchingGroup = (robotsTxt: RobotsTxt, userAgent: string): Option.Option<RobotGroup> => {
   const crawlerToken = productToken(userAgent);
-  return Arr.reduce(
-    robotsTxt.groups,
-    { group: Option.none<RobotGroup>(), specificity: -1 },
-    (best, group) => {
-      const specificity = groupSpecificity(group, crawlerToken);
-      return specificity > best.specificity ? { group: Option.some(group), specificity } : best;
-    },
-  ).group;
+  const { groups } = Arr.reduce(robotsTxt.groups, matchingNone, (best, group) => {
+    const specificity = groupSpecificity(group, crawlerToken);
+    if (specificity < 0 || specificity < best.specificity) return best;
+    return specificity > best.specificity
+      ? { groups: [group], specificity }
+      : { groups: [...best.groups, group], specificity };
+  });
+  if (!Arr.isReadonlyArrayNonEmpty(groups)) return Option.none();
+  if (groups.length === 1) return Option.some(groups[0]);
+  return Option.some(
+    new RobotGroup({
+      userAgents: Arr.flatMap(groups, (group) => group.userAgents),
+      rules: Arr.flatMap(groups, (group) => group.rules),
+      crawlDelay: Arr.findFirst(groups, (group) => group.crawlDelay),
+    }),
+  );
 };
 
 /** True when `rule` takes precedence over `incumbent` for the same path. */
-const outranks = (rule: Rule, incumbent: Option.Option<Rule>): boolean =>
-  Option.isNone(incumbent) ||
-  rule.path.length > incumbent.value.path.length ||
-  (rule.path.length === incumbent.value.path.length && rule.allow && !incumbent.value.allow);
+const outranks = (rule: Rule, incumbent: Option.Option<Rule>): boolean => {
+  if (Option.isNone(incumbent)) return true;
+  const length = patternOf(rule).length;
+  const incumbentLength = patternOf(incumbent.value).length;
+  return (
+    length > incumbentLength || (length === incumbentLength && rule.allow && !incumbent.value.allow)
+  );
+};
 
-/** The winning rule for `path`: longest match wins, Allow wins ties (RFC 9309 §2.2.2). */
-const findMostSpecificRule = (rules: ReadonlyArray<Rule>, path: string): Option.Option<Rule> =>
-  Arr.reduce(rules, Option.none<Rule>(), (best, rule) =>
+/**
+ * The winning rule for `path`: longest match wins, Allow wins ties (RFC
+ * 9309 §2.2.2). The path and the patterns are compared percent-encoded the
+ * same way ({@link normalizeEncoding}).
+ */
+const findMostSpecificRule = (rules: ReadonlyArray<Rule>, rawPath: string): Option.Option<Rule> => {
+  const path = normalizeEncoding(rawPath);
+  return Arr.reduce(rules, Option.none<Rule>(), (best, rule) =>
     matchesPath(rule, path) && outranks(rule, best) ? Option.some(rule) : best,
   );
+};
 
 /** The path without query or fragment, made absolute. */
 const normalizePath = (path: string): string => {
@@ -584,9 +660,9 @@ export interface EvaluateOptions {
 
 /**
  * Evaluates a parsed robots.txt for a user-agent token and a path — the
- * crawlers' decision, with its diagnostics. Group selection: the longest
- * matching product token wins, the `*` group is the fallback, none means
- * allowed. Rule precedence: longest matching pattern wins, Allow wins ties.
+ * crawlers' decision, with its diagnostics. Group selection: every group
+ * naming the crawler's product token, else every `*` group, combined; none
+ * means allowed. Rule precedence: longest matching pattern wins, Allow wins ties.
  * Unlike {@link isAllowed}, the path is matched as given, query included
  * (RFC 9309 §2.2.2), and only a fragment is stripped. The crawl delay is
  * capped and a non-positive one is dropped.
@@ -917,7 +993,29 @@ export interface RobotsCheckerOptions<R = never> extends FetchRobotsOptions, Eva
    * pathname alone.
    */
   readonly matchQuery?: boolean;
+  /**
+   * How many parsed robots.txt bodies the checker keeps, least recently used
+   * first out. Defaults to {@link PARSED_ROBOTS_CACHE_SIZE}.
+   */
+  readonly parsedCacheSize?: number;
 }
+
+/**
+ * The default {@link RobotsCheckerOptions.parsedCacheSize}: enough for a
+ * broad crawl rotating among many origins to parse each body once.
+ *
+ * @since 0.11.0
+ * @category constants
+ */
+export const PARSED_ROBOTS_CACHE_SIZE = 1024;
+
+/**
+ * The reason a disallowed decision carries for a URL that does not parse.
+ *
+ * @since 0.11.0
+ * @category constants
+ */
+export const ROBOTS_INVALID_URL_REASON = "invalid URL";
 
 /**
  * The reason a disallowed decision carries for an unavailable robots.txt.
@@ -938,14 +1036,12 @@ export const ROBOTS_UNAVAILABLE_REASON =
 export const ROBOTS_REFUSED_REASON =
   "robots.txt request refused by the client — treating as disallow, not cached";
 
-/** Parsed bodies a checker keeps before starting over. */
-const PARSED_BODIES_CAP = 64;
-
 /**
  * Builds a crawler's `checkRobots`: whether it may fetch `url` under the
  * origin's robots.txt, reading the origin's body through the cache and
  * fetching on a miss ({@link fetchRobots}), then {@link evaluateRobots}
- * for the crawler's token. Never fails — robots problems surface as
+ * for the crawler's token. Never fails — robots problems, and a URL that
+ * does not parse ({@link ROBOTS_INVALID_URL_REASON}), surface as
  * `allowed: false` decisions, and cache problems are the adapter's to
  * degrade. The fetch outcome is cached with the TTL its posture warrants
  * (unavailability shorter), and a failed cache write is not a failed
@@ -995,22 +1091,52 @@ export const makeRobotsChecker = <R = never>(
       return fetched;
     });
 
-  // Each body is parsed once, and its rules compiled once, rather than on
-  // every check of a URL on its origin.
-  const parsedBodies = MutableHashMap.empty<string, RobotsTxt>();
-  const parseOnce = (body: string): RobotsTxt =>
-    Option.getOrElse(MutableHashMap.get(parsedBodies, body), () => {
-      if (MutableHashMap.size(parsedBodies) >= PARSED_BODIES_CAP)
-        MutableHashMap.clear(parsedBodies);
-      const robots = parse(body);
-      MutableHashMap.set(parsedBodies, body, robots);
-      return robots;
+  // Concurrent checks on one origin share one load: the first runs it in a
+  // detached fiber (so interrupting that caller strands no one), the rest
+  // wait for its result. The entry goes once the load ends, so a refusal,
+  // which is never cached, is asked again by the next check.
+  const inFlight = MutableHashMap.empty<string, Deferred.Deferred<string>>();
+  const loadShared = (origin: string): Effect.Effect<string, never, HttpClient.HttpClient | R> =>
+    Effect.suspend(() => {
+      const existing = MutableHashMap.get(inFlight, origin);
+      if (Option.isSome(existing)) return Deferred.await(existing.value);
+      const deferred = Deferred.makeUnsafe<string>();
+      MutableHashMap.set(inFlight, origin, deferred);
+      return loadRobots(origin).pipe(
+        Effect.onExit((exit) =>
+          Effect.sync(() => MutableHashMap.remove(inFlight, origin)).pipe(
+            Effect.andThen(Deferred.done(deferred, exit)),
+          ),
+        ),
+        Effect.forkDetach,
+        Effect.andThen(Deferred.await(deferred)),
+      );
     });
 
-  return (url) =>
+  // Each body is parsed once, and its rules compiled once, rather than on
+  // every check of a URL on its origin; the least recently used goes first.
+  const capacity = Math.max(1, options.parsedCacheSize ?? PARSED_ROBOTS_CACHE_SIZE);
+  // oxlint-disable-next-line effect/avoid-native-object-helpers -- an LRU needs insertion order and delete-and-reinsert, which a native Map gives.
+  const parsedBodies = new Map<string, RobotsTxt>();
+  const parseOnce = (body: string): RobotsTxt => {
+    const hit = parsedBodies.get(body);
+    if (hit !== undefined) {
+      parsedBodies.delete(body);
+      parsedBodies.set(body, hit);
+      return hit;
+    }
+    if (parsedBodies.size >= capacity) {
+      const oldest = parsedBodies.keys().next();
+      if (oldest.done !== true) parsedBodies.delete(oldest.value);
+    }
+    const robots = parse(body);
+    parsedBodies.set(body, robots);
+    return robots;
+  };
+
+  const decide = (parsed: URL): Effect.Effect<RobotsDecision, never, HttpClient.HttpClient | R> =>
     Effect.gen(function* () {
-      const parsed = new URL(url);
-      const body = yield* loadRobots(parsed.origin);
+      const body = yield* loadShared(parsed.origin);
       if (body === ROBOTS_UNAVAILABLE_SENTINEL) {
         return { allowed: false, reason: ROBOTS_UNAVAILABLE_REASON } as const;
       }
@@ -1029,6 +1155,12 @@ export const makeRobotsChecker = <R = never>(
         } as const;
       }
       return { allowed: true, crawlDelaySeconds: evaluation.crawlDelaySeconds } as const;
+    });
+
+  return (url) =>
+    Option.match(parseUrl(url), {
+      onNone: () => Effect.succeed({ allowed: false, reason: ROBOTS_INVALID_URL_REASON } as const),
+      onSome: decide,
     });
 };
 
