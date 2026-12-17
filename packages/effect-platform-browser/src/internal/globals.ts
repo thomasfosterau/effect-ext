@@ -28,6 +28,7 @@ import type { InstallEventLike, LaunchQueueLike, RelatedAppLike } from "../Insta
 import type { NavigationLike } from "../Navigation.ts";
 import type { RecognitionLike, SpeechRecognitionFactoryLike } from "../SpeechRecognition.ts";
 import type { SpeechSynthesisLike, UtteranceLike } from "../SpeechSynthesis.ts";
+import type { HighlightsLike } from "../TextSelection.ts";
 
 /** `globalThis.navigator`, where the context has one. */
 export const ambientNavigator = (): Option.Option<Navigator> =>
@@ -339,3 +340,25 @@ export const ambientCustomElements = (): Option.Option<{
  */
 export const ambientCustomEvent = (): Option.Option<typeof globalThis.CustomEvent> =>
   Option.fromUndefinedOr<typeof globalThis.CustomEvent>(globalThis.CustomEvent);
+
+/**
+ * The CSS Custom Highlight API (`CSS.highlights` and the `Highlight`
+ * constructor), where the agent has both.
+ */
+export const ambientHighlights = (): Option.Option<HighlightsLike> =>
+  Option.map(
+    Option.all([
+      Option.flatMap(Option.fromUndefinedOr<typeof CSS>(globalThis.CSS), (css) =>
+        Option.fromUndefinedOr<HighlightRegistry>(css.highlights),
+      ),
+      Option.fromUndefinedOr<typeof globalThis.Highlight>(globalThis.Highlight),
+    ]),
+    ([registry, Highlight]) => ({
+      set: (name, ranges) => {
+        registry.set(name, new Highlight(...ranges));
+      },
+      delete: (name) => {
+        registry.delete(name);
+      },
+    }),
+  );

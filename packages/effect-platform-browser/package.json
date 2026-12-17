@@ -70,6 +70,7 @@
     "./ServiceWorkerContainer": "./src/ServiceWorkerContainer.ts",
     "./SpeechRecognition": "./src/SpeechRecognition.ts",
     "./SpeechSynthesis": "./src/SpeechSynthesis.ts",
+    "./TextSelection": "./src/TextSelection.ts",
     "./WakeLock": "./src/WakeLock.ts",
     "./WebVitals": "./src/WebVitals.ts"
   },
@@ -221,6 +222,10 @@
       "./SpeechSynthesis": {
         "types": "./dist/SpeechSynthesis.d.ts",
         "import": "./dist/SpeechSynthesis.js"
+      },
+      "./TextSelection": {
+        "types": "./dist/TextSelection.d.ts",
+        "import": "./dist/TextSelection.js"
       },
       "./WakeLock": {
         "types": "./dist/WakeLock.d.ts",
