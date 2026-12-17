@@ -222,14 +222,14 @@ describe("TextAnchor.anchor", () => {
     );
   });
 
-  it("anchors a RangeSelector of quotes from the start of one to the end of the other", () => {
+  it("anchors a RangeSelector from the start of one quote up to the start of the other", () => {
     const selector: TextAnchor.RangeSelector = {
       type: "RangeSelector",
       startSelector: { type: "TextQuoteSelector", exact: "This has" },
-      endSelector: { type: "TextQuoteSelector", exact: "very angry" },
+      endSelector: { type: "TextQuoteSelector", exact: " very angry" },
     };
     expect(anchored(original, selector)).toStrictEqual(
-      Result.succeed({ text: "This has made a lot of people very angry", method: "quote" }),
+      Result.succeed({ text: "This has made a lot of people", method: "quote" }),
     );
   });
 

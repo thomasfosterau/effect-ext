@@ -150,7 +150,8 @@ export interface SvgSelector {
 }
 
 /**
- * A range from the start of one selection to the end of another (§4.2.9).
+ * A range from the start of one selection up to, not including, the start of
+ * another (§4.2.9).
  *
  * @since 0.11.0
  * @category models
@@ -721,8 +722,8 @@ const anchorRange = (
 ): Result.Result<IndexMatch, AnchorError> =>
   Result.flatMap(anchorIn(text, [selector.startSelector], options), (from) =>
     Result.flatMap(anchorIn(text, [selector.endSelector], options), (to) =>
-      from.start <= to.end
-        ? Result.succeed({ start: from.start, end: to.end, ...weakest(from, to) })
+      from.start <= to.start
+        ? Result.succeed({ start: from.start, end: to.start, ...weakest(from, to) })
         : notFound,
     ),
   );
@@ -748,7 +749,8 @@ const refine = (
  * alternatives for one passage, as a Web Annotation target lists them: a
  * position that still holds the quote wins, then the best-scoring exact
  * quote, then the best approximate one above `minScore`. A `RangeSelector`
- * of text selectors anchors its two ends, and a text `refinedBy` is
+ * of text selectors runs from the start of its start selector's passage to
+ * the start of its end selector's, as the specification has it, and a text `refinedBy` is
  * anchored inside its parent's passage. Selectors that only a DOM or a
  * document can follow are ignored.
  *
