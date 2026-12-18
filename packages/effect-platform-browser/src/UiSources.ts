@@ -121,7 +121,7 @@ export const layerMediaQueries: Layer.Layer<never, never, MediaQuery.MediaQuery>
  * import { UiSources } from "@thomasfosterau/effect-platform-browser"
  * import { TestPageVisibility } from "@thomasfosterau/effect-platform-browser/BrowserTesting"
  *
- * const program = Effect.map(Query.Visibility.asEffect(), (visibility) => visibility.get())
+ * const program = Effect.map(Query.Visibility, (visibility) => visibility.get())
  * const layer = UiSources.layerVisibility.pipe(Layer.provideMerge(TestPageVisibility.layer("hidden")))
  * Effect.runPromise(Effect.scoped(Effect.provide(program, layer))).then(console.log) // false
  * ```
@@ -153,7 +153,7 @@ export const layerVisibility: Layer.Layer<never, never, PageVisibility.PageVisib
  * import { UiSources } from "@thomasfosterau/effect-platform-browser"
  * import { TestNavigator } from "@thomasfosterau/effect-platform-browser/BrowserTesting"
  *
- * const program = Effect.map(Query.Connectivity.asEffect(), (connectivity) => connectivity.get())
+ * const program = Effect.map(Query.Connectivity, (connectivity) => connectivity.get())
  * const layer = UiSources.layerConnectivity.pipe(Layer.provideMerge(TestNavigator.layer({ onLine: false })))
  * Effect.runPromise(Effect.scoped(Effect.provide(program, layer))).then(console.log) // false
  * ```
