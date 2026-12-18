@@ -17,8 +17,11 @@ import * as Headers from "effect/http/Headers";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import {
+  CROSS_ORIGIN_REJECTED,
   crossOriginMutationRejection,
   crossOriginMutationRejectionWeb,
+  jsonApiErrorResponse,
+  jsonApiErrorResponseWeb,
   isCrossOrigin,
   isCrossOriginRejected,
   isCrossOriginRejectedWeb,
@@ -35,10 +38,29 @@ function requestWithOrigin(method: string, origin: Option.Option<string>): Reque
 }
 
 describe("crossOriginMutationRejectionWeb", () => {
-  it("rejects a cross-origin mutating JSON:API request with 403 CROSS_ORIGIN_REJECTED", async () => {
+  it("rejects a cross-origin mutation with a 403 problem by default", async () => {
     const request = requestWithOrigin("POST", Option.some("https://evil.example"));
 
     const rejection = crossOriginMutationRejectionWeb(request, ORIGIN);
+
+    assert(Option.isSome(rejection));
+    expect(rejection.value.status).toBe(403);
+    expect(rejection.value.headers.get("cache-control")).toBe("private, no-store");
+    expect(rejection.value.headers.get("content-type")).toBe("application/problem+json");
+    expect(await rejection.value.json()).toStrictEqual({
+      type: "about:blank",
+      status: 403,
+      title: "Forbidden",
+      detail: "Cross-origin request rejected.",
+    });
+  });
+
+  it("answers with the caller's rejection, stamped private, no-store", async () => {
+    const request = requestWithOrigin("POST", Option.some("https://evil.example"));
+
+    const rejection = crossOriginMutationRejectionWeb(request, ORIGIN, {
+      reject: () => jsonApiErrorResponseWeb(CROSS_ORIGIN_REJECTED),
+    });
 
     expect(Option.isSome(rejection)).toBe(true);
     expect(Option.map(rejection, (response) => response.status)).toStrictEqual(Option.some(403));
@@ -105,12 +127,31 @@ describe("crossOriginMutationRejectionWeb", () => {
 });
 
 describe("crossOriginMutationRejection (HttpServerRequest)", () => {
-  it("rejects a cross-origin mutation with a stamped 403 JSON:API response", async () => {
+  it("rejects a cross-origin mutation with a stamped 403 problem by default", () => {
     const request = HttpServerRequest.fromWeb(
       requestWithOrigin("PATCH", Option.some("https://evil.example")),
     );
 
     const rejection = crossOriginMutationRejection(request, ORIGIN);
+
+    assert(Option.isSome(rejection));
+    expect(rejection.value.status).toBe(403);
+    expect(Headers.get(rejection.value.headers, "cache-control")).toStrictEqual(
+      Option.some("private, no-store"),
+    );
+    expect(Headers.get(rejection.value.headers, "content-type")).toStrictEqual(
+      Option.some("application/problem+json"),
+    );
+  });
+
+  it("answers with the caller's JSON:API rejection when given one", async () => {
+    const request = HttpServerRequest.fromWeb(
+      requestWithOrigin("PATCH", Option.some("https://evil.example")),
+    );
+
+    const rejection = crossOriginMutationRejection(request, ORIGIN, {
+      reject: () => jsonApiErrorResponse(CROSS_ORIGIN_REJECTED),
+    });
 
     assert(Option.isSome(rejection));
     const response = rejection.value;

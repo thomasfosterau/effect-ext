@@ -28,12 +28,17 @@ const selected: ReadonlyArray<Engine> = Effect.runSync(
   ),
 );
 
-/** The Vitest config for a package's real-browser contract suites. */
-export const browserTestConfig = () =>
+/**
+ * The Vitest config for a package's real-browser contract suites, or, given
+ * `include`, for other files run in the same browsers (a benchmark).
+ */
+export const browserTestConfig = (
+  include: ReadonlyArray<string> = ["tests/browser/**/*.browser.ts"],
+) =>
   defineConfig({
     resolve: { alias: effectExtAlias },
     test: {
-      include: ["tests/browser/**/*.browser.ts"],
+      include: [...include],
       testTimeout: 30_000,
       browser: {
         enabled: true,

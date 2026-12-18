@@ -1,5 +1,17 @@
 # @thomasfosterau/effect-ai-mistral
 
+## 0.11.0
+
+### Patch Changes
+
+- [#389](https://github.com/thomasfosterau/effect-ext/pull/389) [`f8cdfb4`](https://github.com/thomasfosterau/effect-ext/commit/f8cdfb4532019feb832e68842379861eb97d0537) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - A rate-limited provider response now says how long to wait. `AiProvider`'s mapping reads `Retry-After` (seconds or an HTTP date) into `RateLimitError.retryAfter` on a 429, and on a 503 that sends it, and records the provider's `ratelimit-*` / `x-ratelimit-*` headers (and ElevenLabs' concurrency headers) in the error's metadata. `AiProvider` adds `retryAfterFromHeaders` and `ErrorMappers.reasonFromResponse`. The evals runner's default retry schedule waits at least an error's `retryAfter`; a schedule you pass is used unchanged.
+
+- [#322](https://github.com/thomasfosterau/effect-ext/pull/322) [`270bebe`](https://github.com/thomasfosterau/effect-ext/commit/270bebebd21f658470dab77d7a27d92a9e84f384) Thanks [@feiiiiii5](https://github.com/feiiiiii5)! - Decode Mistral Chat Completions reasoning and answer chunks in both completed replies and streams. Keep reasoning separate from answer text without breaking older string responses.
+
+- [#378](https://github.com/thomasfosterau/effect-ext/pull/378) [`7acb694`](https://github.com/thomasfosterau/effect-ext/commit/7acb694e12bdede27250383e3611123de60cf8c9) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `@thomasfosterau/effect-ext/AiProvider`: the `AiError` mapping for an HTTP client's failures (`makeErrorMappers`), `redactHeaders`, `optionalField` and `fileToImageUrl`, shared by the provider packages. Mistral, Cohere, Voyage and ElevenLabs now use it instead of their own copies, so they classify failures identically; `effect-ai-mistral` gains a dependency on `@thomasfosterau/effect-ext`.
+- Updated dependencies [[`f8cdfb4`](https://github.com/thomasfosterau/effect-ext/commit/f8cdfb4532019feb832e68842379861eb97d0537), [`f35c4d9`](https://github.com/thomasfosterau/effect-ext/commit/f35c4d9697a8898d05c00ea3a5c4afa7c7cbb137), [`6342746`](https://github.com/thomasfosterau/effect-ext/commit/6342746b87dfd0ff7a3b5074a482773ae06c8882), [`af4059b`](https://github.com/thomasfosterau/effect-ext/commit/af4059befeea60c797645fefbabf4121519793bd), [`7acb694`](https://github.com/thomasfosterau/effect-ext/commit/7acb694e12bdede27250383e3611123de60cf8c9), [`7a22b8e`](https://github.com/thomasfosterau/effect-ext/commit/7a22b8e4b27dd4347ccc973b9554db0e16084dbd)]:
+  - @thomasfosterau/effect-ext@0.11.0
+
 ## 0.10.0
 
 No changes in this release.

@@ -4,7 +4,7 @@
  * (security baseline, stage `noindex`, `Vary` discipline, the
  * `Cache-Control` safety net), the cross-origin mutation guard, the trusted
  * client address, the degraded-session report, the canonical site base and
- * the JSON:API guard responses a front door emits at its seam.
+ * the JSON:API error responses a JSON:API front door can pass to the guard.
  *
  * Everything here is written over `Headers`, `HttpServerRequest` and
  * `HttpServerResponse`; `HttpServerRequest.fromWeb`, `HttpServerResponse.toWeb`
@@ -22,6 +22,7 @@ export * from "./web/client-ip.ts";
 export * from "./web/cross-origin.ts";
 export * from "./web/headers.ts";
 export * from "./web/jsonapi-error.ts";
+export * from "./web/method.ts";
 export * from "./web/session.ts";
 export * from "./web/site-base.ts";
 export * from "./web/web.ts";

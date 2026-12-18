@@ -58,6 +58,12 @@ describe("renderUrl", () => {
     expect(renderUrl(BASE, { path: "/" })).toBe(`<url><loc>${BASE}/</loc></url>`);
   });
 
+  it("escapes the loc and the lastmod", () => {
+    expect(renderUrl(BASE, { path: "/o'brien?q=a&page=2", lastmod: "2026-03-04<" })).toBe(
+      `<url><loc>${BASE}/o&apos;brien?q=a&amp;page=2</loc><lastmod>2026-03-04&lt;</lastmod></url>`,
+    );
+  });
+
   it("resolves against the base even with a trailing slash on it", () => {
     expect(renderUrl(`${BASE}/`, { path: "/people/abc" })).toContain(`${BASE}/people/abc`);
   });
@@ -98,13 +104,18 @@ describe("renderSitemap", () => {
 });
 
 describe("sitemapStream / sitemapResponse", () => {
-  it("streams the same document one entry per chunk", async () => {
+  it("streams the same document, one string per chunk of entries", async () => {
     const entries = [...STATIC_PAGES, { path: "/people/abc", lastmod: "2026-03-04" }];
-    const chunks = await Effect.runPromise(
+    const whole = await Effect.runPromise(
       Stream.runCollect(sitemapStream(BASE, Stream.fromIterable(entries))),
     );
-    expect(chunks).toHaveLength(entries.length + 2);
-    expect(chunks.join("")).toBe(renderSitemap(BASE, entries));
+    expect(whole).toHaveLength(3);
+    expect(whole.join("")).toBe(renderSitemap(BASE, entries));
+    const rechunked = await Effect.runPromise(
+      Stream.runCollect(sitemapStream(BASE, Stream.rechunk(Stream.fromIterable(entries), 1))),
+    );
+    expect(rechunked).toHaveLength(entries.length + 2);
+    expect(rechunked.join("")).toBe(renderSitemap(BASE, entries));
   });
 
   it("answers with application/xml, the low-churn cache policy and the cache tag", async () => {
@@ -141,6 +152,9 @@ describe("chunkSitemap / renderSitemapIndex", () => {
     ).toBe(
       `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${BASE}/sitemap-1.xml</loc><lastmod>2026-03-04</lastmod></sitemap><sitemap><loc>${BASE}/sitemap-2.xml</loc></sitemap></sitemapindex>`,
     );
+    expect(renderSitemapIndex(BASE, [{ path: "/sitemap.xml?a=1&b=2" }])).toContain(
+      `<loc>${BASE}/sitemap.xml?a=1&amp;b=2</loc>`,
+    );
   });
 
   it("escapes query separators in the sitemap index", () => {
@@ -158,6 +172,26 @@ describe("escapeXml", () => {
   it("escapes the five reserved characters", () => {
     expect(escapeXml(`a & b < c > "d" 'e'`)).toBe(
       "a &amp; b &lt; c &gt; &quot;d&quot; &apos;e&apos;",
+    );
+  });
+});
+
+describe("paths stay on the canonical origin", () => {
+  it.each(["//evil.test/x", "/\\evil.test/x", "///evil.test/x", "https://evil.test/x"])(
+    "resolves %s under the base",
+    (path) => {
+      expect(renderUrl("https://example.com", { path })).toMatch(
+        /^<url><loc>https:\/\/example\.com\//,
+      );
+      expect(renderSitemapIndex("https://example.com", [{ path }])).toContain(
+        "<sitemap><loc>https://example.com/",
+      );
+    },
+  );
+
+  it("reads a path without a leading slash from the root", () => {
+    expect(renderUrl("https://example.com/blog/", { path: "posts/1" })).toBe(
+      "<url><loc>https://example.com/posts/1</loc></url>",
     );
   });
 });

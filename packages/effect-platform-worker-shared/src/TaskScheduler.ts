@@ -225,6 +225,12 @@ const ambientEnvironment = (): SchedulingEnvironment => {
  * console.log(TaskScheduler.make().backend) // "postTask" in Chromium or Firefox, "MessageChannel" in Safari or Node
  * ```
  *
+ * @deprecated Use `effect/ui/html`'s `HtmlScheduler.make`, which runs in a
+ * window and in every worker scope too, and in Chromium, Firefox and WebKit
+ * matched this scheduler on CPU-bound fiber work and on input latency. Its
+ * priorities are `Effect.yieldNowWith(n)`: below 0 runs as `"user-blocking"`,
+ * above 0 as `"background"`.
+ *
  * @since 0.1.0
  * @category constructors
  */
@@ -248,6 +254,12 @@ export const make = (options?: Options): TaskScheduler =>
  * const program = Effect.forEach(Array.from({ length: 10_000 }, (_, i) => i), (i) => Effect.succeed(i * 2))
  * Effect.runPromise(Effect.provide(program, TaskScheduler.layer())).then((xs) => console.log(xs.length)) // 10000
  * ```
+ *
+ * @deprecated Use `effect/ui/html`'s `HtmlScheduler.layer`, which runs in a
+ * window and in every worker scope too, and in Chromium, Firefox and WebKit
+ * matched this scheduler on CPU-bound fiber work and on input latency. Its
+ * priorities are `Effect.yieldNowWith(n)`: below 0 runs as `"user-blocking"`,
+ * above 0 as `"background"`.
  *
  * @since 0.1.0
  * @category layers

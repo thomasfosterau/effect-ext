@@ -13,6 +13,12 @@ export class DocumentError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("DocumentError", { message: Schema.String }) {}
 
+/** A bug in the generator, never the document's fault: thrown, it stays a defect. */
+export class GeneratorDefect extends Schema.TaggedError<
+  GeneratorDefect,
+  { readonly brand: unique symbol }
+>()("GeneratorDefect", { message: Schema.String }) {}
+
 type JsonObject = { readonly [key: string]: unknown };
 
 /** One message, as the generator emits it: a name and a payload schema. */
@@ -54,7 +60,8 @@ export interface DocumentModel {
   readonly warnings: ReadonlyArray<string>;
 }
 
-const fail = (message: string): never => {
+/** Throws a `DocumentError`; `generate` turns it into its typed failure, and any other throw into a defect. */
+export const fail = (message: string): never => {
   throw new DocumentError({ message });
 };
 

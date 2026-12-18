@@ -305,6 +305,61 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
+    t.effect("sends a PDF file part as a document_url block", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
+
+        yield* LanguageModel.generateText({
+          prompt: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: "Summarise" },
+                {
+                  type: "file",
+                  mediaType: "application/pdf",
+                  data: new URL("https://example.com/paper.pdf"),
+                },
+                { type: "file", mediaType: "application/pdf", data: "JVBERi0=" },
+              ],
+            },
+          ],
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(calls[0]?.body.messages?.[0]).toEqual({
+          role: "user",
+          content: [
+            { type: "text", text: "Summarise" },
+            { type: "document_url", document_url: "https://example.com/paper.pdf" },
+            { type: "document_url", document_url: "data:application/pdf;base64,JVBERi0=" },
+          ],
+        });
+      }),
+    );
+
+    t.effect("reports reasoning tokens from completion_tokens_details", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() =>
+          jsonResponse(
+            completion({
+              usage: {
+                prompt_tokens: 10,
+                completion_tokens: 30,
+                total_tokens: 40,
+                completion_tokens_details: { reasoning_tokens: 24 },
+              },
+            }),
+          ),
+        );
+
+        const response = yield* LanguageModel.generateText({ prompt: "think" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(response.usage.outputTokens.reasoning).toBe(24);
+      }),
+    );
+
     t.effect("rejects unsupported (non-image) file parts with an AiError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse(completion()));
@@ -482,6 +537,44 @@ describe("MistralLanguageModel configuration", () => {
         );
 
         expect(calls[0]?.body.temperature).toBe(0.2);
+      }),
+    );
+  });
+
+  layer(
+    modelLayer({
+      config: { reasoningEffort: "high", parallelToolCalls: false, safePrompt: true },
+    }),
+  )((t) => {
+    t.effect("sends reasoning_effort, parallel_tool_calls and safe_prompt when set", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
+
+        yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(calls[0]?.body).toMatchObject({
+          reasoning_effort: "high",
+          parallel_tool_calls: false,
+          safe_prompt: true,
+        });
+      }),
+    );
+  });
+
+  layer(modelLayer())((t) => {
+    t.effect("leaves the reasoning and safety fields out when unset", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
+
+        yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(calls[0]?.body).not.toHaveProperty("reasoning_effort");
+        expect(calls[0]?.body).not.toHaveProperty("parallel_tool_calls");
+        expect(calls[0]?.body).not.toHaveProperty("safe_prompt");
       }),
     );
   });

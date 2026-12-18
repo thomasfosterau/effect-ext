@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-platform-worker
 
+## 0.11.0
+
+### Patch Changes
+
+- Updated dependencies [[`941c56a`](https://github.com/thomasfosterau/effect-ext/commit/941c56aef64f6aff502d89b9ba8d2f82d4632e17)]:
+  - @thomasfosterau/effect-platform-worker-shared@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

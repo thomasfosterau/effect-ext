@@ -111,6 +111,16 @@ export type ResponseFormatRequest =
   | { readonly type: "json_object" }
   | { readonly type: "json_object"; readonly schema: unknown };
 
+/** A grounding document: plain text, or structured fields with an optional id. */
+export type DocumentRequest =
+  | string
+  | { readonly id?: string; readonly data: { readonly [key: string]: Schema.Json } };
+
+/** Cohere's thinking directive, on models that reason. */
+export type ThinkingRequest =
+  | { readonly type: "enabled"; readonly token_budget?: number }
+  | { readonly type: "disabled" };
+
 /** The full `/v2/chat` request body. An `undefined` member is left out of the JSON. */
 export interface ChatRequest {
   readonly model: string;
@@ -129,6 +139,11 @@ export interface ChatRequest {
   readonly tools?: ReadonlyArray<ToolRequest> | undefined;
   readonly tool_choice?: ToolChoiceRequest | undefined;
   readonly response_format?: ResponseFormatRequest | undefined;
+  readonly documents?: ReadonlyArray<DocumentRequest> | undefined;
+  readonly citation_options?: { readonly mode: "FAST" | "ACCURATE" | "OFF" } | undefined;
+  readonly thinking?: ThinkingRequest | undefined;
+  readonly safety_mode?: "CONTEXTUAL" | "STRICT" | "OFF" | undefined;
+  readonly strict_tools?: boolean | undefined;
 }
 
 // ── Chat response (non-streaming) ─────────────────────────────────────
@@ -145,11 +160,34 @@ const Usage = Schema.Struct({
   billed_units: Schema.optional(Schema.NullOr(UsageTokens)),
 });
 
-/** A text content block in a non-streaming assistant message. */
+/** A text or thinking content block in a non-streaming assistant message. */
 const ResponseContentPart = Schema.Struct({
   type: Schema.optional(Schema.String),
   text: Schema.optional(Schema.NullOr(Schema.String)),
+  thinking: Schema.optional(Schema.NullOr(Schema.String)),
 });
+
+/** One source a citation points at: a grounding document or a tool result. */
+const CitationSource = Schema.Struct({
+  type: Schema.optional(Schema.NullOr(Schema.String)),
+  id: Schema.optional(Schema.NullOr(Schema.String)),
+  document: Schema.optional(Schema.NullOr(Schema.Record(Schema.String, Schema.Json))),
+});
+
+/** Decoded citation source type. */
+export type CitationSource = typeof CitationSource.Type;
+
+/** A span of the answer and the sources that support it. */
+export const Citation = Schema.Struct({
+  start: Schema.optional(Schema.NullOr(Schema.Finite)),
+  end: Schema.optional(Schema.NullOr(Schema.Finite)),
+  text: Schema.optional(Schema.NullOr(Schema.String)),
+  sources: Schema.optional(Schema.NullOr(Schema.Array(CitationSource))),
+  type: Schema.optional(Schema.NullOr(Schema.String)),
+});
+
+/** Decoded citation type. */
+export type Citation = typeof Citation.Type;
 
 /** A completed tool call in a non-streaming response message. */
 const ResponseToolCall = Schema.Struct({
@@ -167,6 +205,7 @@ const ResponseMessage = Schema.Struct({
   content: Schema.optional(Schema.NullOr(Schema.Array(ResponseContentPart))),
   tool_plan: Schema.optional(Schema.NullOr(Schema.String)),
   tool_calls: Schema.optional(Schema.NullOr(Schema.Array(ResponseToolCall))),
+  citations: Schema.optional(Schema.NullOr(Schema.Array(Citation))),
 });
 
 /** The decoded body of a non-streaming `/v2/chat` response. */
@@ -187,6 +226,7 @@ export type ChatResponse = typeof ChatResponse.Type;
 const StreamContent = Schema.Struct({
   type: Schema.optional(Schema.String),
   text: Schema.optional(Schema.NullOr(Schema.String)),
+  thinking: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
 /** An incremental tool-call fragment within a streaming delta. */
@@ -218,6 +258,7 @@ const StreamDeltaMessage = Schema.Struct({
   tool_calls: Schema.optional(
     Schema.NullOr(Schema.Union([StreamToolCall, Schema.Array(StreamToolCall)])),
   ),
+  citations: Schema.optional(Schema.NullOr(Schema.Union([Citation, Schema.Array(Citation)]))),
 });
 
 /** The `delta` payload shared by every streaming event. */
@@ -252,7 +293,11 @@ export interface EmbedRequest {
 /** The decoded body of a `/v2/embed` response. */
 export const EmbedResponse = Schema.Struct({
   embeddings: Schema.Struct({
-    float: Schema.Array(Schema.Array(Schema.Finite)),
+    float: Schema.optional(Schema.NullOr(Schema.Array(Schema.Array(Schema.Finite)))),
+    int8: Schema.optional(Schema.NullOr(Schema.Array(Schema.Array(Schema.Int)))),
+    uint8: Schema.optional(Schema.NullOr(Schema.Array(Schema.Array(Schema.Int)))),
+    binary: Schema.optional(Schema.NullOr(Schema.Array(Schema.Array(Schema.Int)))),
+    ubinary: Schema.optional(Schema.NullOr(Schema.Array(Schema.Array(Schema.Int)))),
   }),
   meta: Schema.optional(
     Schema.NullOr(
@@ -280,6 +325,7 @@ export interface RerankRequest {
 
 /** The decoded body of a `/v2/rerank` response. */
 export const RerankResponse = Schema.Struct({
+  id: Schema.optional(Schema.NullOr(Schema.String)),
   results: Schema.Array(
     Schema.Struct({
       index: Schema.Int,

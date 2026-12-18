@@ -7,9 +7,10 @@
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 import type * as Result from "effect/Result";
-import type * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import {
   crossOriginMutationRejection,
+  crossOriginMutationRejectionWeb,
   type RouteVaryClass,
   responseVary,
   securityHeaders,
@@ -66,6 +67,14 @@ export const rejection: Option.Option<HttpServerResponse.HttpServerResponse> =
     HttpServerRequest.fromWeb(new Request("https://example.com/")),
     "https://example.com",
   );
+
+// The Fetch form's `reject` returns a Fetch `Response`, not an HttpServerResponse.
+export const misrejected = crossOriginMutationRejectionWeb(
+  new Request("https://example.com/"),
+  "https://example.com",
+  // @ts-expect-error -- an HttpServerResponse is not a Fetch Response
+  { reject: () => HttpServerResponse.empty() },
+);
 
 // The verdict is a closed tagged union over the caller's representations.
 const markdown: Representation = { mediaType: "text/markdown" };

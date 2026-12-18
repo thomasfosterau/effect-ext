@@ -1,5 +1,31 @@
 # @thomasfosterau/effect-ext
 
+## 0.11.0
+
+### Minor Changes
+
+- [#389](https://github.com/thomasfosterau/effect-ext/pull/389) [`f8cdfb4`](https://github.com/thomasfosterau/effect-ext/commit/f8cdfb4532019feb832e68842379861eb97d0537) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - A rate-limited provider response now says how long to wait. `AiProvider`'s mapping reads `Retry-After` (seconds or an HTTP date) into `RateLimitError.retryAfter` on a 429, and on a 503 that sends it, and records the provider's `ratelimit-*` / `x-ratelimit-*` headers (and ElevenLabs' concurrency headers) in the error's metadata. `AiProvider` adds `retryAfterFromHeaders` and `ErrorMappers.reasonFromResponse`. The evals runner's default retry schedule waits at least an error's `retryAfter`; a schedule you pass is used unchanged.
+
+- [#384](https://github.com/thomasfosterau/effect-ext/pull/384) [`f35c4d9`](https://github.com/thomasfosterau/effect-ext/commit/f35c4d9697a8898d05c00ea3a5c4afa7c7cbb137) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - **Breaking:** the AI model tags now report fields a provider may not supply as `T | undefined`, as `effect/ai`'s own `EmbeddingModel` does, instead of `Option<T>`. This covers `usage.inputTokens` (`RerankerModel`, `ClassifierModel`, `ImageModel`, `ModerationModel`), `usage.inputCharacters` (`SpeechModel`), `usage.durationSeconds` (`VoiceConversionModel`), and a moderation result's `flags` and a moderation response's `modelId`. Both the `ProviderResponse` contracts and the `Schema.Class` response models change. The encoded form is unchanged: an unreported value is still an omitted key.
+  
+  To migrate, read these fields as plain values: replace `Option.getOrUndefined(response.usage.inputTokens)` with `response.usage.inputTokens`, or wrap the field with `Option.fromUndefinedOr(...)` where you still want an `Option`. A provider built with `make` now returns `undefined` (or the number) in place of `Option.none()` (or `Option.some(n)`).
+
+- [#374](https://github.com/thomasfosterau/effect-ext/pull/374) [`af4059b`](https://github.com/thomasfosterau/effect-ext/commit/af4059befeea60c797645fefbabf4121519793bd) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Robots`: follow RFC 9309 more closely, and load each origin's robots.txt once.
+  
+  - An empty `Disallow:` now ends a group, so `User-agent: Googlebot\nDisallow:\n\nUser-agent: *\nDisallow: /` no longer gives Googlebot the `*` group's rules. `encode` writes a group with no rules as an empty `Disallow:`.
+  - Every group for the same user agent is combined (rules concatenated, the first crawl delay), instead of only the first being used.
+  - **Breaking:** a group binds a crawler only when its product token equals the crawler's, case-insensitively. A shorter token is no longer a prefix match: `User-agent: Google` does not bind `googlebot`.
+  - Paths and rule patterns are compared after RFC 9309 percent-encoding normalisation, so `Disallow: /café` blocks `/caf%C3%A9` and `Disallow: /%7Euser` blocks `/~user`.
+  - `makeRobotsChecker`: a URL that does not parse is an `allowed: false` decision (`ROBOTS_INVALID_URL_REASON`) rather than a defect; concurrent checks on one origin share a single robots.txt load; parsed bodies are kept in an LRU, sized by the new `parsedCacheSize` option (default `PARSED_ROBOTS_CACHE_SIZE`, 1024).
+
+- [#378](https://github.com/thomasfosterau/effect-ext/pull/378) [`7acb694`](https://github.com/thomasfosterau/effect-ext/commit/7acb694e12bdede27250383e3611123de60cf8c9) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `@thomasfosterau/effect-ext/AiProvider`: the `AiError` mapping for an HTTP client's failures (`makeErrorMappers`), `redactHeaders`, `optionalField` and `fileToImageUrl`, shared by the provider packages. Mistral, Cohere, Voyage and ElevenLabs now use it instead of their own copies, so they classify failures identically; `effect-ai-mistral` gains a dependency on `@thomasfosterau/effect-ext`.
+
+- [#375](https://github.com/thomasfosterau/effect-ext/pull/375) [`7a22b8e`](https://github.com/thomasfosterau/effect-ext/commit/7a22b8e4b27dd4347ccc973b9554db0e16084dbd) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `TextAnchor`: schemas for every Web Annotation selector (with `refinedBy`), `describe` to turn a passage of plain text into quote and position selectors, and `anchor` to find it again after edits (position, then exact quote, then a fuzzy match scored on the quote, its context and its old position), failing with a tagged `AnchorError` when the passage is gone. Offsets are Unicode code points, as the specification counts them.
+
+### Patch Changes
+
+- [#346](https://github.com/thomasfosterau/effect-ext/pull/346) [`6342746`](https://github.com/thomasfosterau/effect-ext/commit/6342746b87dfd0ff7a3b5074a482773ae06c8882) Thanks [@feiiiiii5](https://github.com/feiiiiii5)! - Escape sitemap and sitemap index element text so URLs with query separators produce valid XML.
+
 ## 0.10.0
 
 ### Minor Changes

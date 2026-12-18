@@ -19,7 +19,7 @@ import { FetchHttpClient } from "effect/http";
 import { VoyageClient, VoyageEmbeddingModel } from "@thomasfosterau/effect-ai-voyage";
 
 const ModelLayer = VoyageEmbeddingModel.layer({
-  model: "voyage-3-large",
+  model: "voyage-4-large",
   inputType: "document",
 }).pipe(
   Layer.provide(VoyageClient.layerConfig({ apiKey: Config.Redacted("VOYAGE_API_KEY") })),
@@ -39,7 +39,7 @@ const program = Effect.flatMap(EmbeddingModel.EmbeddingModel, (model) =>
 | Module | What it is |
 | --- | --- |
 | `VoyageClient` | The HTTP client service (`make` / `layer` / `layerConfig`), with `apiKey`, `apiUrl` and `transformClient` options. |
-| `VoyageEmbeddingModel` | The `EmbeddingModel` layer, with `inputType`, `outputDimension` and the `EMBEDDING_MODELS` dimension matrix. |
+| `VoyageEmbeddingModel` | The `EmbeddingModel` layer, with `inputType`, `outputDimension` and the `EMBEDDING_MODELS` matrix (dimensions, context and per-request token limits); `embedQuantized` (int8, uint8, binary, ubinary) and `embedContextualized` (`voyage-context-3`). Large inputs are split across requests within Voyage's per-request limits. |
 | `VoyageRerankerModel` | The `RerankerModel` layer and the `RERANKER_MODELS` ids. |
 
 Every failure leaves the provider as an `AiError`. Per-export detail is in the [source doc comments](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ai-voyage/src).

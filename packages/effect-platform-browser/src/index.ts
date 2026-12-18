@@ -123,6 +123,11 @@ export * as Notifications from "./Notifications.ts";
 export * as PageVisibility from "./PageVisibility.ts";
 
 /**
+ * @since 0.11.0
+ */
+export * as UiSources from "./UiSources.ts";
+
+/**
  * @since 0.1.0
  */
 export * as PermissionStatus from "./PermissionStatus.ts";

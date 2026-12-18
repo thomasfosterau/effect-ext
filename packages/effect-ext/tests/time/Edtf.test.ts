@@ -355,6 +355,7 @@ describe("Edtf.fromDated and Edtf.toDated", () => {
     [dated(1985, 2, 30, 11), "not a Gregorian date"],
     [dated(1985, 2, 29, 11, "julian"), "not a Julian date"],
     [dated(12345, 1, 1, 10), "four-digit year"],
+    [dated(-9999, 1, 1, 11, "julian"), "four-digit year"],
     [dated(5000, 0, 0, 4), "no digit left"],
     [dated(0.5, 0, 0, 9), "not an integer"],
   ])("refuses %o", (input, expected) => {
@@ -397,8 +398,11 @@ describe("Edtf.fromDated and Edtf.toDated", () => {
     assertProperty(
       fc.property(normalised, (input) =>
         Result.match(Edtf.fromDated(input), {
-          // Values too small to keep a digit at their precision have no form.
-          onFailure: (error) => error.reason.includes("no digit left"),
+          // Values too small to keep a digit at their precision have no form,
+          // nor has a Julian day near -9999 that falls in Gregorian -10000.
+          onFailure: (error) =>
+            error.reason.includes("no digit left") ||
+            (input.calendar === "julian" && error.reason.includes("only in a four-digit year")),
           onSuccess: (date) => {
             const back = getOrFail(Edtf.toDated(date, input.calendar));
             return (
