@@ -17,6 +17,9 @@ vite.config.*.timestamp*
 # Vitest coverage reports (the `test:coverage` task).
 coverage/
 
+# Benchmark output (`vitest.bench.config.ts`).
+**/bench/results/
+
 # TypeScript incremental build cache. Regenerated; never committed.
 *.tsbuildinfo
 

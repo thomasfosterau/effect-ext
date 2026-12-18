@@ -50,6 +50,7 @@ export default packageConfig({
     SpeechRecognition: "src/SpeechRecognition.ts",
     SpeechSynthesis: "src/SpeechSynthesis.ts",
     TextSelection: "src/TextSelection.ts",
+    UiSources: "src/UiSources.ts",
     WakeLock: "src/WakeLock.ts",
     WebVitals: "src/WebVitals.ts",
   },
