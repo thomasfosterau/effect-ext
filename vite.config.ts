@@ -66,9 +66,9 @@ const aiPackages = [
 const generatorSnapshots = "packages/effect-asyncapi-generator/tests/fixtures/*.ts";
 
 /** effect-ext's web-platform modules and their tests. */
-const webDirs = "{css,encoding,json-feed,langtag,mime,observability,uri-template,web}";
+const webDirs = "{css,encoding,feed,json-feed,langtag,mime,observability,uri-template,web}";
 const webTests =
-  "packages/effect-ext/tests/{atom-feed,css,encoding,har,json-feed,langtag,mime,robots,rss-feed,sitemap,uri-template,warc,web}/**";
+  "packages/effect-ext/tests/{atom-feed,css,encoding,feed,har,json-feed,langtag,mime,opml,robots,rss-feed,sitemap,uri-template,warc,web}/**";
 /**
  * effect-platform-browser's platform services and doubles, which were
  * effect-ext's `Browser` / `BrowserTesting` and keep those modules' web
@@ -87,7 +87,7 @@ const browserModules = [
   ...browserTests,
 ];
 const webModules = [
-  "packages/effect-ext/src/{AtomFeed,Css,Encoding,EncodingBig5,EncodingEucKr,EncodingGb18030,EncodingJapanese,Har,JsonFeed,Langtag,LangtagRegistry,Mime,Negotiate,Net,Observability,Robots,RssFeed,Sitemap,UriTemplate,Warc,Web}.ts",
+  "packages/effect-ext/src/{AtomFeed,Css,Encoding,EncodingBig5,EncodingEucKr,EncodingGb18030,EncodingJapanese,Feed,Har,JsonFeed,Langtag,LangtagRegistry,Mime,Negotiate,Net,Observability,Opml,Robots,RssFeed,Sitemap,UriTemplate,Warc,Web}.ts",
   `packages/effect-ext/src/${webDirs}/**`,
   `packages/effect-ext/src/internal/${webDirs}/**`,
   "packages/effect-ext/src/internal/http-exchange.ts",

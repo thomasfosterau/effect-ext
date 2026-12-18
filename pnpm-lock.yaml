@@ -523,6 +523,9 @@ importers:
       '@thomasfosterau/effect-parse':
         specifier: 'catalog:'
         version: 0.7.0(effect@4.2.0)
+      '@thomasfosterau/effect-xml':
+        specifier: 'catalog:'
+        version: 0.6.0(@thomasfosterau/effect-parse@0.7.0(effect@4.2.0))(effect@4.2.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

@@ -153,6 +153,8 @@ export default distExportsPackageConfig({
     "Recyclable",
     "Rfc3339",
     "Rfc9557",
+    "Feed",
+    "Opml",
     "Robots",
     "RRule",
     "RssFeed",

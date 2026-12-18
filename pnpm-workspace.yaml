@@ -69,7 +69,15 @@ catalogs:
     "@effect/ai-anthropic": ^4.2.0
     "@effect/platform-browser": ^4.2.0
     "@effect/platform-node": ^4.2.0
-    "@thomasfosterau/effect-parse": ^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0
+    # Each 0.x minor in the union passed the gates. The floor is 0.5.0, not
+    # 0.4.1: effect-xml 0.6.0's dist calls Parser.combinator, which first
+    # shipped in effect-parse 0.5.0. The 0.6 alternative starts at 0.6.2,
+    # effect-xml's own floor for the 0.6 line, so every alternative pairs
+    # with the effect-xml peer below (effect-xml's range still names 0.4.1;
+    # drop this note once it does not).
+    "@thomasfosterau/effect-parse": ^0.5.0 || ^0.6.2 || ^0.7.0
+    # Feed and Opml read XML through effect-xml's `Xml` tree (0.6.0).
+    "@thomasfosterau/effect-xml": ^0.6.0
     effect: ^4.2.0
   # effect-ai-cloudflare: AI Gateway routing (`gatewayId`) first shipped in
   # @effect/ai-cloudflare 4.0.6.
