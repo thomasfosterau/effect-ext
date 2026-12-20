@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-ext
 
+## 0.13.0
+
+### Minor Changes
+
+- [#415](https://github.com/thomasfosterau/effect-ext/pull/415) [`5cf1fd7`](https://github.com/thomasfosterau/effect-ext/commit/5cf1fd71669ac59b400e8ede16f759040c9adfa6) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Complete the shared SSRF-safe redirect policy in `Crawl.PoliteClient`. Page and robots.txt clients now apply the same `Net.withSafeRedirects` options, with new `httpsOnly`, `sensitiveHeaders` and `allowCrossOriginBody` settings alongside `maxRedirects`. Robots redirect refusals keep their typed `UnsafeUrl` / `RedirectRejected` errors instead of making a `TransportError` round-trip, and refused robots.txt chains remain uncached.
+
+- [#411](https://github.com/thomasfosterau/effect-ext/pull/411) [`f5026d3`](https://github.com/thomasfosterau/effect-ext/commit/f5026d3c6fbdcf7e4bc725b802e3dea980dc70b9) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `httpsOnly` to `Net.followRedirects` and `Net.withSafeRedirects` to refuse plain-HTTP initial URLs and redirect hops before requesting them. Cross-origin redirects now strip `Signature` and `Signature-Input` alongside other credential headers, and the SSRF block list now covers `192.88.99.0/24`, `3fff::/20`, and `2001:2::/48`.
+
 ## 0.12.0
 
 ### Minor Changes
