@@ -22,6 +22,7 @@ import * as Layer from "effect/Layer";
 import type * as Redacted from "effect/Redacted";
 import { DecisionModel } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { fields } from "@thomasfosterau/effect-ext/OptionalKey";
 import * as Url from "./Url";
 
 export * as CloudflareClient from "@effect/ai-cloudflare/CloudflareClient";
@@ -118,10 +119,7 @@ const resolveClientOptions = (
     return {
       gateway,
       apiToken,
-      ...(apiUrl === undefined ? {} : { apiUrl }),
-      ...(options?.transformClient === undefined
-        ? {}
-        : { transformClient: options.transformClient }),
+      ...fields({ apiUrl, transformClient: options?.transformClient }),
     };
   });
 
