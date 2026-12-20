@@ -350,6 +350,9 @@ importers:
 
   packages/effect-ai-cloudflare:
     dependencies:
+      '@thomasfosterau/effect-ai-cohere':
+        specifier: workspace:^
+        version: link:../effect-ai-cohere
       '@thomasfosterau/effect-ext':
         specifier: workspace:^
         version: link:../effect-ext

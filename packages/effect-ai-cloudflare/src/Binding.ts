@@ -161,8 +161,9 @@ export const gatewayUrl = (
 /**
  * Runs one request through the gateway's universal endpoint
  * (`ai.gateway(id).run(data, { signal })`), for providers with no
- * `@effect/ai-*` package to repoint (Anthropic's `apiUrl` swap in
- * `Anthropic.ts` doesn't need this).
+ * first-party package to repoint (OpenAI moderation in
+ * `OpenAiModeration.ts`; Anthropic's and Cohere's `apiUrl` swaps in
+ * `Anthropic.ts` and `Cohere.ts` don't need this).
  *
  * The `signal` parameter is **declared** on the `Effect.tryPromise`
  * evaluator, not omitted:
@@ -177,8 +178,8 @@ export const gatewayUrl = (
  * gateway rejects before proxying) is a **typed, recoverable failure**
  * here — the same posture every other AI provider call in this codebase
  * takes (`packages/ai`'s Voyage/Workers-AI clients, `@effect/ai-anthropic`)
- * — not a defect. Provider modules (`Cohere.ts`) map it into their own
- * `AiError` alongside their non-2xx status handling, so a caller like
+ * — not a defect. Provider modules (`OpenAiModeration.ts`) map it into their
+ * own `AiError` alongside their non-2xx status handling, so a caller like
  * `generateEmbedding` can degrade to `null` on ANY failure uniformly. The
  * returned `Response`'s status is otherwise the caller's to interpret — a
  * non-2xx gateway/provider response is a normal success here, not a

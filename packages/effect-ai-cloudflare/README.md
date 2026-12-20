@@ -5,10 +5,10 @@ Cloudflare AI for [Effect](https://effect.website), built on the official [`@eff
 ## Install
 
 ```sh
-pnpm add @thomasfosterau/effect-ai-cloudflare @thomasfosterau/effect-ext effect @effect/ai-cloudflare @effect/ai-anthropic
+pnpm add @thomasfosterau/effect-ai-cloudflare @thomasfosterau/effect-ext @thomasfosterau/effect-ai-cohere effect @effect/ai-cloudflare @effect/ai-anthropic
 ```
 
-`effect` and `@effect/ai-cloudflare` (`^4.0.6`, the first `@effect/ai-cloudflare` with AI Gateway routing) and `@effect/ai-anthropic` (`^4.0.0`) are peer dependencies: `effect` must be a single copy across your app. A Worker's `env.AI`, typed by `@cloudflare/workers-types` `>=4.20250312.0`, is assignable to its binding type; the package doesn't depend on workers-types. `@thomasfosterau/effect-ext` is a dependency; add it yourself to import the `RerankerModel` / `ModerationModel` tags.
+`effect` and `@effect/ai-cloudflare` (`^4.0.6`, the first `@effect/ai-cloudflare` with AI Gateway routing) and `@effect/ai-anthropic` (`^4.0.0`) are peer dependencies: `effect` must be a single copy across your app. A Worker's `env.AI`, typed by `@cloudflare/workers-types` `>=4.20250312.0`, is assignable to its binding type; the package doesn't depend on workers-types. `@thomasfosterau/effect-ext` and `@thomasfosterau/effect-ai-cohere` are dependencies; add `@thomasfosterau/effect-ext` yourself to import the `RerankerModel` / `ModerationModel` tags.
 
 ## Example
 
@@ -35,7 +35,7 @@ Each module is a namespace on the root (`import { Cohere } from "@thomasfosterau
 | Module | What it is |
 | --- | --- |
 | `Anthropic` | `languageModelLayer` / `…FromUrl`: repoints `@effect/ai-anthropic`'s client at the gateway's Anthropic route. |
-| `Cohere` | `makeEmbeddingModel` (`embed-v5.0-pro`) and `makeReranker` (`rerank-v5.0-pro`) through the gateway's universal endpoint. |
+| `Cohere` | `makeEmbeddingModel` (`embed-v5.0-pro`) and `makeReranker` (`rerank-v5.0-pro`): repoints `@thomasfosterau/effect-ai-cohere`'s client at the gateway's Cohere route. |
 | `OpenAiModeration` | `makeModel`: a `ModerationModel` over `omni-moderation-latest`, for text and images. |
 | `WorkersAi` | `@effect/ai-cloudflare`'s `CloudflareClient` and `CloudflareDecisionModel`, wired to the gateway (REST only). |
 | `Binding` | The Worker-binding transport: `GatewayBinding`, `gatewayUrl`, `gatewayRun`. |

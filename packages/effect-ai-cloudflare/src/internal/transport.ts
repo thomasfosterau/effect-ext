@@ -1,7 +1,8 @@
 /**
  * The one request/decode pipeline every provider module built directly on
- * the gateway shares — Cohere (`Cohere.ts`) and OpenAI moderation
- * (`OpenAiModeration.ts`) today. Two transports feed it:
+ * the gateway shares — OpenAI moderation (`OpenAiModeration.ts`) today.
+ * Anthropic (`Anthropic.ts`) and Cohere (`Cohere.ts`) repoint their
+ * first-party provider clients at the gateway instead. Two transports feed it:
  *
  * - {@link requestViaBinding} — the Worker `AI` binding's universal `run()`
  *   endpoint (`Binding.ts`'s `gatewayRun`), producing a raw `fetch`
@@ -39,7 +40,7 @@ import { gatewayRun, type GatewayBinding, type GatewayUniversalRequest } from ".
 
 /** Which provider module and method an `AiError` is reported from. */
 export interface Origin {
-  /** The provider module name (`AiError.module`), e.g. `"Cohere"`. */
+  /** The provider module name (`AiError.module`), e.g. `"OpenAiModeration"`. */
   readonly module: string;
   /** The service method (`AiError.method`), e.g. `"rerank"`. */
   readonly method: string;

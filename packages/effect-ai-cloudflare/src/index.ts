@@ -6,10 +6,11 @@
  * a Cloudflare AI Gateway, by Worker binding or by the public HTTPS endpoint
  * (the `…FromUrl` variants). Provider keys are BYOK, configured on the
  * gateway, so no layer here takes a vendor API key except OpenAI
- * moderation's opt-in `apiKey`. Both transports share one request body and
- * one lenient response decode per provider, and every failure (a rejected
- * call, a non-2xx status, an unreadable or undecodable body) is an `AiError`
- * naming the provider module and method.
+ * moderation's opt-in `apiKey`. Anthropic and Cohere repoint their
+ * first-party provider clients at the gateway through the client's `apiUrl`
+ * override; OpenAI moderation is built directly on the gateway transports.
+ * Every failure (a rejected call, a non-2xx status, an unreadable or
+ * undecodable body) is an `AiError` naming the provider module and method.
  *
  * The barrel re-exports no `RerankerModel` name: the reranker abstraction
  * that `Cohere.makeReranker` implements lives in
