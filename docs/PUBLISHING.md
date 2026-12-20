@@ -6,7 +6,10 @@ Releases use [Changesets](https://github.com/changesets/changesets) and npm [tru
 
 1. A PR that changes a published package adds a changeset (`vp exec changeset`).
 2. On `trunk`, [release.yml](../.github/workflows/release.yml) opens or updates the "chore: version packages" PR. Its version step is the `version` task (`changeset version`, then `vp fmt`, then a lockfile refresh): `.changeset/config.json` sets `"format": false` because Changesets would otherwise pick Vite+'s editor-only `oxfmt` shim.
-3. Merging that PR leaves versions not yet on npm, so the `publish` job runs in the `release` environment: `vp run release`: every package's build, the offline `check:dist` on that commit, then `vp pm publish -r --access public --no-git-checks -- --ignore-scripts` (pnpm rewrites `catalog:` / `workspace:` specifiers, publishes in dependency order, skips versions already on npm and does the OIDC exchange itself), then `changeset git-tag`, which tags each untagged version and reports the tags to the Changesets action, which pushes them and creates the GitHub releases. A failed publish stops before tagging. There is no publish script.
+3. Merging that PR runs three isolated jobs:
+   - **Build** (`contents: read`, no `id-token`) installs with `--ignore-scripts` and no cache, runs the existing build/dist checks, and uses `changesets/action/pack` to emit tarballs plus `publish-plan.json` with SHA-256 integrity metadata. It publishes nothing unless the commit is the merge of the `chore: version packages` PR.
+   - **Publish** (the protected `release` environment, `contents: read` and `id-token: write`) installs nothing, downloads the artifact into a fresh temporary directory, verifies every tarball and its package name/version, then publishes those exact tarballs with `vp pm publish --ignore-scripts`.
+   - **Tag** (`contents: write`, no `id-token`) runs only after publishing succeeds and pushes the Changesets tags and GitHub releases.
 
 `vp run release:dry-run` runs the same build and checks and lists what `vp pm publish` would publish, without publishing or tagging.
 
@@ -19,6 +22,6 @@ Trusted publishing can only be bound to a name that already exists on npm, so pu
 ## One-time repository setup
 
 - **Settings → Actions → General**: allow GitHub Actions to create and approve pull requests (the version PR).
-- **Settings → Environments → `release`**: deployments from `trunk` only; no required reviewers (merging the version PR is the approval).
+- **Settings → Environments → `release`**: deployments from `trunk` only; the owner as a required reviewer.
 - **npm, per package → Settings → Trusted Publisher**: GitHub Actions, `thomasfosterau/effect-ext`, `release.yml`, environment `release`. Remove any classic token.
 - **Protect `trunk`**: PRs and passing CI required, no direct pushes.

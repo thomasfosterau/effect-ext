@@ -49,7 +49,7 @@ CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `v
 
 ## Changesets
 
-Every change to a published package's behaviour or its emitted `.d.ts` (doc comments included, as a `patch`) carries a changeset: `vp exec changeset`. Other docs-, CI- and tooling-only changes need none. Never version or publish by hand: the Release workflow publishes with `vp run release` (`check:dist`, then `vp pm publish -r` and `changeset git-tag`; there is no publish script), and `vp run release:dry-run` shows what it would publish. See [PUBLISHING.md](PUBLISHING.md).
+Every change to a published package's behaviour or its emitted `.d.ts` (doc comments included, as a `patch`) carries a changeset: `vp exec changeset`. Other docs-, CI- and tooling-only changes need none. Never version or publish by hand: the Release workflow opens the `chore: version packages` PR, then isolates build/pack, npm OIDC publishing, and tagging in separate jobs. `vp run release:dry-run` shows what a local release would publish; see [PUBLISHING.md](PUBLISHING.md).
 
 All packages version together: `.changeset/config.json` puts every `@thomasfosterau/*` package in one `fixed` group, so each release gives them all the same version. A package marked `private` is left out until it is made public, then joins at the group's version.
 
