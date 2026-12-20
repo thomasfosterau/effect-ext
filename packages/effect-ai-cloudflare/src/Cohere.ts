@@ -52,9 +52,7 @@ const makeWithClient = <A>(
   model: Effect.Effect<A, never, CohereClient.CohereClient>,
   client: Effect.Effect<CohereClient.Service, never, HttpClient.HttpClient>,
 ): Effect.Effect<A, never, HttpClient.HttpClient> =>
-  Effect.flatMap(client, (service) =>
-    Effect.provideService(model, CohereClient.CohereClient, service),
-  );
+  model.pipe(Effect.provideServiceEffect(CohereClient.CohereClient, client));
 
 const cohereClient = (apiUrl: string) => CohereClient.make({ apiUrl });
 

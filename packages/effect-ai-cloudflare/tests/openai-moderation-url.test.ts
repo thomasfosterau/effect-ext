@@ -57,7 +57,7 @@ const networkUnreachable = (): Response => {
 };
 
 const stubConfig = (values: Record<string, string>) =>
-  Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(values));
+  ConfigProvider.layer(ConfigProvider.fromUnknown(values));
 
 const middlewareHttpClient = Layer.effect(
   HttpClient.HttpClient,
@@ -94,9 +94,12 @@ const okResult = { flagged: false, categories: { hate: false }, category_scores:
 
 const moderate = (inputs: ReadonlyArray<ModerationModel.ModerationInput>, options: Options = {}) =>
   ModerationModel.moderate({ inputs }).pipe(
-    Effect.provide(modelLayerUrlConfig({ ...options, gateway: customGateway })),
-    Effect.provide(middlewareHttpClient),
-    stubConfig(CUSTOM_CONFIG),
+    Effect.provide(
+      modelLayerUrlConfig({ ...options, gateway: customGateway }).pipe(
+        Layer.provide(middlewareHttpClient),
+        Layer.provide(stubConfig(CUSTOM_CONFIG)),
+      ),
+    ),
   );
 
 describe("modelLayerUrlConfig", () => {
@@ -237,9 +240,12 @@ describe("modelLayerUrlConfig", () => {
 
       const exit = yield* Effect.exit(
         ModerationModel.moderate({ inputs: ["hello"] }).pipe(
-          Effect.provide(modelLayerUrlConfig()),
-          Effect.provide(FetchHttpClient.layer),
-          stubConfig({ CF_AIG_TOKEN: "test-token" }),
+          Effect.provide(
+            modelLayerUrlConfig().pipe(
+              Layer.provide(FetchHttpClient.layer),
+              Layer.provide(stubConfig({ CF_AIG_TOKEN: "test-token" })),
+            ),
+          ),
           Effect.provideService(FetchHttpClient.Fetch, fetch),
         ),
       );

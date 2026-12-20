@@ -15,6 +15,7 @@
 
 import { assert, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { AiError, EmbeddingModel } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
@@ -269,9 +270,8 @@ describe("Cohere embeddings", () => {
           embeddingLayer({
             binding: binding(stubAi(GATEWAY_URL)),
             inputType: "search_document",
-          }),
+          }).pipe(Layer.provide(FetchHttpClient.layer)),
         ),
-        Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.Fetch, fetch),
       );
 
@@ -391,8 +391,11 @@ describe("Cohere reranker", () => {
       });
 
       const response = yield* RerankerModel.rerank({ query: "q", documents: ["a"] }).pipe(
-        Effect.provide(rerankerLayer({ binding: binding(stubAi(GATEWAY_URL)) })),
-        Effect.provide(FetchHttpClient.layer),
+        Effect.provide(
+          rerankerLayer({ binding: binding(stubAi(GATEWAY_URL)) }).pipe(
+            Layer.provide(FetchHttpClient.layer),
+          ),
+        ),
         Effect.provideService(FetchHttpClient.Fetch, fetch),
       );
 

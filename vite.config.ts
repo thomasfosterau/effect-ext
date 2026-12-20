@@ -271,6 +271,21 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // These suites provide each `it.effect` program its own layer at the
+      // test entry point, after composing that layer's dependencies with
+      // `Layer.provide`.
+      {
+        files: [
+          "packages/effect-ai-cloudflare/tests/cohere.test.ts",
+          "packages/effect-ai-cloudflare/tests/cohere-url.test.ts",
+          "packages/effect-ai-cloudflare/tests/openai-moderation.test.ts",
+          "packages/effect-ai-cloudflare/tests/openai-moderation-url.test.ts",
+          "packages/effect-ai-cloudflare/tests/workers-ai.test.ts",
+        ],
+        rules: {
+          "effecttsgo/strict-effect-provide": "off",
+        },
+      },
       // `unsafeCoerce<T>` is the evals suites' one deliberate escape hatch:
       // the caller names `T` to hand an ill-typed input to a failure path, so
       // the type parameter appears only in the return type by design, and the

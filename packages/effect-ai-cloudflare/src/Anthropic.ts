@@ -34,10 +34,8 @@ const makeWithClient = (
   options: Options,
   client: Effect.Effect<AnthropicClient.Service, never, HttpClient.HttpClient>,
 ): Effect.Effect<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
-  Effect.flatMap(client, (service) =>
-    AnthropicLanguageModel.make(options).pipe(
-      Effect.provideService(AnthropicClient.AnthropicClient, service),
-    ),
+  AnthropicLanguageModel.make(options).pipe(
+    Effect.provideServiceEffect(AnthropicClient.AnthropicClient, client),
   );
 
 /**

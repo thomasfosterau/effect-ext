@@ -159,18 +159,19 @@ describe("WorkersAi", () => {
       const { calls, fetch } = stubFetch();
 
       yield* decideUrgent.pipe(
-        Effect.provide(CloudflareDecisionModel.layer({ model: "clef-flash" })),
         Effect.provide(
-          cloudflareClientLayerConfig({
-            transformClient: (client) =>
-              HttpClient.mapRequest(
-                client,
-                HttpClientRequest.setHeader("x-config-transform", "yes"),
-              ),
-          }),
+          CloudflareDecisionModel.layer({ model: "clef-flash" }).pipe(
+            Layer.provide(
+              cloudflareClientLayerConfig({
+                transformClient: (client) =>
+                  HttpClient.mapRequest(
+                    client,
+                    HttpClientRequest.setHeader("x-config-transform", "yes"),
+                  ),
+              }).pipe(Layer.provide(stubConfig(config)), Layer.provide(FetchHttpClient.layer)),
+            ),
+          ),
         ),
-        Effect.provide(stubConfig(config)),
-        Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.Fetch, fetch),
       );
 

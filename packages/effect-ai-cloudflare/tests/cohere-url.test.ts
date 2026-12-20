@@ -59,7 +59,7 @@ const rejectingFetch: typeof globalThis.fetch = async () => {
 };
 
 const stubConfig = (values: Record<string, string>) =>
-  Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(values));
+  ConfigProvider.layer(ConfigProvider.fromUnknown(values));
 
 const middlewareHttpClient = Layer.effect(
   HttpClient.HttpClient,
@@ -87,16 +87,22 @@ const embedMany = (
   inputType: "search_document" | "search_query" = "search_document",
 ) =>
   Effect.flatMap(EmbeddingModel.EmbeddingModel, (model) => model.embedMany(inputs)).pipe(
-    Effect.provide(embeddingLayerUrlConfig({ inputType, gateway: customGateway })),
-    Effect.provide(middlewareHttpClient),
-    stubConfig(CUSTOM_CONFIG),
+    Effect.provide(
+      embeddingLayerUrlConfig({ inputType, gateway: customGateway }).pipe(
+        Layer.provide(middlewareHttpClient),
+        Layer.provide(stubConfig(CUSTOM_CONFIG)),
+      ),
+    ),
   );
 
 const rerank = (options: RerankerModel.RerankOptions) =>
   RerankerModel.rerank(options).pipe(
-    Effect.provide(rerankerLayerUrlConfig({ gateway: customGateway })),
-    Effect.provide(middlewareHttpClient),
-    stubConfig(CUSTOM_CONFIG),
+    Effect.provide(
+      rerankerLayerUrlConfig({ gateway: customGateway }).pipe(
+        Layer.provide(middlewareHttpClient),
+        Layer.provide(stubConfig(CUSTOM_CONFIG)),
+      ),
+    ),
   );
 
 describe("embeddingLayerUrlConfig", () => {
@@ -195,9 +201,12 @@ describe("embeddingLayerUrlConfig", () => {
 
       const exit = yield* Effect.exit(
         Effect.flatMap(EmbeddingModel.EmbeddingModel, (model) => model.embedMany(["text"])).pipe(
-          Effect.provide(embeddingLayerUrlConfig({ inputType: "search_document" })),
-          Effect.provide(FetchHttpClient.layer),
-          stubConfig({ CF_AIG_TOKEN: "test-token" }),
+          Effect.provide(
+            embeddingLayerUrlConfig({ inputType: "search_document" }).pipe(
+              Layer.provide(FetchHttpClient.layer),
+              Layer.provide(stubConfig({ CF_AIG_TOKEN: "test-token" })),
+            ),
+          ),
           Effect.provideService(FetchHttpClient.Fetch, fetch),
         ),
       );
@@ -274,9 +283,12 @@ describe("rerankerLayerUrlConfig", () => {
         yield* reranker.rerank({ query: "one", documents: ["a", "b"] });
         yield* reranker.rerank({ query: "two", documents: ["a", "b"] });
       }).pipe(
-        Effect.provide(rerankerLayerUrlConfig({ gateway: customGateway })),
-        Effect.provide(middlewareHttpClient),
-        stubConfig(CUSTOM_CONFIG),
+        Effect.provide(
+          rerankerLayerUrlConfig({ gateway: customGateway }).pipe(
+            Layer.provide(middlewareHttpClient),
+            Layer.provide(stubConfig(CUSTOM_CONFIG)),
+          ),
+        ),
         Effect.provideService(FetchHttpClient.Fetch, fetch),
       );
 
@@ -352,9 +364,12 @@ describe("rerankerLayerUrlConfig", () => {
 
       const exit = yield* Effect.exit(
         RerankerModel.rerank({ query: "q", documents: ["a"] }).pipe(
-          Effect.provide(rerankerLayerUrlConfig()),
-          Effect.provide(FetchHttpClient.layer),
-          stubConfig({ CF_ACCOUNT_ID: "acct" }),
+          Effect.provide(
+            rerankerLayerUrlConfig().pipe(
+              Layer.provide(FetchHttpClient.layer),
+              Layer.provide(stubConfig({ CF_ACCOUNT_ID: "acct" })),
+            ),
+          ),
           Effect.provideService(FetchHttpClient.Fetch, fetch),
         ),
       );

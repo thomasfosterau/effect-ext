@@ -139,10 +139,8 @@ export const cloudflareClientLayerConfig = (
 export const makeDecisionModel = (
   options: DecisionModelOptions,
 ): Effect.Effect<DecisionModel.DecisionModel, never, HttpClient.HttpClient> =>
-  Effect.flatMap(makeCloudflareClient(options), (service) =>
-    CloudflareDecisionModel.make(options).pipe(
-      Effect.provideService(CloudflareClient.CloudflareClient, service),
-    ),
+  CloudflareDecisionModel.make(options).pipe(
+    Effect.provideServiceEffect(CloudflareClient.CloudflareClient, makeCloudflareClient(options)),
   );
 
 /** Provides a Workers AI `DecisionModel` through the AI Gateway as a layer. */
