@@ -201,6 +201,22 @@ describe("isBlockedHost", () => {
     );
   });
 
+  it("blocks 6to4 relay anycast and the reserved IPv6 documentation and benchmarking ranges", () => {
+    Arr.forEach(
+      [
+        "192.88.99.0",
+        "192.88.99.255",
+        "[3fff::]",
+        "[3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff]",
+        "[2001:2::]",
+        "[2001:2:0:ffff:ffff:ffff:ffff:ffff]",
+      ],
+      (host) => {
+        expect(isBlockedHost(host), host).toBe(true);
+      },
+    );
+  });
+
   it("reads the host as the URL parser does, so no spelling of an address escapes", () => {
     Arr.forEach(
       [
@@ -777,6 +793,7 @@ describe("followRedirects — what each hop carries", () => {
     init: RequestInit,
     redirects: ReadonlyArray<Response>,
     options: {
+      readonly httpsOnly?: boolean;
       readonly sensitiveHeaders?: ReadonlyArray<string>;
       readonly allowCrossOriginBody?: boolean;
     } = {},
@@ -802,6 +819,8 @@ describe("followRedirects — what each hop carries", () => {
     cookie: "session=1",
     "x-api-key": "key",
     baggage: "tenant=1",
+    signature: "sig1=:c2lnbmF0dXJl:",
+    "signature-input": 'sig1=("@authority");created=1',
     accept: "application/json",
   };
 
@@ -809,6 +828,8 @@ describe("followRedirects — what each hop carries", () => {
     const { sent } = await follow({ headers: credentials }, [redirectTo("/next")]);
     expect(sent[1]?.headers.get("authorization")).toBe("Bearer secret");
     expect(sent[1]?.headers.get("cookie")).toBe("session=1");
+    expect(sent[1]?.headers.get("signature")).toBe("sig1=:c2lnbmF0dXJl:");
+    expect(sent[1]?.headers.get("signature-input")).toBe('sig1=("@authority");created=1');
   });
 
   it("drops credentials, and the caller's sensitive headers, on a cross-origin hop", async () => {
@@ -824,7 +845,26 @@ describe("followRedirects — what each hop carries", () => {
     expect(sent[1]?.headers.has("cookie")).toBe(false);
     expect(sent[1]?.headers.has("x-api-key")).toBe(false);
     expect(sent[1]?.headers.has("baggage")).toBe(false);
+    expect(sent[1]?.headers.has("signature")).toBe(false);
+    expect(sent[1]?.headers.has("signature-input")).toBe(false);
     expect(sent[1]?.headers.get("accept")).toBe("application/json");
+  });
+
+  it("refuses an HTTPS-to-HTTP downgrade before requesting it when httpsOnly is set", async () => {
+    const refused = await follow({}, [redirectTo("http://api.example.com/insecure")], {
+      httpsOnly: true,
+    });
+    expect(refused.sent).toHaveLength(1);
+    expect(Result.getFailure(refused.result)).toEqual(
+      Option.some(
+        expect.objectContaining({
+          _tag: "UnsafeUrl",
+          url: "http://api.example.com/insecure",
+          reason: "scheme",
+          message: "unsupported scheme 'http:'",
+        }),
+      ),
+    );
   });
 
   it("does not restore credentials when a later hop returns to the first origin", async () => {

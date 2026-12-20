@@ -68,6 +68,7 @@ const RESERVED_NETWORKS: ReadonlyArray<IpNetwork.IpNetwork> = /* @__PURE__ */ Ar
     "100.64.0.0/10", // shared address space (CGNAT, RFC 6598)
     "192.0.0.0/24", // IETF protocol assignments
     "192.0.2.0/24", // TEST-NET-1
+    "192.88.99.0/24", // 6to4 relay anycast
     "198.18.0.0/15", // benchmarking
     "198.51.100.0/24", // TEST-NET-2
     "203.0.113.0/24", // TEST-NET-3
@@ -75,7 +76,9 @@ const RESERVED_NETWORKS: ReadonlyArray<IpNetwork.IpNetwork> = /* @__PURE__ */ Ar
     "::/96", // IPv4-compatible (deprecated), with `::` and `::1`
     "64:ff9b:1::/48", // NAT64 local use (RFC 8215)
     "100::/64", // discard-only
+    "2001:2::/48", // benchmarking
     "2001:db8::/32", // documentation
+    "3fff::/20", // documentation (RFC 9637)
     "fec0::/10", // site-local (deprecated)
   ],
   IpNetwork.fromStringUnsafe,
@@ -253,6 +256,20 @@ export const checkUrl = (url: string): Result.Result<URL, UnsafeUrl> => {
     );
   }
   return Result.succeed(parsed);
+};
+
+const checkRedirectUrl = (url: string, httpsOnly: boolean): Result.Result<URL, UnsafeUrl> => {
+  const checked = checkUrl(url);
+  if (Result.isFailure(checked) || !httpsOnly || checked.success.protocol === "https:") {
+    return checked;
+  }
+  return Result.fail(
+    new UnsafeUrl({
+      url,
+      reason: "scheme",
+      message: `unsupported scheme '${checked.success.protocol}'`,
+    }),
+  );
 };
 
 /**
@@ -440,9 +457,15 @@ export interface SafeRedirectsOptions {
    */
   readonly maxHops?: number;
   /**
-   * Header names, beyond `authorization`, `cookie`, `proxy-authorization`
-   * and `baggage`, dropped before a hop to another origin (an API key in
-   * `x-api-key`, say). Case-insensitive.
+   * Whether every request, including the initial one and every redirect hop,
+   * must use HTTPS. Defaults to `false`. A plain-HTTP URL fails with an
+   * `UnsafeUrl` whose reason is `scheme` before it is requested.
+   */
+  readonly httpsOnly?: boolean;
+  /**
+   * Header names, beyond `authorization`, `cookie`, `proxy-authorization`,
+   * `baggage`, `signature` and `signature-input`, dropped before a hop to
+   * another origin (an API key in `x-api-key`, say). Case-insensitive.
    */
   readonly sensitiveHeaders?: ReadonlyArray<string>;
   /**
@@ -470,6 +493,8 @@ const CREDENTIAL_HEADERS: ReadonlyArray<string> = [
   "cookie",
   "proxy-authorization",
   "baggage",
+  "signature",
+  "signature-input",
 ];
 
 /** The headers that describe a request body, dropped with it (Fetch standard §4.4). */
@@ -560,14 +585,15 @@ const discard = (response: HttpClientResponse.HttpClientResponse): Effect.Effect
  * `HttpClient.followRedirects`.
  *
  * - {@link checkUrl} runs on every request before it is sent, the first
- *   included, and fails with {@link UnsafeUrl}.
+ *   included, and fails with {@link UnsafeUrl}. With `httpsOnly`, plain HTTP
+ *   fails the same check before any request is made to it.
  * - A `301`, `302`, `303`, `307` or `308` is followed, its body released
  *   unread. Any other status, `304` included, is the final response.
  * - Each hop is rewritten as a browser's `fetch` would: a `303` (and a
  *   `301` / `302` of a POST) continues as a GET without the body or its
  *   headers, and a hop to another origin drops `Authorization`, `Cookie`,
- *   `Proxy-Authorization`, `Baggage` and any `sensitiveHeaders`, and never
- *   gets them back.
+ *   `Proxy-Authorization`, `Baggage`, `Signature`, `Signature-Input` and any
+ *   `sensitiveHeaders`, and never gets them back.
  * - A broken chain fails with {@link RedirectRejected}, never returns the
  *   3xx: a 3xx with no `Location`, an unparsable target, more than `maxHops`
  *   hops, or a hop that would replay the body to another origin unless
@@ -607,6 +633,7 @@ export const withSafeRedirects =
     self: HttpClient.HttpClient.With<E, R>,
   ): HttpClient.HttpClient.With<E | UnsafeUrl | RedirectRejected, R> => {
     const maxHops = hopBudget(options.maxHops ?? MAX_REDIRECT_HOPS);
+    const httpsOnly = options.httpsOnly === true;
     const stripped = [
       ...CREDENTIAL_HEADERS,
       ...Arr.map(options.sensitiveHeaders ?? [], Str.toLowerCase),
@@ -622,7 +649,7 @@ export const withSafeRedirects =
         // Validate the URL about to be requested. For the first request this
         // re-asserts the producer-seam guard; for a later hop it validates
         // the redirect target before any request is made to it.
-        const current = yield* Effect.fromResult(checkUrl(currentUrl));
+        const current = yield* Effect.fromResult(checkRedirectUrl(currentUrl, httpsOnly));
         const response = yield* self.postprocess(Effect.succeed(request));
         if (!REDIRECT_STATUSES.includes(response.status)) return response;
         yield* discard(response);
@@ -737,9 +764,10 @@ const manualFetchClient = (
  *
  * Each hop is rewritten as a browser's `fetch` would: a `303` (and a `301` /
  * `302` of a POST) continues as a GET without the body, and a hop to another
- * origin drops `Authorization`, `Cookie`, `Proxy-Authorization`, `Baggage`
- * and any `sensitiveHeaders`. A hop that would carry the body to another
- * origin (a `307` / `308`) fails with a `cross-origin-body`
+ * origin drops `Authorization`, `Cookie`, `Proxy-Authorization`, `Baggage`,
+ * `Signature`, `Signature-Input` and any `sensitiveHeaders`. With `httpsOnly`,
+ * the initial URL and every hop must use HTTPS. A hop that would carry the
+ * body to another origin (a `307` / `308`) fails with a `cross-origin-body`
  * {@link RedirectRejected} unless `allowCrossOriginBody` is set.
  *
  * Each request is an `HttpClient` request over `options.fetch`, so
