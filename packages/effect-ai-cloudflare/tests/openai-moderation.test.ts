@@ -221,6 +221,26 @@ describe("makeModel", () => {
     }),
   );
 
+  it.effect("still maps a non-2xx status when its body cannot be read", () =>
+    Effect.gen(function* () {
+      const ai = stubAiBinding(() => ({
+        run: async () => {
+          const response = new Response(null, { status: 429 });
+          // The body read is best-effort: a rejected `text()` leaves the
+          // description empty rather than replacing the status mapping.
+          Object.defineProperty(response, "text", {
+            value: () => Promise.reject(new TypeError("body stream already read")),
+          });
+          return response;
+        },
+      }));
+
+      const failure = yield* expectFailureInstanceOf(moderate(ai, ["..."]), AiError.AiError);
+
+      expect(failure.reason._tag).toBe("RateLimitError");
+    }),
+  );
+
   it.effect("fails with AiError (InvalidOutputError) when the body does not decode", () =>
     Effect.gen(function* () {
       const { ai } = stubRun({ status: 200, body: { results: "nope" } });
