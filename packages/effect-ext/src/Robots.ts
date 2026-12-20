@@ -871,9 +871,6 @@ type FetchOptions<E> = Omit<FetchRobotsOptions, "isRefusal"> & {
   readonly isRefusal?: (error: E | HttpClientError.HttpClientError) => boolean;
 };
 
-/** The default `isRefusal`: no failure is a refusal. */
-const isNeverRefusal = (_error: unknown): boolean => false;
-
 /** One body chunk cut to the bytes still under the cap, and whether the cap is reached. */
 interface CappedChunk {
   readonly bytes: Uint8Array;
@@ -963,7 +960,7 @@ const fetchRobotsWithClient = <E, R>(
   }).pipe(
     // The caller's client refused the request: the origin was never asked.
     Effect.catchIf(
-      (error) => (options.isRefusal ?? isNeverRefusal)(error),
+      (error) => options.isRefusal?.(error) === true,
       () => Effect.succeed(ROBOTS_REFUSED_SENTINEL),
     ),
     Effect.timeout(options.timeout ?? Duration.seconds(10)),
