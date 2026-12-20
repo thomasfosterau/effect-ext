@@ -81,6 +81,7 @@
     "access": "public"
   },
   "dependencies": {
+    "@thomasfosterau/effect-ai-cohere": "workspace:^",
     "@thomasfosterau/effect-ext": "workspace:^"
   },
   "devDependencies": {

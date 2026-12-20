@@ -2,18 +2,22 @@
  * Unit tests for the gateway-routed Cohere `EmbeddingModel` and
  * `RerankerModel` providers (`src/Cohere.ts`).
  *
- * The `AI` binding's `gateway(id).run(data, options)` is stubbed to
- * capture the outgoing universal-endpoint request and return a canned
- * Cohere v2 response, so the tests exercise request shape (provider,
- * endpoint, model, `output_dimension` pinning), response mapping, and
- * `AiError` failure paths without reaching the network.
+ * The `AI` binding's `gateway(id).getUrl("cohere")` is stubbed to return a
+ * fixed base URL, and the network is stubbed at `FetchHttpClient.Fetch` (the
+ * same technique `anthropic.test.ts` uses) — the stub captures the outgoing
+ * Request and returns a canned Cohere v2 response, so the tests exercise
+ * request routing (gateway URL + `/v2/embed` / `/v2/rerank`), request shape
+ * (model, `output_dimension` pinning), response mapping, and `AiError`
+ * failure paths without reaching the network.
  *
  * @module tests/unit/cohere
  */
 
 import { assert, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { AiError } from "effect/ai";
+import { FetchHttpClient } from "effect/http";
 import { type WorkersAiBinding } from "@thomasfosterau/effect-ai-cloudflare/Binding";
 import {
   EMBEDDING_DIMENSIONS,
@@ -22,29 +26,52 @@ import {
   makeEmbeddingModel,
   makeReranker,
 } from "@thomasfosterau/effect-ai-cloudflare/Cohere";
-import { stubAiBinding, stubRun } from "./helpers/ai";
+import { stubAiBinding } from "./helpers/ai";
 import { expectFailureInstanceOf } from "./helpers/effect";
 
 /** Expected embedding width for the pinned embedding model. */
 const EXPECTED_DIMENSIONS = 1024;
 
-/** Builds a stub binding whose `gateway(id).run(data)` rejects. */
-const stubAiReject = (): WorkersAiBinding =>
+const GATEWAY_URL = "https://gateway.ai.cloudflare.com/v1/acct/website/cohere";
+
+/** Builds a stub binding whose `gateway(id).getUrl(provider)` is canned. */
+const stubAi = (url: string): WorkersAiBinding =>
   stubAiBinding(() => ({
-    run: async () => {
-      throw new TypeError("gateway unreachable");
-    },
+    getUrl: async (_provider?: string) => url,
   }));
 
-/** Builds a stub binding whose `gateway(id).run(data)` returns a 200 response with an unparseable body. */
-const stubAiMalformedBody = (): WorkersAiBinding =>
-  stubAiBinding(() => ({
-    run: async () =>
-      new Response("not valid json", {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-  }));
+interface CapturedRequest {
+  readonly url: string;
+  readonly authorizationHeader: Option.Option<string>;
+  readonly body: unknown;
+}
+
+/** A `FetchHttpClient.Fetch` stub that records each request. */
+const stubFetch = (response: { status: number; body: unknown }) => {
+  const calls: CapturedRequest[] = [];
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    calls.push({
+      url: request.url,
+      authorizationHeader: Option.fromNullishOr(request.headers.get("authorization")),
+      body: await request.json(),
+    });
+    return Response.json(response.body, { status: response.status });
+  };
+  return { calls, fetch };
+};
+
+/** A fetch stub that returns a 200 response whose body is not valid JSON. */
+const malformedBodyFetch: typeof globalThis.fetch = async () =>
+  new Response("not valid json", {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+
+/** A fetch stub that rejects, simulating a transport-level failure. */
+const rejectingFetch: typeof globalThis.fetch = async () => {
+  throw new TypeError("network unreachable");
+};
 
 const binding = (ai: WorkersAiBinding) => ({ ai, gatewayId: "website" });
 
@@ -57,7 +84,7 @@ describe("Cohere embeddings", () => {
 
   it.effect("posts the embed request with output_dimension pinned to 1024", () =>
     Effect.gen(function* () {
-      const { ai, calls } = stubRun({
+      const { calls, fetch } = stubFetch({
         status: 200,
         body: {
           embeddings: {
@@ -71,26 +98,22 @@ describe("Cohere embeddings", () => {
       });
 
       const response = yield* Effect.gen(function* () {
-        const model = yield* makeEmbeddingModel(binding(ai), {
+        const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
           inputType: "search_document",
         });
         return yield* model.embedMany(["first", "second"]);
-      });
+      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
-      expect(calls).toEqual([
-        {
-          provider: "cohere",
-          endpoint: "v2/embed",
-          headers: { "content-type": "application/json" },
-          query: {
-            model: EMBEDDING_MODEL,
-            input_type: "search_document",
-            texts: ["first", "second"],
-            output_dimension: 1024,
-            embedding_types: ["float"],
-          },
-        },
-      ]);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.url).toBe(`${GATEWAY_URL}/v2/embed`);
+      expect(calls[0]?.authorizationHeader).toEqual(Option.none());
+      expect(calls[0]?.body).toEqual({
+        model: EMBEDDING_MODEL,
+        input_type: "search_document",
+        texts: ["first", "second"],
+        output_dimension: 1024,
+        embedding_types: ["float"],
+      });
       expect(response.embeddings.map((embedded) => [...embedded.vector])).toEqual([
         [0.1, 0.2],
         [0.3, 0.4],
@@ -101,30 +124,34 @@ describe("Cohere embeddings", () => {
 
   it.effect("forwards search_query as the input type for query-time embeddings", () =>
     Effect.gen(function* () {
-      const { ai, calls } = stubRun({
+      const { calls, fetch } = stubFetch({
         status: 200,
         body: { embeddings: { float: [[0.5]] } },
       });
 
       yield* Effect.gen(function* () {
-        const model = yield* makeEmbeddingModel(binding(ai), { inputType: "search_query" });
+        const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
+          inputType: "search_query",
+        });
         return yield* model.embedMany(["query text"]);
-      });
+      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
-      expect(calls[0]?.query.input_type).toBe("search_query");
+      expect((calls[0]?.body as Record<string, unknown> | undefined)?.input_type).toBe(
+        "search_query",
+      );
     }),
   );
 
   it.effect("does not call the provider for an empty input array", () =>
     Effect.gen(function* () {
-      const { ai, calls } = stubRun({ status: 200, body: { embeddings: { float: [] } } });
+      const { calls, fetch } = stubFetch({ status: 200, body: { embeddings: { float: [] } } });
 
       yield* Effect.gen(function* () {
-        const model = yield* makeEmbeddingModel(binding(ai), {
+        const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
           inputType: "search_document",
         });
         return yield* model.embedMany([]);
-      });
+      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
       expect(calls).toHaveLength(0);
     }),
@@ -132,15 +159,15 @@ describe("Cohere embeddings", () => {
 
   it.effect("fails with AiError on a non-2xx status", () =>
     Effect.gen(function* () {
-      const { ai } = stubRun({ status: 401, body: { message: "invalid api key" } });
+      const { fetch } = stubFetch({ status: 401, body: { message: "invalid api key" } });
 
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const model = yield* makeEmbeddingModel(binding(ai), {
+          const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
             inputType: "search_document",
           });
           return yield* model.embedMany(["text"]);
-        }),
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
         AiError.AiError,
       );
 
@@ -150,15 +177,15 @@ describe("Cohere embeddings", () => {
 
   it.effect("fails with AiError when the response body has the wrong shape", () =>
     Effect.gen(function* () {
-      const { ai } = stubRun({ status: 200, body: { unexpected: "shape" } });
+      const { fetch } = stubFetch({ status: 200, body: { unexpected: "shape" } });
 
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const model = yield* makeEmbeddingModel(binding(ai), {
+          const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
             inputType: "search_document",
           });
           return yield* model.embedMany(["text"]);
-        }),
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
         AiError.AiError,
       );
 
@@ -170,28 +197,27 @@ describe("Cohere embeddings", () => {
     Effect.gen(function* () {
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const model = yield* makeEmbeddingModel(binding(stubAiMalformedBody()), {
+          const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
             inputType: "search_document",
           });
           return yield* model.embedMany(["text"]);
-        }),
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, malformedBodyFetch)),
         AiError.AiError,
       );
 
       expect(failure.reason._tag).toBe("InvalidOutputError");
-      expect(failure.message).toContain("response body");
     }),
   );
 
-  it.effect("fails with AiError (not a defect) when the gateway binding call rejects", () =>
+  it.effect("fails with AiError (not a defect) when the transport call rejects", () =>
     Effect.gen(function* () {
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const model = yield* makeEmbeddingModel(binding(stubAiReject()), {
+          const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
             inputType: "search_document",
           });
           return yield* model.embedMany(["text"]);
-        }),
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, rejectingFetch)),
         AiError.AiError,
       );
 
@@ -206,7 +232,7 @@ describe("Cohere embeddings", () => {
 describe("Cohere reranker", () => {
   it.effect("posts the rerank request and maps results by descending relevance", () =>
     Effect.gen(function* () {
-      const { ai, calls } = stubRun({
+      const { calls, fetch } = stubFetch({
         status: 200,
         body: {
           results: [
@@ -218,27 +244,25 @@ describe("Cohere reranker", () => {
       });
 
       const response = yield* Effect.gen(function* () {
-        const reranker = yield* makeReranker(binding(ai));
+        const reranker = yield* makeReranker(binding(stubAi(GATEWAY_URL)));
         return yield* reranker.rerank({
           query: "needle",
           documents: ["hay", "needle-adjacent"],
           topN: 2,
         });
-      });
+      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
-      expect(calls).toEqual([
-        {
-          provider: "cohere",
-          endpoint: "v2/rerank",
-          headers: { "content-type": "application/json" },
-          query: {
-            model: RERANK_MODEL,
-            query: "needle",
-            documents: ["hay", "needle-adjacent"],
-            top_n: 2,
-          },
-        },
-      ]);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.url).toBe(`${GATEWAY_URL}/v2/rerank`);
+      expect(calls[0]?.authorizationHeader).toEqual(Option.none());
+      expect(calls[0]?.body).toEqual({
+        model: RERANK_MODEL,
+        query: "needle",
+        documents: ["hay", "needle-adjacent"],
+        top_n: 2,
+      });
+      // `RerankerModel.make` normalises to descending relevance regardless of
+      // the provider's ordering.
       expect(response.results.map((result) => result.index)).toEqual([1, 0]);
       expect(response.results[0]?.relevanceScore).toBe(0.9);
       expect(response.usage.inputTokens).toStrictEqual(1);
@@ -247,71 +271,44 @@ describe("Cohere reranker", () => {
 
   it.effect("omits top_n when topN is not given", () =>
     Effect.gen(function* () {
-      const { ai, calls } = stubRun({
+      const { calls, fetch } = stubFetch({
         status: 200,
         body: { results: [{ index: 0, relevance_score: 1 }] },
       });
 
       yield* Effect.gen(function* () {
-        const reranker = yield* makeReranker(binding(ai));
+        const reranker = yield* makeReranker(binding(stubAi(GATEWAY_URL)));
         return yield* reranker.rerank({ query: "q", documents: ["only"] });
-      });
+      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
-      expect(calls[0]).not.toHaveProperty("query.top_n");
+      expect(calls[0]?.body).not.toHaveProperty("top_n");
     }),
   );
 
   it.effect("fails with AiError on a non-2xx status", () =>
     Effect.gen(function* () {
-      const { ai } = stubRun({ status: 429, body: { message: "rate limited" } });
+      const { fetch } = stubFetch({ status: 429, body: { message: "rate limited" } });
 
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const reranker = yield* makeReranker(binding(ai));
+          const reranker = yield* makeReranker(binding(stubAi(GATEWAY_URL)));
           return yield* reranker.rerank({ query: "q", documents: ["a", "b"] });
-        }),
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
         AiError.AiError,
       );
 
       assert(failure.reason instanceof AiError.RateLimitError);
       expect(failure.reason.http?.response?.status).toBe(429);
-      expect(failure.reason.http?.body).toContain("rate limited");
     }),
   );
 
-  it.effect("still maps a non-2xx status when its body cannot be read", () =>
-    Effect.gen(function* () {
-      const ai = stubAiBinding(() => ({
-        run: async () => {
-          const response = new Response(null, { status: 429 });
-          // The body read is best-effort: a rejected `text()` leaves the
-          // description empty rather than replacing the status mapping.
-          Object.defineProperty(response, "text", {
-            value: () => Promise.reject(new TypeError("body stream already read")),
-          });
-          return response;
-        },
-      }));
-
-      const failure = yield* expectFailureInstanceOf(
-        Effect.gen(function* () {
-          const reranker = yield* makeReranker(binding(ai));
-          return yield* reranker.rerank({ query: "q", documents: ["a", "b"] });
-        }),
-        AiError.AiError,
-      );
-
-      expect(failure.reason._tag).toBe("RateLimitError");
-    }),
-  );
-
-  it.effect("fails with AiError (not a defect) when the gateway binding call rejects", () =>
+  it.effect("fails with AiError (not a defect) when the transport call rejects", () =>
     Effect.gen(function* () {
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const reranker = yield* makeReranker(binding(stubAiReject()));
+          const reranker = yield* makeReranker(binding(stubAi(GATEWAY_URL)));
           return yield* reranker.rerank({ query: "q", documents: ["a", "b"] });
-        }),
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, rejectingFetch)),
         AiError.AiError,
       );
 

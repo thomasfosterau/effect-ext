@@ -1,9 +1,9 @@
 /**
  * OpenAI `omni-moderation` as a provider-neutral `ModerationModel`
  * (`@thomasfosterau/effect-ext`), routed through the Cloudflare AI
- * Gateway's universal endpoint. OpenAI has no `@effect/ai-*` package to
- * repoint, so — like `Cohere.ts` — this module is built directly on the two
- * gateway transports (`internal/transport.ts`): the Worker `AI` binding
+ * Gateway's universal endpoint. OpenAI has no first-party package to
+ * repoint, so this module is built directly on the two gateway transports
+ * (`internal/transport.ts`): the Worker `AI` binding
  * ({@link makeModel}) and the config-resolved public HTTPS
  * endpoint ({@link makeModelFromUrl}) for callers with no
  * binding to ask.

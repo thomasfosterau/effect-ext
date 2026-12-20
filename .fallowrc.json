@@ -136,7 +136,7 @@
       },
       {
         "from": "cloudflare",
-        "allow": ["effect-ext"]
+        "allow": ["effect-ext", "cohere"]
       },
       {
         "from": "mistral",
