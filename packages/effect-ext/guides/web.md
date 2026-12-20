@@ -335,6 +335,8 @@ Each request, and each redirect hop, then goes through:
 5. pacing: one request per origin at a time, at least `minInterval` (1 s) or the robots.txt `Crawl-delay` (capped at 30 s) from the end of one to the start of the next, and a pause of the whole origin on `429` / `503`;
 6. the `User-Agent` and `From` headers, the `timeout` (30 s, `RequestTimedOut`) and the body cap (10 MiB, `ResponseTooLarge`).
 
+Page and robots.txt redirects share `Net.withSafeRedirects`: `maxRedirects` bounds the chain (5 by default), `httpsOnly` refuses plain-HTTP initial URLs and hops, and `sensitiveHeaders` adds caller-named headers to the credentials stripped cross-origin. Cross-origin body replay fails with `RedirectRejected` unless `allowCrossOriginBody` is set; missing or invalid redirect targets and exhausted hop budgets fail the same way.
+
 ### Scaling out
 
 `PoliteClient.layer` takes its `Pacing.PacingStore` and `HttpCache.HttpCacheStore` from context, and `robotsCache` is an option. Give several workers the same stores (a Durable Object per origin for pacing, Workers KV or R2 for the cache and robots.txt) and they share one schedule per origin and one cache. `PacingStore` asks for two atomic operations per origin: `reserve` (the next slot at or after now, moving the following one an interval on) and `defer` (no slot before a time).
