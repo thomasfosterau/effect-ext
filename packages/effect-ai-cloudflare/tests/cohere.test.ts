@@ -136,9 +136,7 @@ describe("Cohere embeddings", () => {
         return yield* model.embedMany(["query text"]);
       }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
-      expect((calls[0]?.body as Record<string, unknown> | undefined)?.input_type).toBe(
-        "search_query",
-      );
+      expect(calls[0]?.body).toMatchObject({ input_type: "search_query" });
     }),
   );
 

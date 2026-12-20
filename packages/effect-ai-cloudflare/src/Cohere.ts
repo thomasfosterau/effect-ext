@@ -158,7 +158,7 @@ export const makeReranker = (binding: GatewayBinding): Effect.Effect<RerankerMod
 export const makeRerankerFromUrl: Effect.Effect<RerankerModel.Service, Config.ConfigError> =
   Effect.gen(function* () {
     const gatewayConfig = yield* Url.gatewayUrlConfig;
-    return yield* CohereRerankerModel.make().pipe(
-      Effect.provide(cohereClientLayerFromUrl(gatewayConfig)),
-    );
-  });
+    return cohereClientLayerFromUrl(gatewayConfig);
+  }).pipe(
+    Effect.flatMap((clientLayer) => CohereRerankerModel.make().pipe(Effect.provide(clientLayer))),
+  );
