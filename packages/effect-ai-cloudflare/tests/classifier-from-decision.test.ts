@@ -23,6 +23,7 @@ const config = {
 const classifier = ClassifierModel.fromDecisionModel(["bug", "feature"]).pipe(
   Layer.provide(decisionModelLayerConfig({ model: "clef-flash" })),
   Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
+  Layer.provide(FetchHttpClient.layer),
 );
 
 layer(classifier)("ClassifierModel.fromDecisionModel over CloudflareDecisionModel", (it) => {

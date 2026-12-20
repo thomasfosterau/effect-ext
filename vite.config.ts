@@ -271,11 +271,17 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
-      // The binding-free URL constructors hand back a ready model, not a
-      // layer, so each provides its own `FetchHttpClient` (documented on the
-      // export): the constructor is that model's entry point.
+      // These suites provide each `it.effect` program its own layer at the
+      // test entry point, after composing that layer's dependencies with
+      // `Layer.provide`.
       {
-        files: ["packages/effect-ai-cloudflare/src/{Cohere,OpenAiModeration}.ts"],
+        files: [
+          "packages/effect-ai-cloudflare/tests/cohere.test.ts",
+          "packages/effect-ai-cloudflare/tests/cohere-url.test.ts",
+          "packages/effect-ai-cloudflare/tests/openai-moderation.test.ts",
+          "packages/effect-ai-cloudflare/tests/openai-moderation-url.test.ts",
+          "packages/effect-ai-cloudflare/tests/workers-ai.test.ts",
+        ],
         rules: {
           "effecttsgo/strict-effect-provide": "off",
         },

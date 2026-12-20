@@ -8,7 +8,7 @@ You can expect an initial response within a few days. Please include a descripti
 
 ## Credentials
 
-An AI provider client takes its API key only as a `Redacted` value you pass, or one its `layerConfig` loads through `Config.Redacted`; the only implicit read is `@thomasfosterau/effect-ai-cloudflare`'s `…FromUrl` variants, which load `CF_AIG_TOKEN` through `Config`. Its AI Gateway BYOK routes take no provider key at all. A way for a key to leak into a log line, a span attribute, an error message, or a request to a host other than the configured `apiUrl` is in scope. A key sent in a header Effect does not redact by default (ElevenLabs' `xi-api-key`, the gateway's `cf-aig-authorization`) is added to `Headers.CurrentRedactedNames` around the client's own requests; an application that logs requests outside the client should add those names at its root too.
+An AI provider client takes its API key only as a `Redacted` value you pass, or one its `layerConfig` loads through `Config.Redacted`; `@thomasfosterau/effect-ai-cloudflare`'s `…LayerUrlConfig` variants default to loading `CF_AIG_TOKEN` through `Config`, and callers can replace that default with their own `Config`. Its AI Gateway BYOK routes take no provider key at all. A way for a key to leak into a log line, a span attribute, an error message, or a request to a host other than the configured `apiUrl` is in scope. A key sent in a header Effect does not redact by default (ElevenLabs' `xi-api-key`, the gateway's `cf-aig-authorization`) is added to `Headers.CurrentRedactedNames` around the client's own requests; an application that logs requests outside the client should add those names at its root too.
 
 ## Supply-chain hardening
 

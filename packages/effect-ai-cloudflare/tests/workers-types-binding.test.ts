@@ -53,10 +53,10 @@ export const run = gatewayRun(binding, {
   headers: { "content-type": "application/json" },
   query: {},
 });
-export const anthropic = languageModelLayer(binding, { model: "claude" });
-export const embeddings = makeEmbeddingModel(binding, { inputType: "search_query" });
-export const reranker = makeReranker(binding);
-export const moderation = makeModel(binding);
+export const anthropic = languageModelLayer({ binding, model: "claude" });
+export const embeddings = makeEmbeddingModel({ binding, inputType: "search_query" });
+export const reranker = makeReranker({ binding });
+export const moderation = makeModel({ binding });
 
 // Every workers-types provider slug is a GatewayProvider, and the request
 // gatewayRun sends is one the binding's run() accepts.

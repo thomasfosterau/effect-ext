@@ -77,9 +77,10 @@ describe("languageModelLayer", () => {
   const ai = stubAi(GATEWAY_URL);
 
   layer(
-    languageModelLayer({ ai, gatewayId: "website" }, { model: "claude-sonnet-4-6" }).pipe(
-      Layer.provide(FetchHttpClient.layer),
-    ),
+    languageModelLayer({
+      binding: { ai, gatewayId: "website" },
+      model: "claude-sonnet-4-6",
+    }).pipe(Layer.provide(FetchHttpClient.layer)),
   )((t) => {
     t.effect("routes generateText through the resolved gateway URL with no x-api-key", () =>
       Effect.gen(function* () {

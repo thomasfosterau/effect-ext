@@ -222,7 +222,7 @@ export const requestViaBinding = <S extends Schema.Top>(
  * Callers precompute the URL and headers once at construction time, not on
  * every request. `onCall`, when given, observes the call once it settles.
  *
- * Goes through Effect's `HttpClient`/`FetchHttpClient`, which is already
+ * Goes through the caller's Effect `HttpClient`, whose fetch transport is
  * interruption-safe (the lesson `Binding.ts`'s `gatewayRun` applies manually
  * via a declared `signal`) — no manual signal plumbing needed here.
  */
