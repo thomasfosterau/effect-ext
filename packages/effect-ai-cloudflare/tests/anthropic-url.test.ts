@@ -1,14 +1,7 @@
 /**
- * Unit tests for the binding-free, URL-based Anthropic `LanguageModel`
- * provider (`languageModelLayerFromUrl` in `src/Anthropic.ts`).
- *
- * Config (`CF_ACCOUNT_ID`, `CF_AIG_GATEWAY_ID`, `CF_AIG_TOKEN`) is supplied
- * through a `ConfigProvider.fromUnknown` layer instead of real environment
- * variables, and the network is stubbed at `FetchHttpClient.Fetch` — the
- * same technique `anthropic.test.ts` uses for the binding-based layer — so
- * these tests exercise the resolved gateway URL, the `cf-aig-authorization`
- * header, and the BYOK no-`x-api-key` contract without reaching the
- * network or requiring a Worker `AI` binding in scope.
+ * Unit tests for the URL-based Anthropic `LanguageModel` layers. Config and
+ * `HttpClient` are supplied by the caller, so these tests use custom variable
+ * names and middleware as well as a stubbed `FetchHttpClient.Fetch`.
  *
  * @module tests/unit/anthropic-url
  */
@@ -22,17 +15,17 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { LanguageModel } from "effect/ai";
-import { FetchHttpClient } from "effect/http";
-import { languageModelLayerFromUrl } from "@thomasfosterau/effect-ai-cloudflare/Anthropic";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { languageModelLayerUrlConfig } from "@thomasfosterau/effect-ai-cloudflare/Anthropic";
 
 interface CapturedRequest {
   readonly url: string;
   readonly apiKeyHeader: Option.Option<string>;
   readonly cfAigAuthorizationHeader: Option.Option<string>;
+  readonly middlewareHeader: Option.Option<string>;
   readonly body: unknown;
 }
 
-/** A `FetchHttpClient.Fetch` stub that records each request. */
 const stubFetch = (response: { status: number; body: unknown }) => {
   const calls: CapturedRequest[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -41,6 +34,7 @@ const stubFetch = (response: { status: number; body: unknown }) => {
       url: request.url,
       apiKeyHeader: Option.fromNullishOr(request.headers.get("x-api-key")),
       cfAigAuthorizationHeader: Option.fromNullishOr(request.headers.get("cf-aig-authorization")),
+      middlewareHeader: Option.fromNullishOr(request.headers.get("x-middleware")),
       body: await request.json(),
     });
     return Response.json(response.body, { status: response.status });
@@ -48,9 +42,17 @@ const stubFetch = (response: { status: number; body: unknown }) => {
   return { calls, fetch };
 };
 
-/** Builds a Layer providing `Config` from an in-memory map, not `process.env`. */
 const stubConfig = (values: Record<string, string>) =>
   ConfigProvider.layer(ConfigProvider.fromUnknown(values));
+
+const middlewareHttpClient = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.map(HttpClient.HttpClient, (client) =>
+    HttpClient.mapRequest(client, (request) =>
+      HttpClientRequest.setHeader(request, "x-middleware", "applied"),
+    ),
+  ),
+).pipe(Layer.provide(FetchHttpClient.layer));
 
 const anthropicMessageResponse = (text: string) => ({
   id: "msg_test",
@@ -71,51 +73,56 @@ const anthropicMessageResponse = (text: string) => ({
   },
 });
 
-describe("languageModelLayerFromUrl", () => {
+const customGateway = Config.all({
+  accountId: Config.String("CLOUDFLARE_ACCOUNT_ID"),
+  gatewayId: Config.String("CLOUDFLARE_AI_GATEWAY_ID"),
+  token: Config.Redacted("CLOUDFLARE_AIG_TOKEN"),
+});
+
+describe("languageModelLayerUrlConfig", () => {
   layer(
-    languageModelLayerFromUrl({ model: "claude-sonnet-4-6" }).pipe(
-      Layer.provide(FetchHttpClient.layer),
+    languageModelLayerUrlConfig({ model: "claude-sonnet-4-6", gateway: customGateway }).pipe(
       Layer.provide(
         stubConfig({
-          CF_ACCOUNT_ID: "acct",
-          CF_AIG_GATEWAY_ID: "website",
-          CF_AIG_TOKEN: "test-token",
+          CLOUDFLARE_ACCOUNT_ID: "acct",
+          CLOUDFLARE_AI_GATEWAY_ID: "website",
+          CLOUDFLARE_AIG_TOKEN: "test-token",
         }),
       ),
+      Layer.provide(middlewareHttpClient),
     ),
   )((t) => {
-    t.effect(
-      "routes generateText through the config-resolved gateway URL with the cf-aig-authorization header and no x-api-key",
-      () =>
-        Effect.gen(function* () {
-          const { calls, fetch } = stubFetch({
-            status: 200,
-            body: anthropicMessageResponse("hello from the URL gateway"),
-          });
+    t.effect("uses the caller's config names and HttpClient middleware", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = stubFetch({
+          status: 200,
+          body: anthropicMessageResponse("hello from the URL gateway"),
+        });
 
-          const response = yield* LanguageModel.generateText({ prompt: "say hello" }).pipe(
-            Effect.provideService(FetchHttpClient.Fetch, fetch),
-          );
+        const response = yield* LanguageModel.generateText({ prompt: "say hello" }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
 
-          expect(calls).toHaveLength(1);
-          expect(calls[0]?.url).toBe(
-            "https://gateway.ai.cloudflare.com/v1/acct/website/anthropic/v1/messages?beta=true",
-          );
-          expect(calls[0]?.apiKeyHeader).toEqual(Option.none());
-          expect(calls[0]?.cfAigAuthorizationHeader).toEqual(Option.some("Bearer test-token"));
-          expect(calls[0]?.body).toMatchObject({ model: "claude-sonnet-4-6" });
-          expect(response.text).toBe("hello from the URL gateway");
-        }),
+        expect(calls).toHaveLength(1);
+        expect(calls[0]?.url).toBe(
+          "https://gateway.ai.cloudflare.com/v1/acct/website/anthropic/v1/messages?beta=true",
+        );
+        expect(calls[0]?.apiKeyHeader).toEqual(Option.none());
+        expect(calls[0]?.cfAigAuthorizationHeader).toEqual(Option.some("Bearer test-token"));
+        expect(calls[0]?.middlewareHeader).toEqual(Option.some("applied"));
+        expect(calls[0]?.body).toMatchObject({ model: "claude-sonnet-4-6" });
+        expect(response.text).toBe("hello from the URL gateway");
+      }),
     );
   });
 
   it.effect(
-    "fails layer construction with a typed ConfigError when CF_AIG_GATEWAY_ID is missing",
+    "defaults to CF_AIG_GATEWAY_ID and fails with a typed ConfigError when it is missing",
     () =>
       Effect.gen(function* () {
         const exit = yield* Effect.exit(
           Layer.build(
-            languageModelLayerFromUrl({ model: "claude-sonnet-4-6" }).pipe(
+            languageModelLayerUrlConfig({ model: "claude-sonnet-4-6" }).pipe(
               Layer.provide(FetchHttpClient.layer),
               Layer.provide(stubConfig({ CF_ACCOUNT_ID: "acct", CF_AIG_TOKEN: "test-token" })),
             ),
@@ -129,11 +136,11 @@ describe("languageModelLayerFromUrl", () => {
       }),
   );
 
-  it.effect("fails layer construction with a typed ConfigError when CF_ACCOUNT_ID is missing", () =>
+  it.effect("defaults to CF_ACCOUNT_ID and fails with a typed ConfigError when it is missing", () =>
     Effect.gen(function* () {
       const exit = yield* Effect.exit(
         Layer.build(
-          languageModelLayerFromUrl({ model: "claude-sonnet-4-6" }).pipe(
+          languageModelLayerUrlConfig({ model: "claude-sonnet-4-6" }).pipe(
             Layer.provide(FetchHttpClient.layer),
             Layer.provide(stubConfig({ CF_AIG_TOKEN: "test-token" })),
           ),

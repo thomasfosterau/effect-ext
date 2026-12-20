@@ -124,6 +124,12 @@ export interface GatewayBinding {
   readonly gatewayId: string;
 }
 
+/** Options for a constructor that routes through a Worker `AI` binding. */
+export interface Options {
+  /** The binding and gateway id to route through. */
+  readonly binding: GatewayBinding;
+}
+
 // The `UnknownError` the callback form of `Effect.tryPromise` builds, spelled
 // out so the rejection keeps that type and message.
 const unknownError = (cause: unknown): Cause.UnknownError =>

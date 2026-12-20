@@ -1,25 +1,13 @@
 /**
  * Workers AI through the Cloudflare AI Gateway, on the official
- * `@effect/ai-cloudflare` package. Its `CloudflareClient` (the Workers AI
- * REST client: account id, API token, `apiUrl`, `transformClient`) and
- * `CloudflareDecisionModel` (Clef and Clef-flash for `effect/ai`'s
- * `DecisionModel`) are re-exported here unchanged, with `CloudflareSchema`,
- * so one package gives a consumer Workers AI decision models and the AI
- * Gateway routes of the other modules.
+ * `@effect/ai-cloudflare` package. Its `CloudflareClient`,
+ * `CloudflareDecisionModel` and `CloudflareSchema` are re-exported unchanged.
  *
- * What this module adds is the wiring to the same gateway the other modules
- * route through: {@link cloudflareClientLayer} builds upstream's
- * `CloudflareClient` from a {@link Url.GatewayUrlConfig} (its account id and
- * gateway id, `gatewayId` routing the REST calls through the gateway) and
- * sends the gateway's `cf-aig-authorization` token on every request, so an
- * authenticated gateway accepts them. {@link cloudflareClientLayerConfig}
- * reads the same `CF_ACCOUNT_ID`, `CF_AIG_GATEWAY_ID` and `CF_AIG_TOKEN` as
- * the `…FromUrl` variants, plus `CF_API_TOKEN`, the Cloudflare API token
- * Workers AI REST authenticates with.
- *
- * Decisions run over REST only: upstream's `CloudflareClient` service is an
- * `HttpClient` against `api.cloudflare.com`, so there is no Worker-binding
- * (`env.AI.run`) variant here.
+ * The constructors wire that client to the same gateway as the other modules:
+ * `gatewayId` routing plus the `cf-aig-authorization` token. Every constructor
+ * requires an `HttpClient` from its caller. Config layers accept caller-
+ * supplied `Config` values for the gateway, Cloudflare API token and API URL.
+ * Workers AI uses REST only; there is no Worker-binding variant.
  *
  * @module WorkersAi
  *
@@ -32,71 +20,75 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Redacted from "effect/Redacted";
-import type { DecisionModel } from "effect/ai";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { DecisionModel } from "effect/ai";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import * as Url from "./Url";
 
 export * as CloudflareClient from "@effect/ai-cloudflare/CloudflareClient";
 export * as CloudflareDecisionModel from "@effect/ai-cloudflare/CloudflareDecisionModel";
 export * as CloudflareSchema from "@effect/ai-cloudflare/CloudflareSchema";
 
-/** Options for {@link cloudflareClientLayer}. */
+/** Options for {@link makeCloudflareClient} and {@link cloudflareClientLayer}. */
 export interface CloudflareClientOptions {
-  /**
-   * The gateway to route through: its account id, gateway id and
-   * authenticated-gateway token (`Url.gatewayUrlConfig` reads one).
-   */
+  /** The gateway's account id, gateway id and authenticated-gateway token. */
   readonly gateway: Url.GatewayUrlConfig;
-  /**
-   * The Cloudflare API token Workers AI REST authenticates with (a token
-   * with Workers AI permission), sent as the bearer token. Not a provider
-   * key: Workers AI is Cloudflare's own.
-   */
+  /** The Cloudflare API token Workers AI REST authenticates with. */
   readonly apiToken: Redacted.Redacted;
-  /**
-   * Overrides the Workers AI REST base URL
-   * (`https://api.cloudflare.com/client/v4` by default), for a proxy or a
-   * test stub.
-   */
+  /** Overrides the Workers AI REST base URL. */
   readonly apiUrl?: string;
-  /** Customises the HTTP client, after the gateway headers are set. */
+  /** Customises the HTTP client after the gateway headers are set. */
   readonly transformClient?: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
 }
 
+/** Config for {@link cloudflareClientLayerConfig}. */
+export type CloudflareClientConfigOptions = Url.ConfigOptions & {
+  /** The Cloudflare API token config. Defaults to `Config.Redacted("CF_API_TOKEN")`. */
+  readonly apiToken?: Config.Config<Redacted.Redacted>;
+  /** The Workers AI REST base URL config. */
+  readonly apiUrl?: Config.Config<string>;
+  /** Customises the HTTP client after the gateway headers are set. */
+  readonly transformClient?: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
+};
+
+/** Options for {@link makeDecisionModel} and {@link decisionModelLayer}. */
+export type DecisionModelOptions = CloudflareClientOptions & {
+  /** The Workers AI decision model id. */
+  readonly model: CloudflareDecisionModel.Model;
+};
+
+/** Config for {@link decisionModelLayerConfig}. */
+export type DecisionModelConfigOptions = CloudflareClientConfigOptions & {
+  /** The Workers AI decision model id. */
+  readonly model: CloudflareDecisionModel.Model;
+};
+
 /**
- * Provides `@effect/ai-cloudflare`'s `CloudflareClient`, routed through an AI
- * Gateway: the client's `accountId` and `gatewayId` come from
- * `options.gateway`, and the gateway's `cf-aig-authorization` header is set
- * on every request. Provides `FetchHttpClient`, so the layer has no
- * requirements. Failures are upstream's: every call fails with an
- * `AiError` from `CloudflareClient.createDecisions`.
+ * Constructs upstream's `CloudflareClient`, routed through an AI Gateway.
+ * Requires an `HttpClient` in context.
  *
  * @example
  * ```ts
- * import { cloudflareClientLayer, CloudflareDecisionModel } from "@thomasfosterau/effect-ai-cloudflare/WorkersAi";
- * import * as Layer from "effect/Layer";
+ * import { makeCloudflareClient } from "@thomasfosterau/effect-ai-cloudflare/WorkersAi";
+ * import * as Effect from "effect/Effect";
  * import * as Redacted from "effect/Redacted";
+ * import { FetchHttpClient } from "effect/http";
  *
- * const clef = CloudflareDecisionModel.layer({ model: "clef-flash" }).pipe(
- *   Layer.provide(
- *     cloudflareClientLayer({
- *       gateway: {
- *         accountId: "my-account",
- *         gatewayId: "my-gateway",
- *         token: Redacted.make("gateway-token"),
- *       },
- *       apiToken: Redacted.make("api-token"),
- *     }),
- *   ),
- * );
+ * const client = makeCloudflareClient({
+ *   gateway: {
+ *     accountId: "my-account",
+ *     gatewayId: "my-gateway",
+ *     token: Redacted.make("gateway-token"),
+ *   },
+ *   apiToken: Redacted.make("api-token"),
+ * }).pipe(Effect.provide(FetchHttpClient.layer));
  * ```
  */
-export const cloudflareClientLayer = (
+export const makeCloudflareClient = (
   options: CloudflareClientOptions,
-): Layer.Layer<CloudflareClient.CloudflareClient> => {
+): Effect.Effect<CloudflareClient.Service, never, HttpClient.HttpClient> => {
   const authHeader = Url.cfAigAuthorizationHeader(options.gateway);
   const transformClient = options.transformClient;
-  return CloudflareClient.layer({
+  return CloudflareClient.make({
     accountId: options.gateway.accountId,
     apiKey: options.apiToken,
     gatewayId: options.gateway.gatewayId,
@@ -107,33 +99,68 @@ export const cloudflareClientLayer = (
         transformClient === undefined ? routed : transformClient(routed),
       );
     },
-  }).pipe(Layer.provide(FetchHttpClient.layer));
+  });
 };
 
-/**
- * {@link cloudflareClientLayer} from configuration: `CF_ACCOUNT_ID`,
- * `CF_AIG_GATEWAY_ID` and `CF_AIG_TOKEN` (`Url.gatewayUrlConfig`, as the
- * `…FromUrl` variants read them) and `CF_API_TOKEN`, the Workers AI API
- * token. All four are required: a missing or empty one fails layer
- * construction with a `Config.ConfigError`.
- */
-export const cloudflareClientLayerConfig: Layer.Layer<
-  CloudflareClient.CloudflareClient,
-  Config.ConfigError
-> = Layer.unwrap(
+/** Provides the gateway-routed `CloudflareClient` as a layer. */
+export const cloudflareClientLayer = (
+  options: CloudflareClientOptions,
+): Layer.Layer<CloudflareClient.CloudflareClient, never, HttpClient.HttpClient> =>
+  Layer.effect(CloudflareClient.CloudflareClient, makeCloudflareClient(options));
+
+const resolveClientOptions = (
+  options?: CloudflareClientConfigOptions,
+): Effect.Effect<CloudflareClientOptions, Config.ConfigError> =>
   Effect.gen(function* () {
-    const gateway = yield* Url.gatewayUrlConfig;
-    const apiToken = yield* Config.Redacted("CF_API_TOKEN");
-    return cloudflareClientLayer({ gateway, apiToken });
-  }),
-);
+    const gateway = yield* options?.gateway ?? Url.gatewayUrlConfig;
+    const apiToken = yield* options?.apiToken ?? Config.Redacted("CF_API_TOKEN");
+    const apiUrl = options?.apiUrl === undefined ? undefined : yield* options.apiUrl;
+    return {
+      gateway,
+      apiToken,
+      ...(apiUrl === undefined ? {} : { apiUrl }),
+      ...(options?.transformClient === undefined
+        ? {}
+        : { transformClient: options.transformClient }),
+    };
+  });
 
 /**
- * A Workers AI `DecisionModel` (Clef or Clef-flash) through the AI Gateway,
- * configured as {@link cloudflareClientLayerConfig} is:
- * `CloudflareDecisionModel.layer` over that client.
+ * Provides a gateway-routed `CloudflareClient` from configuration. The gateway
+ * defaults to `Url.gatewayUrlConfig` and the API token to `CF_API_TOKEN`; both
+ * can be replaced with caller-supplied `Config` values.
  */
-export const decisionModelLayerConfig = (options: {
-  readonly model: CloudflareDecisionModel.Model;
-}): Layer.Layer<DecisionModel.DecisionModel, Config.ConfigError> =>
-  CloudflareDecisionModel.layer(options).pipe(Layer.provide(cloudflareClientLayerConfig));
+export const cloudflareClientLayerConfig = (
+  options?: CloudflareClientConfigOptions,
+): Layer.Layer<CloudflareClient.CloudflareClient, Config.ConfigError, HttpClient.HttpClient> =>
+  Layer.unwrap(Effect.map(resolveClientOptions(options), cloudflareClientLayer));
+
+/** Constructs a Workers AI `DecisionModel` through the AI Gateway. */
+export const makeDecisionModel = (
+  options: DecisionModelOptions,
+): Effect.Effect<DecisionModel.DecisionModel, never, HttpClient.HttpClient> =>
+  Effect.flatMap(makeCloudflareClient(options), (service) =>
+    CloudflareDecisionModel.make(options).pipe(
+      Effect.provideService(CloudflareClient.CloudflareClient, service),
+    ),
+  );
+
+/** Provides a Workers AI `DecisionModel` through the AI Gateway as a layer. */
+export const decisionModelLayer = (
+  options: DecisionModelOptions,
+): Layer.Layer<DecisionModel.DecisionModel, never, HttpClient.HttpClient> =>
+  Layer.effect(DecisionModel.DecisionModel, makeDecisionModel(options));
+
+/**
+ * Provides a Workers AI `DecisionModel` from configuration, using the same
+ * caller-supplied gateway, API token and API URL configs as
+ * {@link cloudflareClientLayerConfig}.
+ */
+export const decisionModelLayerConfig = (
+  options: DecisionModelConfigOptions,
+): Layer.Layer<DecisionModel.DecisionModel, Config.ConfigError, HttpClient.HttpClient> =>
+  Layer.unwrap(
+    Effect.map(resolveClientOptions(options), (clientOptions) =>
+      decisionModelLayer({ ...clientOptions, model: options.model }),
+    ),
+  );

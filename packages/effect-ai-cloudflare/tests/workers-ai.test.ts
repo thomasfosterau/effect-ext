@@ -26,6 +26,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import {
   CloudflareDecisionModel,
   cloudflareClientLayer,
+  cloudflareClientLayerConfig,
   decisionModelLayerConfig,
 } from "@thomasfosterau/effect-ai-cloudflare/WorkersAi";
 
@@ -63,6 +64,15 @@ const stubFetch = () => {
 const stubConfig = (values: Record<string, string>) =>
   ConfigProvider.layer(ConfigProvider.fromUnknown(values));
 
+const middlewareHttpClient = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.map(HttpClient.HttpClient, (client) =>
+    HttpClient.mapRequest(client, (request) =>
+      HttpClientRequest.setHeader(request, "x-middleware", "applied"),
+    ),
+  ),
+).pipe(Layer.provide(FetchHttpClient.layer));
+
 const Triage = Decision.make({
   input: Schema.String,
   decisions: {
@@ -79,45 +89,92 @@ const config = {
   CF_API_TOKEN: "api-token",
 };
 
-describe("WorkersAi", () => {
-  layer(decisionModelLayerConfig({ model: "clef-flash" }).pipe(Layer.provide(stubConfig(config))))(
-    (t) => {
-      t.effect("decisionModelLayerConfig routes Clef through the gateway with both tokens", () =>
-        Effect.gen(function* () {
-          const { calls, fetch } = stubFetch();
-          const response = yield* decideUrgent.pipe(
-            Effect.provideService(FetchHttpClient.Fetch, fetch),
-          );
+const customGateway = Config.all({
+  accountId: Config.String("CLOUDFLARE_ACCOUNT_ID"),
+  gatewayId: Config.String("CLOUDFLARE_AI_GATEWAY_ID"),
+  token: Config.Redacted("CLOUDFLARE_AIG_TOKEN"),
+});
 
-          expect(response.answers.urgent.probability).toBe(0.75);
-          expect(response.usage.inputTokens).toBe(12);
-          expect(calls).toHaveLength(1);
-          expect(calls[0]).toMatchObject({
-            url: "https://api.cloudflare.com/client/v4/accounts/acct/ai/run/@cf/cloudflare/clef-flash",
-            headers: {
-              authorization: "Bearer api-token",
-              "cf-aig-gateway-id": "my-gateway",
-              "cf-aig-authorization": "Bearer gateway-token",
-            },
-          });
-          expect(calls[0]?.body).toMatchObject({ model: "clef-flash" });
-        }),
-      );
-    },
-  );
+const customConfig = {
+  CLOUDFLARE_ACCOUNT_ID: "acct",
+  CLOUDFLARE_AI_GATEWAY_ID: "my-gateway",
+  CLOUDFLARE_AIG_TOKEN: "gateway-token",
+  WORKERS_AI_API_TOKEN: "api-token",
+  WORKERS_AI_API_URL: "https://api.cloudflare.com/client/v4",
+};
+
+describe("WorkersAi", () => {
+  layer(
+    decisionModelLayerConfig({
+      model: "clef-flash",
+      gateway: customGateway,
+      apiToken: Config.Redacted("WORKERS_AI_API_TOKEN"),
+      apiUrl: Config.String("WORKERS_AI_API_URL"),
+    }).pipe(Layer.provide(stubConfig(customConfig)), Layer.provide(middlewareHttpClient)),
+  )((t) => {
+    t.effect("decisionModelLayerConfig uses the caller's configs and HttpClient middleware", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = stubFetch();
+        const response = yield* decideUrgent.pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(response.answers.urgent.probability).toBe(0.75);
+        expect(response.usage.inputTokens).toBe(12);
+        expect(calls).toHaveLength(1);
+        expect(calls[0]).toMatchObject({
+          url: "https://api.cloudflare.com/client/v4/accounts/acct/ai/run/@cf/cloudflare/clef-flash",
+          headers: {
+            authorization: "Bearer api-token",
+            "cf-aig-gateway-id": "my-gateway",
+            "cf-aig-authorization": "Bearer gateway-token",
+            "x-middleware": "applied",
+          },
+        });
+        expect(calls[0]?.body).toMatchObject({ model: "clef-flash" });
+      }),
+    );
+  });
 
   it.effect("decisionModelLayerConfig fails with a ConfigError without CF_API_TOKEN", () =>
     Effect.gen(function* () {
       const { CF_API_TOKEN: _omitted, ...rest } = config;
       const exit = yield* Effect.exit(
         Layer.build(
-          decisionModelLayerConfig({ model: "clef" }).pipe(Layer.provide(stubConfig(rest))),
+          decisionModelLayerConfig({ model: "clef" }).pipe(
+            Layer.provide(stubConfig(rest)),
+            Layer.provide(FetchHttpClient.layer),
+          ),
         ),
       );
 
       assert(Exit.isFailure(exit));
       const error = Cause.squash(exit.cause);
       expect(error).toBeInstanceOf(Config.ConfigError);
+    }),
+  );
+
+  it.effect("cloudflareClientLayerConfig applies the caller's transformClient", () =>
+    Effect.gen(function* () {
+      const { calls, fetch } = stubFetch();
+
+      yield* decideUrgent.pipe(
+        Effect.provide(CloudflareDecisionModel.layer({ model: "clef-flash" })),
+        Effect.provide(
+          cloudflareClientLayerConfig({
+            transformClient: (client) =>
+              HttpClient.mapRequest(
+                client,
+                HttpClientRequest.setHeader("x-config-transform", "yes"),
+              ),
+          }),
+        ),
+        Effect.provide(stubConfig(config)),
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+
+      expect(calls[0]?.headers).toMatchObject({ "x-config-transform": "yes" });
     }),
   );
 
@@ -132,7 +189,12 @@ describe("WorkersAi", () => {
     transformClient: (client) =>
       HttpClient.mapRequest(client, HttpClientRequest.setHeader("x-extra", "yes")),
   });
-  layer(CloudflareDecisionModel.layer({ model: "clef" }).pipe(Layer.provide(clientLayer)))((t) => {
+  layer(
+    CloudflareDecisionModel.layer({ model: "clef" }).pipe(
+      Layer.provide(clientLayer),
+      Layer.provide(FetchHttpClient.layer),
+    ),
+  )((t) => {
     t.effect(
       "cloudflareClientLayer honours apiUrl and applies transformClient after the gateway headers",
       () =>

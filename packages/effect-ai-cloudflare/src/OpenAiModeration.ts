@@ -4,8 +4,8 @@
  * Gateway's universal endpoint. OpenAI has no first-party package to
  * repoint, so this module is built directly on the two gateway transports
  * (`internal/transport.ts`): the Worker `AI` binding
- * ({@link makeModel}) and the config-resolved public HTTPS
- * endpoint ({@link makeModelFromUrl}) for callers with no
+ * ({@link makeModel}) and the public HTTPS endpoint
+ * ({@link modelLayerUrl} / {@link modelLayerUrlConfig}) for callers with no
  * binding to ask.
  *
  * ## The key
@@ -66,6 +66,7 @@
 import * as Arr from "effect/Array";
 import type * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Base64 from "effect/encoding/Base64";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -73,9 +74,9 @@ import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { AiError, type Prompt } from "effect/ai";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import { HttpClient } from "effect/http";
 import * as ModerationModel from "@thomasfosterau/effect-ext/ModerationModel";
-import type { GatewayBinding, GatewayProvider } from "./Binding";
+import type { Options as BindingOptions, GatewayProvider } from "./Binding";
 import { requestViaBinding, requestViaUrl, type GatewayCall } from "./internal/transport";
 import * as Url from "./Url";
 
@@ -292,14 +293,15 @@ const moderateVia =
     );
 
 /**
- * Builds a `ModerationModel.Service` backed by OpenAI `omni-moderation-latest`
- * over the gateway's Worker-binding universal endpoint.
+ * Builds a `ModerationModel.Service` over the gateway's Worker-binding
+ * universal endpoint. This raw binding transport has no `HttpClient`
+ * requirement.
  */
 export const makeModel = (
-  binding: GatewayBinding,
-  options: Options = {},
-): Effect.Effect<ModerationModel.Service> =>
-  ModerationModel.make({
+  options: Options & BindingOptions,
+): Effect.Effect<ModerationModel.Service> => {
+  const { binding, ...modelOptions } = options;
+  return ModerationModel.make({
     moderate: moderateVia((input) =>
       requestViaBinding(
         ORIGIN,
@@ -307,37 +309,32 @@ export const makeModel = (
         {
           provider: OPENAI_PROVIDER,
           endpoint: MODERATIONS_ENDPOINT,
-          headers: moderationHeaders(options),
-          query: moderationQuery(options, input),
+          headers: moderationHeaders(modelOptions),
+          query: moderationQuery(modelOptions, input),
         },
         OmniModerationResponse,
-        options.onCall,
+        modelOptions.onCall,
       ),
     ),
   });
+};
 
-/**
- * Builds a `ModerationModel.Service` backed by OpenAI `omni-moderation-latest`
- * over the AI Gateway's **public HTTPS endpoint** — the binding-free sibling
- * of {@link makeModel}, usable from a plain Node process, a
- * local CLI, or CI.
- *
- * Config (`CF_ACCOUNT_ID`, `CF_AIG_GATEWAY_ID`, `CF_AIG_TOKEN`) is loaded
- * via `Url.gatewayUrlConfig` once at construction; a missing required value
- * fails with a typed `Config.ConfigError`. Provides `FetchHttpClient`
- * internally, so the returned effect carries no `HttpClient` (or Worker
- * binding) requirement.
- */
-export const makeModelFromUrl = (
-  options: Options = {},
-): Effect.Effect<ModerationModel.Service, Config.ConfigError> =>
-  Effect.gen(function* () {
-    const gatewayConfig = yield* Url.gatewayUrlConfig;
+/** Provides the binding-routed `ModerationModel` as a layer. */
+export const modelLayer = (
+  options: Options & BindingOptions,
+): Layer.Layer<ModerationModel.ModerationModel> =>
+  Layer.effect(ModerationModel.ModerationModel, makeModel(options));
+
+const makeModelUrl = (
+  options: Options & Url.Options,
+): Effect.Effect<ModerationModel.Service, never, HttpClient.HttpClient> => {
+  const { gateway, ...modelOptions } = options;
+  return Effect.gen(function* () {
     const httpClient = Url.redactGatewayToken(yield* HttpClient.HttpClient);
-    const url = `${Url.gatewayBaseUrl(gatewayConfig, OPENAI_PROVIDER)}/${MODERATIONS_ENDPOINT}`;
+    const url = `${Url.gatewayBaseUrl(gateway, OPENAI_PROVIDER)}/${MODERATIONS_ENDPOINT}`;
     const headers = {
-      ...Url.cfAigAuthorizationHeader(gatewayConfig),
-      ...moderationHeaders(options),
+      ...Url.cfAigAuthorizationHeader(gateway),
+      ...moderationHeaders(modelOptions),
     };
 
     return yield* ModerationModel.make({
@@ -347,10 +344,34 @@ export const makeModelFromUrl = (
           httpClient,
           url,
           headers,
-          moderationQuery(options, input),
+          moderationQuery(modelOptions, input),
           OmniModerationResponse,
-          options.onCall,
+          modelOptions.onCall,
         ),
       ),
     });
-  }).pipe(Effect.provide(FetchHttpClient.layer));
+  });
+};
+
+/**
+ * Provides a `ModerationModel` over an explicit public gateway URL. Requires
+ * an `HttpClient` in context.
+ */
+export const modelLayerUrl = (
+  options: Options & Url.Options,
+): Layer.Layer<ModerationModel.ModerationModel, never, HttpClient.HttpClient> =>
+  Layer.effect(ModerationModel.ModerationModel, makeModelUrl(options));
+
+/**
+ * Provides a `ModerationModel` over the public gateway URL, loading the gateway
+ * through `options.gateway` (defaults to `Url.gatewayUrlConfig`). Requires an
+ * `HttpClient` in context.
+ */
+export const modelLayerUrlConfig = (
+  options: Options & Url.ConfigOptions = {},
+): Layer.Layer<ModerationModel.ModerationModel, Config.ConfigError, HttpClient.HttpClient> =>
+  Layer.unwrap(
+    Effect.map(options.gateway ?? Url.gatewayUrlConfig, (gateway) =>
+      modelLayerUrl({ ...options, gateway }),
+    ),
+  );

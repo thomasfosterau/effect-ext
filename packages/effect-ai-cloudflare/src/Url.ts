@@ -43,6 +43,18 @@ export interface GatewayUrlConfig {
   readonly token: Redacted.Redacted;
 }
 
+/** Options for a constructor that uses an explicit public gateway URL config. */
+export interface Options {
+  /** The gateway's account id, gateway id and authenticated-gateway token. */
+  readonly gateway: GatewayUrlConfig;
+}
+
+/** Options for a constructor that loads its public gateway URL config. */
+export interface ConfigOptions {
+  /** The gateway config to load. Defaults to {@link gatewayUrlConfig}. */
+  readonly gateway?: Config.Config<GatewayUrlConfig>;
+}
+
 /**
  * Loads {@link GatewayUrlConfig} from the environment: `CF_ACCOUNT_ID`,
  * `CF_AIG_GATEWAY_ID`, `CF_AIG_TOKEN`. All three are required: a missing

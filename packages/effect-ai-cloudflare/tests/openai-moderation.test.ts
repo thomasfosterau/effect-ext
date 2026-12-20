@@ -19,11 +19,12 @@ import * as Schema from "effect/Schema";
 import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import { AiError } from "effect/ai";
-import type { ModerationModel } from "@thomasfosterau/effect-ext";
+import { ModerationModel } from "@thomasfosterau/effect-ext";
 import { type WorkersAiBinding } from "@thomasfosterau/effect-ai-cloudflare/Binding";
 import {
   MODEL,
   makeModel,
+  modelLayer,
   type Call,
   type Options,
 } from "@thomasfosterau/effect-ai-cloudflare/OpenAiModeration";
@@ -66,9 +67,7 @@ const moderate = (
   options?: Options,
 ) =>
   Effect.gen(function* () {
-    const model = yield* options === undefined
-      ? makeModel(binding(ai))
-      : makeModel(binding(ai), options);
+    const model = yield* makeModel({ binding: binding(ai), ...options });
     return yield* model.moderate({ inputs });
   });
 
@@ -450,6 +449,22 @@ describe("makeModel", () => {
       expect(Option.map(seen[0]?.error ?? Option.none(), (error) => error.reason._tag)).toEqual(
         Option.some("NetworkError"),
       );
+    }),
+  );
+
+  it.effect("provides modelLayer over the raw binding transport", () =>
+    Effect.gen(function* () {
+      const { ai, calls } = stubRun({
+        status: 200,
+        body: omniBody([omniResult(false, {}, {})]),
+      });
+
+      const response = yield* ModerationModel.moderate({ inputs: ["hello"] }).pipe(
+        Effect.provide(modelLayer({ binding: binding(ai) })),
+      );
+
+      expect(calls).toHaveLength(1);
+      expect(response.results).toHaveLength(1);
     }),
   );
 });

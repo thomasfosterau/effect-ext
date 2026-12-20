@@ -252,10 +252,10 @@ const binding: Binding.GatewayBinding = { ai: env.AI, gatewayId: "website" };
 export const probes = [
   Binding.gatewayUrl({ ai: env.AI, gatewayId: "website" }, "anthropic"),
   Binding.gatewayRun(binding, { provider: "cohere", endpoint: "v2/rerank", headers: {}, query: {} }),
-  Anthropic.languageModelLayer(binding, { model: "claude" }),
-  Cohere.makeEmbeddingModel(binding, { inputType: "search_query" }),
-  Cohere.makeReranker(binding),
-  OpenAiModeration.makeModel(binding),
+  Anthropic.languageModelLayer({ binding, model: "claude" }),
+  Cohere.makeEmbeddingModel({ binding, inputType: "search_query" }),
+  Cohere.makeReranker({ binding }),
+  OpenAiModeration.makeModel({ binding }),
 ];
 `;
   const options = {

@@ -16,15 +16,18 @@
 import { assert, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { AiError } from "effect/ai";
+import { AiError, EmbeddingModel } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
+import * as RerankerModel from "@thomasfosterau/effect-ext/RerankerModel";
 import { type WorkersAiBinding } from "@thomasfosterau/effect-ai-cloudflare/Binding";
 import {
   EMBEDDING_DIMENSIONS,
   EMBEDDING_MODEL,
   RERANK_MODEL,
+  embeddingLayer,
   makeEmbeddingModel,
   makeReranker,
+  rerankerLayer,
 } from "@thomasfosterau/effect-ai-cloudflare/Cohere";
 import { stubAiBinding } from "./helpers/ai";
 import { expectFailureInstanceOf } from "./helpers/effect";
@@ -98,11 +101,15 @@ describe("Cohere embeddings", () => {
       });
 
       const response = yield* Effect.gen(function* () {
-        const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
+        const model = yield* makeEmbeddingModel({
+          binding: binding(stubAi(GATEWAY_URL)),
           inputType: "search_document",
         });
         return yield* model.embedMany(["first", "second"]);
-      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+      }).pipe(
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
 
       expect(calls).toHaveLength(1);
       expect(calls[0]?.url).toBe(`${GATEWAY_URL}/v2/embed`);
@@ -130,11 +137,15 @@ describe("Cohere embeddings", () => {
       });
 
       yield* Effect.gen(function* () {
-        const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
+        const model = yield* makeEmbeddingModel({
+          binding: binding(stubAi(GATEWAY_URL)),
           inputType: "search_query",
         });
         return yield* model.embedMany(["query text"]);
-      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+      }).pipe(
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
 
       expect(calls[0]?.body).toMatchObject({ input_type: "search_query" });
     }),
@@ -145,11 +156,15 @@ describe("Cohere embeddings", () => {
       const { calls, fetch } = stubFetch({ status: 200, body: { embeddings: { float: [] } } });
 
       yield* Effect.gen(function* () {
-        const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
+        const model = yield* makeEmbeddingModel({
+          binding: binding(stubAi(GATEWAY_URL)),
           inputType: "search_document",
         });
         return yield* model.embedMany([]);
-      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+      }).pipe(
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
 
       expect(calls).toHaveLength(0);
     }),
@@ -161,11 +176,15 @@ describe("Cohere embeddings", () => {
 
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
+          const model = yield* makeEmbeddingModel({
+            binding: binding(stubAi(GATEWAY_URL)),
             inputType: "search_document",
           });
           return yield* model.embedMany(["text"]);
-        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+        }).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        ),
         AiError.AiError,
       );
 
@@ -179,11 +198,15 @@ describe("Cohere embeddings", () => {
 
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
+          const model = yield* makeEmbeddingModel({
+            binding: binding(stubAi(GATEWAY_URL)),
             inputType: "search_document",
           });
           return yield* model.embedMany(["text"]);
-        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+        }).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        ),
         AiError.AiError,
       );
 
@@ -195,11 +218,15 @@ describe("Cohere embeddings", () => {
     Effect.gen(function* () {
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
+          const model = yield* makeEmbeddingModel({
+            binding: binding(stubAi(GATEWAY_URL)),
             inputType: "search_document",
           });
           return yield* model.embedMany(["text"]);
-        }).pipe(Effect.provideService(FetchHttpClient.Fetch, malformedBodyFetch)),
+        }).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          Effect.provideService(FetchHttpClient.Fetch, malformedBodyFetch),
+        ),
         AiError.AiError,
       );
 
@@ -211,16 +238,45 @@ describe("Cohere embeddings", () => {
     Effect.gen(function* () {
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const model = yield* makeEmbeddingModel(binding(stubAi(GATEWAY_URL)), {
+          const model = yield* makeEmbeddingModel({
+            binding: binding(stubAi(GATEWAY_URL)),
             inputType: "search_document",
           });
           return yield* model.embedMany(["text"]);
-        }).pipe(Effect.provideService(FetchHttpClient.Fetch, rejectingFetch)),
+        }).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          Effect.provideService(FetchHttpClient.Fetch, rejectingFetch),
+        ),
         AiError.AiError,
       );
 
       expect(failure.reason._tag).toBe("NetworkError");
       expect(failure.isRetryable).toBe(true);
+    }),
+  );
+
+  it.effect("provides embeddingLayer with the caller's HttpClient", () =>
+    Effect.gen(function* () {
+      const { calls, fetch } = stubFetch({
+        status: 200,
+        body: { embeddings: { float: [[0.1]] } },
+      });
+
+      const response = yield* Effect.flatMap(EmbeddingModel.EmbeddingModel, (model) =>
+        model.embedMany(["text"]),
+      ).pipe(
+        Effect.provide(
+          embeddingLayer({
+            binding: binding(stubAi(GATEWAY_URL)),
+            inputType: "search_document",
+          }),
+        ),
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+
+      expect(calls).toHaveLength(1);
+      expect(response.embeddings).toHaveLength(1);
     }),
   );
 });
@@ -242,13 +298,16 @@ describe("Cohere reranker", () => {
       });
 
       const response = yield* Effect.gen(function* () {
-        const reranker = yield* makeReranker(binding(stubAi(GATEWAY_URL)));
+        const reranker = yield* makeReranker({ binding: binding(stubAi(GATEWAY_URL)) });
         return yield* reranker.rerank({
           query: "needle",
           documents: ["hay", "needle-adjacent"],
           topN: 2,
         });
-      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+      }).pipe(
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
 
       expect(calls).toHaveLength(1);
       expect(calls[0]?.url).toBe(`${GATEWAY_URL}/v2/rerank`);
@@ -275,9 +334,12 @@ describe("Cohere reranker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reranker = yield* makeReranker(binding(stubAi(GATEWAY_URL)));
+        const reranker = yield* makeReranker({ binding: binding(stubAi(GATEWAY_URL)) });
         return yield* reranker.rerank({ query: "q", documents: ["only"] });
-      }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+      }).pipe(
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
 
       expect(calls[0]?.body).not.toHaveProperty("top_n");
     }),
@@ -289,9 +351,12 @@ describe("Cohere reranker", () => {
 
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const reranker = yield* makeReranker(binding(stubAi(GATEWAY_URL)));
+          const reranker = yield* makeReranker({ binding: binding(stubAi(GATEWAY_URL)) });
           return yield* reranker.rerank({ query: "q", documents: ["a", "b"] });
-        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+        }).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        ),
         AiError.AiError,
       );
 
@@ -304,14 +369,35 @@ describe("Cohere reranker", () => {
     Effect.gen(function* () {
       const failure = yield* expectFailureInstanceOf(
         Effect.gen(function* () {
-          const reranker = yield* makeReranker(binding(stubAi(GATEWAY_URL)));
+          const reranker = yield* makeReranker({ binding: binding(stubAi(GATEWAY_URL)) });
           return yield* reranker.rerank({ query: "q", documents: ["a", "b"] });
-        }).pipe(Effect.provideService(FetchHttpClient.Fetch, rejectingFetch)),
+        }).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          Effect.provideService(FetchHttpClient.Fetch, rejectingFetch),
+        ),
         AiError.AiError,
       );
 
       expect(failure.reason._tag).toBe("NetworkError");
       expect(failure.isRetryable).toBe(true);
+    }),
+  );
+
+  it.effect("provides rerankerLayer with the caller's HttpClient", () =>
+    Effect.gen(function* () {
+      const { calls, fetch } = stubFetch({
+        status: 200,
+        body: { results: [{ index: 0, relevance_score: 1 }] },
+      });
+
+      const response = yield* RerankerModel.rerank({ query: "q", documents: ["a"] }).pipe(
+        Effect.provide(rerankerLayer({ binding: binding(stubAi(GATEWAY_URL)) })),
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+
+      expect(calls).toHaveLength(1);
+      expect(response.results).toHaveLength(1);
     }),
   );
 });

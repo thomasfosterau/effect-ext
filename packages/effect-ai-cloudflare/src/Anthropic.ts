@@ -1,19 +1,11 @@
 /**
- * Anthropic `LanguageModel` provider routed through the Cloudflare AI
- * Gateway Worker binding instead of calling
- * `api.anthropic.com` directly. The provider key is BYOK, configured once
- * on the caller's gateway (Cloudflare dashboard, provider keys) — never an env var, so this module never takes or reads
- * an API key.
+ * Anthropic `LanguageModel` routed through a Cloudflare AI Gateway, by Worker
+ * binding or public HTTPS endpoint. The provider key is BYOK, configured on
+ * the gateway, so this module never takes or reads an Anthropic API key.
  *
- * Exposes the exact `@effect/ai-anthropic` layer surface consumers
- * already use — `AnthropicLanguageModel.layer({ model })` — unchanged.
- * Only the `AnthropicClient` beneath it changes: from a direct API key to
- * the gateway's resolved base URL with no key (the gateway injects the
- * stored BYOK credential upstream, and omits the `x-api-key` header
- * entirely per Cloudflare's BYOK contract). Callers swap this module's
- * `languageModelLayer` in for the old `AnthropicClient.layer` +
- * `AnthropicLanguageModel.layer` pair; nothing downstream of
- * `LanguageModel.LanguageModel` changes.
+ * Every HTTP-backed constructor requires an `HttpClient` from its caller.
+ * URL layers take an explicit gateway value, or load one through the
+ * caller-supplied `Config` accepted by their `…LayerUrlConfig` variant.
  *
  * @module Anthropic
  *
@@ -25,76 +17,85 @@ import type * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { LanguageModel } from "effect/ai";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { gatewayUrl, type GatewayBinding } from "./Binding";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import { gatewayUrl, type Options as BindingOptions } from "./Binding";
 import * as Url from "./Url";
 
 /** The AI Gateway provider slug for Anthropic (a `GatewayProvider`). */
 const ANTHROPIC_PROVIDER = "anthropic";
 
-/**
- * Builds a `LanguageModel` Layer that sends Anthropic Messages API
- * requests through the AI Gateway's Anthropic route
- * (`<gateway>/anthropic/v1/messages`), authenticated via the gateway's
- * BYOK provider key. Drop-in for `AnthropicLanguageModel.layer({ model
- * })` + `AnthropicClient.layer({ apiKey })`: same `LanguageModel`
- * tag, same `never` error/requirement shape.
- */
-export const languageModelLayer = (
-  binding: GatewayBinding,
-  options: { readonly model: AnthropicLanguageModel.Model | (string & Record<never, never>) },
-): Layer.Layer<LanguageModel.LanguageModel> =>
-  Layer.unwrap(
-    Effect.gen(function* () {
-      const apiUrl = yield* gatewayUrl(binding, ANTHROPIC_PROVIDER);
-      return AnthropicLanguageModel.layer({ model: options.model }).pipe(
-        Layer.provide(AnthropicClient.layer({ apiUrl, apiKey: undefined })),
-        Layer.provide(FetchHttpClient.layer),
-      );
-    }),
+/** Options for an Anthropic language model. */
+export interface Options {
+  /** The Anthropic model id. */
+  readonly model: AnthropicLanguageModel.Model | (string & Record<never, never>);
+}
+
+const makeWithClient = (
+  options: Options,
+  client: Effect.Effect<AnthropicClient.Service, never, HttpClient.HttpClient>,
+): Effect.Effect<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
+  Effect.flatMap(client, (service) =>
+    AnthropicLanguageModel.make(options).pipe(
+      Effect.provideService(AnthropicClient.AnthropicClient, service),
+    ),
   );
 
 /**
- * Builds a `LanguageModel` Layer that sends Anthropic Messages API requests
- * through the AI Gateway's **public HTTPS endpoint**
- * (`https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic`),
- * authenticated via the gateway's `cf-aig-authorization` token — the
- * binding-free sibling of {@link languageModelLayer}, usable from
- * a plain Node process, a local CLI, or CI, where there is no Worker `AI`
- * binding to resolve the URL from. BYOK still applies: `apiKey: undefined`
- * on the `AnthropicClient` — the Anthropic provider key stays configured
- * server-side on the gateway, never here.
- *
- * Config (`CF_ACCOUNT_ID`, `CF_AIG_GATEWAY_ID`, `CF_AIG_TOKEN`) is loaded
- * via `Url.gatewayUrlConfig`; a missing required value fails layer
- * construction with a typed `Config.ConfigError`, not a silent fallback.
- * Rides `FetchHttpClient` (like {@link languageModelLayer}), whose
- * `fetch` calls are already interruption-safe — no manual `signal`
- * plumbing needed here, unlike
- * `Binding.ts`'s raw `ai.gateway(id).run()` seam.
+ * Constructs a `LanguageModel` through the gateway route resolved by a Worker
+ * `AI` binding. Requires an `HttpClient` in context.
  */
-export const languageModelLayerFromUrl = (options: {
-  readonly model: AnthropicLanguageModel.Model | (string & Record<never, never>);
-}): Layer.Layer<LanguageModel.LanguageModel, Config.ConfigError> =>
-  Layer.unwrap(
-    Effect.gen(function* () {
-      const gatewayConfig = yield* Url.gatewayUrlConfig;
-      const apiUrl = Url.gatewayBaseUrl(gatewayConfig, ANTHROPIC_PROVIDER);
-      const authHeader = Url.cfAigAuthorizationHeader(gatewayConfig);
-      return AnthropicLanguageModel.layer({ model: options.model }).pipe(
-        Layer.provide(
-          AnthropicClient.layer({
-            apiUrl,
-            apiKey: undefined,
-            transformClient: (client) =>
-              Url.redactGatewayToken(
-                HttpClient.mapRequest(client, (request) =>
-                  HttpClientRequest.setHeaders(request, authHeader),
-                ),
-              ),
-          }),
+export const makeLanguageModel = (
+  options: Options & BindingOptions,
+): Effect.Effect<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
+  Effect.gen(function* () {
+    const apiUrl = yield* gatewayUrl(options.binding, ANTHROPIC_PROVIDER);
+    return yield* makeWithClient(options, AnthropicClient.make({ apiUrl, apiKey: undefined }));
+  });
+
+/** Provides the binding-routed `LanguageModel` as a layer. */
+export const languageModelLayer = (
+  options: Options & BindingOptions,
+): Layer.Layer<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
+  Layer.effect(LanguageModel.LanguageModel, makeLanguageModel(options));
+
+const makeLanguageModelUrl = (
+  options: Options & Url.Options,
+): Effect.Effect<LanguageModel.LanguageModel, never, HttpClient.HttpClient> => {
+  const authHeader = Url.cfAigAuthorizationHeader(options.gateway);
+  return makeWithClient(
+    options,
+    AnthropicClient.make({
+      apiUrl: Url.gatewayBaseUrl(options.gateway, ANTHROPIC_PROVIDER),
+      apiKey: undefined,
+      transformClient: (client) =>
+        Url.redactGatewayToken(
+          HttpClient.mapRequest(client, (request) =>
+            HttpClientRequest.setHeaders(request, authHeader),
+          ),
         ),
-        Layer.provide(FetchHttpClient.layer),
-      );
     }),
+  );
+};
+
+/**
+ * Provides a `LanguageModel` over the gateway's public HTTPS endpoint from an
+ * explicit gateway value. Requires an `HttpClient` in context.
+ */
+export const languageModelLayerUrl = (
+  options: Options & Url.Options,
+): Layer.Layer<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
+  Layer.effect(LanguageModel.LanguageModel, makeLanguageModelUrl(options));
+
+/**
+ * Provides a `LanguageModel` over the gateway's public HTTPS endpoint, loading
+ * the gateway through `options.gateway` (defaults to `Url.gatewayUrlConfig`).
+ * Requires an `HttpClient` in context.
+ */
+export const languageModelLayerUrlConfig = (
+  options: Options & Url.ConfigOptions,
+): Layer.Layer<LanguageModel.LanguageModel, Config.ConfigError, HttpClient.HttpClient> =>
+  Layer.unwrap(
+    Effect.map(options.gateway ?? Url.gatewayUrlConfig, (gateway) =>
+      languageModelLayerUrl({ ...options, gateway }),
+    ),
   );
