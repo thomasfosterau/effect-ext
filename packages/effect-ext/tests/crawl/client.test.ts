@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as TestClock from "effect/testing/TestClock";
@@ -143,22 +144,99 @@ describe("PoliteClient", () => {
                 })
               : new Response("page"),
         );
-        const client = yield* politeOver(origin, { maxRedirects: 2 });
+        const client = yield* politeOver(origin, {
+          maxRedirects: 2,
+          sensitiveHeaders: ["X-API-Key"],
+        });
         const looped = yield* Effect.flip(settled(client.get("https://example.com/loop")));
         expect(looped).toMatchObject({ _tag: "RedirectRejected", reason: "too-many-hops" });
 
         const landed = yield* settled(
           client.get("https://example.com/away", {
-            headers: { authorization: "Bearer secret", baggage: "tenant=1" },
+            headers: {
+              authorization: "Bearer secret",
+              cookie: "session=1",
+              "proxy-authorization": "Basic secret",
+              baggage: "tenant=1",
+              signature: "sig1=:c2lnbmF0dXJl:",
+              "signature-input": 'sig1=("@authority");created=1',
+              "x-api-key": "key",
+              accept: "text/html",
+            },
           }),
         );
         expect(landed.status).toBe(200);
         const sent = (path: string) =>
           origin.requests.find((request) => new URL(request.url).pathname === path);
         expect(sent("/away")?.headers["authorization"]).toBe("Bearer secret");
+        expect(sent("/away")?.headers["signature"]).toBe("sig1=:c2lnbmF0dXJl:");
         expect(sent("/landing")?.headers["authorization"]).toBeUndefined();
+        expect(sent("/landing")?.headers["cookie"]).toBeUndefined();
+        expect(sent("/landing")?.headers["proxy-authorization"]).toBeUndefined();
         expect(sent("/landing")?.headers["baggage"]).toBeUndefined();
+        expect(sent("/landing")?.headers["signature"]).toBeUndefined();
+        expect(sent("/landing")?.headers["signature-input"]).toBeUndefined();
+        expect(sent("/landing")?.headers["x-api-key"]).toBeUndefined();
+        expect(sent("/landing")?.headers["accept"]).toBe("text/html");
       }).pipe(withStores),
+  );
+
+  it.effect("refuses plain-HTTP initial URLs and downgrade hops when httpsOnly is set", () =>
+    Effect.gen(function* () {
+      const origin = site(anyRobots, (request) =>
+        request.url.endsWith("/moved")
+          ? new Response(null, {
+              status: 302,
+              headers: { location: "http://example.com/insecure" },
+            })
+          : new Response("page"),
+      );
+      const client = yield* politeOver(origin, { httpsOnly: true });
+      const initial = yield* Effect.flip(settled(client.get("http://example.com/")));
+      expect(initial).toMatchObject({ _tag: "UnsafeUrl", reason: "scheme" });
+      expect(origin.requests).toHaveLength(0);
+
+      const redirected = yield* Effect.flip(settled(client.get("https://example.com/moved")));
+      expect(redirected).toMatchObject({
+        _tag: "UnsafeUrl",
+        url: "http://example.com/insecure",
+        reason: "scheme",
+      });
+      expect(pathsOf(origin.requests)).toStrictEqual(["/robots.txt", "/moved"]);
+    }).pipe(withStores),
+  );
+
+  it.effect("refuses to replay a body to another origin unless allowed", () =>
+    Effect.gen(function* () {
+      const origin = site(anyRobots, (request) =>
+        request.url.endsWith("/moved")
+          ? new Response(null, {
+              status: 307,
+              headers: { location: "https://other.example/landing" },
+            })
+          : new Response("page"),
+      );
+      const refusedClient = yield* politeOver(origin);
+      const refused = yield* Effect.flip(
+        settled(
+          refusedClient.post("https://example.com/moved", { body: HttpBody.text("payload") }),
+        ),
+      );
+      expect(refused).toMatchObject({
+        _tag: "RedirectRejected",
+        reason: "cross-origin-body",
+      });
+      expect(origin.requests.some((request) => request.url.endsWith("/landing"))).toBe(false);
+
+      const allowedClient = yield* politeOver(origin, { allowCrossOriginBody: true });
+      const landed = yield* settled(
+        allowedClient.post("https://example.com/moved", { body: HttpBody.text("payload") }),
+      );
+      expect(landed.status).toBe(200);
+      const replayed = origin.requests.find((request) => request.url.endsWith("/landing"));
+      expect(replayed?.method).toBe("POST");
+      expect(replayed?.body._tag).not.toBe("Empty");
+    }).pipe(withStores),
   );
 
   it.effect("waits the robots.txt Crawl-delay between requests to one origin", () =>
@@ -320,6 +398,23 @@ describe("PoliteClient", () => {
         yield* Effect.flip(settled(client.get("https://example.com/")));
         expect(pathsOf(origin.requests)).toStrictEqual(["/robots.txt", "/robots.txt"]);
       }).pipe(withStores),
+  );
+
+  it.effect("treats a broken robots.txt redirect chain as refused, and does not cache it", () =>
+    Effect.gen(function* () {
+      const origin = site(
+        () => new Response(null, { status: 302 }),
+        () => new Response("page"),
+      );
+      const client = yield* politeOver(origin);
+      const first = yield* Effect.flip(settled(client.get("https://example.com/")));
+      expect(first).toMatchObject({
+        _tag: "RobotsDisallowed",
+        reason: expect.stringMatching(/refused/),
+      });
+      yield* Effect.flip(settled(client.get("https://example.com/")));
+      expect(pathsOf(origin.requests)).toStrictEqual(["/robots.txt", "/robots.txt"]);
+    }).pipe(withStores),
   );
 
   it.effect("rereads robots.txt once its cache entry expires", () =>

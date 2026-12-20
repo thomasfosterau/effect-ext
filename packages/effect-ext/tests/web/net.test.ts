@@ -721,6 +721,20 @@ describe("followRedirects (the Effect form)", () => {
     expect(P.isTagged(looping, "RedirectRejected") && looping.reason).toBe("too-many-hops");
   });
 
+  it("refuses a plain-HTTP initial URL when httpsOnly is set, without calling fetch", async () => {
+    const refused = await Effect.runPromise(
+      Effect.flip(
+        followRedirects("http://example.com/", {}, { httpsOnly: true, fetch: unreached }),
+      ),
+    );
+    expect(refused).toMatchObject({
+      _tag: "UnsafeUrl",
+      url: "http://example.com/",
+      reason: "scheme",
+      message: "unsupported scheme 'http:'",
+    });
+  });
+
   it("fails with FetchFailed carrying the cause when fetch rejects", async () => {
     const cause = new TypeError("socket hang up");
     const failed = await Effect.runPromise(

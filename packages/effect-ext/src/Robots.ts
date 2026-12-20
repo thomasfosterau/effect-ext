@@ -867,8 +867,12 @@ export interface FetchRobotsOptions {
   readonly isRefusal?: (error: HttpClientError.HttpClientError) => boolean;
 }
 
+type FetchOptions<E> = Omit<FetchRobotsOptions, "isRefusal"> & {
+  readonly isRefusal?: (error: E | HttpClientError.HttpClientError) => boolean;
+};
+
 /** The default `isRefusal`: no failure is a refusal. */
-const isNeverRefusal = (_error: HttpClientError.HttpClientError): boolean => false;
+const isNeverRefusal = (_error: unknown): boolean => false;
 
 /** One body chunk cut to the bytes still under the cap, and whether the cap is reached. */
 interface CappedChunk {
@@ -941,8 +945,14 @@ export const fetchRobots = (
   origin: string,
   options: FetchRobotsOptions,
 ): Effect.Effect<string, never, HttpClient.HttpClient> =>
+  Effect.flatMap(HttpClient.HttpClient, (client) => fetchRobotsWithClient(client, origin, options));
+
+const fetchRobotsWithClient = <E, R>(
+  client: HttpClient.HttpClient.With<E, R>,
+  origin: string,
+  options: FetchOptions<E>,
+): Effect.Effect<string, never, R> =>
   Effect.gen(function* () {
-    const client = yield* HttpClient.HttpClient;
     const response = yield* client.get(`${origin}/robots.txt`, {
       headers: { "user-agent": options.userAgent, accept: "text/plain,*/*;q=0.5" },
     });
@@ -999,6 +1009,10 @@ export interface RobotsCheckerOptions<R = never> extends FetchRobotsOptions, Eva
    */
   readonly parsedCacheSize?: number;
 }
+
+type CheckerOptions<E, R> = Omit<RobotsCheckerOptions<R>, "isRefusal"> & {
+  readonly isRefusal?: (error: E | HttpClientError.HttpClientError) => boolean;
+};
 
 /**
  * The default {@link RobotsCheckerOptions.parsedCacheSize}: enough for a
@@ -1075,13 +1089,25 @@ export const ROBOTS_REFUSED_REASON =
  */
 export const makeRobotsChecker = <R = never>(
   options: RobotsCheckerOptions<R>,
-): ((url: string) => Effect.Effect<RobotsDecision, never, HttpClient.HttpClient | R>) => {
-  const cache: RobotsCache<R> = options.cache ?? noRobotsCache;
-  const loadRobots = (origin: string): Effect.Effect<string, never, HttpClient.HttpClient | R> =>
+): ((url: string) => Effect.Effect<RobotsDecision, never, HttpClient.HttpClient | R>) =>
+  makeChecker<HttpClientError.HttpClientError, R, HttpClient.HttpClient>(
+    options,
+    (origin, fetchOptions) =>
+      Effect.flatMap(HttpClient.HttpClient, (client) =>
+        fetchRobotsWithClient(client, origin, fetchOptions),
+      ),
+  );
+
+const makeChecker = <E, RCache, RClient>(
+  options: CheckerOptions<E, RCache>,
+  fetchOrigin: (origin: string, options: FetchOptions<E>) => Effect.Effect<string, never, RClient>,
+): ((url: string) => Effect.Effect<RobotsDecision, never, RCache | RClient>) => {
+  const cache: RobotsCache<RCache> = options.cache ?? noRobotsCache;
+  const loadRobots = (origin: string): Effect.Effect<string, never, RCache | RClient> =>
     Effect.gen(function* () {
       const cached = yield* cache.get(origin);
       if (Option.isSome(cached)) return cached.value;
-      const fetched = yield* fetchRobots(origin, options);
+      const fetched = yield* fetchOrigin(origin, options);
       if (fetched === ROBOTS_REFUSED_SENTINEL) return fetched;
       const ttl =
         fetched === ROBOTS_UNAVAILABLE_SENTINEL
@@ -1096,7 +1122,7 @@ export const makeRobotsChecker = <R = never>(
   // wait for its result. The entry goes once the load ends, so a refusal,
   // which is never cached, is asked again by the next check.
   const inFlight = MutableHashMap.empty<string, Deferred.Deferred<string>>();
-  const loadShared = (origin: string): Effect.Effect<string, never, HttpClient.HttpClient | R> =>
+  const loadShared = (origin: string): Effect.Effect<string, never, RCache | RClient> =>
     Effect.suspend(() => {
       const existing = MutableHashMap.get(inFlight, origin);
       if (Option.isSome(existing)) return Deferred.await(existing.value);
@@ -1134,7 +1160,7 @@ export const makeRobotsChecker = <R = never>(
     return robots;
   };
 
-  const decide = (parsed: URL): Effect.Effect<RobotsDecision, never, HttpClient.HttpClient | R> =>
+  const decide = (parsed: URL): Effect.Effect<RobotsDecision, never, RCache | RClient> =>
     Effect.gen(function* () {
       const body = yield* loadShared(parsed.origin);
       if (body === ROBOTS_UNAVAILABLE_SENTINEL) {
@@ -1163,6 +1189,15 @@ export const makeRobotsChecker = <R = never>(
       onSome: decide,
     });
 };
+
+/** @internal */
+export const makeRobotsCheckerWithClient = <E, RCache, RClient>(
+  client: HttpClient.HttpClient.With<E, RClient>,
+  options: CheckerOptions<E, RCache>,
+): ((url: string) => Effect.Effect<RobotsDecision, never, RCache | RClient>) =>
+  makeChecker(options, (origin, fetchOptions) =>
+    fetchRobotsWithClient(client, origin, fetchOptions),
+  );
 
 // ── The served robots.txt ──────────────────────────────────────────────
 

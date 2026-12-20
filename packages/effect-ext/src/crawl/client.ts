@@ -27,12 +27,13 @@ import {
   checkUrl,
   checkUrlResolved,
   HostResolver,
-  type RedirectRejected,
+  RedirectRejected,
+  type SafeRedirectsOptions,
   UnsafeUrl,
   withSafeRedirects,
 } from "../Net.ts";
-// oxlint-disable-next-line effect/no-service-constructor-imports -- `makeRobotsChecker` builds a plain decision function over the cache it is given, not a service.
-import { makeRobotsChecker, MAX_CRAWL_DELAY_SECONDS, type RobotsCache } from "../Robots.ts";
+import { fields } from "../OptionalKey.ts";
+import * as Robots from "../Robots.ts";
 import { cached, HttpCacheStore, layerMemory as cacheLayerMemory } from "./cache.ts";
 import type { Identity } from "./identity.ts";
 import { layerMemory as pacingLayerMemory, pause, PacingStore } from "./pacing.ts";
@@ -139,7 +140,7 @@ export interface Options {
   readonly minInterval?: Duration.Input;
   /**
    * The cap on a robots.txt `Crawl-delay` that lengthens the gap. Defaults
-   * to {@link MAX_CRAWL_DELAY_SECONDS} seconds.
+   * to {@link Robots.MAX_CRAWL_DELAY_SECONDS} seconds.
    */
   readonly maxCrawlDelay?: Duration.Input;
   /** Requests in flight to one origin at once. Defaults to 1. */
@@ -165,10 +166,26 @@ export interface Options {
    * chain, fails with `Net.RedirectRejected`.
    */
   readonly maxRedirects?: number;
+  /**
+   * Whether the initial URL and every redirect hop must use HTTPS. Defaults
+   * to `false`; a plain-HTTP URL fails with `Net.UnsafeUrl` reason `scheme`.
+   */
+  readonly httpsOnly?: boolean;
+  /**
+   * Header names, beyond those `Net.withSafeRedirects` always strips, dropped
+   * before a cross-origin hop. Case-insensitive.
+   */
+  readonly sensitiveHeaders?: ReadonlyArray<string>;
+  /**
+   * Whether a redirect may replay a request body to another origin. Defaults
+   * to `false`, which fails with `Net.RedirectRejected` reason
+   * `cross-origin-body`.
+   */
+  readonly allowCrossOriginBody?: boolean;
   /** Whether to use the HTTP cache (`HttpCache.cached`). Defaults to `true`. */
   readonly cache?: boolean;
   /** The robots.txt cache. Defaults to an in-memory one per client that honours its TTLs. */
-  readonly robotsCache?: RobotsCache;
+  readonly robotsCache?: Robots.RobotsCache;
   /** Which URLs the crawl may reach, after the SSRF check. Defaults to every public URL. */
   readonly inScope?: (url: URL) => boolean;
 }
@@ -317,16 +334,6 @@ const pacedClient = <E, R>(
   );
 };
 
-/** A redirect hop the SSRF-safe policy refused, as the transport failure robots.txt sees. */
-const refusedHop = (cause: UnsafeUrl | RedirectRejected): HttpClientError.HttpClientError =>
-  new HttpClientError.HttpClientError({
-    reason: new HttpClientError.TransportError({
-      request: HttpClientRequest.get(cause.url),
-      cause,
-      description: cause.message,
-    }),
-  });
-
 /**
  * Builds the polite client over the `HttpClient` in context. Each request,
  * and each redirect hop, goes through, in order:
@@ -399,11 +406,19 @@ export const make = (
     const timeout = Duration.fromInputUnsafe(options.timeout ?? DEFAULT_TIMEOUT);
     const minInterval = Duration.fromInputUnsafe(options.minInterval ?? DEFAULT_MIN_INTERVAL);
     const maxCrawlDelay = Duration.fromInputUnsafe(
-      options.maxCrawlDelay ?? Duration.seconds(MAX_CRAWL_DELAY_SECONDS),
+      options.maxCrawlDelay ?? Duration.seconds(Robots.MAX_CRAWL_DELAY_SECONDS),
     );
     const maxRetryAfter = Duration.fromInputUnsafe(
       options.maxRetryAfter ?? DEFAULT_MAX_RETRY_AFTER,
     );
+    const redirectOptions: SafeRedirectsOptions = {
+      maxHops: options.maxRedirects ?? 5,
+      ...fields({
+        httpsOnly: options.httpsOnly,
+        sensitiveHeaders: options.sensitiveHeaders,
+        allowCrossOriginBody: options.allowCrossOriginBody,
+      }),
+    };
     const global = yield* Semaphore.make(Math.max(1, options.maxConcurrency ?? 16));
 
     const sending = identified(base, options.identity);
@@ -449,25 +464,15 @@ export const make = (
     // bounded in time (and in size, by `fetchRobots`, which truncates rather
     // than refuses an oversized body), but neither paced nor checked
     // against robots.txt.
-    const robotsClient: HttpClient.HttpClient = HttpClient.transformResponse(
-      withSafeRedirects({ maxHops: options.maxRedirects ?? 5 })(sending),
-      // `fetchRobots` takes a plain `HttpClient`: a refused hop reaches it as
-      // the transport failure it is from robots.txt's point of view (RFC 9309
-      // §2.3.1.3: unreachable, so a full disallow), with the refusal as cause.
-      Effect.catchTags({
-        UnsafeUrl: (cause) => Effect.fail(refusedHop(cause)),
-        RedirectRejected: (cause) => Effect.fail(refusedHop(cause)),
-      }),
-    );
-    const checkRobots = makeRobotsChecker({
+    const robotsClient = withSafeRedirects(redirectOptions)(sending);
+    const checkRobots = Robots.makeRobotsCheckerWithClient(robotsClient, {
       userAgent: options.identity.userAgent,
       userAgentToken: options.identity.token,
       cache: robotsCache,
       timeout,
       maxCrawlDelaySeconds: Duration.toSeconds(maxCrawlDelay),
-      // A robots.txt the SSRF check refused was never asked for: not cached.
-      isRefusal: (error) =>
-        error.reason._tag === "TransportError" && Schema.is(UnsafeUrl)(error.reason.cause),
+      // A robots.txt the redirect policy refused was never asked for: not cached.
+      isRefusal: (error) => Schema.is(UnsafeUrl)(error) || Schema.is(RedirectRejected)(error),
     });
 
     const policy = around(withCache, (request, execute) =>
@@ -476,9 +481,7 @@ export const make = (
         if (options.inScope !== undefined && !options.inScope(url)) {
           return yield* new OutOfScope({ url: request.url });
         }
-        const decision = yield* checkRobots(request.url).pipe(
-          Effect.provideService(HttpClient.HttpClient, robotsClient),
-        );
+        const decision = yield* checkRobots(request.url);
         if (!decision.allowed) {
           return yield* new RobotsDisallowed({ url: request.url, reason: decision.reason });
         }
@@ -490,7 +493,7 @@ export const make = (
         return yield* Effect.provideService(execute(request), CurrentInterval, interval);
       }),
     );
-    return withSafeRedirects({ maxHops: options.maxRedirects ?? 5 })(policy);
+    return withSafeRedirects(redirectOptions)(policy);
   });
 
 /**
