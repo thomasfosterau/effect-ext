@@ -136,9 +136,7 @@ export const makeEmbeddingModelFromUrl = (
 export const makeReranker = (binding: GatewayBinding): Effect.Effect<RerankerModel.Service> =>
   Effect.gen(function* () {
     const apiUrl = yield* gatewayUrl(binding, COHERE_PROVIDER);
-    return yield* CohereRerankerModel.make().pipe(
-      Effect.provide(cohereClientLayer(apiUrl)),
-    );
+    return yield* CohereRerankerModel.make().pipe(Effect.provide(cohereClientLayer(apiUrl)));
   });
 
 /**
