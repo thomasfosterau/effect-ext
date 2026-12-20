@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-ai-mistral
 
+## 0.13.0
+
+### Patch Changes
+
+- Updated dependencies [[`5cf1fd7`](https://github.com/thomasfosterau/effect-ext/commit/5cf1fd71669ac59b400e8ede16f759040c9adfa6), [`f5026d3`](https://github.com/thomasfosterau/effect-ext/commit/f5026d3c6fbdcf7e4bc725b802e3dea980dc70b9)]:
+  - @thomasfosterau/effect-ext@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
