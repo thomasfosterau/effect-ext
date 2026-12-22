@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-ai-cohere
 
+## 0.14.0
+
+### Patch Changes
+
+- Updated dependencies [[`a4edee2`](https://github.com/thomasfosterau/effect-ext/commit/a4edee20dc7c47add1a0c4410195d8526309e46a)]:
+  - @thomasfosterau/effect-ext@0.14.0
+
 ## 0.13.0
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-ext
 
+## 0.14.0
+
+### Minor Changes
+
+- [#420](https://github.com/thomasfosterau/effect-ext/pull/420) [`a4edee2`](https://github.com/thomasfosterau/effect-ext/commit/a4edee20dc7c47add1a0c4410195d8526309e46a) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `MergePatch`: apply a JSON Merge Patch (RFC 7396), and find the one between two documents.
+
 ## 0.13.0
 
 ### Minor Changes
