@@ -1258,9 +1258,10 @@ export default defineConfig({
         cache: false,
       },
       // Every package's `check`, plus the dist-consumer check against the
-      // emitted declarations (where a brand degrading to `string` shows up).
+      // emitted declarations (where a brand degrading to `string` shows up),
+      // then alchemy.run.ts, which no package covers.
       check: {
-        command: "echo 'check: every type gate green'",
+        command: "tsc -p tsconfig.config.json",
         dependsOn: [
           ...packageNames.map((name) => `${name}#check`),
           "@effect-ext/dist-consumer#check",
@@ -1347,6 +1348,10 @@ export default defineConfig({
         dependsOn: ["test:coverage"],
         cache: false,
       },
+      // alchemy.run.ts, the repository's GitHub settings. Owner-run: it needs
+      // an admin GitHub token and the state store's Cloudflare credentials.
+      "github:plan": { command: "alchemy plan alchemy.run.ts --stage github", cache: false },
+      "github:deploy": { command: "alchemy deploy alchemy.run.ts --stage github", cache: false },
       // Changesets' version step (release.yml): Changesets' own formatter
       // detection picks Vite+'s editor-only `oxfmt` shim, hence `format: false`
       // in .changeset/config.json and `vp fmt` here.
