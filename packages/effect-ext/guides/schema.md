@@ -38,6 +38,24 @@ Both map "absent" and "clear" to `Option.none()`. Never use them to compute a co
 
 `readNullOr` and `suppliedNullOr` refuse an `Option` at compile time: an `Option`-encoded field read as a nullable one would turn a clear into an assignment.
 
+## MergePatch
+
+JSON Merge Patch ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)): a patch shaped like the document it changes — an absent member is left alone, `null` removes a member, anything else replaces it.
+
+- `MergePatch.apply(document, patch)` — the patched document.
+- `MergePatch.diff(from, to)` — the patch that turns `from` into `to`, or `Option.none()` when there is none (a patch can't set a member to `null`, since `null` means "remove").
+
+```ts
+import { Option } from "effect";
+import { MergePatch } from "@thomasfosterau/effect-ext";
+
+MergePatch.apply({ title: "Hello", draft: true }, { draft: null }); // { title: "Hello" }
+MergePatch.diff({ title: "Hello", draft: true }, { title: "Hi" }); // Option.some({ title: "Hi", draft: null })
+MergePatch.diff({ a: 1 }, { a: null }); // Option.none() — no patch can set a member to null
+```
+
+When to use which: `TriState` for a known set of fields on a typed update input, `MergePatch` for any JSON document — a REST API's PATCH body, a stored JSON column, a config file.
+
 ## Issues
 
 - `Issues.pathToJsonPointer(path)` — an RFC 6901 pointer (`~` → `~0`, `/` → `~1`; `[]` → `""`).
