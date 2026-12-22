@@ -6,9 +6,16 @@
  * property test: `apply(from, diff(from, to))` equals `to`.
  */
 import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Eq from "effect/Equal";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import { MergePatch } from "@thomasfosterau/effect-ext";
+
+const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
 describe("apply", () => {
   // RFC 7396 Appendix A, the 15 examples.
@@ -40,25 +47,24 @@ describe("apply", () => {
     });
   });
 
+  // `JSON.parse` is the only way to get an own `__proto__` member — an object
+  // literal sets the prototype instead — so the documents are parsed from text.
   it("returns an own __proto__ member and leaves the prototype alone", () => {
-    const patch = JSON.parse('{"__proto__": {"x": 1}}') as Schema.Json;
-    const result = MergePatch.apply({}, patch);
-    expect(JSON.stringify(result)).toBe('{"__proto__":{"x":1}}');
-    expect(Object.hasOwn(result as object, "__proto__")).toBe(true);
+    const result = MergePatch.apply({}, fromJson('{"__proto__": {"x": 1}}'));
+    expect(toJson(result)).toBe('{"__proto__":{"x":1}}');
     expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
   });
 
   it("removes an own __proto__ member on null, without touching the prototype", () => {
-    const document = JSON.parse('{"__proto__": {"x": 1}}') as Schema.Json;
-    const result = MergePatch.apply(document, JSON.parse('{"__proto__": null}') as Schema.Json);
-    expect(JSON.stringify(result)).toBe("{}");
+    const document = fromJson('{"__proto__": {"x": 1}}');
+    const result = MergePatch.apply(document, fromJson('{"__proto__": null}'));
+    expect(toJson(result)).toBe("{}");
     expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
   });
 
   it("returns an own toString member", () => {
-    const result = MergePatch.apply({}, JSON.parse('{"toString": 1}') as Schema.Json);
-    expect(JSON.stringify(result)).toBe('{"toString":1}');
-    expect(Object.hasOwn(result as object, "toString")).toBe(true);
+    const result = MergePatch.apply({}, fromJson('{"toString": 1}'));
+    expect(toJson(result)).toBe('{"toString":1}');
   });
 });
 
@@ -91,13 +97,10 @@ describe("property", () => {
   ]);
 
   const hasNullMember = (value: Schema.Json): boolean => {
-    if (typeof value === "object" && value !== null) {
-      if (Array.isArray(value)) {
-        return value.some(hasNullMember);
-      }
-      return Object.values(value).some((member) => member === null || hasNullMember(member));
+    if (P.isObject(value)) {
+      return R.values(value).some((member) => member === null || hasNullMember(member));
     }
-    return false;
+    return Arr.isArray(value) && value.some(hasNullMember);
   };
 
   it.prop(
@@ -105,11 +108,9 @@ describe("property", () => {
     [Doc, Doc],
     ([from, to]) => {
       const patch = MergePatch.diff(from, to);
-      if (Option.isNone(patch)) {
-        expect(hasNullMember(to)).toBe(true);
-        return;
-      }
-      expect(MergePatch.apply(from, patch.value)).toEqual(to);
+      return Option.isNone(patch)
+        ? hasNullMember(to)
+        : Eq.equals(MergePatch.apply(from, patch.value), to);
     },
   );
 });
