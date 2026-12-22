@@ -96,11 +96,17 @@ describe("property", () => {
     Schema.Struct({ a: Schema.optionalKey(Member), b: Schema.optionalKey(Member) }),
   ]);
 
-  const hasNullMember = (value: unknown): boolean => {
-    if (P.isObject(value)) {
-      return R.values(value).some((member) => member === null || hasNullMember(member));
+  const isJson = Schema.is(Schema.Json);
+  const hasNullMember = (value: Schema.Json): boolean => {
+    if (Arr.isArray(value)) {
+      return value.some((element) => isJson(element) && hasNullMember(element));
     }
-    return Arr.isArray(value) && value.some(hasNullMember);
+    if (P.isObject(value)) {
+      return R.values(value).some(
+        (member) => member === null || (isJson(member) && hasNullMember(member)),
+      );
+    }
+    return false;
   };
 
   it.prop(
