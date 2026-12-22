@@ -65,6 +65,7 @@ Guide: [schema](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages
 | Subpath | What it is |
 | --- | --- |
 | `TriState` | Partial-update fields that keep "absent" and "cleared" apart, and their readers. |
+| `MergePatch` | JSON Merge Patch (RFC 7396): apply a patch shaped like the document it changes, and find the patch between two documents. |
 | `Query` | LINQ-style queries as data: typed filters and sort keys, an in-memory runner, and codecs that accept them from a client. |
 | `Dataflow` | Incremental queries in the style of Differential Dataflow: `map`, `where` and windowed `query` over `Query`s, `join`, `reduce`, `count`, `distinct` and `iterate`, each step returning only the changes to its outputs. |
 | `QueryParams` | `Query`s from and to URL query strings in pluggable dialects: JSON:API-style brackets, OData, or your own. |

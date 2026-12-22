@@ -269,6 +269,10 @@
       "types": "./dist/LiteralExact.d.ts",
       "default": "./dist/LiteralExact.js"
     },
+    "./MergePatch": {
+      "types": "./dist/MergePatch.d.ts",
+      "default": "./dist/MergePatch.js"
+    },
     "./Mime": {
       "types": "./dist/Mime.d.ts",
       "default": "./dist/Mime.js"

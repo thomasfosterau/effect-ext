@@ -119,6 +119,7 @@ export default distExportsPackageConfig({
     "LangtagRegistry",
     "Layout",
     "LiteralExact",
+    "MergePatch",
     "Mime",
     "Negotiate",
     "Net",

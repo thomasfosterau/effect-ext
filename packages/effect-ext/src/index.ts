@@ -298,6 +298,13 @@ export * as Layout from "./Layout.ts";
 export * as LiteralExact from "./LiteralExact.ts";
 
 /**
+ * JSON Merge Patch (RFC 7396): apply a patch shaped like the document it changes, and find the patch between two documents.
+ *
+ * @since 0.14.0
+ */
+export * as MergePatch from "./MergePatch.ts";
+
+/**
  * MIME types, MIME sniffing and `data:` URLs.
  *
  * @since 0.1.0
