@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "noUncheckedIndexedAccess": true,
     // `@thomasfosterau/effect-ext`'s `exports` point at its built `dist/`;
     // these map it to its `src/` instead, as the providers' tests are aliased
     // (vite.package.ts), so neither the type gate nor the type-aware lint
