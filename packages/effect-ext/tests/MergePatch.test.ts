@@ -96,7 +96,7 @@ describe("property", () => {
     Schema.Struct({ a: Schema.optionalKey(Member), b: Schema.optionalKey(Member) }),
   ]);
 
-  const hasNullMember = (value: Schema.Json): boolean => {
+  const hasNullMember = (value: unknown): boolean => {
     if (P.isObject(value)) {
       return R.values(value).some((member) => member === null || hasNullMember(member));
     }
