@@ -479,7 +479,7 @@ describe("GpuBuffer", () => {
             UNIFORM,
             new Uint16Array([0, 7, 9]).subarray(1),
           );
-          return [raw, view];
+          return [raw, view] as const;
         }),
       ).pipe(Effect.provide(fake.layer));
       expect([first.size, second.size]).toEqual([4, 4]);
