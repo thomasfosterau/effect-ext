@@ -652,6 +652,10 @@ export default defineConfig({
           // ends gathering, and `replaceTrack`, which takes `null` to send none.
           "packages/effect-platform-browser/src/Rtc.ts",
           "packages/effect-platform-browser/src/testing/rtc.ts",
+
+          // An NDEF record's `mediaType`, `id`, `encoding`, `lang` and `data`,
+          // each `null` where its type has none.
+          "packages/effect-platform-browser/src/Nfc.ts",
           // `cookieStore.get`, which resolves `null` for a cookie that is not set.
           "packages/effect-platform-worker-shared/src/CookieStore.ts",
           // `mark` and `measure`, which return no entry in older agents.

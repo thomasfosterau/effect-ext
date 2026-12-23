@@ -17,6 +17,7 @@ import type * as Types from "effect/Types";
 import type { AudioElementLike, AudioOutputLike } from "../AudioOutput.ts";
 import type { BatteryManagerLike } from "../Battery.ts";
 import type { BluetoothLike } from "../Bluetooth.ts";
+import type { ContactsManagerLike } from "../ContactPicker.ts";
 import type {
   CredentialLike,
   IdentityCredentialStaticsLike,
@@ -39,6 +40,7 @@ import type { MotionEnvironment } from "../Motion.ts";
 import type { IdleDetectorLike } from "../IdleDetection.ts";
 import type { InstallEventLike, LaunchQueueLike, RelatedAppLike } from "../InstalledApp.ts";
 import type { NavigationLike } from "../Navigation.ts";
+import type { NdefReaderConstructorLike } from "../Nfc.ts";
 import type { PageLifecycleEnvironment } from "../PageLifecycle.ts";
 import type {
   DocumentPictureInPictureLike,
@@ -599,3 +601,20 @@ export const ambientPeerConnection = (): Option.Option<PeerConnectionConstructor
 /** The window and its document, for popups, messages and storage access. */
 export const ambientWindows = (): Option.Option<WindowsEnvironment> =>
   Option.map(ambientDocument(), (document) => ({ window: globalThis, document }));
+
+/** `globalThis.NDEFReader`, where the agent has Web NFC (Chromium on Android). */
+export const ambientNdefReader = (): Option.Option<NdefReaderConstructorLike> => {
+  const scope: { readonly NDEFReader?: NdefReaderConstructorLike } & Pick<
+    typeof globalThis,
+    "navigator"
+  > = globalThis;
+  return Option.fromUndefinedOr(scope.NDEFReader);
+};
+
+/** `navigator.contacts`, where the agent has the Contact Picker (Chromium on Android). */
+export const ambientContacts = (): Option.Option<ContactsManagerLike> =>
+  Option.flatMap(ambientNavigator(), (navigator) => {
+    const withContacts: { readonly contacts?: ContactsManagerLike } & Pick<Navigator, "onLine"> =
+      navigator;
+    return Option.fromUndefinedOr(withContacts.contacts);
+  });

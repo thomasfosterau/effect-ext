@@ -14,6 +14,7 @@ export default packageConfig({
   browserTests: true,
   entry: {
     EyeDropper: "src/EyeDropper.ts",
+    ContactPicker: "src/ContactPicker.ts",
     index: "src/index.ts",
     Animations: "src/Animations.ts",
     AppTabs: "src/AppTabs.ts",
@@ -36,6 +37,7 @@ export default packageConfig({
     Dialog: "src/Dialog.ts",
     Payments: "src/Payments.ts",
     LocalFonts: "src/LocalFonts.ts",
+    Nfc: "src/Nfc.ts",
     PictureInPicture: "src/PictureInPicture.ts",
     Popover: "src/Popover.ts",
     Screens: "src/Screens.ts",

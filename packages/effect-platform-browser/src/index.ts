@@ -295,3 +295,13 @@ export * as Rtc from "./Rtc.ts";
  * @since 0.15.0
  */
 export * as Windows from "./Windows.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as Nfc from "./Nfc.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as ContactPicker from "./ContactPicker.ts";
