@@ -136,7 +136,7 @@ export const make = (target: string, options?: LinkOptions): Link => {
 
 // A link-value: `<target>` and its `; name[=value]` parameters, a value a
 // token or a quoted-string (which may hold `,` and `;`).
-const LINK_VALUE = /<([^>]*)>((?:\s*;\s*[^;,=\s]+\s*(?:=\s*(?:"(?:[^"\\]|\\.)*"|[^;,\s"]*))?)*)/gu;
+const LINK_VALUE = /<([^<>]*)>((?:\s*;\s*[^;,=\s]+\s*(?:=\s*(?:"(?:[^"\\]|\\.)*"|[^;,\s"]*))?)*)/gu;
 const PARAMETERS = /;\s*([^;,=\s]+)\s*(?:=\s*("(?:[^"\\]|\\.)*"|[^;,\s"]*))?/gu;
 
 const unquote = (value: string): string =>

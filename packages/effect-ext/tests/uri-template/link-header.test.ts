@@ -215,3 +215,25 @@ describe("LinkHeader and effect/http Headers.Link", () => {
     });
   });
 });
+
+/** The fastest of three parses of `header`, in milliseconds. */
+const time = (header: string) =>
+  Math.min(
+    ...Array.from({ length: 3 }, () => {
+      const start = performance.now();
+      LinkHeader.parse(header);
+      return performance.now() - start;
+    }),
+  );
+
+describe("LinkHeader.parse — hostile input", () => {
+  it("takes linear time on a header of unclosed `<`", () => {
+    // Eight times the input must take well under 64 times as long (quadratic).
+    const small = time("<".repeat(5_000));
+    const large = time("<".repeat(40_000));
+    expect(large).toBeLessThan(Math.max(24 * small, 20));
+    expect(LinkHeader.parse("<<</a>; rel=next")).toStrictEqual([
+      LinkHeader.make("/a", { rel: "next" }),
+    ]);
+  });
+});
