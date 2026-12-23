@@ -5,11 +5,12 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { AiError } from "effect/ai";
 import { Dictation, Speaker, SpeechModel } from "@thomasfosterau/effect-ext";
-import { LiveSpeech } from "@thomasfosterau/effect-platform-browser";
+import { LiveSpeech, WebAudio } from "@thomasfosterau/effect-platform-browser";
 import {
   TestAudioOutput,
   TestSpeechRecognition,
   TestSpeechSynthesis,
+  TestWebAudio,
 } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 
 /** The tag of a failed program's `AiError` reason. */
@@ -37,6 +38,14 @@ const model = Layer.effect(
 
 const fromModel = LiveSpeech.speakerFromModel.pipe(
   Layer.provideMerge(Layer.merge(model, TestAudioOutput.layer())),
+);
+
+const throughWebAudio = LiveSpeech.speakerFromModel.pipe(
+  Layer.provide(model),
+  Layer.provide(
+    Layer.unwrap(Effect.map(WebAudio.context(), (context) => WebAudio.layerAudioOutput(context))),
+  ),
+  Layer.provideMerge(TestWebAudio.layer()),
 );
 
 const recognition = (options?: TestSpeechRecognition.Options) =>
@@ -115,6 +124,13 @@ describe("LiveSpeech.speakerFromModel", () => {
         ],
       });
     }).pipe(Effect.provide(fromModel)),
+  );
+
+  it.effect("plays through a Web Audio graph instead, given its output", () =>
+    Effect.gen(function* () {
+      yield* Speaker.say({ text: "Hello" });
+      expect(yield* (yield* TestWebAudio.Control).played).toBe(1);
+    }).pipe(Effect.provide(throughWebAudio)),
   );
 
   it.effect("maps playback failures onto AiError reasons", () =>

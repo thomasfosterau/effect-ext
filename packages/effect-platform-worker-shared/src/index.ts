@@ -13,6 +13,7 @@ export * as GpuError from "./GpuError.ts";
 export * as GpuPipeline from "./GpuPipeline.ts";
 export * as GpuResource from "./GpuResource.ts";
 export * as Hid from "./Hid.ts";
+export * as MediaCapabilities from "./MediaCapabilities.ts";
 export * as MemoryFileSystemHandle from "./MemoryFileSystemHandle.ts";
 export * as Performance from "./Performance.ts";
 export * as PlatformAdapter from "./PlatformAdapter.ts";

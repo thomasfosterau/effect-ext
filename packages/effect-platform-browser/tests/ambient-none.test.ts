@@ -17,6 +17,9 @@ import {
   SpeechRecognition,
   SpeechSynthesis,
   WakeLock,
+  WebAudio,
+  MediaSession,
+  PictureInPicture,
 } from "@thomasfosterau/effect-platform-browser";
 
 installGlobals({ navigator: undefined });
@@ -39,6 +42,9 @@ describe("Browser.layer without a navigator", () => {
         recognition: (yield* SpeechRecognition.SpeechRecognition).supported,
         installedApp: (yield* InstalledApp.InstalledApp).supported,
         bluetooth: (yield* Bluetooth.Bluetooth).supported,
+        webAudio: (yield* WebAudio.WebAudio).supported,
+        mediaSession: (yield* MediaSession.MediaSession).supported,
+        pictureInPicture: (yield* PictureInPicture.PictureInPicture).supported,
         audio: (yield* AudioOutput.AudioOutput).supported,
       }).toStrictEqual({
         userAgent: "",
@@ -54,6 +60,9 @@ describe("Browser.layer without a navigator", () => {
         recognition: false,
         installedApp: { installPrompt: false, launchQueue: false, relatedApps: false },
         bluetooth: { bluetooth: false, devices: false },
+        webAudio: false,
+        mediaSession: false,
+        pictureInPicture: { video: false, document: false },
         audio: false,
       });
     }).pipe(Effect.provide(Browser.layer)),

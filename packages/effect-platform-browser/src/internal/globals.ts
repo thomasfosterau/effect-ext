@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import type * as Stream from "effect/Stream";
+import type * as Types from "effect/Types";
 import type { AudioElementLike, AudioOutputLike } from "../AudioOutput.ts";
 import type { BatteryManagerLike } from "../Battery.ts";
 import type { BluetoothLike } from "../Bluetooth.ts";
@@ -23,15 +24,25 @@ import type {
 } from "../Credentials.ts";
 import type { FilePickerLike } from "../FilePicker.ts";
 import type { AnimationFramesLike, IdleCallbacksLike } from "../Frames.ts";
-import type { MediaDevicesLike, MediaRecorderFactoryLike } from "../MediaDevices.ts";
+import type {
+  MediaDevicesLike,
+  MediaRecorderFactoryLike,
+  MediaStreamLike,
+} from "../MediaDevices.ts";
+import type { MediaSessionEnvironment, MediaSessionLike } from "../MediaSession.ts";
 import type { IdleDetectorLike } from "../IdleDetection.ts";
 import type { InstallEventLike, LaunchQueueLike, RelatedAppLike } from "../InstalledApp.ts";
 import type { NavigationLike } from "../Navigation.ts";
 import type { PageLifecycleEnvironment } from "../PageLifecycle.ts";
+import type {
+  DocumentPictureInPictureLike,
+  PictureInPictureEnvironment,
+} from "../PictureInPicture.ts";
 import type { RecognitionLike, SpeechRecognitionFactoryLike } from "../SpeechRecognition.ts";
 import type { SpeechSynthesisLike, UtteranceLike } from "../SpeechSynthesis.ts";
 import type { StorageEventsEnvironment } from "../StorageEvents.ts";
 import type { HighlightsLike } from "../TextSelection.ts";
+import type { WebAudioEnvironment } from "../WebAudio.ts";
 
 /** `globalThis.navigator`, where the context has one. */
 export const ambientNavigator = (): Option.Option<Navigator> =>
@@ -384,3 +395,63 @@ export const ambientStorageEvents = (): Option.Option<StorageEventsEnvironment> 
       session: ambientStorage("sessionStorage"),
     }),
   }));
+
+/**
+ * The `AudioContext` and `OfflineAudioContext` constructors, where the
+ * context has both (a window), with `navigator.userActivation` where the
+ * agent has it.
+ */
+export const ambientWebAudio = (): Option.Option<WebAudioEnvironment> =>
+  Option.map(
+    Option.all([
+      Option.fromUndefinedOr<typeof globalThis.AudioContext>(globalThis.AudioContext),
+      Option.fromUndefinedOr<typeof globalThis.OfflineAudioContext>(globalThis.OfflineAudioContext),
+    ]),
+    ([Realtime, Offline]) => ({
+      context: (options) => new Realtime(options),
+      offline: (options) => new Offline(options),
+      ...R.getSomes({
+        activation: Option.flatMap(ambientNavigator(), (navigator) =>
+          Option.fromUndefinedOr<UserActivation>(navigator.userActivation),
+        ),
+      }),
+    }),
+  );
+
+/** `navigator.mediaSession` and the `MediaMetadata` constructor, where the context has both (a window). */
+export const ambientMediaSession = (): Option.Option<MediaSessionEnvironment<MediaMetadata>> =>
+  Option.map(
+    Option.all([
+      Option.flatMap(ambientNavigator(), (navigator) =>
+        // The DOM lib's `MediaSession` names only some of the actions.
+        Option.fromUndefinedOr<MediaSessionLike<MediaMetadata>>(navigator.mediaSession),
+      ),
+      Option.fromUndefinedOr<typeof globalThis.MediaMetadata>(globalThis.MediaMetadata),
+    ]),
+    ([session, Metadata]) => ({ session, metadata: (init) => new Metadata(init) }),
+  );
+
+/** The document, for its videos, and `documentPictureInPicture`, where the agent has it. */
+export const ambientPictureInPicture = (): PictureInPictureEnvironment => {
+  // The DOM lib has no `documentPictureInPicture`; `navigator` as for `ambientIdleDetector`.
+  const scope: {
+    readonly documentPictureInPicture?: DocumentPictureInPictureLike;
+  } & Pick<typeof globalThis, "navigator"> = globalThis;
+  const environment: Types.Mutable<PictureInPictureEnvironment> = {};
+  Option.map(ambientDocument(), (document) => {
+    environment.video = document;
+  });
+  Option.map(Option.fromUndefinedOr(scope.documentPictureInPicture), (document) => {
+    environment.document = document;
+  });
+  return environment;
+};
+
+/** `context.createMediaStreamSource`, over a stream this package's `MediaDevices` captured. */
+export const mediaStreamSource = (
+  context: AudioContext,
+  stream: MediaStreamLike,
+): MediaStreamAudioSourceNode =>
+  // SAFETY: the stream came from this agent's own `getUserMedia` or
+  // `getDisplayMedia`, so it is the platform's `MediaStream`.
+  context.createMediaStreamSource(stream as MediaStream);
