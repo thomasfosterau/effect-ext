@@ -14,6 +14,7 @@ const aiModules = [
   "AiProvider",
   "ClassifierModel",
   "Dictation",
+  "DocumentParseModel",
   "ImageModel",
   "ModerationModel",
   "RerankerModel",

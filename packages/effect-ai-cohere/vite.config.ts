@@ -15,6 +15,7 @@ export default packageConfig({
     index: "src/index.ts",
     CohereClassifierModel: "src/CohereClassifierModel.ts",
     CohereClient: "src/CohereClient.ts",
+    CohereDocumentParseModel: "src/CohereDocumentParseModel.ts",
     CohereEmbeddingModel: "src/CohereEmbeddingModel.ts",
     CohereLanguageModel: "src/CohereLanguageModel.ts",
     CohereRerankerModel: "src/CohereRerankerModel.ts",

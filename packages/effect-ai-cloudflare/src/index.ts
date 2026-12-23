@@ -26,3 +26,4 @@ export * as Cohere from "./Cohere";
 export * as OpenAiModeration from "./OpenAiModeration";
 export * as Url from "./Url";
 export * as WorkersAi from "./WorkersAi";
+export * as WorkersAiDocumentParseModel from "./WorkersAiDocumentParseModel";

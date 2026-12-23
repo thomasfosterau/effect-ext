@@ -42,7 +42,8 @@
     "./Cohere": "./src/Cohere.ts",
     "./OpenAiModeration": "./src/OpenAiModeration.ts",
     "./Url": "./src/Url.ts",
-    "./WorkersAi": "./src/WorkersAi.ts"
+    "./WorkersAi": "./src/WorkersAi.ts",
+    "./WorkersAiDocumentParseModel": "./src/WorkersAiDocumentParseModel.ts"
   },
   "publishConfig": {
     "main": "./dist/index.js",
@@ -76,6 +77,10 @@
       "./WorkersAi": {
         "types": "./dist/WorkersAi.d.ts",
         "import": "./dist/WorkersAi.js"
+      },
+      "./WorkersAiDocumentParseModel": {
+        "types": "./dist/WorkersAiDocumentParseModel.d.ts",
+        "import": "./dist/WorkersAiDocumentParseModel.js"
       }
     },
     "access": "public"

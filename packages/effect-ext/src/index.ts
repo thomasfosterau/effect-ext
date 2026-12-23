@@ -13,7 +13,7 @@
  * RFC 9557, ISO 8601 durations, POSIX TZ, cron, RFC 5545 `RRULE`, IANA
  * zone names, TZif), and the provider-neutral AI service abstractions
  * `effect/ai` lacks (`RerankerModel`, `ClassifierModel`, `SpeechModel`,
- * `ImageModel`, `ModerationModel`,
+ * `DocumentParseModel`, `ImageModel`, `ModerationModel`,
  * `VoiceConversionModel`, `Speaker`, `Dictation`). The LLM evaluation toolkit is its own barrel,
  * `@thomasfosterau/effect-ext/evals`, and not re-exported here. Each module
  * is also its own entry point
@@ -128,6 +128,13 @@ export * as Css from "./Css.ts";
  * @since 0.5.0
  */
 export * as Dictation from "./Dictation.ts";
+
+/**
+ * The provider-neutral service for turning a document into Markdown.
+ *
+ * @since 0.15.0
+ */
+export * as DocumentParseModel from "./DocumentParseModel.ts";
 
 /**
  * The WHATWG Encoding Standard: labels, BOM sniffing, fatal decoding and encoding.

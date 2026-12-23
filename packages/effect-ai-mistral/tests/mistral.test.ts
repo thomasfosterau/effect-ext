@@ -38,7 +38,12 @@ import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import { AiError, LanguageModel, Tool, Toolkit } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { MistralClient, MistralLanguageModel } from "@thomasfosterau/effect-ai-mistral";
+import { DocumentParseModel } from "@thomasfosterau/effect-ext";
+import {
+  MistralClient,
+  MistralDocumentParseModel,
+  MistralLanguageModel,
+} from "@thomasfosterau/effect-ai-mistral";
 import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
@@ -1771,4 +1776,129 @@ describe("MistralLanguageModel minimal tools and turns", () => {
       }),
     );
   });
+});
+
+// ── Document parsing ──────────────────────────────────────────────────
+
+const pdf = { data: new Uint8Array([1, 2, 3]), mediaType: "application/pdf", name: "a.pdf" };
+
+const parseWith = (
+  options: DocumentParseModel.ParseOptions,
+  respond: (captured: CapturedRequest) => Response,
+) => {
+  const { calls, fetch } = makeFetch(respond);
+  return DocumentParseModel.parse(options).pipe(
+    Effect.provideService(FetchHttpClient.Fetch, fetch),
+    Effect.result,
+    Effect.map((outcome) => ({ calls, outcome })),
+  );
+};
+
+const ocrBody = (images: ReadonlyArray<Schema.Json>) => ({
+  model: "mistral-ocr-4-1",
+  pages: [
+    {
+      index: 0,
+      markdown: "# One",
+      images: [],
+      dimensions: { dpi: 200, height: 2200, width: 1700 },
+    },
+    { index: 2, markdown: "![img-0.png](img-0.png)", images },
+  ],
+  usage_info: { pages_processed: 2, doc_size_bytes: 3 },
+});
+
+layer(
+  MistralDocumentParseModel.layer().pipe(
+    Layer.provide(MistralClient.layer({ apiKey: Redacted.make("test-key") })),
+    Layer.provide(FetchHttpClient.layer),
+  ),
+)("MistralDocumentParseModel", (t) => {
+  t.effect("parses the chosen pages of a PDF with their images", () =>
+    Effect.gen(function* () {
+      const { calls, outcome } = yield* parseWith(
+        { document: pdf, pages: [2, 0], includeImages: true },
+        () =>
+          jsonResponse(
+            ocrBody([
+              { id: "img-0.png", image_base64: "data:image/png;base64,BA==" },
+              { id: "img-1.png", image_base64: null },
+            ]),
+          ),
+      );
+      const response = yield* Effect.fromResult(outcome);
+
+      expect(calls[0]?.url).toBe("https://api.mistral.ai/v1/ocr");
+      expect(calls[0]?.authorization).toEqual(Option.some("Bearer test-key"));
+      expect(calls[0]?.body).toEqual({
+        model: "mistral-ocr-latest",
+        document: {
+          type: "document_url",
+          document_url: "data:application/pdf;base64,AQID",
+          document_name: "a.pdf",
+        },
+        include_image_base64: true,
+        pages: [0, 2],
+      });
+      expect(response.pages.map(({ index, markdown }) => [index, markdown])).toEqual([
+        [0, "# One"],
+        [2, "![img-0.png](img-0.png)"],
+      ]);
+      expect(response.pages[1]?.images).toEqual([
+        new DocumentParseModel.ParsedImage({
+          id: "img-0.png",
+          data: new Uint8Array([4]),
+          mediaType: "image/png",
+        }),
+      ]);
+      expect(response.usage.pages).toBe(2);
+      expect(response.metadata).toEqual({ mistral: { model: "mistral-ocr-4-1" } });
+    }),
+  );
+
+  t.effect("sends an image as an image URL, and asks for every page by default", () =>
+    Effect.gen(function* () {
+      const { calls, outcome } = yield* parseWith(
+        { document: { data: new URL("https://example.com/a.png"), mediaType: "image/png" } },
+        () => jsonResponse({ pages: [{ index: 0, markdown: "Hi" }] }),
+      );
+      const response = yield* Effect.fromResult(outcome);
+
+      expect(calls[0]?.body).toEqual({
+        model: "mistral-ocr-latest",
+        document: { type: "image_url", image_url: "https://example.com/a.png" },
+        include_image_base64: false,
+      });
+      expect(response.pages[0]?.markdown).toBe("Hi");
+      expect(response.usage.pages).toBeUndefined();
+    }),
+  );
+
+  t.effect("refuses another media type without a request", () =>
+    Effect.gen(function* () {
+      const { calls, outcome } = yield* parseWith(
+        { document: { data: new Uint8Array([1]), mediaType: "audio/mpeg" } },
+        () => jsonResponse(ocrBody([])),
+      );
+      const error = yield* Effect.flip(Effect.fromResult(outcome));
+
+      expect(error.reason._tag).toBe("InvalidUserInputError");
+      expect(calls).toEqual([]);
+    }),
+  );
+
+  t.effect("maps an unreadable image, an HTTP failure and a malformed body to AiError", () =>
+    Effect.gen(function* () {
+      const image = yield* parseWith({ document: pdf }, () =>
+        jsonResponse(ocrBody([{ id: "img-0.png", image_base64: "nope" }])),
+      );
+      const http = yield* parseWith({ document: pdf }, () => jsonResponse({ detail: "boom" }, 500));
+      const decode = yield* parseWith({ document: pdf }, () => jsonResponse({ pages: "nope" }));
+
+      const unreadable = yield* Effect.flip(Effect.fromResult(image.outcome));
+      expect(unreadable.reason._tag).toBe("InvalidOutputError");
+      expect((yield* Effect.flip(Effect.fromResult(http.outcome))).method).toBe("createOcr");
+      expect((yield* Effect.flip(Effect.fromResult(decode.outcome))).method).toBe("createOcr");
+    }),
+  );
 });

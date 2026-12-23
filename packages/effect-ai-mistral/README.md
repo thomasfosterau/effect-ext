@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-ai-mistral
 
-An [Effect](https://effect.website) AI provider for **Mistral**: the `LanguageModel` service from `effect/ai` over Mistral's OpenAI-compatible `/v1/chat/completions` API (text, streaming, structured output, tools). Its `apiUrl` option repoints the client at a proxy or a routing layer such as `@thomasfosterau/effect-ai-cloudflare` (BYOK).
+An [Effect](https://effect.website) AI provider for **Mistral**: the `LanguageModel` service from `effect/ai` over Mistral's OpenAI-compatible `/v1/chat/completions` API (text, streaming, structured output, tools), and document parsing over its OCR API. Its `apiUrl` option repoints the client at a proxy or a routing layer such as `@thomasfosterau/effect-ai-cloudflare` (BYOK).
 
 ## Install
 
@@ -34,6 +34,7 @@ const program = LanguageModel.generateText({ prompt: "Explain Effect in one line
 | Module | What it is |
 | --- | --- |
 | `MistralClient` | The HTTP client service (`make` / `layer` / `layerConfig`), with `apiKey`, `apiUrl` and `transformClient` options. |
+| `MistralDocumentParseModel` | The `DocumentParseModel` layer (from `@thomasfosterau/effect-ext`) over `/v1/ocr`, default `mistral-ocr-latest`: Markdown per page of a PDF, office document or image, with page selection and page images. |
 | `MistralLanguageModel` | The `LanguageModel` layer, model descriptor, request `Config` and `withConfigOverride`. |
 
 User messages take text, images and PDFs. `Config` sets `reasoningEffort`, `parallelToolCalls` and `safePrompt` as well as the sampling fields; reasoning streams as reasoning parts and its token count lands in `usage.outputTokens.reasoning`. Reasoning parts in a prompt's assistant turns are not sent back to Mistral. Every failure leaves the provider as an `AiError`. Per-export detail is in the [source doc comments](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ai-mistral/src).

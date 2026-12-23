@@ -1,13 +1,14 @@
 {
   "name": "@thomasfosterau/effect-ai-mistral",
   "version": "0.14.1",
-  "description": "Effect AI provider for Mistral — a LanguageModel implementation over Mistral's chat completions API.",
+  "description": "Effect AI provider for Mistral — a LanguageModel over its chat completions API and document parsing over its OCR API.",
   "keywords": [
     "ai",
     "effect",
     "language-model",
     "llm",
-    "mistral"
+    "mistral",
+    "ocr"
   ],
   "homepage": "https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ai-mistral#readme",
   "bugs": {
@@ -31,6 +32,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./MistralClient": "./src/MistralClient.ts",
+    "./MistralDocumentParseModel": "./src/MistralDocumentParseModel.ts",
     "./MistralLanguageModel": "./src/MistralLanguageModel.ts"
   },
   "publishConfig": {
@@ -45,6 +47,10 @@
       "./MistralClient": {
         "types": "./dist/MistralClient.d.ts",
         "import": "./dist/MistralClient.js"
+      },
+      "./MistralDocumentParseModel": {
+        "types": "./dist/MistralDocumentParseModel.d.ts",
+        "import": "./dist/MistralDocumentParseModel.js"
       },
       "./MistralLanguageModel": {
         "types": "./dist/MistralLanguageModel.d.ts",

@@ -40,6 +40,7 @@
  */
 
 export * as CohereClient from "./CohereClient";
+export * as CohereDocumentParseModel from "./CohereDocumentParseModel";
 export * as CohereLanguageModel from "./CohereLanguageModel";
 export * as CohereEmbeddingModel from "./CohereEmbeddingModel";
 export * as CohereRerankerModel from "./CohereRerankerModel";

@@ -1,9 +1,10 @@
 /**
  * `MistralClient` — the low-level Effect service for Mistral's
- * `/v1/chat/completions` endpoint. It wraps an `HttpClient` with base-URL
+ * `/v1/chat/completions` and `/v1/ocr` endpoints. It wraps an `HttpClient` with base-URL
  * prefixing and bearer authentication, then exposes one regular and one
- * streaming call, each mapping every failure into the unified `AiError`
- * type. `MistralLanguageModel` is built on top of it.
+ * streaming chat call and an OCR call, each mapping every failure into the unified `AiError`
+ * type. `MistralLanguageModel` and
+ * `MistralDocumentParseModel` are built on top of it.
  *
  * There is no `@effect/ai-mistral` package to repoint (unlike Anthropic),
  * so — like this repo's Cohere gateway client — the wire format is decoded
@@ -44,6 +45,9 @@ export const defaultApiUrl = "https://api.mistral.ai";
 /** The chat completions endpoint path, appended to the base URL. */
 const CHAT_COMPLETIONS_PATH = "/v1/chat/completions";
 
+/** The OCR endpoint path, appended to the base URL. */
+const OCR_PATH = "/v1/ocr";
+
 /** The SSE sentinel Mistral emits to close a streaming response. */
 const STREAM_DONE = "[DONE]";
 
@@ -52,7 +56,7 @@ const STREAM_DONE = "[DONE]";
 // =============================================================================
 
 /**
- * The Mistral client service. Both methods surface only `AiError` on the
+ * The Mistral client service. Every method surfaces only `AiError` on the
  * error channel, so consumers never handle transport- or schema-level
  * failures directly.
  */
@@ -83,6 +87,11 @@ export interface Service {
     ],
     AiError.AiError
   >;
+
+  /** Reads a document or image from `/v1/ocr`, returning the decoded body. */
+  readonly createOcr: (
+    request: Wire.OcrRequest,
+  ) => Effect.Effect<Wire.OcrResponse, AiError.AiError>;
 }
 
 /**
@@ -183,7 +192,19 @@ export const make = Effect.fnUntraced(function* (
     );
   };
 
-  return MistralClient.of({ createChatCompletion, createChatCompletionStream });
+  const createOcr: Service["createOcr"] = (request) =>
+    httpClientOk
+      .execute(HttpClientRequest.post(OCR_PATH, { body: HttpBody.jsonUnsafe(request) }))
+      .pipe(
+        Effect.flatMap(HttpClientResponse.schemaBodyJson(Wire.OcrResponse)),
+        Effect.catchTags({
+          HttpClientError: (error: HttpClientError.HttpClientError) =>
+            Errors.mapHttpClientError(error, "createOcr"),
+          SchemaError: (error) => Effect.fail(Errors.mapSchemaError(error, "createOcr")),
+        }),
+      );
+
+  return MistralClient.of({ createChatCompletion, createChatCompletionStream, createOcr });
 });
 
 /**

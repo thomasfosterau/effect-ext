@@ -14,6 +14,7 @@ export default packageConfig({
   entry: {
     index: "src/index.ts",
     MistralClient: "src/MistralClient.ts",
+    MistralDocumentParseModel: "src/MistralDocumentParseModel.ts",
     MistralLanguageModel: "src/MistralLanguageModel.ts",
   },
 });
