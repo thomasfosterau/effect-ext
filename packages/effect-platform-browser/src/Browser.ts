@@ -35,6 +35,7 @@ import * as Navigator from "./Navigator.ts";
 import * as Notifications from "./Notifications.ts";
 import * as PageLifecycle from "./PageLifecycle.ts";
 import * as PageVisibility from "./PageVisibility.ts";
+import * as Payments from "./Payments.ts";
 import * as PictureInPicture from "./PictureInPicture.ts";
 
 import * as PointerLock from "./PointerLock.ts";
@@ -48,7 +49,7 @@ import * as WebAudio from "./WebAudio.ts";
 /**
  * Every live service this package defines (`AudioOutput`, `Battery`, `Bluetooth`, `Broadcast`,
  * `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `FilePicker`, `Frames`, `Fullscreen`, `Gamepads`, `IdleDetection`, `InstalledApp`, `Keyboard`, `Locks`, `MediaDevices`, `MediaQuery`, `Motion`, `MediaSession`, `Navigation`, `Navigator`,
- * `Notifications`, `PageLifecycle`, `PageVisibility`, `PictureInPicture`, `PointerLock`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `ViewTransitions`, `WakeLock`, `WebAudio`) and the
+ * `Notifications`, `PageLifecycle`, `PageVisibility`, `Payments`, `PictureInPicture`, `PointerLock`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `ViewTransitions`, `WakeLock`, `WebAudio`) and the
  * `@effect/platform-browser` `Clipboard`, `Geolocation` and `Permissions`
  * services, over the ambient globals. Each degrades where its API is
  * missing, so the layer builds in any context — but provide only the
@@ -98,6 +99,7 @@ export const layer: Layer.Layer<
   | Notifications.Notifications
   | PageLifecycle.PageLifecycle
   | PageVisibility.PageVisibility
+  | Payments.Payments
   | PictureInPicture.PictureInPicture
   | PointerLock.PointerLock
   | ScreenOrientation.ScreenOrientation
@@ -136,6 +138,7 @@ export const layer: Layer.Layer<
   Notifications.layer,
   PageLifecycle.layer,
   PageVisibility.layer,
+  Payments.layer,
   PictureInPicture.layer,
 
   PointerLock.layer,

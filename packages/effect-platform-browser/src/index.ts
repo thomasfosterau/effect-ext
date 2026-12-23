@@ -260,3 +260,8 @@ export * as PointerLock from "./PointerLock.ts";
  * @since 0.15.0
  */
 export * as BackgroundFetch from "./BackgroundFetch.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as Payments from "./Payments.ts";

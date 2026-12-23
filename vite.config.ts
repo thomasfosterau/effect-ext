@@ -637,6 +637,11 @@ export default defineConfig({
           "packages/effect-platform-browser/src/testing/file-drop.ts",
           // `getContext`, `null` for a canvas with another context.
           "packages/effect-platform-worker-shared/src/Canvas.ts",
+
+          // A payment's payer and shipping members, `null` where the page did
+          // not ask for them.
+          "packages/effect-platform-browser/src/Payments.ts",
+          "packages/effect-platform-browser/src/testing/payments.ts",
           // `cookieStore.get`, which resolves `null` for a cookie that is not set.
           "packages/effect-platform-worker-shared/src/CookieStore.ts",
           // `mark` and `measure`, which return no entry in older agents.

@@ -42,6 +42,7 @@ import type {
   DocumentPictureInPictureLike,
   PictureInPictureEnvironment,
 } from "../PictureInPicture.ts";
+import type { MakePaymentRequest } from "../Payments.ts";
 import type { RecognitionLike, SpeechRecognitionFactoryLike } from "../SpeechRecognition.ts";
 import type { SpeechSynthesisLike, UtteranceLike } from "../SpeechSynthesis.ts";
 import type { StorageEventsEnvironment } from "../StorageEvents.ts";
@@ -532,3 +533,10 @@ export const ambientClipboardItem = (): Option.Option<{ supports(type: string): 
 /** The document and its window, for view transitions. */
 export const ambientViewTransitions = (): Option.Option<ViewTransitionsEnvironment> =>
   Option.map(ambientDocument(), (document) => ({ document, window: globalThis }));
+
+/** `new PaymentRequest(…)`, where the agent has it (Chromium and Safari, in a window). */
+export const ambientPaymentRequest = (): Option.Option<MakePaymentRequest> =>
+  Option.map(
+    Option.fromUndefinedOr<typeof globalThis.PaymentRequest>(globalThis.PaymentRequest),
+    (Request) => (methods, details, options) => new Request([...methods], details, options),
+  );

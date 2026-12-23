@@ -19,6 +19,7 @@ import {
   WakeLock,
   WebAudio,
   MediaSession,
+  Payments,
   PictureInPicture,
   Gamepads,
   Keyboard,
@@ -55,6 +56,7 @@ describe("Browser.layer without a navigator", () => {
         motion: (yield* Motion.Motion).supported,
         pointerLock: (yield* PointerLock.PointerLock).supported,
         audio: (yield* AudioOutput.AudioOutput).supported,
+        payments: (yield* Payments.Payments).supported,
       }).toStrictEqual({
         userAgent: "",
         languages: [],
@@ -78,6 +80,7 @@ describe("Browser.layer without a navigator", () => {
         motion: { orientation: false, absolute: false, motion: false },
         pointerLock: false,
         audio: false,
+        payments: false,
       });
     }).pipe(Effect.provide(Browser.layer)),
   );
