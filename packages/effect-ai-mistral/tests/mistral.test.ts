@@ -38,7 +38,7 @@ import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import { AiError, LanguageModel, Tool, Toolkit } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { DocumentParseModel } from "@thomasfosterau/effect-ext";
+import * as DocumentParseModel from "@thomasfosterau/effect-ext/DocumentParseModel";
 import {
   MistralClient,
   MistralDocumentParseModel,

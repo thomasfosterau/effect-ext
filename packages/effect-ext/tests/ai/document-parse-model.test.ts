@@ -79,6 +79,20 @@ describe("DocumentParseModel", () => {
     }),
   );
 
+  it.effect("keeps each image with its page when the pages are sorted", () =>
+    Effect.gen(function* () {
+      const figure = { id: "figure.png", data: new Uint8Array([1]), mediaType: "image/png" };
+      const { outcome } = yield* run({ document: pdf, includeImages: true }, {}, [
+        { ...page(1), images: [figure] },
+        page(0),
+      ]);
+      const response = yield* Effect.fromResult(outcome);
+
+      expect(response.pages.map(({ images }) => images.length)).toEqual([0, 1]);
+      expect(response.pages[1]?.images[0]).toMatchObject(figure);
+    }),
+  );
+
   it.effect("normalises the document and the page selection", () =>
     Effect.gen(function* () {
       const { calls } = yield* run({
