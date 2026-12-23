@@ -11,6 +11,7 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import type * as Query from "../../Query.ts";
+import { RELATE_OPS, relateOp } from "./relate.ts";
 
 interface Token {
   readonly kind: "string" | "punct" | "word";
@@ -60,6 +61,25 @@ const TEXT_WIRE: Readonly<Record<Query.TextOp, string>> = {
   startsWith: "startswith",
   endsWith: "endswith",
 };
+
+type MakeCall = (field: string, value: string) => Query.Expr;
+
+/** The function `$filter` may call on a field and a value under a name. */
+const callNamed = (name: string): Option.Option<MakeCall> =>
+  Option.orElse(
+    Option.map(R.get<string, Query.TextOp>(TEXT, name), (op): MakeCall => (field, value) => ({
+      _tag: "Text",
+      field,
+      op,
+      value,
+    })),
+    () =>
+      Option.map(
+        R.get<string, Pick<Query.Relate, "relation" | "certainty">>(RELATE_OPS, name),
+        (members): MakeCall =>
+          (field, value) => ({ _tag: "Relate", field, ...members, value }),
+      ),
+  );
 
 /** Splits `$filter` text into tokens, or names the offset of the first bad character. */
 const tokenize = (input: string): Result.Result<ReadonlyArray<Token>, string> => {
@@ -170,7 +190,8 @@ const listRest = (
     }),
   );
 
-const textCall = (ctx: Ctx, i: number, op: Query.TextOp): Step<Query.Expr> =>
+/** `name(field, value)`, from its opening parenthesis, as the node `make` builds. */
+const call = (ctx: Ctx, i: number, name: string, make: MakeCall): Step<Query.Expr> =>
   Result.gen(function* () {
     const { tokens } = ctx;
     const [, a] = yield* expectToken(tokens, i, "(");
@@ -179,10 +200,10 @@ const textCall = (ctx: Ctx, i: number, op: Query.TextOp): Step<Query.Expr> =>
     const [value, d] = yield* literal(tokens, c);
     const [, e] = yield* expectToken(tokens, d, ")");
     const text = yield* Option.match(value, {
-      onNone: () => Result.fail(`${TEXT_WIRE[op]} needs a string, not null`),
+      onNone: () => Result.fail(`${name} needs a string, not null`),
       onSome: (string) => Result.succeed(string),
     });
-    return [{ _tag: "Text", field, op, value: text }, e] as const;
+    return [make(field, text), e] as const;
   });
 
 const comparison: Parser<Query.Expr> = (ctx, i) =>
@@ -296,10 +317,12 @@ const primary: Parser<Query.Expr> = (ctx, i) => {
       ),
     onNone: () =>
       Option.match(
-        Option.flatMap(word, (token) => R.get<string, Query.TextOp>(TEXT, token.text)),
+        Option.flatMap(word, (token) =>
+          Option.map(callNamed(token.text), (make) => call(ctx, i + 1, token.text, make)),
+        ),
         {
           onNone: () => comparison(ctx, i),
-          onSome: (op) => textCall(ctx, i + 1, op),
+          onSome: (step) => step,
         },
       ),
   });
@@ -367,6 +390,8 @@ const print = (scope: Scope, expr: Query.Expr): string =>
       `${path(scope, node.field)} in (${Arr.map(node.values, (value) => printLiteral(String(value))).join(", ")})`,
     Text: (node) =>
       `${TEXT_WIRE[node.op]}(${path(scope, node.field)}, ${printLiteral(node.value)})`,
+    Relate: (node) =>
+      `${relateOp(node)}(${path(scope, node.field)}, ${printLiteral(String(node.value))})`,
     Present: (node) => `${path(scope, node.field)} ne null`,
     Exists: (node) => {
       const target = `${scope.prefix}${node.relationship}/any`;

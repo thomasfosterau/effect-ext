@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import * as Edtf from "@thomasfosterau/effect-ext/Edtf";
 import { daysFromCivil } from "../../src/internal/time/edtf-calendar.ts";
+import { certainty, nearbyText, relatesByReadings, relation } from "./edtf-readings.ts";
 
 const getOrFail = Result.getOrThrowWith((error: Edtf.EdtfError) => error);
 
@@ -424,5 +425,116 @@ describe("Edtf.fromDated and Edtf.toDated", () => {
         }),
       ),
     );
+  });
+});
+
+const parsePeriod = (input: string) => getOrFail(Edtf.parsePeriod(input));
+const parseDate = (input: string) => getOrFail(Edtf.parseDate(input));
+const either = Schema.decodeSync(Edtf.DateOrPeriod);
+
+const answers = (period: string, date: string) => [
+  Edtf.asAt(parsePeriod(period), parseDate(date), "certainly"),
+  Edtf.asAt(parsePeriod(period), parseDate(date), "possibly"),
+];
+
+describe("relations", () => {
+  const dateOrPeriod = Schema.decodeOption(Edtf.DateOrPeriod);
+  // The other strings the generators make are sets, or intervals that end before they start.
+  const operand = (text: fc.Arbitrary<string>) =>
+    text
+      .map((input) => dateOrPeriod(input))
+      .filter(Option.isSome)
+      .map((some) => some.value);
+  const [yes, maybe, no] = [
+    [true, true],
+    [false, true],
+    [false, false],
+  ];
+
+  it.each([
+    // Open ends set no limit.
+    ["2010-01-01/..", "9999-12-31", yes],
+    ["2010-01-01/..", "2010-01-01", yes],
+    ["2010-01-01/..", "2009-12-31", no],
+    ["../2010-01-01", "-9999-01-01", yes],
+    ["../2010-01-01", "2010-01-02", no],
+    // An unknown end may be any day from the start on.
+    ["2010-01-01/", "2010-01-01", yes],
+    ["2010-01-01/", "2010-01-02", maybe],
+    ["2010-01-01/", "2009-12-31", no],
+    ["/2010-01-01", "2010-01-01", yes],
+    ["/2010-01-01", "1900-01-01", maybe],
+    ["/2010-01-01", "2010-01-02", no],
+    // A coarse end falls on some day of it.
+    ["1985/1990", "1985-06-01", maybe],
+    ["1985/1990", "1986-01-01", yes],
+    ["1985/1990", "1990-12-31", maybe],
+    ["1985/1990", "1991-01-01", no],
+    ["1985/1990", "1987", yes],
+    ["1985/1990", "1990", maybe],
+    // Uncertain ends reach a year further.
+    ["1985?/1990", "1984-06-01", maybe],
+    ["1985?/1990", "1986-12-30", maybe],
+    ["1985?/1990", "1986-12-31", yes],
+    ["1985?/1990", "1983-12-31", no],
+    // Unspecified digits.
+    ["198X/2001-XX-XX", "1989-12-31", yes],
+    ["198X/2001-XX-XX", "1979-12-31", no],
+    ["198X/2001-XX-XX", "2001-06-01", maybe],
+    ["1985-01-01/1990-01-01", "19XX", maybe],
+    // Deep time.
+    ["Y-13800000000S3/..", "Y-13000000000", yes],
+    ["Y-13800000000S3/..", "Y-13800000000", maybe],
+    ["Y-13800000000S3/..", "Y-14000000000", no],
+    ["Y-66000000/", "1985", maybe],
+    ["../Y-1E15", "Y-1E14", no],
+  ])("%s as at %s", (period, date, expected) => {
+    expect(answers(period, date)).toEqual(expected);
+  });
+
+  it("reads its arguments last-first when piped", () => {
+    expect(Edtf.relates("before", "certainly", either("1990"))(either("1985"))).toBe(true);
+    expect(Edtf.asAt(parseDate("1987"), "certainly")(parsePeriod("1985/1990"))).toBe(true);
+  });
+
+  it("is certain that a value equals itself only when it is exact", () => {
+    const values = Arr.map(["1985-04-12", "1985", "1985-04-12/..", "1985-04-12/"], (input) =>
+      either(input),
+    );
+    expect(Arr.map(values, (value) => Edtf.relates(value, "equals", "certainly", value))).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it("answers as trying every reading does", () => {
+    const nearby = operand(nearbyText);
+    assertProperty(
+      fc.property(
+        nearby,
+        relation,
+        certainty,
+        nearby,
+        (a, r, c, b) => Edtf.relates(a, r, c, b) === relatesByReadings(a, r, c, b),
+      ),
+    );
+  });
+
+  it("finds possible whatever is certain", () => {
+    const any = operand(anyValue);
+    assertProperty(
+      fc.property(
+        any,
+        relation,
+        any,
+        (a, r, b) => !Edtf.relates(a, r, "certainly", b) || Edtf.relates(a, r, "possibly", b),
+      ),
+    );
+  });
+
+  it("refuses a set where a date or an interval is needed", () => {
+    expect(Option.isNone(dateOrPeriod("[1985,1986]"))).toBe(true);
   });
 });

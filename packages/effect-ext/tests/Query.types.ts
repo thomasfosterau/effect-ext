@@ -12,7 +12,7 @@
  */
 
 import * as Option from "effect/Option";
-import { Query } from "@thomasfosterau/effect-ext";
+import { type Edtf, Query } from "@thomasfosterau/effect-ext";
 
 interface Person {
   readonly name: string;
@@ -31,6 +31,24 @@ interface Order {
 }
 
 const p = Query.fields<Person>();
+
+interface Term {
+  readonly holder: string;
+  readonly valid: Option.Option<Edtf.Period>;
+  readonly born: Edtf.Date;
+}
+
+const t = Query.fields<Term>();
+declare const date: Edtf.Date;
+
+export const heldOn = t.asAt("valid", date, "certainly");
+export const bornBefore = t.relates("born", "before", "possibly", date);
+
+// @ts-expect-error -- relates takes only date and period fields
+export const relatesString = t.relates("holder", "before", "possibly", date);
+
+// @ts-expect-error -- asAt takes only period fields
+export const asAtDate = t.asAt("born", date, "certainly");
 
 export const byName = p.eq("name", "Ada");
 export const byNickname = p.gt("nickname", "A");

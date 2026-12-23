@@ -2,8 +2,8 @@
  * Extended Date/Time Format (EDTF, ISO 8601-2 levels 0 to 2): uncertain,
  * approximate and partly unspecified dates, intervals with open or unknown
  * ends, and sets. Parses and prints values exactly as written, gives each an
- * inclusive range of days for ordering and storage, and converts a date with
- * a precision and a calendar (a Wikibase time value, say) to EDTF and back.
+ * inclusive range of days for ordering and storage, tells how two dates or
+ * periods relate (certainly or possibly), and converts a date with a precision and a calendar (a Wikibase time value, say) to EDTF and back.
  *
  * It imports only `effect`, so it needs no optional peer.
  *
@@ -13,6 +13,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Equiv from "effect/Equivalence";
+import { dual } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Ord from "effect/Order";
 import * as P from "effect/Predicate";
@@ -160,6 +161,14 @@ export interface DateSet {
  * @since 0.11.0
  */
 export type Value = Date | Period | DateSet;
+
+/**
+ * A date or an interval: the values {@link relates} compares.
+ *
+ * @category models
+ * @since 0.15.0
+ */
+export type DateOrPeriod = Date | Period;
 
 /**
  * A value's inclusive range of days, each counted from 1970-01-01 in the
@@ -598,6 +607,190 @@ export const Order: Ord.Order<Value> = Ord.combine(
 export const Equivalence: Equiv.Equivalence<Value> = Equiv.mapInput(Equiv.String, format);
 
 // ---------------------------------------------------------------------------
+// Relations
+// ---------------------------------------------------------------------------
+
+/**
+ * How one date or period stands to another, from Allen's interval relations:
+ *
+ * - `before`, `after`: it ends before the other starts, or starts after the
+ *   other ends, with no day in common.
+ * - `overlaps`: the two have a day in common.
+ * - `contains`, `during`: it covers every day of the other, or the reverse.
+ * - `equals`: the two start on the same day and end on the same day.
+ *
+ * @category relations
+ * @since 0.15.0
+ */
+export type Relation = "before" | "after" | "overlaps" | "contains" | "during" | "equals";
+
+/**
+ * Whether a {@link Relation} must hold on every reading of both values
+ * (`certainly`) or on at least one (`possibly`).
+ *
+ * @category relations
+ * @since 0.15.0
+ */
+export type Certainty = "certainly" | "possibly";
+
+/**
+ * The days a date or a period may start on, and the days it may end on, each
+ * an inclusive range counted from 1970-01-01.
+ *
+ * @category relations
+ * @since 0.15.0
+ */
+export interface Extent {
+  readonly earliestStart: bigint;
+  readonly latestStart: bigint;
+  readonly earliestEnd: bigint;
+  readonly latestEnd: bigint;
+}
+
+const endpointRange = (end: Endpoint, open: bigint): readonly [bigint, bigint] =>
+  Match.valueTags(end, {
+    Date: boundsOfDate,
+    Open: (): readonly [bigint, bigint] => [open, open],
+    Unknown: (): readonly [bigint, bigint] => [unboundedLower, unboundedUpper],
+  });
+
+/**
+ * The start and end days a date or a period allows: what {@link relates}
+ * compares, and what a storage adapter writes for a database to compare the
+ * same way.
+ *
+ * A period starts on some day of its start and ends on some day of its end,
+ * so `1964/2008` starts within 1964. A date is a period from itself to
+ * itself: `1985` starts and ends within 1985, and `1985-04-12` is that day.
+ * An open start or end is {@link unboundedLower} or {@link unboundedUpper};
+ * an unknown one is any day the other end allows, unbounded included.
+ *
+ * As ranges of days, with the outer range from `earliestStart` to `latestEnd`
+ * and the inner one from `latestStart` to `earliestEnd` (which may be empty),
+ * `a` possibly overlaps `b` when their outer ranges meet (`&&`), and
+ * certainly contains `b` when its inner range contains `b`'s outer one
+ * (`@>`).
+ *
+ * @example
+ * ```ts
+ * import { Result } from "effect"
+ * import * as Edtf from "@thomasfosterau/effect-ext/Edtf"
+ *
+ * console.log(Edtf.extent(Result.getOrThrow(Edtf.parsePeriod("1970-01/1970-02-03"))))
+ * // → { earliestStart: 0n, latestStart: 30n, earliestEnd: 33n, latestEnd: 33n }
+ * ```
+ *
+ * @category relations
+ * @since 0.15.0
+ */
+export const extent = (value: DateOrPeriod): Extent => {
+  const period: Period = P.isTagged(value, "Date")
+    ? { _tag: "Period", start: value, end: value }
+    : value;
+  const [earliestStart, start] = endpointRange(period.start, unboundedLower);
+  const [end, latestEnd] = endpointRange(period.end, unboundedUpper);
+  // A period does not end before it starts, whatever its ends' own ranges say.
+  return {
+    earliestStart,
+    latestStart: Ord.min(Ord.BigInt)(start, latestEnd),
+    earliestEnd: Ord.max(Ord.BigInt)(end, earliestStart),
+    latestEnd,
+  };
+};
+
+type Test = (a: Extent, b: Extent) => boolean;
+
+const flip =
+  (test: Test): Test =>
+  (a, b) =>
+    test(b, a);
+
+const certainlyBefore: Test = (a, b) => a.latestEnd < b.earliestStart;
+const possiblyBefore: Test = (a, b) => a.earliestEnd < b.latestStart;
+const certainlyContains: Test = (a, b) =>
+  a.latestStart <= b.earliestStart && b.latestEnd <= a.earliestEnd;
+const possiblyContains: Test = (a, b) =>
+  a.earliestStart <= b.latestStart && b.earliestEnd <= a.latestEnd;
+
+const tests: Readonly<Record<Certainty, Readonly<Record<Relation, Test>>>> = {
+  certainly: {
+    before: certainlyBefore,
+    after: flip(certainlyBefore),
+    overlaps: (a, b) => a.latestStart <= b.earliestEnd && b.latestStart <= a.earliestEnd,
+    contains: certainlyContains,
+    during: flip(certainlyContains),
+    equals: (a, b) => certainlyContains(a, b) && certainlyContains(b, a),
+  },
+  possibly: {
+    before: possiblyBefore,
+    after: flip(possiblyBefore),
+    overlaps: (a, b) => a.earliestStart <= b.latestEnd && b.earliestStart <= a.latestEnd,
+    contains: possiblyContains,
+    during: flip(possiblyContains),
+    equals: (a, b) => possiblyContains(a, b) && possiblyContains(b, a),
+  },
+};
+
+/**
+ * Whether `self` stands in `relation` to `that`, certainly or possibly, by
+ * their {@link extent}s. What is certain is always possible too.
+ *
+ * Two values written alike are not certainly equal unless they are exact: two
+ * events of `1985` may fall on different days of it. Use {@link Equivalence}
+ * to ask whether they are the same value.
+ *
+ * @example
+ * ```ts
+ * import { Result } from "effect"
+ * import * as Edtf from "@thomasfosterau/effect-ext/Edtf"
+ *
+ * const term = Result.getOrThrow(Edtf.parsePeriod("1983-03-11/1991-12-20"))
+ * const review = Result.getOrThrow(Edtf.parsePeriod("1985/1991"))
+ * console.log(Edtf.relates(term, "overlaps", "certainly", review)) // true
+ * console.log(Edtf.relates(term, "contains", "certainly", review)) // false
+ * console.log(Edtf.relates(term, "contains", "possibly", review)) // true
+ * ```
+ *
+ * @category relations
+ * @since 0.15.0
+ */
+export const relates: {
+  (relation: Relation, certainty: Certainty, that: DateOrPeriod): (self: DateOrPeriod) => boolean;
+  (self: DateOrPeriod, relation: Relation, certainty: Certainty, that: DateOrPeriod): boolean;
+} = dual(
+  4,
+  (self: DateOrPeriod, relation: Relation, certainty: Certainty, that: DateOrPeriod): boolean =>
+    tests[certainty][relation](extent(self), extent(that)),
+);
+
+/**
+ * Whether `date` falls within `period`: that the period `contains` it. An
+ * open end sets no limit; past an unknown end a date is possibly within the
+ * period, never certainly.
+ *
+ * @example
+ * ```ts
+ * import { Result } from "effect"
+ * import * as Edtf from "@thomasfosterau/effect-ext/Edtf"
+ *
+ * const date = Result.getOrThrow(Edtf.parseDate("2020-06-01"))
+ * const open = Result.getOrThrow(Edtf.parsePeriod("2010/.."))
+ * const unknown = Result.getOrThrow(Edtf.parsePeriod("2010/"))
+ * console.log(Edtf.asAt(open, date, "certainly")) // true
+ * console.log(Edtf.asAt(unknown, date, "certainly"), Edtf.asAt(unknown, date, "possibly")) // false true
+ * ```
+ *
+ * @category relations
+ * @since 0.15.0
+ */
+export const asAt: {
+  (date: Date, certainty: Certainty): (period: Period) => boolean;
+  (period: Period, date: Date, certainty: Certainty): boolean;
+} = dual(3, (period: Period, date: Date, certainty: Certainty): boolean =>
+  relates(period, "contains", certainty, date),
+);
+
+// ---------------------------------------------------------------------------
 // Parsing
 // ---------------------------------------------------------------------------
 
@@ -907,25 +1100,33 @@ const fromString = <A extends Value>(
   name: string,
   is: P.Refinement<unknown, A>,
   decode: (input: string) => Result.Result<A, EdtfError>,
-) =>
-  Schema.String.pipe(
-    Schema.decodeTo(
-      Schema.declare(is, { identifier: `Edtf${name}`, expected: `an EDTF ${name.toLowerCase()}` }),
-      SchemaTransformation.transformEffect<A, string>({
-        decode: (input, options) =>
-          Result.match(decode(input), {
-            onSuccess: Effect.succeed,
-            onFailure: (error) =>
-              Effect.fail(new SchemaIssue.InvalidValue({ message: error.message }, input, options)),
-          }),
-        encode: (value) => Effect.succeed(format(value)),
+) => {
+  const transformation = SchemaTransformation.transformEffect<A, string>({
+    decode: (input, options) =>
+      Result.match(decode(input), {
+        onSuccess: Effect.succeed,
+        onFailure: (error) =>
+          Effect.fail(new SchemaIssue.InvalidValue({ message: error.message }, input, options)),
       }),
+    encode: (value) => Effect.succeed(format(value)),
+  });
+  return Schema.String.pipe(
+    Schema.decodeTo(
+      Schema.declare(is, {
+        identifier: `Edtf${name}`,
+        expected: `an EDTF ${name.toLowerCase()}`,
+        // The declared side has a JSON form of its own, so a `Query` can carry its values.
+        toCodecJson: () => Schema.link<A>()(Schema.String, transformation),
+      }),
+      transformation,
     ),
   );
+};
 
 // The declared side holds only values this module's decoders built.
 const isDate: P.Refinement<unknown, Date> = (u): u is Date => P.isTagged(u, "Date");
 const isPeriod: P.Refinement<unknown, Period> = (u): u is Period => P.isTagged(u, "Period");
+const isDateOrPeriod: P.Refinement<unknown, DateOrPeriod> = P.or(isDate, isPeriod);
 const isValue: P.Refinement<unknown, Value> = (u): u is Value =>
   P.isTagged(u, "Date") || P.isTagged(u, "Period") || P.isTagged(u, "Set");
 
@@ -963,6 +1164,28 @@ export const Date = fromString("Date", isDate, parseDate);
  * @since 0.11.0
  */
 export const Period = fromString("Period", isPeriod, parsePeriod);
+
+/**
+ * A `Schema` from an EDTF date or interval string to a {@link DateOrPeriod}.
+ *
+ * @example
+ * ```ts
+ * import { Schema } from "effect"
+ * import * as Edtf from "@thomasfosterau/effect-ext/Edtf"
+ *
+ * console.log(Schema.decodeUnknownSync(Edtf.DateOrPeriod)("1985/..")._tag) // "Period"
+ * ```
+ *
+ * @category schemas
+ * @since 0.15.0
+ */
+export const DateOrPeriod = fromString("DateOrPeriod", isDateOrPeriod, (input) =>
+  Result.flatMap(parse(input), (value) =>
+    P.isTagged(value, "Set")
+      ? failAt(input, 0, "expected a date or an interval")
+      : Result.succeed(value),
+  ),
+);
 
 /**
  * A `Schema` from any EDTF string (a date, an interval or a set) to a

@@ -3,15 +3,18 @@ import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as fc from "fast-check";
-import { Query, QueryParams } from "@thomasfosterau/effect-ext";
+import { Edtf, Query, QueryParams } from "@thomasfosterau/effect-ext";
+import { certainty, nearbyText, relation } from "./time/edtf-readings.ts";
 
 const Person = Schema.Struct({
   name: Schema.String,
   age: Schema.Finite,
   nickname: Schema.OptionFromNullOr(Schema.String),
   joined: Schema.DateTimeUtcFromString,
+  valid: Edtf.Period,
 });
 type Person = typeof Person.Type;
 
@@ -24,6 +27,13 @@ const joined = fc
   .integer({ min: 0, max: 4_102_444_800_000 }) // 1970 to 2100
   .map((millis) => DateTime.makeUnsafe(millis));
 
+const dateOrPeriod = Schema.decodeOption(Edtf.DateOrPeriod);
+const operand = fc
+  .oneof(nearbyText, fc.constantFrom("1985", "-0044-03-15", "Y-66000000", "1984?/2004-06~"))
+  .map((text) => dateOrPeriod(text))
+  .filter(Option.isSome)
+  .map((some) => some.value);
+
 const leaf: fc.Arbitrary<Query.Filter<Person>> = fc.oneof(
   name.map((v) => p.eq("name", v)),
   name.map((v) => p.ne("name", v)),
@@ -34,6 +44,7 @@ const leaf: fc.Arbitrary<Query.Filter<Person>> = fc.oneof(
   age.map((v) => p.lte("age", v)),
   joined.map((v) => p.gte("joined", v)),
   joined.map((v) => p.lt("joined", v)),
+  fc.tuple(relation, certainty, operand).map(([r, c, value]) => p.relates("valid", r, c, value)),
   fc.constant(p.isSome("nickname")),
   fc.constant(p.isNone("nickname")),
 );
