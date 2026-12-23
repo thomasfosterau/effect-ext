@@ -60,6 +60,7 @@
     "./LiveSpeech": "./src/LiveSpeech.ts",
     "./Locks": "./src/Locks.ts",
     "./MediaDevices": "./src/MediaDevices.ts",
+    "./MediaSession": "./src/MediaSession.ts",
     "./MediaQuery": "./src/MediaQuery.ts",
     "./Navigation": "./src/Navigation.ts",
     "./Navigator": "./src/Navigator.ts",
@@ -67,6 +68,7 @@
     "./PageLifecycle": "./src/PageLifecycle.ts",
     "./PageVisibility": "./src/PageVisibility.ts",
     "./PermissionStatus": "./src/PermissionStatus.ts",
+    "./PictureInPicture": "./src/PictureInPicture.ts",
     "./Popover": "./src/Popover.ts",
     "./PushManager": "./src/PushManager.ts",
     "./ScreenOrientation": "./src/ScreenOrientation.ts",
@@ -78,6 +80,7 @@
     "./TextSelection": "./src/TextSelection.ts",
     "./WakeLock": "./src/WakeLock.ts",
     "./UiSources": "./src/UiSources.ts",
+    "./WebAudio": "./src/WebAudio.ts",
     "./WebVitals": "./src/WebVitals.ts"
   },
   "publishConfig": {
@@ -189,6 +192,10 @@
         "types": "./dist/MediaDevices.d.ts",
         "import": "./dist/MediaDevices.js"
       },
+      "./MediaSession": {
+        "types": "./dist/MediaSession.d.ts",
+        "import": "./dist/MediaSession.js"
+      },
       "./MediaQuery": {
         "types": "./dist/MediaQuery.d.ts",
         "import": "./dist/MediaQuery.js"
@@ -216,6 +223,10 @@
       "./PermissionStatus": {
         "types": "./dist/PermissionStatus.d.ts",
         "import": "./dist/PermissionStatus.js"
+      },
+      "./PictureInPicture": {
+        "types": "./dist/PictureInPicture.d.ts",
+        "import": "./dist/PictureInPicture.js"
       },
       "./Popover": {
         "types": "./dist/Popover.d.ts",
@@ -260,6 +271,10 @@
       "./UiSources": {
         "types": "./dist/UiSources.d.ts",
         "import": "./dist/UiSources.js"
+      },
+      "./WebAudio": {
+        "types": "./dist/WebAudio.d.ts",
+        "import": "./dist/WebAudio.js"
       },
       "./WebVitals": {
         "types": "./dist/WebVitals.d.ts",

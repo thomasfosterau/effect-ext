@@ -58,6 +58,13 @@
  *   `Control` says.
  * - `TestAudioOutput` — speakers that play each clip at once (or hold it),
  *   with a `Control` that refuses or fails playback and reads what played.
+ * - `TestWebAudio` — audio contexts that make no sound, with a `Control` that
+ *   refuses to start them, drives their state and sets what an analyser reads.
+ * - `TestMediaSession` — media controls a `Control` presses.
+ * - `TestPictureInPicture` — videos and windows a `Control` closes as the user
+ *   would.
+ * - `TestMediaCapabilities` — scripted answers, for `MediaCapabilities` (from
+ *   `effect-platform-worker-shared`).
  * - `TestPageLifecycle` — a page a `Control` hides, freezes and restores
  *   from the back/forward cache.
  * - `TestStorageEvents` — another tab, whose writes to storage a `Control`
@@ -111,3 +118,7 @@ export * as TestSpeechSynthesis from "./testing/speech-synthesis.ts";
 export * as TestStorageEvents from "./testing/storage-events.ts";
 export * as TestUsb from "./testing/usb.ts";
 export * as TestWakeLock from "./testing/wake-lock.ts";
+export * as TestMediaCapabilities from "./testing/media-capabilities.ts";
+export * as TestMediaSession from "./testing/media-session.ts";
+export * as TestPictureInPicture from "./testing/picture-in-picture.ts";
+export * as TestWebAudio from "./testing/web-audio.ts";

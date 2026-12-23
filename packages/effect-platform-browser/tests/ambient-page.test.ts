@@ -23,13 +23,16 @@ import {
   InstalledApp,
   MediaDevices,
   MediaQuery,
+  MediaSession,
   Navigation,
   Navigator,
   Notifications,
+  PictureInPicture,
   ScreenOrientation,
   SpeechRecognition,
   SpeechSynthesis,
   WakeLock,
+  WebAudio,
 } from "@thomasfosterau/effect-platform-browser";
 import { observe } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 
@@ -55,6 +58,12 @@ class FakeNavigator {
     enumerateDevices: () => Promise.resolve([]),
     getSupportedConstraints: () => ({ width: true }),
   });
+  readonly mediaSession = {
+    metadata: null,
+    playbackState: "none",
+    setActionHandler: () => {},
+    setPositionState: () => {},
+  };
   readonly battery = Object.assign(new EventTarget(), {
     charging: true,
     level: 0.5,
@@ -193,6 +202,29 @@ const launchQueue = {
     queueMicrotask(() => consumer({ targetURL: "https://example.com/open" })),
 };
 
+/** What each context, live or offline, was made with. */
+const contexts: Array<unknown> = [];
+class FakeAudioContext extends EventTarget {
+  constructor(options: unknown) {
+    super();
+    contexts.push(options);
+  }
+  close() {
+    return Promise.resolve();
+  }
+  startRendering() {
+    return Promise.resolve("rendered");
+  }
+}
+class FakeMediaMetadata {
+  readonly title: string;
+  constructor({ title }: { readonly title: string }) {
+    this.title = title;
+  }
+}
+/** A picture-in-picture window that is already closed. */
+const pipWindow = Object.assign(new EventTarget(), { closed: true, close: () => {} });
+
 const queries: Array<{ readonly self: unknown; readonly query: string }> = [];
 function matchMedia(this: unknown, query: string) {
   queries.push({ self: this, query });
@@ -214,6 +246,11 @@ installGlobals({
   },
   matchMedia,
   onbeforeinstallprompt: null,
+  document: { pictureInPictureEnabled: true, pictureInPictureElement: null },
+  AudioContext: FakeAudioContext,
+  OfflineAudioContext: FakeAudioContext,
+  MediaMetadata: FakeMediaMetadata,
+  documentPictureInPicture: { requestWindow: () => Promise.resolve(pipWindow) },
   launchQueue,
   requestAnimationFrame,
   cancelAnimationFrame,
@@ -389,6 +426,27 @@ describe("Browser.layer over a page's globals", () => {
         picked: "NotFound",
       });
     }).pipe(Effect.provide(Browser.layer)),
+  );
+
+  it.effect("wires the media services to the window and the navigator", () =>
+    Effect.gen(function* () {
+      yield* WebAudio.context({ sampleRate: 44_100 });
+      const rendered = { length: 1, sampleRate: 48_000 };
+      yield* MediaSession.setMetadata({ title: "Clair de Lune" });
+      expect({
+        contexts,
+        rendered: yield* WebAudio.render(rendered, () => Effect.void),
+        shown: navigator.mediaSession.metadata,
+        floats: (yield* PictureInPicture.PictureInPicture).supported,
+        window: yield* PictureInPicture.documentWindow(),
+      }).toStrictEqual({
+        contexts: [{ sampleRate: 44_100 }, rendered],
+        rendered: "rendered",
+        shown: new FakeMediaMetadata({ title: "Clair de Lune" }),
+        floats: { video: true, document: true },
+        window: pipWindow,
+      });
+    }).pipe(Effect.scoped, Effect.provide(Browser.layer)),
   );
 
   it.effect("follows connectivity through the window's own events", () =>

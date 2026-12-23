@@ -23,6 +23,10 @@ import * as TestGeolocation from "./geolocation.ts";
 import * as TestIdleDetection from "./idle-detection.ts";
 import * as TestLocks from "./locks.ts";
 import * as TestMediaDevices from "./media-devices.ts";
+import * as TestMediaCapabilities from "./media-capabilities.ts";
+import * as TestMediaSession from "./media-session.ts";
+import * as TestPictureInPicture from "./picture-in-picture.ts";
+import * as TestWebAudio from "./web-audio.ts";
 import * as TestMediaQuery from "./media-query.ts";
 import * as TestNavigation from "./navigation.ts";
 import * as TestNavigator from "./navigator.ts";
@@ -83,7 +87,10 @@ export const layer = Layer.mergeAll(
   TestIdleDetection.layer(),
   TestLocks.layer(),
   TestMediaDevices.layer(),
+  TestMediaCapabilities.layer(),
   TestMediaQuery.layer(),
+  TestMediaSession.layer(),
+  TestPictureInPicture.layer(),
   TestNavigation.layer(),
   TestNavigator.layer(),
   TestNotifications.layer(),
@@ -98,4 +105,5 @@ export const layer = Layer.mergeAll(
   TestStorageEvents.layer,
   TestUsb.layer(),
   TestWakeLock.layer(),
+  TestWebAudio.layer(),
 );

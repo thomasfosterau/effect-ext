@@ -52,6 +52,7 @@
     "./StorageBuckets": "./src/StorageBuckets.ts",
     "./TaskScheduler": "./src/TaskScheduler.ts",
     "./BrowserFileSystem": "./src/BrowserFileSystem.ts",
+    "./MediaCapabilities": "./src/MediaCapabilities.ts",
     "./MemoryFileSystemHandle": "./src/MemoryFileSystemHandle.ts",
     "./Gpu": "./src/Gpu.ts",
     "./GpuBuffer": "./src/GpuBuffer.ts",
@@ -126,6 +127,10 @@
       "./BrowserFileSystem": {
         "types": "./dist/BrowserFileSystem.d.ts",
         "import": "./dist/BrowserFileSystem.js"
+      },
+      "./MediaCapabilities": {
+        "types": "./dist/MediaCapabilities.d.ts",
+        "import": "./dist/MediaCapabilities.js"
       },
       "./MemoryFileSystemHandle": {
         "types": "./dist/MemoryFileSystemHandle.d.ts",

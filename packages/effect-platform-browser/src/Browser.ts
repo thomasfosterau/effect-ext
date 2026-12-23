@@ -25,20 +25,23 @@ import * as IdleDetection from "./IdleDetection.ts";
 import * as Locks from "./Locks.ts";
 import * as MediaDevices from "./MediaDevices.ts";
 import * as MediaQuery from "./MediaQuery.ts";
+import * as MediaSession from "./MediaSession.ts";
 import * as Navigation from "./Navigation.ts";
 import * as Navigator from "./Navigator.ts";
 import * as Notifications from "./Notifications.ts";
 import * as PageLifecycle from "./PageLifecycle.ts";
 import * as PageVisibility from "./PageVisibility.ts";
+import * as PictureInPicture from "./PictureInPicture.ts";
 import * as ScreenOrientation from "./ScreenOrientation.ts";
 import * as SpeechRecognition from "./SpeechRecognition.ts";
 import * as SpeechSynthesis from "./SpeechSynthesis.ts";
 import * as WakeLock from "./WakeLock.ts";
+import * as WebAudio from "./WebAudio.ts";
 
 /**
  * Every live service this package defines (`AudioOutput`, `Battery`, `Bluetooth`, `Broadcast`,
- * `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `FilePicker`, `Frames`, `Fullscreen`, `IdleDetection`, `InstalledApp`, `Locks`, `MediaDevices`, `MediaQuery`, `Navigation`, `Navigator`,
- * `Notifications`, `PageLifecycle`, `PageVisibility`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `WakeLock`) and the
+ * `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `FilePicker`, `Frames`, `Fullscreen`, `IdleDetection`, `InstalledApp`, `Locks`, `MediaDevices`, `MediaQuery`, `MediaSession`, `Navigation`, `Navigator`,
+ * `Notifications`, `PageLifecycle`, `PageVisibility`, `PictureInPicture`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `WakeLock`, `WebAudio`) and the
  * `@effect/platform-browser` `Clipboard`, `Geolocation` and `Permissions`
  * services, over the ambient globals. Each degrades where its API is
  * missing, so the layer builds in any context — but provide only the
@@ -79,15 +82,18 @@ export const layer: Layer.Layer<
   | Locks.Locks
   | MediaDevices.MediaDevices
   | MediaQuery.MediaQuery
+  | MediaSession.MediaSession
   | Navigation.Navigation
   | Navigator.Navigator
   | Notifications.Notifications
   | PageLifecycle.PageLifecycle
   | PageVisibility.PageVisibility
+  | PictureInPicture.PictureInPicture
   | ScreenOrientation.ScreenOrientation
   | SpeechRecognition.SpeechRecognition
   | SpeechSynthesis.SpeechSynthesis
   | WakeLock.WakeLock
+  | WebAudio.WebAudio
   | Clipboard.Clipboard
   | Geolocation.Geolocation
   | Permissions.Permissions
@@ -108,15 +114,18 @@ export const layer: Layer.Layer<
   Locks.layer,
   MediaDevices.layer,
   MediaQuery.layer,
+  MediaSession.layer,
   Navigation.layer,
   Navigator.layer,
   Notifications.layer,
   PageLifecycle.layer,
   PageVisibility.layer,
+  PictureInPicture.layer,
   ScreenOrientation.layer,
   SpeechRecognition.layer,
   SpeechSynthesis.layer,
   WakeLock.layer,
+  WebAudio.layer,
   Clipboard.layer,
   Geolocation.layer,
   Permissions.layer,

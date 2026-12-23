@@ -616,6 +616,10 @@ export default defineConfig({
           // `value`, each missing until the platform has one.
           "packages/effect-platform-browser/src/Bluetooth.ts",
           "packages/effect-platform-browser/src/testing/bluetooth.ts",
+          // `mediaSession.metadata` and a removed action handler, and
+          // `document.pictureInPictureElement`.
+          "packages/effect-platform-browser/src/{MediaSession,PictureInPicture}.ts",
+          "packages/effect-platform-browser/src/testing/{media-session,picture-in-picture}.ts",
           // A drag event's `dataTransfer`, `null` for a synthetic event, and a
           // dropped item's `getAsFile` and `getAsFileSystemHandle`, `null` for
           // an item that is not a file.
@@ -723,9 +727,13 @@ export default defineConfig({
       // `GPUAdapter` and `GPUDevice` the package calls, then stands in for
       // the whole interface: it is cast once per object, and mirrors the
       // platform's own shapes (`null` scopes, rejected promises of `Error`s,
-      // mutable bookkeeping a test reads).
+      // mutable bookkeeping a test reads). The browser package's fake audio
+      // contexts and picture-in-picture window do the same.
       {
-        files: ["packages/effect-platform-worker-shared/src/GpuTesting.ts"],
+        files: [
+          "packages/effect-platform-worker-shared/src/GpuTesting.ts",
+          "packages/effect-platform-browser/src/testing/{picture-in-picture,web-audio}.ts",
+        ],
         rules: {
           "effect/no-chained-type-assertions": "off",
           "effect/require-safety-comment-for-type-assertion": "off",

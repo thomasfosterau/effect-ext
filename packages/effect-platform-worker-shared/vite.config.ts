@@ -28,6 +28,7 @@ export default packageConfig({
     StorageBuckets: "src/StorageBuckets.ts",
     TaskScheduler: "src/TaskScheduler.ts",
     BrowserFileSystem: "src/BrowserFileSystem.ts",
+    MediaCapabilities: "src/MediaCapabilities.ts",
     MemoryFileSystemHandle: "src/MemoryFileSystemHandle.ts",
     Gpu: "src/Gpu.ts",
     GpuBuffer: "src/GpuBuffer.ts",

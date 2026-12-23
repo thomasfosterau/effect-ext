@@ -200,3 +200,18 @@ export * as Popover from "./Popover.ts";
  * @since 0.15.0
  */
 export * as ShadowDom from "./ShadowDom.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as MediaSession from "./MediaSession.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as PictureInPicture from "./PictureInPicture.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as WebAudio from "./WebAudio.ts";
