@@ -97,6 +97,7 @@ export * as TestAudioOutput from "./testing/audio-output.ts";
 export * as TestBattery from "./testing/battery.ts";
 export * as TestBluetooth from "./testing/bluetooth.ts";
 export * as TestBroadcast from "./testing/broadcast.ts";
+export * as TestCanvas from "@thomasfosterau/effect-platform-worker-shared/CanvasTesting";
 export * as TestClipboard from "./testing/clipboard.ts";
 export * as TestCookieStore from "./testing/cookie-store.ts";
 export * as TestCredentials from "./testing/credentials.ts";

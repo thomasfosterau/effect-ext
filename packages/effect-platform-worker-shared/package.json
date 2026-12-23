@@ -47,6 +47,8 @@
     "./WorkerRuntime": "./src/WorkerRuntime.ts",
     "./WorkerMessaging": "./src/WorkerMessaging.ts",
     "./Compression": "./src/Compression.ts",
+    "./Canvas": "./src/Canvas.ts",
+    "./CanvasTesting": "./src/CanvasTesting.ts",
     "./CookieStore": "./src/CookieStore.ts",
     "./EventSource": "./src/EventSource.ts",
     "./Performance": "./src/Performance.ts",
@@ -111,6 +113,14 @@
       "./Compression": {
         "types": "./dist/Compression.d.ts",
         "import": "./dist/Compression.js"
+      },
+      "./Canvas": {
+        "types": "./dist/Canvas.d.ts",
+        "import": "./dist/Canvas.js"
+      },
+      "./CanvasTesting": {
+        "types": "./dist/CanvasTesting.d.ts",
+        "import": "./dist/CanvasTesting.js"
       },
       "./CookieStore": {
         "types": "./dist/CookieStore.d.ts",

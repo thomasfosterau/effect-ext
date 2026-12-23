@@ -21,6 +21,7 @@ export default packageConfig({
     Broadcast: "src/Broadcast.ts",
     Browser: "src/Browser.ts",
     BrowserTesting: "src/BrowserTesting.ts",
+    CanvasElement: "src/CanvasElement.ts",
     Credentials: "src/Credentials.ts",
     CustomElements: "src/CustomElements.ts",
     DataTransfer: "src/DataTransfer.ts",

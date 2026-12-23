@@ -24,6 +24,9 @@ export default packageConfig({
     WorkerMessaging: "src/WorkerMessaging.ts",
     Blobs: "src/Blobs.ts",
     Compression: "src/Compression.ts",
+
+    Canvas: "src/Canvas.ts",
+    CanvasTesting: "src/CanvasTesting.ts",
     CookieStore: "src/CookieStore.ts",
     EventSource: "src/EventSource.ts",
     Performance: "src/Performance.ts",
