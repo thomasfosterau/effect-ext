@@ -42,6 +42,8 @@ import * as Payments from "./Payments.ts";
 import * as PictureInPicture from "./PictureInPicture.ts";
 
 import * as PointerLock from "./PointerLock.ts";
+
+import * as Rtc from "./Rtc.ts";
 import * as ScreenOrientation from "./ScreenOrientation.ts";
 import * as Screens from "./Screens.ts";
 import * as SpeechRecognition from "./SpeechRecognition.ts";
@@ -109,6 +111,7 @@ export const layer: Layer.Layer<
   | Payments.Payments
   | PictureInPicture.PictureInPicture
   | PointerLock.PointerLock
+  | Rtc.Rtc
   | ScreenOrientation.ScreenOrientation
   | Screens.Screens
   | SpeechRecognition.SpeechRecognition
@@ -154,6 +157,8 @@ export const layer: Layer.Layer<
   PictureInPicture.layer,
 
   PointerLock.layer,
+
+  Rtc.layer,
   ScreenOrientation.layer,
   Screens.layer,
   SpeechRecognition.layer,

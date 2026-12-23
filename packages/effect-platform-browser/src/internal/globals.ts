@@ -46,6 +46,8 @@ import type {
 } from "../PictureInPicture.ts";
 import type { MakePaymentRequest } from "../Payments.ts";
 import type { ScreenDetailsLike, ScreensEnvironment } from "../Screens.ts";
+
+import type { PeerConnectionConstructorLike } from "../Rtc.ts";
 import type { RecognitionLike, SpeechRecognitionFactoryLike } from "../SpeechRecognition.ts";
 import type { SpeechSynthesisLike, UtteranceLike } from "../SpeechSynthesis.ts";
 import type { StorageEventsEnvironment } from "../StorageEvents.ts";
@@ -587,3 +589,7 @@ export const ambientScreens = (): Option.Option<ScreensEnvironment> => {
       P.hasProperty(globalThis.screen, "isExtended") && globalThis.screen.isExtended === true,
   }));
 };
+
+/** `globalThis.RTCPeerConnection`, where the context has one (a window). */
+export const ambientPeerConnection = (): Option.Option<PeerConnectionConstructorLike> =>
+  Option.fromUndefinedOr<PeerConnectionConstructorLike>(globalThis.RTCPeerConnection);

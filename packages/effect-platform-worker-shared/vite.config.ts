@@ -23,6 +23,7 @@ export default packageConfig({
     Sensors: "src/Sensors.ts",
     WorkerScope: "src/WorkerScope.ts",
     WorkerRuntime: "src/WorkerRuntime.ts",
+    WebTransport: "src/WebTransport.ts",
     WorkerMessaging: "src/WorkerMessaging.ts",
     Blobs: "src/Blobs.ts",
     Compression: "src/Compression.ts",

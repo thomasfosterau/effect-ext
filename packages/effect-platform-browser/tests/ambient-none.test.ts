@@ -17,6 +17,7 @@ import {
   Navigation,
   Navigator,
   Screens,
+  Rtc,
   SpeechRecognition,
   SpeechSynthesis,
   TrustedTypes,
@@ -66,6 +67,7 @@ describe("Browser.layer without a navigator", () => {
         eyeDropper: (yield* EyeDropper.EyeDropper).supported,
         screens: (yield* Screens.Screens).supported,
         localFonts: (yield* LocalFonts.LocalFonts).supported,
+        rtc: (yield* Rtc.Rtc).supported,
       }).toStrictEqual({
         userAgent: "",
         languages: [],
@@ -95,6 +97,7 @@ describe("Browser.layer without a navigator", () => {
         eyeDropper: false,
         screens: false,
         localFonts: false,
+        rtc: false,
       });
     }).pipe(Effect.provide(Browser.layer)),
   );

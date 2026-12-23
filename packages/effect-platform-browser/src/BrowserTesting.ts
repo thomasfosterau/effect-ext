@@ -131,6 +131,7 @@ export * as TestPerformance from "./testing/performance.ts";
 export * as TestPageLifecycle from "./testing/page-lifecycle.ts";
 export * as TestPageVisibility from "./testing/page-visibility.ts";
 export * as TestPermissions from "./testing/permissions.ts";
+export * as TestRtc from "./testing/rtc.ts";
 export * as TestScreenOrientation from "./testing/screen-orientation.ts";
 export * as TestScreens from "./testing/screens.ts";
 export * as TestSerial from "./testing/serial.ts";
@@ -153,3 +154,5 @@ export * as TestSensors from "./testing/sensors.ts";
 export * as TestComputePressure from "./testing/compute-pressure.ts";
 export * as TestReporting from "./testing/reporting.ts";
 export * as TestTrustedTypes from "./testing/trusted-types.ts";
+
+export * as TestWebTransport from "./testing/web-transport.ts";

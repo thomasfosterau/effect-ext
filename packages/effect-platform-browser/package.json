@@ -82,6 +82,7 @@
     "./BackgroundFetch": "./src/BackgroundFetch.ts",
     "./PushManager": "./src/PushManager.ts",
     "./PointerLock": "./src/PointerLock.ts",
+    "./Rtc": "./src/Rtc.ts",
     "./ScreenOrientation": "./src/ScreenOrientation.ts",
     "./Screens": "./src/Screens.ts",
     "./ServiceWorkerContainer": "./src/ServiceWorkerContainer.ts",
@@ -293,6 +294,10 @@
       "./PointerLock": {
         "types": "./dist/PointerLock.d.ts",
         "import": "./dist/PointerLock.js"
+      },
+      "./Rtc": {
+        "types": "./dist/Rtc.d.ts",
+        "import": "./dist/Rtc.js"
       },
       "./ScreenOrientation": {
         "types": "./dist/ScreenOrientation.d.ts",
