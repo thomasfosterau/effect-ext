@@ -1,7 +1,7 @@
 /**
  * Cookie changes inside a service worker: subscribe through the
  * registration's `CookieStoreManager` (`self.registration.cookies`), and
- * hear them as `cookiechange` events with {@link cookieChangeListener}.
+ * hear them as `cookiechange` events with {@link onCookieChange}.
  * A window hears changes through `CookieStore.changes` in
  * effect-platform-worker-shared instead; `get`, `set` and the rest work
  * the same in both.
@@ -190,7 +190,7 @@ const call = <A>(
  * Subscribes the registration to changes to the cookies `subscriptions`
  * name. A subscription persists across worker restarts until it is
  * removed, so subscribing again is harmless; `install` or `activate` is
- * the usual place (see `Events.extendableListener`).
+ * the usual place (see `Lifecycle.onActivate`).
  *
  * @example
  * ```ts
@@ -286,39 +286,43 @@ const toCookie = (item: CookieListItemLike): Cookie => ({
 });
 
 /**
- * Turns `handle` into a `cookiechange` listener: each event arrives as a
- * `CookieStore.CookieChange` and runs `handle` inside `waitUntil`, as
- * `Events.extendableListener` does. The browser dispatches only changes
- * the registration {@link subscribe}d to, and only to listeners added
- * while the script first evaluates, so build it then.
+ * Handles a `cookiechange`: each event arrives as a
+ * `CookieStore.CookieChange` and runs `handle` inside `waitUntil`. The
+ * browser dispatches only changes the registration {@link subscribe}d to.
  *
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
- * import { cookieChangeListener } from "@thomasfosterau/effect-platform-service-worker/CookieSubscriptions"
+ * import { onCookieChange } from "@thomasfosterau/effect-platform-service-worker/CookieSubscriptions"
+ * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
  *
  * const seen: Array<string> = []
  *
- * // In a worker: `self.addEventListener("cookiechange", onCookieChange)`.
- * const onCookieChange = Effect.runSync(
- *   cookieChangeListener((change) =>
+ * // In a worker: `ServiceWorker.run(worker)`.
+ * const worker = ServiceWorker.make(
+ *   onCookieChange((change) =>
  *     Effect.sync(() => seen.push(...change.deleted.map((cookie) => cookie.name))),
  *   ),
  * )
+ * const self = new EventTarget()
+ * ServiceWorker.listen(self, worker)
  *
  * const pending: Array<Promise<unknown>> = []
- * onCookieChange({ deleted: [{ name: "session" }], waitUntil: (promise) => { pending.push(promise) } })
+ * const waitUntil = (promise: Promise<unknown>) => { pending.push(promise) }
+ * self.dispatchEvent(
+ *   Object.assign(new Event("cookiechange"), { deleted: [{ name: "session" }], waitUntil }),
+ * )
  * await Promise.all(pending)
  * seen // ["session"]
  * ```
  *
- * @since 0.2.0
- * @category listeners
+ * @since 0.15.0
+ * @category handlers
  */
-export const cookieChangeListener = <Event extends CookieChangeEventLike, E, R>(
+export const onCookieChange = <Event extends CookieChangeEventLike, E, R>(
   handle: (change: CookieChange, event: Event) => Effect.Effect<unknown, E, R>,
-): Effect.Effect<(event: Event) => void, never, R> =>
-  internal.extendableListener((event: Event) =>
+): internal.Handler<R> =>
+  internal.extendableHandler("cookiechange", (event: Event) =>
     handle(
       {
         changed: Arr.map(event.changed ?? [], toCookie),

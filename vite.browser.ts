@@ -37,6 +37,9 @@ export const browserTestConfig = (
 ) =>
   defineConfig({
     resolve: { alias: effectExtAlias },
+    // A worker script is loaded by URL, so Vite finds its dependencies only
+    // once it runs, and then reloads the page mid-test: scan them up front.
+    optimizeDeps: { entries: ["tests/browser/**/*.worker.ts"] },
     test: {
       include: [...include],
       testTimeout: 30_000,

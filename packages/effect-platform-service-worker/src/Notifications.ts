@@ -1,6 +1,6 @@
 /**
  * Persistent notifications, shown through the worker's registration, and
- * the `notificationclick` / `notificationclose` listeners their events
+ * the `notificationclick` / `notificationclose` handlers their events
  * reach. To focus or open a window from a click, see `Clients`.
  *
  * Nothing here touches a global at import: {@link Registration} is a
@@ -16,7 +16,7 @@ import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
 import { reasonOf } from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
-import { decodedListener, type ExtendableEventLike } from "./internal/events.ts";
+import { decodedHandler, type ExtendableEventLike, type Handler } from "./internal/events.ts";
 
 /**
  * The part of a persistent `Notification` (one shown through a
@@ -184,7 +184,7 @@ const withRegistration = <A>(
  * Shows a persistent notification through the {@link Registration}. It
  * outlives the page and the worker's current event; its clicks and closes
  * arrive as `notificationclick` / `notificationclose` events in the worker
- * (see {@link notificationClickListener}). Inside a listener built here,
+ * (see {@link onNotificationClick}). Inside a handler,
  * keep the worker alive until it is shown by yielding it from the handler.
  *
  * @example
@@ -240,88 +240,82 @@ export const getNotifications = (filter?: {
     registration.getNotifications(filter?.tag === undefined ? undefined : { tag: filter.tag }),
   );
 
-const notificationListener =
-  (kind: string) =>
+const notificationHandler =
+  (type: string) =>
   <S extends Schema.Constraint, Event extends NotificationEventLike, E, R>(
     schema: S,
     handle: (data: S["Type"], event: Event) => Effect.Effect<unknown, E, R>,
-  ): Effect.Effect<(event: Event) => void, never, R | S["DecodingServices"]> =>
-    decodedListener(
+  ): Handler<R | S["DecodingServices"]> =>
+    decodedHandler(
+      type,
       schema,
       (event: Event) => Effect.succeed(event.notification.data),
-      `service-worker: ${kind} dropped`,
+      `service-worker: ${type} dropped`,
       handle,
     );
 
 /**
- * Turns `handle` into a `notificationclick` listener that decodes the
- * notification's `data` with `schema` first (it is whatever was passed to
- * {@link showNotification}, structured-cloned). A notification whose data
- * fails to decode is logged at `Warning` and dropped; a decoded one runs
- * `handle` inside `waitUntil`, as `Events.extendableListener` does — the
- * place to focus or open a window. Pass `Schema.Unknown` to skip decoding.
+ * Handles a `notificationclick`, decoding the notification's `data` with
+ * `schema` first (it is whatever was passed to {@link showNotification},
+ * structured-cloned). A notification whose data fails to decode is logged
+ * at `Warning` and dropped; a decoded one runs `handle` inside `waitUntil`:
+ * the place to focus or open a window. Pass `Schema.Unknown` to skip
+ * decoding.
  *
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Schema from "effect/Schema"
- * import { notificationClickListener } from "@thomasfosterau/effect-platform-service-worker/Notifications"
+ * import { onNotificationClick } from "@thomasfosterau/effect-platform-service-worker/Notifications"
+ * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
  *
  * const Chat = Schema.Struct({ room: Schema.String })
  * const opened: Array<string> = []
  *
- * // In a worker: `self.addEventListener("notificationclick", onClick)`, and
- * // `handle` would call `clients.openWindow`.
- * const onClick = Effect.runSync(
- *   notificationClickListener(Chat, (data, event) =>
+ * // In a worker: `ServiceWorker.run(worker)`, and `handle` would call
+ * // `Clients.focusOrOpen`.
+ * const worker = ServiceWorker.make(
+ *   onNotificationClick(Chat, (data, event) =>
  *     Effect.sync(() => {
  *       event.notification.close()
  *       opened.push(data.room)
  *     }),
  *   ),
  * )
+ * const self = new EventTarget()
+ * ServiceWorker.listen(self, worker)
  *
  * const pending: Array<Promise<unknown>> = []
- * onClick({
- *   notification: { title: "New message", tag: "", body: "", data: { room: "general" }, close: () => {} },
- *   action: "",
- *   waitUntil: (promise) => { pending.push(promise) },
- * })
+ * self.dispatchEvent(Object.assign(new Event("notificationclick"), {
+ *   notification: { data: { room: "general" }, close: () => {} },
+ *   waitUntil: (promise: Promise<unknown>) => { pending.push(promise) },
+ * }))
  * await Promise.all(pending)
  * opened // ["general"]
  * ```
  *
- * @since 0.1.0
- * @category listeners
+ * @since 0.15.0
+ * @category handlers
  */
-export const notificationClickListener = notificationListener("notificationclick");
+export const onNotificationClick = notificationHandler("notificationclick");
 
 /**
- * Turns `handle` into a `notificationclose` listener (the user dismissed a
- * notification), decoding its `data` with `schema` as
- * {@link notificationClickListener} does.
+ * Handles a `notificationclose` (the user dismissed a notification),
+ * decoding its `data` with `schema` as {@link onNotificationClick} does.
  *
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Schema from "effect/Schema"
- * import { notificationCloseListener } from "@thomasfosterau/effect-platform-service-worker/Notifications"
+ * import { onNotificationClose } from "@thomasfosterau/effect-platform-service-worker/Notifications"
  *
- * const dismissed: Array<unknown> = []
- * const onClose = Effect.runSync(
- *   notificationCloseListener(Schema.Unknown, (data) => Effect.sync(() => dismissed.push(data))),
+ * const handler = onNotificationClose(Schema.Struct({ id: Schema.Finite }), ({ id }) =>
+ *   Effect.log(`dismissed ${id}`),
  * )
- *
- * const pending: Array<Promise<unknown>> = []
- * onClose({
- *   notification: { title: "Reminder", tag: "", body: "", data: 7, close: () => {} },
- *   waitUntil: (promise) => { pending.push(promise) },
- * })
- * await Promise.all(pending)
- * dismissed // [7]
+ * console.log(handler.type) // "notificationclose"
  * ```
  *
- * @since 0.1.0
- * @category listeners
+ * @since 0.15.0
+ * @category handlers
  */
-export const notificationCloseListener = notificationListener("notificationclose");
+export const onNotificationClose = notificationHandler("notificationclose");

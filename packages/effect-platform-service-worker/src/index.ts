@@ -24,6 +24,11 @@ export * as Events from "./Events.ts";
 export * as Fetch from "./Fetch.ts";
 
 /**
+ * @since 0.15.0
+ */
+export * as Lifecycle from "./Lifecycle.ts";
+
+/**
  * @since 0.1.0
  */
 export * as NavigationPreload from "./NavigationPreload.ts";
@@ -32,6 +37,11 @@ export * as NavigationPreload from "./NavigationPreload.ts";
  * @since 0.1.0
  */
 export * as Notifications from "./Notifications.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as ServiceWorker from "./ServiceWorker.ts";
 
 /**
  * @since 0.1.0

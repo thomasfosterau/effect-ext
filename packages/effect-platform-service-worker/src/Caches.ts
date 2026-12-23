@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import { MIGRATIONS_CACHE } from "./internal/migrations.ts";
 
 /**
  * Which Cache Storage call failed.
@@ -188,7 +189,8 @@ export const cacheNames: Effect.Effect<
  * Deletes every cache whose name `keep` rejects, returning the names
  * deleted: the `activate`-time sweep of caches an earlier worker version
  * left behind. `keep` is the list of current names or a predicate (to keep
- * another library's caches, match its prefix).
+ * another library's caches, match its prefix). The record of finished
+ * `Lifecycle.migrate`s is always kept.
  *
  * @example
  * ```ts
@@ -213,7 +215,7 @@ export const deleteCachesExcept = (
   const kept = P.isFunction(keep) ? keep : (name: string) => keep.includes(name);
   return Effect.flatMap(cacheNames, (names) =>
     Effect.filter(
-      names.filter((name) => !kept(name)),
+      names.filter((name) => name !== MIGRATIONS_CACHE && !kept(name)),
       (name) => deleteCache(name),
     ),
   );

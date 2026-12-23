@@ -33,8 +33,10 @@
     "./CookieSubscriptions": "./src/CookieSubscriptions.ts",
     "./Events": "./src/Events.ts",
     "./Fetch": "./src/Fetch.ts",
+    "./Lifecycle": "./src/Lifecycle.ts",
     "./NavigationPreload": "./src/NavigationPreload.ts",
     "./Notifications": "./src/Notifications.ts",
+    "./ServiceWorker": "./src/ServiceWorker.ts",
     "./ServiceWorkerRunner": "./src/ServiceWorkerRunner.ts"
   },
   "publishConfig": {
@@ -66,6 +68,10 @@
         "types": "./dist/Fetch.d.ts",
         "import": "./dist/Fetch.js"
       },
+      "./Lifecycle": {
+        "types": "./dist/Lifecycle.d.ts",
+        "import": "./dist/Lifecycle.js"
+      },
       "./NavigationPreload": {
         "types": "./dist/NavigationPreload.d.ts",
         "import": "./dist/NavigationPreload.js"
@@ -73,6 +79,10 @@
       "./Notifications": {
         "types": "./dist/Notifications.d.ts",
         "import": "./dist/Notifications.js"
+      },
+      "./ServiceWorker": {
+        "types": "./dist/ServiceWorker.d.ts",
+        "import": "./dist/ServiceWorker.js"
       },
       "./ServiceWorkerRunner": {
         "types": "./dist/ServiceWorkerRunner.d.ts",

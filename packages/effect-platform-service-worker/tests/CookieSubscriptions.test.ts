@@ -1,30 +1,20 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import {
-  cookieChangeListener,
-  type CookieChangeEventLike,
   type CookieStoreManagerLike,
   CookieSubscriptions,
   memoryCookieSubscriptions,
+  onCookieChange,
   subscribe,
   subscriptions,
   unsubscribe,
 } from "@thomasfosterau/effect-platform-service-worker/CookieSubscriptions";
 import type { CookieChange } from "@thomasfosterau/effect-platform-worker-shared/CookieStore";
-import { domError } from "./helpers.ts";
-
-/** A `waitUntil` that records what it was handed, and a way to settle them all. */
-const extendable = () => {
-  const pending: Array<Promise<unknown>> = [];
-  return {
-    waitUntil: (promise: Promise<unknown>) => {
-      pending.push(promise);
-    },
-    settled: Effect.tryPromise({ try: () => Promise.allSettled(pending), catch: String }),
-  };
-};
+import { make } from "@thomasfosterau/effect-platform-service-worker/ServiceWorker";
+import { domError, serving } from "./helpers.ts";
 
 /** A manager whose every call rejects with `cause`. */
 const rejecting = (cause: unknown): CookieStoreManagerLike => ({
@@ -94,21 +84,21 @@ describe("CookieSubscriptions", () => {
   );
 });
 
-describe("cookieChangeListener", () => {
+describe("onCookieChange", () => {
   it.effect("hands each change to the handler inside waitUntil", () =>
     Effect.gen(function* () {
       const seen: Array<CookieChange> = [];
-      const listener = yield* cookieChangeListener((change) =>
-        Effect.sync(() => seen.push(change)),
+      const worker = serving(
+        make(onCookieChange((change) => Effect.sync(() => seen.push(change)))),
+        Layer.empty,
       );
-      const { waitUntil, settled } = extendable();
-      const events: ReadonlyArray<CookieChangeEventLike> = [
-        { changed: [{ name: "session", value: "abc" }], deleted: [{ name: "theme" }], waitUntil },
-        { changed: [{}], waitUntil },
-        { waitUntil },
-      ];
-      Arr.forEach(events, listener);
-      const outcomes = yield* settled;
+      worker.dispatch("cookiechange", {
+        changed: [{ name: "session", value: "abc" }],
+        deleted: [{ name: "theme" }],
+      });
+      worker.dispatch("cookiechange", { changed: [{}] });
+      worker.dispatch("cookiechange");
+      const outcomes = yield* worker.settled;
       expect(Arr.map(outcomes, (outcome) => outcome.status)).toEqual([
         "fulfilled",
         "fulfilled",
@@ -119,16 +109,6 @@ describe("cookieChangeListener", () => {
         { changed: [{ name: "", value: "" }], deleted: [] },
         { changed: [], deleted: [] },
       ]);
-    }),
-  );
-
-  it.effect("rejects waitUntil when the handler fails", () =>
-    Effect.gen(function* () {
-      const listener = yield* cookieChangeListener(() => Effect.fail("boom"));
-      const { waitUntil, settled } = extendable();
-      listener({ waitUntil });
-      const outcomes = yield* settled;
-      expect(Arr.map(outcomes, (outcome) => outcome.status)).toEqual(["rejected"]);
     }),
   );
 });

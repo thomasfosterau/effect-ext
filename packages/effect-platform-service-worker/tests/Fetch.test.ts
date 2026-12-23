@@ -1,7 +1,7 @@
 /**
  * Unit tests for the service worker modules: the Cache Storage effects, the
  * cacheability predicate, the five strategies, precache and the activate
- * sweep, and the listeners' event wiring (`respondWith` / `waitUntil`),
+ * sweep, and `onFetch`'s event wiring (`respondWith` / `waitUntil`),
  * all against `memoryCacheStorage` and a stubbed `FetchHttpClient.Fetch`.
  */
 
@@ -11,8 +11,8 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
   CacheError,
@@ -26,23 +26,28 @@ import {
 import {
   EventLifetime,
   type EventLifetimeService,
-  extendableListener,
-  messageListener,
+  onEvent,
 } from "@thomasfosterau/effect-platform-service-worker/Events";
 import {
   cacheFirst,
   cacheOnly,
   type FetchEventLike,
   FetchFailed,
-  fetchListener,
   isCacheable,
   isNavigationRequest,
   networkFirst,
   networkOnly,
+  onFetch,
   precache,
   route,
   staleWhileRevalidate,
 } from "@thomasfosterau/effect-platform-service-worker/Fetch";
+import {
+  listen,
+  make,
+  type ServiceWorker,
+} from "@thomasfosterau/effect-platform-service-worker/ServiceWorker";
+import { buggy } from "./helpers.ts";
 
 const URL_A = "https://example.com/a";
 
@@ -532,61 +537,64 @@ const fakeFetchEvent = (url: string) => {
   };
 };
 
-const build = <A>(
-  listener: Effect.Effect<A>,
-  storage: CacheStorage,
-  fetch: typeof globalThis.fetch,
-) =>
-  Effect.runSync(
-    listener.pipe(
-      Effect.provideService(Caches, storage),
-      Effect.provideService(FetchHttpClient.Fetch, fetch),
-    ),
+/** Sends `worker` a fetch event, as the browser would. */
+const build = (worker: ServiceWorker, storage: CacheStorage, fetch: typeof globalThis.fetch) => {
+  const self = new EventTarget();
+  const services = Layer.merge(
+    Layer.succeed(Caches, storage),
+    Layer.succeed(FetchHttpClient.Fetch, fetch),
   );
+  listen(self, worker, services);
+  return (event: FetchEventLike): void => {
+    self.dispatchEvent(Object.assign(new Event("fetch"), event));
+  };
+};
 
-describe("fetchListener", () => {
+describe("onFetch", () => {
   it("answers through the first matching route", async () => {
     const network = stubFetch(async () => new Response("network"));
-    const onFetch = build(
-      fetchListener([
-        route(
-          (request) => request.url.endsWith(".js"),
-          () => Effect.succeed(new Response("first")),
-        ),
-        route(() => true, networkOnly),
-      ]),
+    const dispatch = build(
+      make(
+        onFetch([
+          route(
+            (request) => request.url.endsWith(".js"),
+            () => Effect.succeed(new Response("first")),
+          ),
+          route(() => true, networkOnly),
+        ]),
+      ),
       memoryCacheStorage(),
       network.fetch,
     );
     const js = fakeFetchEvent("https://example.com/app.js");
-    onFetch(js.event);
+    dispatch(js.event);
     expect(await (await js.response())?.text()).toBe("first");
     const page = fakeFetchEvent(URL_A);
-    onFetch(page.event);
+    dispatch(page.event);
     expect(await (await page.response())?.text()).toBe("network");
   });
 
   it("leaves an unmatched request to the browser", () => {
-    const onFetch = build(
-      fetchListener([route(() => false, networkOnly)]),
+    const dispatch = build(
+      make(onFetch([route(() => false, networkOnly)])),
       memoryCacheStorage(),
       stubFetch(offline).fetch,
     );
     const fake = fakeFetchEvent(URL_A);
-    onFetch(fake.event);
+    dispatch(fake.event);
     expect(fake.responded()).toBe(false);
     expect(fake.extended).toHaveLength(0);
   });
 
   it("binds background writes to the event's waitUntil", async () => {
     const storage = memoryCacheStorage();
-    const onFetch = build(
-      fetchListener([route(() => true, cacheFirst({ cacheName: "assets" }))]),
+    const dispatch = build(
+      make(onFetch([route(() => true, cacheFirst({ cacheName: "assets" }))])),
       storage,
       stubFetch(async () => new Response("fresh")).fetch,
     );
     const fake = fakeFetchEvent(URL_A);
-    onFetch(fake.event);
+    dispatch(fake.event);
     expect(await (await fake.response())?.text()).toBe("fresh");
     expect(fake.extended).toHaveLength(1);
     await Promise.all(fake.extended);
@@ -594,73 +602,44 @@ describe("fetchListener", () => {
   });
 
   it("rejects respondWith when the answer fails", async () => {
-    const onFetch = build(
-      fetchListener([route(() => true, networkOnly)]),
+    const dispatch = build(
+      make(onFetch([route(() => true, networkOnly)])),
       memoryCacheStorage(),
       stubFetch(offline).fetch,
     );
     const fake = fakeFetchEvent(URL_A);
-    onFetch(fake.event);
+    dispatch(fake.event);
     await expect(fake.response()).rejects.toMatchObject({ _tag: "FetchFailed", url: URL_A });
   });
-});
 
-describe("extendableListener", () => {
-  it("hands the effect's promise to waitUntil, rejecting on failure", async () => {
-    const storage = memoryCacheStorage();
-    const onInstall = Effect.runSync(
-      extendableListener(
-        (event: {
-          readonly waitUntil: (promise: Promise<unknown>) => void;
-          readonly fail: boolean;
-        }) =>
-          Effect.gen(function* () {
-            if (event.fail) return yield* Effect.fail("nope");
-            yield* precache("shell", []);
-            return yield* cacheNames;
-          }),
-      ).pipe(Effect.provideService(Caches, storage)),
+  it("still answers when a route throws before returning its effect", async () => {
+    const dispatch = build(
+      make(
+        onFetch([
+          route(
+            () => true,
+            (): Effect.Effect<Response> => buggy(),
+          ),
+        ]),
+      ),
+      memoryCacheStorage(),
+      stubFetch(offline).fetch,
     );
-    const pending: Array<Promise<unknown>> = [];
-    const waitUntil = (promise: Promise<unknown>) => {
-      pending.push(promise);
-    };
-    onInstall({ waitUntil, fail: false });
-    onInstall({ waitUntil, fail: true });
-    expect(pending).toHaveLength(2);
-    await expect(pending[0]).resolves.toStrictEqual(["shell"]);
-    await expect(pending[1]).rejects.toThrow("nope");
+    const fake = fakeFetchEvent(URL_A);
+    dispatch(fake.event);
+    expect(fake.responded()).toBe(true);
+    await expect(fake.response()).rejects.toThrow("handler bug");
   });
 });
 
-describe("messageListener", () => {
-  const Ping = Schema.Struct({ type: Schema.Literal("PING"), id: Schema.Finite });
-
-  it("runs the handler on a decoded message and drops the rest", async () => {
-    const seen: Array<number> = [];
-    const onMessage = Effect.runSync(
-      messageListener(Ping, (message) => Effect.sync(() => seen.push(message.id))),
+describe("a handler dispatched without a worker", () => {
+  it("has no migration to wait for", async () => {
+    const pending: Array<Promise<unknown>> = [];
+    onEvent("contentdelete", () => Effect.succeed("ran")).dispatch(
+      { waitUntil: (promise) => void pending.push(promise) },
+      Effect.runPromise,
     );
-    const pending: Array<Promise<unknown>> = [];
-    const waitUntil = (promise: Promise<unknown>) => {
-      pending.push(promise);
-    };
-    onMessage({ data: { type: "PING", id: 1 }, waitUntil });
-    onMessage({ data: { type: "PING", id: "one" }, waitUntil });
-    onMessage({ data: null, waitUntil });
-    await Promise.all(pending);
-    expect(pending).toHaveLength(3);
-    expect(seen).toStrictEqual([1]);
-  });
-
-  it("rejects waitUntil when the handler fails", async () => {
-    const onMessage = Effect.runSync(messageListener(Ping, () => Effect.fail("handler failed")));
-    const pending: Array<Promise<unknown>> = [];
-    onMessage({
-      data: { type: "PING", id: 1 },
-      waitUntil: (promise) => void pending.push(promise),
-    });
-    await expect(pending[0]).rejects.toThrow("handler failed");
+    await expect(pending[0]).resolves.toBe("ran");
   });
 });
 

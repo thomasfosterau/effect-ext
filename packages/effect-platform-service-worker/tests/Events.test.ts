@@ -1,53 +1,77 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Logger from "effect/Logger";
+import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import {
-  periodicSyncListener,
-  pushListener,
-  syncListener,
+  type ExtendableEventLike,
+  onEvent,
+  onMessage,
+  onPeriodicSync,
+  onPush,
+  onSync,
 } from "@thomasfosterau/effect-platform-service-worker/Events";
-
-/** A `waitUntil` that records what it was handed, and a way to settle them all. */
-const extendable = () => {
-  const pending: Array<Promise<unknown>> = [];
-  return {
-    pending,
-    waitUntil: (promise: Promise<unknown>) => {
-      pending.push(promise);
-    },
-    settled: Effect.tryPromise({ try: () => Promise.allSettled(pending), catch: String }),
-  };
-};
-
-/** Collects every message logged while `effect` runs. */
-const logged = <A, E>(effect: Effect.Effect<A, E>) => {
-  const messages: Array<unknown> = [];
-  const logger = Logger.make(({ message }) => {
-    messages.push(message);
-  });
-  return Effect.as(Effect.provide(effect, Logger.layer([logger])), messages);
-};
+import { make } from "@thomasfosterau/effect-platform-service-worker/ServiceWorker";
+import { buggy, serving } from "./helpers.ts";
 
 /** `PushMessageData.json` on a payload that is not JSON. */
 const notJson = (): never => {
   throw new SyntaxError("Unexpected token");
 };
 
-describe("pushListener", () => {
+describe("onMessage", () => {
+  const Ping = Schema.Struct({ type: Schema.Literal("PING"), id: Schema.Finite });
+
+  it.effect("runs the handler on a decoded message and drops the rest with a warning", () =>
+    Effect.gen(function* () {
+      const seen: Array<number> = [];
+      const worker = serving(
+        make(onMessage(Ping, (message) => Effect.sync(() => seen.push(message.id)))),
+        Layer.empty,
+      );
+      worker.dispatch("message", { data: { type: "PING", id: 1 } });
+      worker.dispatch("message", { data: { type: "PING", id: "one" } });
+      worker.dispatch("message", { data: null });
+      const outcomes = yield* worker.settled;
+      expect(outcomes.map((outcome) => outcome.status)).toEqual([
+        "fulfilled",
+        "fulfilled",
+        "fulfilled",
+      ]);
+      expect(seen).toEqual([1]);
+      expect(worker.logs.filter((log) => log.includes("message dropped"))).toHaveLength(2);
+    }),
+  );
+
+  it.effect("rejects waitUntil and logs when the handler fails", () =>
+    Effect.gen(function* () {
+      const worker = serving(
+        make(onMessage(Ping, () => Effect.fail("handler failed"))),
+        Layer.empty,
+      );
+      worker.dispatch("message", { data: { type: "PING", id: 1 } });
+      const [outcome] = yield* worker.settled;
+      expect(outcome?.status).toBe("rejected");
+      expect(worker.logs.some((log) => log.includes("message failed"))).toBe(true);
+    }),
+  );
+});
+
+describe("onPush", () => {
   const Payload = Schema.Struct({ from: Schema.String });
 
   it.effect("decodes a JSON payload, and decodes `undefined` for a push without one", () =>
     Effect.gen(function* () {
       const seen: Array<unknown> = [];
-      const onPush = yield* pushListener(Schema.UndefinedOr(Payload), (payload) =>
-        Effect.sync(() => seen.push(payload)),
+      const worker = serving(
+        make(
+          onPush(Schema.UndefinedOr(Payload), (payload) => Effect.sync(() => seen.push(payload))),
+        ),
+        Layer.empty,
       );
-      const events = extendable();
-      onPush({ data: { json: () => ({ from: "ada" }) }, waitUntil: events.waitUntil });
-      onPush({ data: null, waitUntil: events.waitUntil });
-      yield* events.settled;
+      worker.dispatch("push", { data: { json: () => ({ from: "ada" }) } });
+      worker.dispatch("push", { data: null });
+      yield* worker.settled;
       expect(seen).toEqual([{ from: "ada" }, undefined]);
     }),
   );
@@ -55,21 +79,15 @@ describe("pushListener", () => {
   it.effect("drops, with a warning, a payload that is not JSON or does not decode", () =>
     Effect.gen(function* () {
       const seen: Array<unknown> = [];
-      const events = extendable();
-      const messages = yield* logged(
-        Effect.gen(function* () {
-          const onPush = yield* pushListener(Payload, (payload) =>
-            Effect.sync(() => seen.push(payload)),
-          );
-          onPush({ data: { json: notJson }, waitUntil: events.waitUntil });
-          onPush({ data: { json: () => ({ from: 7 }) }, waitUntil: events.waitUntil });
-          yield* events.settled;
-        }),
+      const worker = serving(
+        make(onPush(Payload, (payload) => Effect.sync(() => seen.push(payload)))),
+        Layer.empty,
       );
+      worker.dispatch("push", { data: { json: notJson } });
+      worker.dispatch("push", { data: { json: () => ({ from: 7 }) } });
+      yield* worker.settled;
       expect(seen).toEqual([]);
-      expect(messages.filter((message) => String(message).includes("push dropped"))).toHaveLength(
-        2,
-      );
+      expect(worker.logs.filter((log) => log.includes("push dropped"))).toHaveLength(2);
     }),
   );
 });
@@ -78,65 +96,91 @@ class Outbox extends Context.Service<Outbox, { readonly flush: Effect.Effect<voi
   "tests/Outbox",
 ) {}
 
-describe("syncListener", () => {
+describe("onSync", () => {
   it.effect("runs the handler for the tag, with the services every handler needs", () =>
     Effect.gen(function* () {
       const flushed: Array<boolean> = [];
-      const onSync = yield* syncListener({
-        outbox: (event) => Outbox.use((outbox) => Effect.as(outbox.flush, event.lastChance)),
-        other: () => Effect.void,
-      }).pipe(
-        Effect.provideService(Outbox, {
-          flush: Effect.sync(() => flushed.push(true)),
-        }),
+      const worker = serving(
+        make(
+          onSync({
+            outbox: (event) =>
+              Outbox.use((outbox) =>
+                Effect.andThen(
+                  outbox.flush,
+                  Effect.sync(() => flushed.push(event.lastChance)),
+                ),
+              ),
+            other: () => Effect.void,
+          }),
+        ),
+        Layer.succeed(Outbox, { flush: Effect.void }),
       );
-      const events = extendable();
-      onSync({ tag: "outbox", lastChance: true, waitUntil: events.waitUntil });
-      yield* events.settled;
+      worker.dispatch("sync", { tag: "outbox", lastChance: true });
+      yield* worker.settled;
       expect(flushed).toEqual([true]);
     }),
   );
 
   it.effect("rejects waitUntil when the handler fails, so the browser retries", () =>
     Effect.gen(function* () {
-      const onSync = yield* syncListener({ outbox: () => Effect.fail("offline") });
-      const events = extendable();
-      onSync({ tag: "outbox", lastChance: false, waitUntil: events.waitUntil });
-      const [outcome] = yield* events.settled;
+      const worker = serving(make(onSync({ outbox: () => Effect.fail("offline") })), Layer.empty);
+      worker.dispatch("sync", { tag: "outbox", lastChance: false });
+      const [outcome] = yield* worker.settled;
       expect(outcome?.status).toBe("rejected");
     }),
   );
 
   it.effect("logs and settles a tag with no handler, or one only inherited", () =>
     Effect.gen(function* () {
-      const events = extendable();
-      const messages = yield* logged(
-        Effect.gen(function* () {
-          const onSync = yield* syncListener({ outbox: () => Effect.void });
-          onSync({ tag: "unknown", lastChance: false, waitUntil: events.waitUntil });
-          onSync({ tag: "toString", lastChance: false, waitUntil: events.waitUntil });
-          yield* events.settled;
-        }),
-      );
-      expect(events.pending).toHaveLength(2);
-      expect(
-        messages.filter((message) => String(message).includes("sync with no handler")),
-      ).toHaveLength(2);
+      const worker = serving(make(onSync({ outbox: () => Effect.void })), Layer.empty);
+      worker.dispatch("sync", { tag: "unknown", lastChance: false });
+      worker.dispatch("sync", { tag: "toString", lastChance: false });
+      const outcomes = yield* worker.settled;
+      expect(outcomes.map((outcome) => outcome.status)).toEqual(["fulfilled", "fulfilled"]);
+      expect(worker.logs.filter((log) => log.includes("sync with no handler"))).toHaveLength(2);
     }),
   );
 });
 
-describe("periodicSyncListener", () => {
+describe("onPeriodicSync", () => {
   it.effect("runs the handler for the tag", () =>
     Effect.gen(function* () {
       const refreshed: Array<string> = [];
-      const onPeriodicSync = yield* periodicSyncListener({
-        "refresh-feed": (event) => Effect.sync(() => refreshed.push(event.tag)),
-      });
-      const events = extendable();
-      onPeriodicSync({ tag: "refresh-feed", waitUntil: events.waitUntil });
-      yield* events.settled;
+      const worker = serving(
+        make(
+          onPeriodicSync({
+            "refresh-feed": (event) => Effect.sync(() => refreshed.push(event.tag)),
+          }),
+        ),
+        Layer.empty,
+      );
+      worker.dispatch("periodicsync", { tag: "refresh-feed" });
+      yield* worker.settled;
       expect(refreshed).toEqual(["refresh-feed"]);
+    }),
+  );
+});
+
+describe("onEvent", () => {
+  it.effect("handles an event the package does not name, and a throw rejects waitUntil", () =>
+    Effect.gen(function* () {
+      interface DownloadEvent extends ExtendableEventLike {
+        readonly id: string;
+      }
+      const seen: Array<string> = [];
+      const worker = serving(
+        make(
+          onEvent("backgroundfetchsuccess", (event: DownloadEvent) =>
+            event.id === "" ? buggy() : Effect.sync(() => seen.push(event.id)),
+          ),
+        ),
+        Layer.empty,
+      );
+      worker.dispatch("backgroundfetchsuccess", { id: "film" });
+      worker.dispatch("backgroundfetchsuccess", { id: "" });
+      const outcomes = yield* worker.settled;
+      expect(outcomes.map((outcome) => outcome.status)).toEqual(["fulfilled", "rejected"]);
+      expect(seen).toEqual(["film"]);
     }),
   );
 });
