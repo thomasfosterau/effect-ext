@@ -21,7 +21,7 @@ import * as Stream from "effect/Stream";
 import { optionalField } from "@thomasfosterau/effect-ext/AiProvider";
 
 /** Concatenates byte chunks into one contiguous `Uint8Array`. */
-const concatBytes = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
+export const concatBytes = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
   const out = new Uint8Array(Arr.reduce(chunks, 0, (total, chunk) => total + chunk.length));
   Arr.reduce(chunks, 0, (offset, chunk) => {
     out.set(chunk, offset);

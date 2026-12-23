@@ -4,8 +4,9 @@
  * authentication, then exposes the four calls the models need: one-shot and
  * streaming text-to-speech (binary audio out), Scribe speech-to-text (a
  * multipart upload, JSON transcript back), and speech-to-speech voice
- * conversion (multipart in, binary audio out). Every failure is mapped into the
- * unified `AiError` type, its reason derived from the HTTP status.
+ * conversion (multipart in, binary audio out). For Scribe's realtime WebSocket
+ * it resolves the handshake, which the caller opens. Every failure is mapped
+ * into the unified `AiError` type, its reason derived from the HTTP status.
  *
  * ElevenLabs has no upstream `@effect/ai-*` package to repoint, so the wire
  * format is handled directly here against the request interfaces / transcript
@@ -38,7 +39,7 @@ import type * as AiError from "effect/ai/AiError";
 import * as Headers from "effect/http/Headers";
 import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
-import type * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Errors from "./internal/errors";
@@ -52,6 +53,9 @@ const TEXT_TO_SPEECH_PATH = "/v1/text-to-speech";
 
 /** The Scribe speech-to-text endpoint path. */
 const SPEECH_TO_TEXT_PATH = "/v1/speech-to-text";
+
+/** The Scribe realtime (WebSocket) endpoint path. */
+const SPEECH_TO_TEXT_REALTIME_PATH = "/v1/speech-to-text/realtime";
 
 /** The speech-to-speech (voice conversion) endpoint prefix; the voice id follows. */
 const SPEECH_TO_SPEECH_PATH = "/v1/speech-to-speech";
@@ -72,6 +76,14 @@ export interface AudioResult {
 export interface AudioRequestOptions {
   /** The ElevenLabs `output_format` query value (e.g. `mp3_44100_128`). */
   readonly outputFormat?: string;
+}
+
+/** What a WebSocket needs to open a realtime session. */
+export interface RealtimeHandshake {
+  /** The `wss:` URL (`ws:` for an `http:` `apiUrl`). It never carries the API key. */
+  readonly url: string;
+  /** The handshake headers, `xi-api-key` among them when the client has a key. */
+  readonly headers: Headers.Headers;
 }
 
 /**
@@ -110,6 +122,14 @@ export interface Service {
     readonly [body: Wire.SpeechToTextResponse, response: HttpClientResponse.HttpClientResponse],
     AiError.AiError
   >;
+
+  /**
+   * Resolves the handshake for a Scribe realtime session: the client's
+   * `apiUrl`, key and `transformClient` applied, and no request sent.
+   */
+  readonly speechToTextRealtime: (
+    query: Wire.RealtimeQuery,
+  ) => Effect.Effect<RealtimeHandshake, AiError.AiError>;
 
   /**
    * Re-voices an uploaded audio file into `voiceId`, returning the full audio
@@ -293,6 +313,34 @@ export const make = Effect.fnUntraced(function* (
     );
   };
 
+  const speechToTextRealtime: Service["speechToTextRealtime"] = (query) =>
+    httpClient
+      .preprocess(
+        HttpClientRequest.get(SPEECH_TO_TEXT_REALTIME_PATH).pipe(
+          HttpClientRequest.setUrlParams(query),
+        ),
+      )
+      .pipe(
+        Effect.flatMap((request) =>
+          Option.match(HttpClientRequest.toUrl(request), {
+            onNone: () =>
+              Effect.fail(
+                new HttpClientError.HttpClientError({
+                  reason: new HttpClientError.InvalidUrlError({ request }),
+                }),
+              ),
+            onSome: (url) =>
+              Effect.succeed({
+                url: url.href.replace(/^http/, "ws"),
+                headers: request.headers,
+              }),
+          }),
+        ),
+        Effect.catchTag("HttpClientError", (error) =>
+          Errors.mapHttpClientError(error, "speechToTextRealtime"),
+        ),
+      );
+
   const speechToSpeech: Service["speechToSpeech"] = (voiceId, request, options) => {
     const httpRequest = withOutputFormat(
       HttpClientRequest.post(speechToSpeechPath(voiceId)).pipe(
@@ -312,6 +360,7 @@ export const make = Effect.fnUntraced(function* (
     textToSpeech,
     textToSpeechStream,
     speechToText,
+    speechToTextRealtime,
     speechToSpeech,
   });
 });

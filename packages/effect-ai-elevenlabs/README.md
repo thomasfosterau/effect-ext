@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-ai-elevenlabs
 
-An [Effect](https://effect.website) AI provider for **ElevenLabs**: `effect/ai`'s `TranscriptionModel` (Scribe speech-to-text), and the `SpeechModel` (text-to-speech, one-shot and backpressured streaming) and `VoiceConversionModel` (speech-to-speech) abstractions from [`@thomasfosterau/effect-ext`](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ext). Its `apiUrl` option repoints the client at a proxy or a routing layer such as `@thomasfosterau/effect-ai-cloudflare` (BYOK).
+An [Effect](https://effect.website) AI provider for **ElevenLabs**: `effect/ai`'s `TranscriptionModel` (Scribe speech-to-text, for recordings and live audio), and the `SpeechModel` (text-to-speech, one-shot and backpressured streaming) and `VoiceConversionModel` (speech-to-speech) abstractions from [`@thomasfosterau/effect-ext`](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ext). Its `apiUrl` option repoints the client at a proxy or a routing layer such as `@thomasfosterau/effect-ai-cloudflare` (BYOK).
 
 ## Install
 
@@ -31,13 +31,37 @@ const speak = Effect.flatMap(SpeechModel.SpeechModel, (model) =>
 ).pipe(Effect.provide(SpeechLayer));
 ```
 
+Live audio needs a WebSocket that can send the key in a handshake header, such as Node's:
+
+```ts
+import { NodeSocket } from "@effect/platform-node";
+import { Config, Layer, Stream } from "effect";
+import { TranscriptionModel } from "effect/ai";
+import { FetchHttpClient } from "effect/http";
+import {
+  ElevenLabsClient,
+  ElevenLabsTranscriptionModel,
+} from "@thomasfosterau/effect-ai-elevenlabs";
+
+const LiveLayer = ElevenLabsTranscriptionModel.layerRealtime({ includeTimestamps: true }).pipe(
+  Layer.provide(ElevenLabsClient.layerConfig({ apiKey: Config.Redacted("ELEVENLABS_API_KEY") })),
+  Layer.provide([FetchHttpClient.layer, NodeSocket.layerWebSocketConstructor]),
+);
+
+const captions = (microphone: Stream.Stream<Uint8Array>) =>
+  TranscriptionModel.transcribeLive({
+    audio: microphone,
+    format: { encoding: "pcm16", sampleRate: 16000, channels: 1 },
+  }).pipe(Stream.provide(LiveLayer));
+```
+
 ## Modules
 
 | Module | What it is |
 | --- | --- |
-| `ElevenLabsClient` | The HTTP client service (`make` / `layer` / `layerConfig`); the key is sent as the `xi-api-key` header. |
+| `ElevenLabsClient` | The HTTP client service (`make` / `layer` / `layerConfig`); the key is sent as the `xi-api-key` header, on HTTP requests and WebSocket handshakes alike, and never in a URL. |
 | `ElevenLabsSpeechModel` | The `SpeechModel` layer: `generate` for the full audio, `stream` for audio chunks. |
-| `ElevenLabsTranscriptionModel` | `effect/ai`'s `TranscriptionModel` layer over Scribe, with word timestamps and detected language. A recording is uploaded, or a URL passed for Scribe to fetch; there is no live transcription. |
+| `ElevenLabsTranscriptionModel` | `effect/ai`'s `TranscriptionModel` layer over Scribe, with word timestamps and detected language. A recording is uploaded, or a URL passed for Scribe to fetch. `layer` handles recordings only; `layerRealtime` also handles live audio (`transcribeLive`), over a WebSocket. |
 | `ElevenLabsVoiceConversionModel` | The `VoiceConversionModel` layer (speech-to-speech). |
 
 Every failure leaves the provider as an `AiError`. Per-export detail is in the [source doc comments](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ai-elevenlabs/src).
