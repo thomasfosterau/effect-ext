@@ -270,3 +270,18 @@ export * as Payments from "./Payments.ts";
  * @since 0.15.0
  */
 export * as TrustedTypes from "./TrustedTypes.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as EyeDropper from "./EyeDropper.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as Screens from "./Screens.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as LocalFonts from "./LocalFonts.ts";

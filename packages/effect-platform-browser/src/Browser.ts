@@ -15,6 +15,7 @@ import * as Broadcast from "./Broadcast.ts";
 import * as Credentials from "./Credentials.ts";
 import * as CustomElements from "./CustomElements.ts";
 import * as Document from "./Document.ts";
+import * as EyeDropper from "./EyeDropper.ts";
 import * as HtmlDocument from "./HtmlDocument.ts";
 import * as DomObservers from "./DomObservers.ts";
 import * as FilePicker from "./FilePicker.ts";
@@ -24,6 +25,8 @@ import * as Fullscreen from "./Fullscreen.ts";
 import * as Gamepads from "./Gamepads.ts";
 import * as IdleDetection from "./IdleDetection.ts";
 import * as Keyboard from "./Keyboard.ts";
+
+import * as LocalFonts from "./LocalFonts.ts";
 import * as Locks from "./Locks.ts";
 import * as MediaDevices from "./MediaDevices.ts";
 import * as MediaQuery from "./MediaQuery.ts";
@@ -40,6 +43,7 @@ import * as PictureInPicture from "./PictureInPicture.ts";
 
 import * as PointerLock from "./PointerLock.ts";
 import * as ScreenOrientation from "./ScreenOrientation.ts";
+import * as Screens from "./Screens.ts";
 import * as SpeechRecognition from "./SpeechRecognition.ts";
 import * as SpeechSynthesis from "./SpeechSynthesis.ts";
 import * as ViewTransitions from "./ViewTransitions.ts";
@@ -49,8 +53,8 @@ import * as WebAudio from "./WebAudio.ts";
 
 /**
  * Every live service this package defines (`AudioOutput`, `Battery`, `Bluetooth`, `Broadcast`,
- * `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `FilePicker`, `Frames`, `Fullscreen`, `Gamepads`, `IdleDetection`, `InstalledApp`, `Keyboard`, `Locks`, `MediaDevices`, `MediaQuery`, `Motion`, `MediaSession`, `Navigation`, `Navigator`,
- * `Notifications`, `PageLifecycle`, `PageVisibility`, `Payments`, `PictureInPicture`, `PointerLock`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `ViewTransitions`, `TrustedTypes`, `WakeLock`, `WebAudio`) and the
+ * `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `EyeDropper`, `FilePicker`, `Frames`, `Fullscreen`, `Gamepads`, `IdleDetection`, `InstalledApp`, `Keyboard`, `LocalFonts`, `Locks`, `MediaDevices`, `MediaQuery`, `Motion`, `MediaSession`, `Navigation`, `Navigator`,
+ * `Notifications`, `PageLifecycle`, `PageVisibility`, `Payments`, `PictureInPicture`, `PointerLock`, `ScreenOrientation`, `Screens`, `SpeechRecognition`, `SpeechSynthesis`, `ViewTransitions`, `TrustedTypes`, `WakeLock`, `WebAudio`) and the
  * `@effect/platform-browser` `Clipboard`, `Geolocation` and `Permissions`
  * services, over the ambient globals. Each degrades where its API is
  * missing, so the layer builds in any context — but provide only the
@@ -81,6 +85,7 @@ export const layer: Layer.Layer<
   | Credentials.Credentials
   | CustomElements.CustomElements
   | Document.Document
+  | EyeDropper.EyeDropper
   | HtmlDocument.HtmlDocument
   | DomObservers.DomObservers
   | FilePicker.FilePicker
@@ -90,6 +95,7 @@ export const layer: Layer.Layer<
   | Gamepads.Gamepads
   | IdleDetection.IdleDetection
   | Keyboard.Keyboard
+  | LocalFonts.LocalFonts
   | Locks.Locks
   | MediaDevices.MediaDevices
   | MediaQuery.MediaQuery
@@ -104,6 +110,7 @@ export const layer: Layer.Layer<
   | PictureInPicture.PictureInPicture
   | PointerLock.PointerLock
   | ScreenOrientation.ScreenOrientation
+  | Screens.Screens
   | SpeechRecognition.SpeechRecognition
   | SpeechSynthesis.SpeechSynthesis
   | ViewTransitions.ViewTransitions
@@ -120,6 +127,7 @@ export const layer: Layer.Layer<
   Broadcast.layer,
   Credentials.layer,
   CustomElements.layer,
+  EyeDropper.layer,
   HtmlDocument.layer,
   DomObservers.layer,
   FilePicker.layer,
@@ -129,6 +137,8 @@ export const layer: Layer.Layer<
   Gamepads.layer,
   IdleDetection.layer,
   Keyboard.layer,
+
+  LocalFonts.layer,
   Locks.layer,
   MediaDevices.layer,
   MediaQuery.layer,
@@ -145,6 +155,7 @@ export const layer: Layer.Layer<
 
   PointerLock.layer,
   ScreenOrientation.layer,
+  Screens.layer,
   SpeechRecognition.layer,
   SpeechSynthesis.layer,
   ViewTransitions.layer,

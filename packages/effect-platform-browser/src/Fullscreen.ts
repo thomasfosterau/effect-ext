@@ -25,6 +25,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { reasonOf, settled, watch } from "./internal/dom.ts";
 import { ambientDocument } from "./internal/globals.ts";
+import type { ScreenDetailedLike, ScreenInfo } from "./Screens.ts";
 
 /**
  * The structural slice of an `Element` this module calls. Every DOM
@@ -49,6 +50,18 @@ export interface DocumentFullscreenLike extends Stream.EventListener {
   readonly fullscreenElement: FullscreenElementLike | null;
   readonly fullscreenEnabled?: boolean;
   exitFullscreen?(): Promise<void>;
+}
+
+/**
+ * How to show an element fullscreen: the platform's own options, and `screen`,
+ * one of those `Screens.details` gives, to show it there rather than on the
+ * window's. Agents without `Screens` have no `screen` to pass.
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export interface EnterOptions extends FullscreenOptions {
+  readonly screen?: ScreenInfo;
 }
 
 /**
@@ -114,10 +127,16 @@ export class Fullscreen extends Context.Service<
     readonly changes: Stream.Stream<Option.Option<FullscreenElementLike>>;
     readonly enter: (
       element: FullscreenElementLike,
-      options?: FullscreenOptions,
+      options?: EnterOptions,
     ) => Effect.Effect<void, FullscreenError, Scope.Scope>;
   }
 >()("@thomasfosterau/effect-platform-browser/Fullscreen") {}
+
+/** The options as the browser takes them: `screen` is its own `ScreenDetailed`. */
+const toPlatform = (
+  options?: EnterOptions,
+): (FullscreenOptions & { readonly screen?: ScreenDetailedLike }) | undefined =>
+  options?.screen === undefined ? options : { ...options, screen: options.screen.source };
 
 const unsupported = (): Fullscreen["Service"] =>
   Fullscreen.of({
@@ -162,7 +181,7 @@ export const make = (document?: DocumentFullscreenLike): Fullscreen["Service"] =
     enter: (element, options) =>
       Effect.acquireRelease(
         Effect.tryPromise({
-          try: () => element.requestFullscreen(options),
+          try: () => element.requestFullscreen(toPlatform(options)),
           catch: (cause) => fullscreenError(reasonOf(cause, REJECTION_REASONS, "Failed"), cause),
         }),
         // Only leave fullscreen this request entered: the user may have left
@@ -270,21 +289,21 @@ export const changes: Stream.Stream<
 export const withFullscreen: {
   (
     element: FullscreenElementLike,
-    options?: FullscreenOptions,
+    options?: EnterOptions,
   ): <A, E, R>(
     self: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | FullscreenError, R | Fullscreen>;
   <A, E, R>(
     self: Effect.Effect<A, E, R>,
     element: FullscreenElementLike,
-    options?: FullscreenOptions,
+    options?: EnterOptions,
   ): Effect.Effect<A, E | FullscreenError, R | Fullscreen>;
 } = dual(
   (args) => Effect.isEffect(args[0]),
   <A, E, R>(
     self: Effect.Effect<A, E, R>,
     target: FullscreenElementLike,
-    options?: FullscreenOptions,
+    options?: EnterOptions,
   ): Effect.Effect<A, E | FullscreenError, R | Fullscreen> =>
     Effect.flatMap(Fullscreen, (fullscreen) =>
       Effect.scopedWith((scope) =>

@@ -52,6 +52,7 @@
     "./DomEvents": "./src/DomEvents.ts",
     "./DomObservers": "./src/DomObservers.ts",
     "./Element": "./src/Element.ts",
+    "./EyeDropper": "./src/EyeDropper.ts",
     "./FileDrop": "./src/FileDrop.ts",
     "./FilePicker": "./src/FilePicker.ts",
     "./Frames": "./src/Frames.ts",
@@ -63,6 +64,7 @@
     "./InstalledApp": "./src/InstalledApp.ts",
     "./LiveSpeech": "./src/LiveSpeech.ts",
     "./Keyboard": "./src/Keyboard.ts",
+    "./LocalFonts": "./src/LocalFonts.ts",
     "./Locks": "./src/Locks.ts",
     "./MediaDevices": "./src/MediaDevices.ts",
     "./MediaSession": "./src/MediaSession.ts",
@@ -81,6 +83,7 @@
     "./PushManager": "./src/PushManager.ts",
     "./PointerLock": "./src/PointerLock.ts",
     "./ScreenOrientation": "./src/ScreenOrientation.ts",
+    "./Screens": "./src/Screens.ts",
     "./ServiceWorkerContainer": "./src/ServiceWorkerContainer.ts",
     "./ShadowDom": "./src/ShadowDom.ts",
     "./SpeechRecognition": "./src/SpeechRecognition.ts",
@@ -171,6 +174,10 @@
         "types": "./dist/Element.d.ts",
         "import": "./dist/Element.js"
       },
+      "./EyeDropper": {
+        "types": "./dist/EyeDropper.d.ts",
+        "import": "./dist/EyeDropper.js"
+      },
       "./FileDrop": {
         "types": "./dist/FileDrop.d.ts",
         "import": "./dist/FileDrop.js"
@@ -214,6 +221,10 @@
       "./Keyboard": {
         "types": "./dist/Keyboard.d.ts",
         "import": "./dist/Keyboard.js"
+      },
+      "./LocalFonts": {
+        "types": "./dist/LocalFonts.d.ts",
+        "import": "./dist/LocalFonts.js"
       },
       "./Locks": {
         "types": "./dist/Locks.d.ts",
@@ -286,6 +297,10 @@
       "./ScreenOrientation": {
         "types": "./dist/ScreenOrientation.d.ts",
         "import": "./dist/ScreenOrientation.js"
+      },
+      "./Screens": {
+        "types": "./dist/Screens.d.ts",
+        "import": "./dist/Screens.js"
       },
       "./ServiceWorkerContainer": {
         "types": "./dist/ServiceWorkerContainer.d.ts",

@@ -14,6 +14,7 @@ import * as TestCookieStore from "./cookie-store.ts";
 import * as TestCredentials from "./credentials.ts";
 import * as TestDomObservers from "./dom-observers.ts";
 import * as TestEventSource from "./event-source.ts";
+import * as TestEyeDropper from "./eye-dropper.ts";
 import * as TestFilePicker from "./file-picker.ts";
 import * as TestFrames from "./frames.ts";
 import * as TestHid from "./hid.ts";
@@ -26,12 +27,15 @@ import * as TestKeyboard from "./keyboard.ts";
 import * as TestMotion from "./motion.ts";
 import * as TestPointerLock from "./pointer-lock.ts";
 import * as TestSensors from "./sensors.ts";
+
+import * as TestLocalFonts from "./local-fonts.ts";
 import * as TestLocks from "./locks.ts";
 import * as TestMediaDevices from "./media-devices.ts";
 import * as TestMediaCapabilities from "./media-capabilities.ts";
 import * as TestMediaSession from "./media-session.ts";
 import * as TestPayments from "./payments.ts";
 import * as TestPictureInPicture from "./picture-in-picture.ts";
+import * as TestScreens from "./screens.ts";
 import * as TestWebAudio from "./web-audio.ts";
 import * as TestMediaQuery from "./media-query.ts";
 import * as TestNavigation from "./navigation.ts";
@@ -87,6 +91,7 @@ export const layer = Layer.mergeAll(
   TestCredentials.layer(),
   TestDomObservers.layer(),
   TestEventSource.layer(),
+  TestEyeDropper.layer(),
   TestFilePicker.layer(),
   TestFrames.layer(),
   TestHid.layer(),
@@ -99,6 +104,8 @@ export const layer = Layer.mergeAll(
   TestMotion.layer(),
   TestPointerLock.layer(),
   TestSensors.layer(),
+
+  TestLocalFonts.layer(),
   TestLocks.layer(),
   TestMediaDevices.layer(),
   TestMediaCapabilities.layer(),
@@ -114,6 +121,7 @@ export const layer = Layer.mergeAll(
   TestPerformance.layer(),
   TestPermissions.layer(),
   TestScreenOrientation.layer(),
+  TestScreens.layer(),
   TestSerial.layer(),
   TestSpeechRecognition.layer(),
   TestSpeechSynthesis.layer(),
