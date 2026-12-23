@@ -407,6 +407,32 @@ describe("detect", () => {
     expect(Option.isNone(detect("<html/>", "application/rss+xml"))).toBe(true);
   });
 
+  it("ends a comment and a processing instruction at the first terminator", () => {
+    expect(Option.getOrNull(detect("<!-- a --- b --><?x ? > ??><feed/>"))).toBe("atom");
+    expect(Option.isNone(detect("<!-- a --><html/><!-- b --><rss/>"))).toBe(true);
+    expect(Option.isNone(detect("<?a?><html/><?b?><rss/>"))).toBe(true);
+  });
+
+  it("reads past an internal subset whose literals and comments hold `]>`", () => {
+    const subset = `<!ENTITY a "]>"><!ENTITY b ']>'><!-- it's ]> --><?p "]> ?>%pe;`;
+    expect(Option.getOrNull(detect(`<!DOCTYPE rss [${subset}] >\n<!-- c --><rss/>`))).toBe("rss");
+    expect(Option.getOrNull(detect('<!DOCTYPE rss SYSTEM "rss.dtd"><rss/>'))).toBe("rss");
+  });
+
+  it("takes linear time on a body of prolog constructs with no root", () => {
+    const bodies = [
+      "<!---->".repeat(20_000),
+      "<??>".repeat(20_000),
+      `<!--${"-".repeat(100_000)}`,
+      `<!DOCTYPE a [${'"]>"'.repeat(20_000)}`,
+      `<!DOCTYPE a [${"<!---->".repeat(20_000)}`,
+      "<!DOCTYPE a []>".repeat(20_000),
+    ];
+    expect(
+      bodies.map((body) => Option.getOrNull(detect(body, "application/rss+xml"))),
+    ).toStrictEqual(bodies.map(() => "rss"));
+  });
+
   it("falls back to the media type when the body does not decide", () => {
     expect(Option.getOrNull(detect("", "Application/Feed+JSON; charset=utf-8"))).toBe("json");
     expect(Option.isNone(detect("", "text/html"))).toBe(true);
