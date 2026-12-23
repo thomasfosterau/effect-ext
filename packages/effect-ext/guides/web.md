@@ -187,6 +187,35 @@ Nothing about any one media type is built in: you declare the `Representation`s 
 - `chooseNegotiatedResponse(markdown: Option<A>, onHtml: () => B)` — the Markdown response or the framework's render, which runs only on `None`.
 - `MARKDOWN_MEDIA_TYPE`.
 
+## StructuredField
+
+Structured Field Values for HTTP ([RFC 9651](https://www.rfc-editor.org/rfc/rfc9651)), the grammar behind `Permissions-Policy`, `Priority`, `Cache-Status`, `Proxy-Status`, `Signature-Input` and Client Hints. A field is an Item, a List or a Dictionary, and its own specification says which.
+
+```ts
+import { Result } from "effect";
+import { StructuredField } from "@thomasfosterau/effect-ext";
+
+const priority = Result.getOrThrow(StructuredField.parseDictionary("u=1, i"));
+priority.get("u"); // { _tag: "Item", value: 1, params: Map {} }
+
+StructuredField.serializeDictionary(
+  new Map([
+    ["camera", StructuredField.innerList([])],
+    [
+      "geolocation",
+      StructuredField.innerList([
+        StructuredField.item(new StructuredField.Token({ value: "self" })),
+      ]),
+    ],
+  ]),
+); // Result.succeed("camera=(), geolocation=(self)")
+```
+
+- `parseItem` / `parseList` / `parseDictionary` and `serializeItem` / `serializeList` / `serializeDictionary` — each a `Result` with a `StructuredFieldError`; a parse failure carries its `offset`. Join a field sent on several lines with `", "` before parsing, as `Headers` already does.
+- `ItemFromString`, `ListFromString`, `DictionaryFromString` — the same as `Schema`s, for a header in an `HttpApi` contract.
+- `Token`, `Decimal` and `DisplayString` are classes, so a token stays apart from a string and `1.0` from `1`. A date is a `DateTime.Utc`, binary content a `Uint8Array`; the rest are plain values.
+- Dictionaries and parameters are `Map`s, because their order is part of the value. An empty List or Dictionary serialises to `""`: leave the header out.
+
 ## Robots
 
 The Robots Exclusion Protocol (RFC 9309) for Effect: parse, encode and match robots.txt, evaluate a crawl decision with the §2.3.1 failure posture over a pluggable cache, and build the robots.txt a site serves. At its core is the **library**, whose API and behaviour are held stable by its acceptance suite; on top of it sit the **crawler side** (fetch, cache and evaluate another site's robots.txt) and the **serving side** (the robots.txt your own site serves, by stage).

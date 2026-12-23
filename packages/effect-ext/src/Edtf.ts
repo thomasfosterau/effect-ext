@@ -10,7 +10,6 @@
  * @since 0.11.0
  */
 import * as Arr from "effect/Array";
-import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Equiv from "effect/Equivalence";
 import { dual } from "effect/Function";
@@ -19,8 +18,6 @@ import * as Ord from "effect/Order";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as SchemaIssue from "effect/SchemaIssue";
-import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
   civilFromDays,
   daysFromCivil,
@@ -29,6 +26,7 @@ import {
   floorDiv,
   julianFromDays,
 } from "./internal/time/edtf-calendar.ts";
+import { stringCodec } from "./internal/string-codec.ts";
 
 // ---------------------------------------------------------------------------
 // Models
@@ -1100,28 +1098,14 @@ const fromString = <A extends Value>(
   name: string,
   is: P.Refinement<unknown, A>,
   decode: (input: string) => Result.Result<A, EdtfError>,
-) => {
-  const transformation = SchemaTransformation.transformEffect<A, string>({
-    decode: (input, options) =>
-      Result.match(decode(input), {
-        onSuccess: Effect.succeed,
-        onFailure: (error) =>
-          Effect.fail(new SchemaIssue.InvalidValue({ message: error.message }, input, options)),
-      }),
-    encode: (value) => Effect.succeed(format(value)),
+) =>
+  stringCodec({
+    identifier: `Edtf${name}`,
+    expected: `an EDTF ${name.toLowerCase()}`,
+    is,
+    decode,
+    encode: (value) => Result.succeed(format(value)),
   });
-  return Schema.String.pipe(
-    Schema.decodeTo(
-      Schema.declare(is, {
-        identifier: `Edtf${name}`,
-        expected: `an EDTF ${name.toLowerCase()}`,
-        // The declared side has a JSON form of its own, so a `Query` can carry its values.
-        toCodecJson: () => Schema.link<A>()(Schema.String, transformation),
-      }),
-      transformation,
-    ),
-  );
-};
 
 // The declared side holds only values this module's decoders built.
 const isDate: P.Refinement<unknown, Date> = (u): u is Date => P.isTagged(u, "Date");
