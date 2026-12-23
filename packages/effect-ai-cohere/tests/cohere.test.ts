@@ -51,6 +51,7 @@ import {
   CohereDocumentParseModel,
   CohereEmbeddingModel,
   CohereLanguageModel,
+  CohereMultimodalEmbeddingModel,
   CohereRerankerModel,
 } from "@thomasfosterau/effect-ai-cohere";
 import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";

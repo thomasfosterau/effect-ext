@@ -134,6 +134,18 @@ describe("MultimodalEmbeddingModel", () => {
     }),
   );
 
+  it.effect("gives the provider a video's bytes and media type, with no pixel count", () =>
+    Effect.gen(function* () {
+      const data = new Uint8Array([1, 2, 3]);
+      const { calls } = yield* run(
+        { inputs: [[video(data, "Video/MP4")]] },
+        { ...limits, video: { mediaTypes: ["video/mp4"], acceptsUrls: false } },
+      );
+
+      expect(calls[0]?.inputs).toEqual([[{ _tag: "Video", data, mediaType: "video/mp4" }]]);
+    }),
+  );
+
   it.effect("refuses what it cannot embed before the provider is called", () =>
     Effect.forEach(
       REFUSED,

@@ -228,6 +228,15 @@ describe("AiProvider.batchByWeight", () => {
     expect(split(["a", "bbbbbb", "c"], 9)).toEqual([["a"], ["bbbbbb"], ["c"]]);
     expect(split([], 9)).toEqual([]);
   });
+
+  it("splits by size alone without a group", () => {
+    const batches = AiProvider.batchByWeight(["u", "a", "bbb"], {
+      maxItems: 9,
+      maxWeight: 4,
+      weight: (item) => item.length,
+    });
+    expect(batches).toEqual([["u", "a"], ["bbb"]]);
+  });
 });
 
 describe("AiProvider.annotateCurrentSpan", () => {
