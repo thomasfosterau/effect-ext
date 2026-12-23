@@ -49,6 +49,7 @@
     "./EventSource": "./src/EventSource.ts",
     "./Performance": "./src/Performance.ts",
     "./PlatformAdapter": "./src/PlatformAdapter.ts",
+    "./StorageBuckets": "./src/StorageBuckets.ts",
     "./TaskScheduler": "./src/TaskScheduler.ts",
     "./BrowserFileSystem": "./src/BrowserFileSystem.ts",
     "./MemoryFileSystemHandle": "./src/MemoryFileSystemHandle.ts",
@@ -113,6 +114,10 @@
       "./PlatformAdapter": {
         "types": "./dist/PlatformAdapter.d.ts",
         "import": "./dist/PlatformAdapter.js"
+      },
+      "./StorageBuckets": {
+        "types": "./dist/StorageBuckets.d.ts",
+        "import": "./dist/StorageBuckets.js"
       },
       "./TaskScheduler": {
         "types": "./dist/TaskScheduler.d.ts",

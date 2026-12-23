@@ -10,6 +10,7 @@
  */
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
+import * as R from "effect/Record";
 import type * as Stream from "effect/Stream";
 import type { AudioElementLike, AudioOutputLike } from "../AudioOutput.ts";
 import type { BatteryManagerLike } from "../Battery.ts";
@@ -26,8 +27,10 @@ import type { MediaDevicesLike, MediaRecorderFactoryLike } from "../MediaDevices
 import type { IdleDetectorLike } from "../IdleDetection.ts";
 import type { InstallEventLike, LaunchQueueLike, RelatedAppLike } from "../InstalledApp.ts";
 import type { NavigationLike } from "../Navigation.ts";
+import type { PageLifecycleEnvironment } from "../PageLifecycle.ts";
 import type { RecognitionLike, SpeechRecognitionFactoryLike } from "../SpeechRecognition.ts";
 import type { SpeechSynthesisLike, UtteranceLike } from "../SpeechSynthesis.ts";
+import type { StorageEventsEnvironment } from "../StorageEvents.ts";
 import type { HighlightsLike } from "../TextSelection.ts";
 
 /** `globalThis.navigator`, where the context has one. */
@@ -362,3 +365,22 @@ export const ambientHighlights = (): Option.Option<HighlightsLike> =>
       },
     }),
   );
+
+/** The window and its document, for `pageshow`, `pagehide`, `freeze` and `resume`. */
+export const ambientPageLifecycle = (): Option.Option<PageLifecycleEnvironment> =>
+  Option.map(ambientDocument(), (document) => ({ window: globalThis, document }));
+
+/** A storage area, `None` where there is none or reading it throws (blocked site data). */
+const ambientStorage = Option.liftThrowable(
+  (area: "localStorage" | "sessionStorage") => globalThis[area],
+);
+
+/** The window and its storage areas, for the `storage` event. */
+export const ambientStorageEvents = (): Option.Option<StorageEventsEnvironment> =>
+  Option.map(ambientDocument(), () => ({
+    window: globalThis,
+    ...R.getSomes({
+      local: ambientStorage("localStorage"),
+      session: ambientStorage("sessionStorage"),
+    }),
+  }));

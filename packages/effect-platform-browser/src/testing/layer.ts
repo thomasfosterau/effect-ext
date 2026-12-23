@@ -28,12 +28,14 @@ import * as TestNavigation from "./navigation.ts";
 import * as TestNavigator from "./navigator.ts";
 import * as TestNotifications from "./notifications.ts";
 import * as TestPerformance from "./performance.ts";
+import * as TestPageLifecycle from "./page-lifecycle.ts";
 import * as TestPageVisibility from "./page-visibility.ts";
 import * as TestPermissions from "./permissions.ts";
 import * as TestScreenOrientation from "./screen-orientation.ts";
 import * as TestSerial from "./serial.ts";
 import * as TestSpeechRecognition from "./speech-recognition.ts";
 import * as TestSpeechSynthesis from "./speech-synthesis.ts";
+import * as TestStorageEvents from "./storage-events.ts";
 import * as TestUsb from "./usb.ts";
 import * as TestWakeLock from "./wake-lock.ts";
 
@@ -85,6 +87,7 @@ export const layer = Layer.mergeAll(
   TestNavigation.layer(),
   TestNavigator.layer(),
   TestNotifications.layer(),
+  TestPageLifecycle.layer(),
   TestPageVisibility.layer(),
   TestPerformance.layer(),
   TestPermissions.layer(),
@@ -92,6 +95,7 @@ export const layer = Layer.mergeAll(
   TestSerial.layer(),
   TestSpeechRecognition.layer(),
   TestSpeechSynthesis.layer(),
+  TestStorageEvents.layer,
   TestUsb.layer(),
   TestWakeLock.layer(),
 );

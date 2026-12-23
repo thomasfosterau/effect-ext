@@ -17,6 +17,7 @@ export * as MemoryFileSystemHandle from "./MemoryFileSystemHandle.ts";
 export * as Performance from "./Performance.ts";
 export * as PlatformAdapter from "./PlatformAdapter.ts";
 export * as Serial from "./Serial.ts";
+export * as StorageBuckets from "./StorageBuckets.ts";
 export * as TaskScheduler from "./TaskScheduler.ts";
 export * as Usb from "./Usb.ts";
 export * as WorkerMessaging from "./WorkerMessaging.ts";

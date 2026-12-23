@@ -58,6 +58,10 @@
  *   `Control` says.
  * - `TestAudioOutput` — speakers that play each clip at once (or hold it),
  *   with a `Control` that refuses or fails playback and reads what played.
+ * - `TestPageLifecycle` — a page a `Control` hides, freezes and restores
+ *   from the back/forward cache.
+ * - `TestStorageEvents` — another tab, whose writes to storage a `Control`
+ *   makes.
  * - `TestNavigator`, `TestPageVisibility`, `TestMediaQuery`, `TestWakeLock`,
  *   `TestBroadcast`, `TestIdleDetection`, `TestBattery`, `TestFullscreen`,
  *   `TestScreenOrientation`, `TestNotifications` — this package's services.
@@ -97,11 +101,13 @@ export * as TestNavigation from "./testing/navigation.ts";
 export * as TestNavigator from "./testing/navigator.ts";
 export * as TestNotifications from "./testing/notifications.ts";
 export * as TestPerformance from "./testing/performance.ts";
+export * as TestPageLifecycle from "./testing/page-lifecycle.ts";
 export * as TestPageVisibility from "./testing/page-visibility.ts";
 export * as TestPermissions from "./testing/permissions.ts";
 export * as TestScreenOrientation from "./testing/screen-orientation.ts";
 export * as TestSerial from "./testing/serial.ts";
 export * as TestSpeechRecognition from "./testing/speech-recognition.ts";
 export * as TestSpeechSynthesis from "./testing/speech-synthesis.ts";
+export * as TestStorageEvents from "./testing/storage-events.ts";
 export * as TestUsb from "./testing/usb.ts";
 export * as TestWakeLock from "./testing/wake-lock.ts";

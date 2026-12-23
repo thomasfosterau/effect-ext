@@ -25,6 +25,7 @@ export default packageConfig({
     EventSource: "src/EventSource.ts",
     Performance: "src/Performance.ts",
     PlatformAdapter: "src/PlatformAdapter.ts",
+    StorageBuckets: "src/StorageBuckets.ts",
     TaskScheduler: "src/TaskScheduler.ts",
     BrowserFileSystem: "src/BrowserFileSystem.ts",
     MemoryFileSystemHandle: "src/MemoryFileSystemHandle.ts",
