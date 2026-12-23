@@ -1,7 +1,6 @@
 /**
- * Unit tests for the service worker modules: the Cache Storage effects, the
- * cacheability predicate, the five strategies, precache and the activate
- * sweep, and `onFetch`'s event wiring (`respondWith` / `waitUntil`),
+ * Unit tests for the service worker's fetch handling: the cacheability
+ * predicate, the five strategies, precache, and `onFetch`'s event wiring (`respondWith` / `waitUntil`),
  * all against `memoryCacheStorage` and a stubbed `FetchHttpClient.Fetch`.
  */
 
@@ -15,14 +14,10 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
-  CacheError,
   cacheNames,
   Caches,
-  deleteCache,
-  deleteCachesExcept,
   memoryCacheStorage,
-  openCache,
-} from "@thomasfosterau/effect-platform-service-worker/Caches";
+} from "@thomasfosterau/effect-platform-worker-shared/Caches";
 import {
   EventLifetime,
   type EventLifetimeService,
@@ -104,161 +99,6 @@ const harness = (respond: Parameters<typeof stubFetch>[0]) => {
     (await (await storage.open(cacheName)).match(url))?.text();
   return { storage, network, lifetime, run, cached };
 };
-
-describe("memoryCacheStorage", () => {
-  it("stores, matches and deletes by URL, handing out unread copies", async () => {
-    const storage = memoryCacheStorage();
-    const cache = await storage.open("v1");
-    await cache.put(URL_A, new Response("a", { headers: { "x-kind": "test" } }));
-    const first = await cache.match(URL_A);
-    expect(await first?.text()).toBe("a");
-    expect(first?.headers.get("x-kind")).toBe("test");
-    expect(await (await cache.match(URL_A))?.text()).toBe("a");
-    expect(await storage.match(URL_A)).toBeInstanceOf(Response);
-    expect(await storage.match(URL_A, { cacheName: "other" })).toBeUndefined();
-    expect((await cache.keys()).map((request) => request.url)).toStrictEqual([URL_A]);
-    expect(await cache.matchAll()).toHaveLength(1);
-    expect(await cache.delete(URL_A)).toBe(true);
-    expect(await cache.delete(URL_A)).toBe(false);
-    expect(await cache.match(URL_A)).toBeUndefined();
-  });
-
-  it("replaces an entry in place, and answers a storage match from the first cache holding it", async () => {
-    const storage = memoryCacheStorage();
-    const first = await storage.open("first");
-    const second = await storage.open("second");
-    await first.put(URL_A, new Response("old"));
-    await first.put(`${URL_A}?b`, new Response("b"));
-    await first.put(URL_A, new Response("new"));
-    await second.put(URL_A, new Response("second"));
-    expect((await first.keys()).map((request) => request.url)).toStrictEqual([URL_A, `${URL_A}?b`]);
-    expect(await (await storage.match(URL_A))?.text()).toBe("new");
-  });
-
-  it("honours ignoreSearch and ignoreMethod, and never matches a POST otherwise", async () => {
-    const cache = await memoryCacheStorage().open("v1");
-    await cache.put(`${URL_A}?v=1`, new Response("a"));
-    expect(await cache.match(`${URL_A}?v=2`)).toBeUndefined();
-    expect(await cache.match(`${URL_A}?v=2`, { ignoreSearch: true })).toBeInstanceOf(Response);
-    expect(await cache.keys(URL_A, { ignoreSearch: true })).toHaveLength(1);
-    expect(await cache.matchAll(URL_A, { ignoreSearch: true })).toHaveLength(1);
-    const post = new Request(`${URL_A}?v=1`, { method: "POST" });
-    expect(await cache.match(post)).toBeUndefined();
-    expect(await cache.match(post, { ignoreMethod: true })).toBeInstanceOf(Response);
-  });
-
-  it("rejects what the browser's Cache.put rejects", async () => {
-    const cache = await memoryCacheStorage().open("v1");
-    await expect(
-      cache.put(new Request(URL_A, { method: "POST" }), new Response("a")),
-    ).rejects.toThrow(TypeError);
-    await expect(cache.put(URL_A, new Response("a", { status: 206 }))).rejects.toThrow(TypeError);
-    await expect(cache.put(URL_A, new Response("a", { headers: { vary: "*" } }))).rejects.toThrow(
-      TypeError,
-    );
-    const used = new Response("a");
-    await used.text();
-    await expect(cache.put(URL_A, used)).rejects.toThrow(TypeError);
-  });
-
-  it("adds through the injected fetch, all or nothing", async () => {
-    const network = stubFetch(async (request) =>
-      request.url.endsWith("/missing") ? new Response("", { status: 404 }) : new Response("ok"),
-    );
-    const storage = memoryCacheStorage({ fetch: network.fetch });
-    const cache = await storage.open("v1");
-    await cache.add(URL_A);
-    expect(await (await cache.match(URL_A))?.text()).toBe("ok");
-    await expect(
-      cache.addAll(["https://example.com/b", "https://example.com/missing"]),
-    ).rejects.toThrow(TypeError);
-    expect(await cache.match("https://example.com/b")).toBeUndefined();
-  });
-
-  it("opens one cache per name and lists and deletes caches", async () => {
-    const storage = memoryCacheStorage();
-    expect(await storage.open("v1")).toBe(await storage.open("v1"));
-    await storage.open("v2");
-    expect(await storage.keys()).toStrictEqual(["v1", "v2"]);
-    expect(await storage.has("v1")).toBe(true);
-    expect(await storage.delete("v1")).toBe(true);
-    expect(await storage.has("v1")).toBe(false);
-  });
-});
-
-describe("cache storage effects", () => {
-  it("open, list and delete caches", async () => {
-    const { run } = harness(offline);
-    const result = await run(
-      Effect.gen(function* () {
-        const cache = yield* openCache("v1");
-        yield* cache.put(URL_A, new Response("a"));
-        const hit = yield* cache.match(URL_A);
-        const keys = yield* cache.keys;
-        const removed = yield* cache.delete(URL_A);
-        const miss = yield* cache.match(URL_A);
-        const names = yield* cacheNames;
-        const deleted = yield* deleteCache("v1");
-        const deletedAgain = yield* deleteCache("v1");
-        return {
-          hit: Option.isSome(hit),
-          keys: keys.length,
-          removed,
-          miss,
-          names,
-          deleted,
-          deletedAgain,
-        };
-      }),
-    );
-    expect(result).toStrictEqual({
-      hit: true,
-      keys: 1,
-      removed: true,
-      miss: Option.none(),
-      names: ["v1"],
-      deleted: true,
-      deletedAgain: false,
-    });
-  });
-
-  it("fails with a CacheError naming the operation and cache", async () => {
-    const quota = new DOMException("quota", "QuotaExceededError");
-    const base = memoryCacheStorage();
-    const broken: CacheStorage = {
-      delete: (cacheName) => base.delete(cacheName),
-      has: (cacheName) => base.has(cacheName),
-      keys: () => base.keys(),
-      match: (request, options) => base.match(request, options),
-      open: () => Promise.reject(quota),
-    };
-    const error = await Effect.runPromise(
-      Effect.flip(openCache("v1")).pipe(Effect.provideService(Caches, broken)),
-    );
-    expect(error).toBeInstanceOf(CacheError);
-    expect(error).toMatchObject({ operation: "open", cacheName: "v1", cause: quota });
-  });
-
-  it("sweeps every cache but the kept ones, by list or by predicate", async () => {
-    const { run } = harness(offline);
-    const swept = await run(
-      Effect.gen(function* () {
-        yield* openCache("static-v1");
-        yield* openCache("static-v2");
-        yield* openCache("other-lib");
-        const byList = yield* deleteCachesExcept(["static-v2", "other-lib"]);
-        yield* openCache("static-v3");
-        const byPredicate = yield* deleteCachesExcept((name) => !name.startsWith("static-"));
-        return { byList, byPredicate, left: yield* cacheNames };
-      }),
-    );
-    expect(swept).toStrictEqual({
-      byList: ["static-v1"],
-      byPredicate: ["static-v2", "static-v3"],
-      left: ["other-lib"],
-    });
-  });
-});
 
 const get = () => new Request(URL_A);
 

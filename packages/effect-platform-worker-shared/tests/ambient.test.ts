@@ -6,6 +6,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { fakeScopeConstructor, installGlobals } from "./globals.ts";
 import * as Effect from "effect/Effect";
+import * as Caches from "@thomasfosterau/effect-platform-worker-shared/Caches";
 import * as Serial from "@thomasfosterau/effect-platform-worker-shared/Serial";
 import * as Hid from "@thomasfosterau/effect-platform-worker-shared/Hid";
 import * as Usb from "@thomasfosterau/effect-platform-worker-shared/Usb";
@@ -35,6 +36,7 @@ installGlobals({
   isSecureContext: true,
   crossOriginIsolated: false,
   navigator,
+  caches: Caches.memoryCacheStorage(),
 });
 
 describe("WorkerScope's ambient default", () => {
@@ -42,6 +44,15 @@ describe("WorkerScope's ambient default", () => {
     Effect.gen(function* () {
       expect(WorkerScope.isInstanceOfGlobal(globalThis, "WorkerGlobalScope")).toBe(true);
       expect((yield* WorkerScope.location).pathname).toBe("/ambient.js");
+    }),
+  );
+});
+
+describe("Caches' ambient default", () => {
+  it.effect("is the global Cache Storage", () =>
+    Effect.gen(function* () {
+      yield* Caches.openCache("v1");
+      expect(yield* Caches.cacheNames).toEqual(["v1"]);
     }),
   );
 });

@@ -18,7 +18,11 @@ import { constVoid } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { type CacheError, type CacheHandle, openCache } from "./Caches.ts";
+import {
+  type CacheError,
+  type CacheHandle,
+  openCache,
+} from "@thomasfosterau/effect-platform-worker-shared/Caches";
 import {
   EventLifetime,
   eventLifetime,
@@ -237,7 +241,7 @@ const fetchAndCache = (
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as FetchHttpClient from "effect/http/FetchHttpClient"
- * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-service-worker/Caches"
+ * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-worker-shared/Caches"
  * import { EventLifetime } from "@thomasfosterau/effect-platform-service-worker/Events"
  * import { cacheFirst } from "@thomasfosterau/effect-platform-service-worker/Fetch"
  *
@@ -303,7 +307,7 @@ export interface NetworkFirstOptions extends StrategyOptions {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as FetchHttpClient from "effect/http/FetchHttpClient"
- * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-service-worker/Caches"
+ * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-worker-shared/Caches"
  * import { EventLifetime } from "@thomasfosterau/effect-platform-service-worker/Events"
  * import { networkFirst } from "@thomasfosterau/effect-platform-service-worker/Fetch"
  *
@@ -368,7 +372,7 @@ export const networkFirst =
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as FetchHttpClient from "effect/http/FetchHttpClient"
- * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-service-worker/Caches"
+ * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-worker-shared/Caches"
  * import { EventLifetime } from "@thomasfosterau/effect-platform-service-worker/Events"
  * import { staleWhileRevalidate } from "@thomasfosterau/effect-platform-service-worker/Fetch"
  *
@@ -414,7 +418,7 @@ export const staleWhileRevalidate =
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
- * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-service-worker/Caches"
+ * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-worker-shared/Caches"
  * import { cacheOnly } from "@thomasfosterau/effect-platform-service-worker/Fetch"
  *
  * const miss = await Effect.runPromise(
@@ -560,7 +564,7 @@ export const networkOnly: Strategy<FetchFailed> = fetchRequest;
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as FetchHttpClient from "effect/http/FetchHttpClient"
- * import { Caches, memoryCacheStorage, openCache } from "@thomasfosterau/effect-platform-service-worker/Caches"
+ * import { Caches, memoryCacheStorage, openCache } from "@thomasfosterau/effect-platform-worker-shared/Caches"
  * import { precache } from "@thomasfosterau/effect-platform-service-worker/Fetch"
  *
  * const stub: typeof fetch = async (input) => new Response(String(input))
@@ -683,7 +687,7 @@ type RoutesServices<Routes extends ReadonlyArray<Route<unknown, unknown>>> =
  * ```ts
  * import * as Layer from "effect/Layer"
  * import * as FetchHttpClient from "effect/http/FetchHttpClient"
- * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-service-worker/Caches"
+ * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-worker-shared/Caches"
  * import { cacheFirst, networkFirst, isNavigationRequest, onFetch, route } from "@thomasfosterau/effect-platform-service-worker/Fetch"
  * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
  *

@@ -11,7 +11,7 @@ import {
   deleteCachesExcept,
   memoryCacheStorage,
   openCache,
-} from "@thomasfosterau/effect-platform-service-worker/Caches";
+} from "@thomasfosterau/effect-platform-worker-shared/Caches";
 import { onMessage, onPush } from "@thomasfosterau/effect-platform-service-worker/Events";
 import { onFetch, route } from "@thomasfosterau/effect-platform-service-worker/Fetch";
 import {
