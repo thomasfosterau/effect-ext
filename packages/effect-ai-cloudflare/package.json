@@ -1,7 +1,7 @@
 {
   "name": "@thomasfosterau/effect-ai-cloudflare",
   "version": "0.14.1",
-  "description": "Cloudflare AI for Effect: @effect/ai-cloudflare's Workers AI decision models and client, routed through a Cloudflare AI Gateway, plus Anthropic, Cohere and OpenAI moderation through the gateway's Worker binding or public HTTPS endpoint, BYOK.",
+  "description": "Cloudflare AI for Effect: @effect/ai-cloudflare's Workers AI decision models and client, Workers AI language, embedding, reranking, transcription, speech and image models, plus Anthropic, Cohere and OpenAI moderation through the gateway's Worker binding or public HTTPS endpoint, BYOK.",
   "keywords": [
     "ai",
     "ai-gateway",
@@ -11,6 +11,7 @@
     "cohere",
     "decision-model",
     "effect",
+    "embeddings",
     "moderation",
     "openai",
     "reranker",
@@ -44,7 +45,8 @@
     "./OpenAiModeration": "./src/OpenAiModeration.ts",
     "./Url": "./src/Url.ts",
     "./WorkersAi": "./src/WorkersAi.ts",
-    "./WorkersAiDocumentParseModel": "./src/WorkersAiDocumentParseModel.ts"
+    "./WorkersAiDocumentParseModel": "./src/WorkersAiDocumentParseModel.ts",
+    "./WorkersAiRun": "./src/WorkersAiRun.ts"
   },
   "publishConfig": {
     "main": "./dist/index.js",
@@ -86,6 +88,10 @@
       "./WorkersAiDocumentParseModel": {
         "types": "./dist/WorkersAiDocumentParseModel.d.ts",
         "import": "./dist/WorkersAiDocumentParseModel.js"
+      },
+      "./WorkersAiRun": {
+        "types": "./dist/WorkersAiRun.d.ts",
+        "import": "./dist/WorkersAiRun.js"
       }
     },
     "access": "public"
@@ -98,6 +104,7 @@
     "@cloudflare/workers-types": "catalog:",
     "@effect/ai-anthropic": "catalog:",
     "@effect/ai-cloudflare": "catalog:",
+    "@effect/ai-openai-compat": "catalog:",
     "@effect/language-service": "catalog:",
     "@effect/vitest": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
@@ -108,6 +115,7 @@
   "peerDependencies": {
     "@effect/ai-anthropic": "catalog:peers",
     "@effect/ai-cloudflare": "catalog:ai-cloudflare-peers",
+    "@effect/ai-openai-compat": "catalog:peers",
     "effect": "catalog:ai-cloudflare-peers"
   }
 }

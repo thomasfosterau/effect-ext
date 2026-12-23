@@ -194,6 +194,9 @@ catalogs:
     '@effect/ai-cloudflare':
       specifier: 4.2.0
       version: 4.2.0
+    '@effect/ai-openai-compat':
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/docgen':
       specifier: 4.2.0
       version: 4.2.0
@@ -391,6 +394,9 @@ importers:
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)
       '@effect/ai-cloudflare':
+        specifier: 'catalog:'
+        version: 4.2.0(effect@4.2.0)
+      '@effect/ai-openai-compat':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)
       '@effect/language-service':
@@ -997,6 +1003,11 @@ packages:
 
   '@effect/ai-cloudflare@4.2.0':
     resolution: {integrity: sha512-AuM/13yVT1epCR1dReUc7vD28s5Q0ePcLJXNRl1ajPrE+AhHtgaqtHXuBLzDlN9eUCFamqqbrwDHv968kTdz/w==}
+    peerDependencies:
+      effect: 4.2.0
+
+  '@effect/ai-openai-compat@4.2.0':
+    resolution: {integrity: sha512-jXN72dzG3IeKqzpxEz5Ruu/zLSbd3bRWYWp+UA0OLDvVWL/C+JHEJyncs4eILOKxxb/Qz2jOWNPPL//r9ElbPQ==}
     peerDependencies:
       effect: 4.2.0
 
@@ -3606,6 +3617,10 @@ snapshots:
       effect: 4.2.0
 
   '@effect/ai-cloudflare@4.2.0(effect@4.2.0)':
+    dependencies:
+      effect: 4.2.0
+
+  '@effect/ai-openai-compat@4.2.0(effect@4.2.0)':
     dependencies:
       effect: 4.2.0
 

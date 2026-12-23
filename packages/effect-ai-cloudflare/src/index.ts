@@ -1,7 +1,8 @@
 /**
  * Cloudflare AI for Effect. Workers AI decision models through the official
  * `@effect/ai-cloudflare` package (`WorkersAi`, which re-exports its
- * `CloudflareClient`, `CloudflareDecisionModel` and `CloudflareSchema`), and
+ * `CloudflareClient`, `CloudflareDecisionModel` and `CloudflareSchema`), Workers
+ * AI models over REST (`WorkersAi`) or `env.AI` (`WorkersAiRun`), and
  * Effect AI providers (Anthropic, Cohere, OpenAI moderation) routed through
  * a Cloudflare AI Gateway, by Worker binding or by the public HTTPS endpoint
  * (the `…LayerUrl` / `…LayerUrlConfig` variants). Every HTTP-backed
@@ -28,3 +29,4 @@ export * as OpenAiModeration from "./OpenAiModeration";
 export * as Url from "./Url";
 export * as WorkersAi from "./WorkersAi";
 export * as WorkersAiDocumentParseModel from "./WorkersAiDocumentParseModel";
+export * as WorkersAiRun from "./WorkersAiRun";

@@ -245,7 +245,7 @@ for (const { manifest } of published) {
 const checkWorkersBinding = (dir, paths) => {
   const probe = path.join(dir, "check-dist-workers-binding.ts");
   const text = `
-import { Anthropic, Binding, Cohere, OpenAiModeration, WorkersAiDocumentParseModel } from "@thomasfosterau/effect-ai-cloudflare";
+import { Anthropic, Binding, Cohere, OpenAiModeration, WorkersAiDocumentParseModel, WorkersAiRun } from "@thomasfosterau/effect-ai-cloudflare";
 
 declare const env: { readonly AI: Ai };
 const binding: Binding.GatewayBinding = { ai: env.AI, gatewayId: "website" };
@@ -257,6 +257,7 @@ export const probes = [
   Cohere.makeReranker({ binding }),
   OpenAiModeration.makeModel({ binding }),
   WorkersAiDocumentParseModel.make({ ai: env.AI }),
+  WorkersAiRun.layer({ ai: env.AI, gatewayId: "website" }),
 ];
 `;
   const options = {

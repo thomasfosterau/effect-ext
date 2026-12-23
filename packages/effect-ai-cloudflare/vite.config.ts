@@ -21,5 +21,6 @@ export default packageConfig({
     Url: "src/Url.ts",
     WorkersAi: "src/WorkersAi.ts",
     WorkersAiDocumentParseModel: "src/WorkersAiDocumentParseModel.ts",
+    WorkersAiRun: "src/WorkersAiRun.ts",
   },
 });
