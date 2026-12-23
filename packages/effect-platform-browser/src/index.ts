@@ -240,3 +240,8 @@ export * as Motion from "./Motion.ts";
  * @since 0.15.0
  */
 export * as PointerLock from "./PointerLock.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as BackgroundFetch from "./BackgroundFetch.ts";

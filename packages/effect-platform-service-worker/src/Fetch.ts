@@ -1,7 +1,7 @@
 /**
  * The `fetch` event: the five standard caching strategies, `precache` for
- * `install`, and a synchronous route table that becomes a `fetch`
- * handler.
+ * `install`, a synchronous route table that becomes a `fetch` handler, and
+ * routes the browser follows without the worker.
  *
  * Every network step calls `FetchHttpClient.Fetch` from
  * `effect/http/FetchHttpClient` (default `globalThis.fetch`), the same
@@ -12,10 +12,13 @@
  * @since 0.1.0
  */
 import type * as Duration from "effect/Duration";
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { constVoid } from "effect/Function";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
@@ -27,8 +30,10 @@ import {
   EventLifetime,
   eventLifetime,
   type ExtendableEventLike,
+  extendableHandler,
   type Handler,
   migrated,
+  UnreadablePayload,
 } from "./internal/events.ts";
 
 /**
@@ -752,3 +757,187 @@ export const onFetch = <const Routes extends ReadonlyArray<Route<unknown, any>>>
     );
   },
 });
+
+/** A form as a record: the last value of each text field, and every file of each file field. */
+const formFields = (form: FormData): Readonly<Record<string, string | ReadonlyArray<File>>> =>
+  R.fromEntries(
+    Arr.map(Arr.fromIterable(form), ([name, value]) => [
+      name,
+      P.isString(value) ? value : Arr.filter(form.getAll(name), isFile),
+    ]),
+  );
+
+const isFile = (value: FormDataEntryValue): value is File => !P.isString(value);
+
+/**
+ * A route for what other apps share with this one (Chromium, for an installed
+ * app whose manifest has a `share_target` with `method: "POST"`). The form is
+ * decoded with `schema`: each text field a string, and each file field an
+ * array of `File`s. `handle` keeps it, and gives the page to open. The
+ * browser is sent there with a `303`, so that reloading the page does not
+ * share again.
+ *
+ * A form that does not decode is logged at `Warning` and answered with a
+ * `400`.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Schema from "effect/Schema"
+ * import { shareTarget } from "@thomasfosterau/effect-platform-service-worker/Fetch"
+ *
+ * // The manifest: { "action": "/share", "method": "POST", "enctype": "multipart/form-data",
+ * //   "params": { "title": "title", "files": [{ "name": "photos", "accept": "image/*" }] } }
+ * const Shared = Schema.Struct({
+ *   title: Schema.optional(Schema.String),
+ *   photos: Schema.optional(Schema.Array(Schema.File)),
+ * })
+ * const share = shareTarget("/share", Shared, ({ title }) =>
+ *   Effect.as(Effect.log(`shared ${title}`), "/drafts/new"),
+ * )
+ *
+ * const body = new FormData()
+ * body.append("title", "Holiday")
+ * const request = new Request("https://example.com/share", { method: "POST", body })
+ * share.match(request) // true
+ * const response = await Effect.runPromise(share.handle(request))
+ * response.headers.get("location") // "https://example.com/drafts/new"
+ * ```
+ *
+ * @since 0.15.0
+ * @category handlers
+ */
+export const shareTarget = <S extends Schema.Constraint, E, R>(
+  path: string,
+  schema: S,
+  handle: (shared: S["Type"], request: Request) => Effect.Effect<string | URL, E, R>,
+): Route<E, R | S["DecodingServices"]> => {
+  const decode = Schema.decodeUnknownEffect(schema);
+  return route(
+    (request) => request.method === "POST" && new URL(request.url).pathname === path,
+    (request) =>
+      Effect.tryPromise({
+        try: () => request.formData(),
+        catch: (cause) => new UnreadablePayload({ cause }),
+      }).pipe(
+        Effect.flatMap((form) => decode(formFields(form))),
+        Effect.matchEffect({
+          onFailure: (error) =>
+            Effect.as(
+              Effect.logWarning("service-worker: share dropped", error),
+              new Response(null, { status: 400 }),
+            ),
+          onSuccess: (shared) =>
+            Effect.map(handle(shared, request), (location) =>
+              Response.redirect(new URL(location, request.url), 303),
+            ),
+        }),
+      ),
+  );
+};
+
+/**
+ * Which requests a {@link StaticRoute} is for: those that meet every member
+ * given. A `urlPattern` string is relative to the worker's script;
+ * `runningStatus` is whether the worker is running at the time.
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export interface RouterCondition {
+  readonly urlPattern?: string | URLPatternInit;
+  readonly requestMethod?: string;
+  readonly requestMode?: RequestMode;
+  readonly requestDestination?: RequestDestination;
+  readonly runningStatus?: "running" | "not-running";
+  readonly or?: ReadonlyArray<RouterCondition>;
+  readonly not?: RouterCondition;
+}
+
+/**
+ * Where a {@link StaticRoute} gets its response: the network, any cache or a
+ * named one, the worker's `fetch` handler, or the first of two to answer. A
+ * request missing from the cache goes to the network.
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export type RouterSource =
+  | "network"
+  | "cache"
+  | "fetch-event"
+  | "race-network-and-cache"
+  | "race-network-and-fetch-handler"
+  | { readonly cacheName: string };
+
+/**
+ * A route the browser follows without asking the worker.
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export interface StaticRoute {
+  readonly condition: RouterCondition;
+  readonly source: RouterSource;
+}
+
+/**
+ * The part of an `InstallEvent` {@link staticRoutes} uses.
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export interface InstallEventLike extends ExtendableEventLike {
+  addRoutes?(routes: ReadonlyArray<StaticRoute>): Promise<void>;
+}
+
+/**
+ * The browser refused {@link staticRoutes}: a pattern it can't parse, say, or
+ * `"fetch-event"` from a worker with no `fetch` handler.
+ *
+ * @since 0.15.0
+ * @category errors
+ */
+export class StaticRoutesRejected extends Schema.TaggedError<
+  StaticRoutesRejected,
+  { readonly brand: unique symbol }
+>()("StaticRoutesRejected", { cause: Schema.Unknown }) {}
+
+/**
+ * Handles `install` by giving the browser routes to follow without starting
+ * the worker (Chromium 123, Safari 27). The first whose condition a request
+ * meets decides; a request that meets none goes to {@link onFetch}.
+ *
+ * A browser without static routing ignores them and sends every request to
+ * {@link onFetch}, so its routes must answer these requests too. If the
+ * browser refuses the routes, this version of the worker is discarded.
+ *
+ * @example
+ * ```ts
+ * import { cacheFirst, onFetch, route, staticRoutes } from "@thomasfosterau/effect-platform-service-worker/Fetch"
+ * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
+ *
+ * const worker = ServiceWorker.make(
+ *   staticRoutes([
+ *     { condition: { urlPattern: "/api/*" }, source: "network" },
+ *     { condition: { urlPattern: "/assets/*" }, source: { cacheName: "assets" } },
+ *   ]),
+ *   onFetch([
+ *     route((request) => request.url.includes("/assets/"), cacheFirst({ cacheName: "assets" })),
+ *   ]),
+ * )
+ * console.log(worker.handlers.map((handler) => handler.type)) // ["install", "fetch"]
+ * ```
+ *
+ * @since 0.15.0
+ * @category handlers
+ */
+export const staticRoutes = (routes: ReadonlyArray<StaticRoute>): Handler =>
+  extendableHandler("install", (event: InstallEventLike) =>
+    event.addRoutes === undefined
+      ? Effect.logDebug("service-worker: no static routing")
+      : Effect.tryPromise({
+          try: () => Promise.resolve(event.addRoutes?.(routes)),
+          catch: (cause) => new StaticRoutesRejected({ cause }),
+        }),
+  );

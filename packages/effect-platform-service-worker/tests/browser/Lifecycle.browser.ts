@@ -91,7 +91,7 @@ const stopAfter = (kind: string, entry: string) =>
   });
 
 /** Navigates a frame inside the worker's scope, and reads the answer. */
-const navigate = (kind: string) =>
+const navigate = (kind: string, page = "answer") =>
   Effect.acquireUseRelease(
     Effect.sync(() => document.createElement("iframe")),
     (frame) =>
@@ -101,7 +101,7 @@ const navigate = (kind: string) =>
             frame.addEventListener("load", () => {
               resolve(frame.contentDocument?.body.textContent ?? "");
             });
-            frame.src = new URL(`./${kind}/answer`, script(kind)).pathname;
+            frame.src = new URL(`./${kind}/${page}`, script(kind)).pathname;
             document.body.append(frame);
           }),
       ),
@@ -132,6 +132,23 @@ describe("onInstall", () => {
   it.live("discards the version when the layer fails", () =>
     Effect.gen(function* () {
       expect(yield* discards("layer-fails")).toEqual({ ended: "discarded", notes: [] });
+    }),
+  );
+});
+
+describe("staticRoutes", () => {
+  it.live("installs, and leaves other requests to the worker", () =>
+    Effect.gen(function* () {
+      expect(yield* outcome(yield* register("static-routes"))).toBe("active");
+      expect(yield* navigate("static-routes")).toBe("from the worker");
+    }),
+  );
+
+  it.live("sends a request around the worker, where the browser has them", ({ skip }) =>
+    Effect.gen(function* () {
+      if (!chromium) skip("only Chromium is known to route statically");
+      expect(yield* outcome(yield* register("static-routes"))).toBe("active");
+      expect(yield* navigate("static-routes", "answer-direct")).not.toBe("from the worker");
     }),
   );
 });

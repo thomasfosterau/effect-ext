@@ -14,6 +14,7 @@ export default packageConfig({
   browserTests: true,
   entry: {
     index: "src/index.ts",
+    BackgroundFetch: "src/BackgroundFetch.ts",
     Caches: "src/Caches.ts",
     Clients: "src/Clients.ts",
     CookieSubscriptions: "src/CookieSubscriptions.ts",

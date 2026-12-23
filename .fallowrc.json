@@ -115,6 +115,10 @@
         "patterns": ["packages/effect-platform-service-worker/**"]
       },
       {
+        "name": "browser-tests",
+        "patterns": ["packages/effect-platform-browser/tests/**"]
+      },
+      {
         "name": "browser",
         "patterns": ["packages/effect-platform-browser/**"]
       },
@@ -167,6 +171,10 @@
       {
         "from": "service-worker",
         "allow": ["worker-shared"]
+      },
+      {
+        "from": "browser-tests",
+        "allow": ["browser", "worker-shared", "effect-ext", "service-worker"]
       },
       {
         "from": "browser",
