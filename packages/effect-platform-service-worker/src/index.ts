@@ -1,4 +1,9 @@
 /**
+ * The old home of `effect-platform-worker-shared`'s `Caches`, kept for one
+ * minor release.
+ *
+ * @deprecated Use `Caches` from `@thomasfosterau/effect-platform-worker-shared`;
+ * removed in 0.16.0.
  * @since 0.1.0
  */
 export * as Caches from "./Caches.ts";

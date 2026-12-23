@@ -1,10 +1,10 @@
 # @thomasfosterau/effect-platform-service-worker
 
-Service workers, from the inside: only APIs a `ServiceWorkerGlobalScope` exposes (`Caches`, `Fetch`, `Events`, `Lifecycle`, `NavigationPreload`, `Notifications`, `Clients`, `CookieSubscriptions`, `ServiceWorker`, `ServiceWorkerRunner`). Nothing here runs on a page's main thread: `navigator.serviceWorker` (registration, updates, the controller) belongs with the browser main-thread APIs, not this package. A test may fake the worker's globals.
+Service workers, from the inside: only APIs a `ServiceWorkerGlobalScope` exposes (`Fetch`, `Events`, `Lifecycle`, `NavigationPreload`, `Notifications`, `Clients`, `CookieSubscriptions`, `ServiceWorker`, `ServiceWorkerRunner`). Nothing here runs on a page's main thread: `navigator.serviceWorker` (registration, updates, the controller) belongs with the browser main-thread APIs, not this package. A test may fake the worker's globals.
 
 ## Boundary
 
-Peer: `effect`. Dependency: `@thomasfosterau/effect-platform-worker-shared` (`.fallowrc.json` zone `service-worker`, allowed into `worker-shared` only). `Fetch` and `Lifecycle` import `Caches`; every module with a handler shares `internal/events.ts` (the `Handler` type, the `EventLifetime` reference and the `waitUntil` plumbing), which imports no public module. `ServiceWorker` registers handlers and knows no event by name. `ServiceWorkerRunner` imports `effect/workers` only; it never imports `@effect/platform-browser`, whose runner module assigns `self.onconnect` at import.
+Peer: `effect`. Dependency: `@thomasfosterau/effect-platform-worker-shared` (`.fallowrc.json` zone `service-worker`, allowed into `worker-shared` only). `Fetch` and `Lifecycle` import worker-shared's `Caches` (`src/Caches.ts` re-exports it until 0.16.0); every module with a handler shares `internal/events.ts` (the `Handler` type, the `EventLifetime` reference and the `waitUntil` plumbing), which imports no public module. `ServiceWorker` registers handlers and knows no event by name. `ServiceWorkerRunner` imports `effect/workers` only; it never imports `@effect/platform-browser`, whose runner module assigns `self.onconnect` at import.
 
 ## Invariants
 
@@ -12,7 +12,7 @@ Peer: `effect`. Dependency: `@thomasfosterau/effect-platform-worker-shared` (`.f
 - **Listeners are added synchronously**: `ServiceWorker.run` takes a value and registers every handler before it returns. The browser dispatches only to listeners added while the script first evaluates, and activates a version whose `install` listener came late.
 - **`waitUntil` / `respondWith` come before any user code.** A handler's callback runs inside the effect, never during dispatch (a route's `match` excepted): were it to throw first, the browser would count an `install` as a success.
 - **The layer is built inside the first event**, on a detached fiber every event shares. A failed build fails the events waiting on it, and the next event builds again.
-- **`onActivate`'s error is `never`**, because the browser ignores an `activate` failure. `migrate` is the one that is retried: its record is an entry in the `internal/migrations.ts` cache, which `deleteCachesExcept` always keeps, and `install`, `activate` and `message` never wait for it (a waiting worker receives messages, and must not migrate).
+- **`onActivate`'s error is `never`**, because the browser ignores an `activate` failure. `migrate` is the one that is retried: its record is an entry in the `Caches.MIGRATIONS_CACHE` cache, which `deleteCachesExcept` always keeps, and `install`, `activate` and `message` never wait for it (a waiting worker receives messages, and must not migrate).
 - **A route's `match` is synchronous.** `respondWith` must be called during dispatch, so whether a route answers can never wait on an effect; no match means no `respondWith`, and the browser fetches the request itself.
 - **The page never waits on a cache write.** Strategies clone the response and hand the `put` to `EventLifetime`, which inside a handler is bound to the event's `waitUntil`; a background failure is logged, never served.
 - **A received payload is untrusted.** `onMessage`, `onPush` and the notification handlers decode with the caller's schema and drop, with a warning log, what cannot be read or does not decode.

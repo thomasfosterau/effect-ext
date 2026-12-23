@@ -19,8 +19,8 @@ An offline-first worker. It is a list of handlers, which `run` registers togethe
 
 ```ts
 import { Effect, Schema } from "effect";
+import { Caches } from "@thomasfosterau/effect-platform-worker-shared";
 import {
-  Caches,
   Clients,
   Events,
   Fetch,
@@ -77,7 +77,7 @@ Use `migrate` for work that has to finish before the new version serves anything
 
 | Module | What it is |
 | --- | --- |
-| `Caches` | The Cache Storage API as typed effects (`openCache`, `deleteCache`, `cacheNames`, `deleteCachesExcept` for the `activate` sweep), every rejection a `CacheError`; `memoryCacheStorage` for tests. |
+| `Caches` | Deprecated: import it from [`effect-platform-worker-shared`](../effect-platform-worker-shared), where a page can use it too. This subpath is removed in 0.16.0. |
 | `Fetch` | `fetchRequest` through `FetchHttpClient.Fetch`; `withNavigationPreload`; the five strategies (`cacheFirst`, `networkFirst` with an optional timeout, `staleWhileRevalidate`, `cacheOnly`, `networkOnly`); `precache`, which writes only once every URL is a `200`; and `route` / `onFetch`, whose synchronous `match` decides whether to call `respondWith`. |
 | `ServiceWorker` | `make` collects handlers into a worker, `run` registers them on the worker's global, and `listen` on any `EventTarget`, for tests. |
 | `Lifecycle` | `onInstall`, `onActivate` and `migrate` (above), and `skipWaiting`. |

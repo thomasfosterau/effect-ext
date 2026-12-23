@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import {
   type CacheError,
   deleteCachesExcept,
-} from "@thomasfosterau/effect-platform-service-worker/Caches";
+} from "@thomasfosterau/effect-platform-worker-shared/Caches";
 import { onMessage } from "@thomasfosterau/effect-platform-service-worker/Events";
 import {
   cacheFirst,

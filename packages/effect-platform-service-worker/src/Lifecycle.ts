@@ -12,9 +12,9 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
-import { openCache } from "./Caches.ts";
+import { MIGRATIONS_CACHE, openCache } from "@thomasfosterau/effect-platform-worker-shared/Caches";
 import { extendableHandler, type Handler, migrated } from "./internal/events.ts";
-import { MIGRATIONS_CACHE, MigrationFailed } from "./internal/migrations.ts";
+import { MigrationFailed } from "./internal/migrations.ts";
 
 /**
  * Handles `install`. A version becomes active only if `effect` succeeds: if
@@ -63,7 +63,7 @@ export const onInstall = <E, R>(effect: Effect.Effect<unknown, E, R>): Handler<R
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
- * import { deleteCachesExcept } from "@thomasfosterau/effect-platform-service-worker/Caches"
+ * import { deleteCachesExcept } from "@thomasfosterau/effect-platform-worker-shared/Caches"
  * import { onActivate } from "@thomasfosterau/effect-platform-service-worker/Lifecycle"
  *
  * const handler = onActivate(Effect.ignore(deleteCachesExcept(["shell-v3"])))
@@ -123,7 +123,7 @@ export {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
- * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-service-worker/Caches"
+ * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-worker-shared/Caches"
  * import { onPush } from "@thomasfosterau/effect-platform-service-worker/Events"
  * import { migrate } from "@thomasfosterau/effect-platform-service-worker/Lifecycle"
  * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"

@@ -6,7 +6,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
-import { openCache, type CacheError } from "@thomasfosterau/effect-platform-service-worker/Caches";
+import { openCache, type CacheError } from "@thomasfosterau/effect-platform-worker-shared/Caches";
 import { onFetch, route } from "@thomasfosterau/effect-platform-service-worker/Fetch";
 import {
   migrate,
