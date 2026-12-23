@@ -23,6 +23,7 @@
 export * as Anthropic from "./Anthropic";
 export * as Binding from "./Binding";
 export * as Cohere from "./Cohere";
+export * as Gateway from "./Gateway";
 export * as OpenAiModeration from "./OpenAiModeration";
 export * as Url from "./Url";
 export * as WorkersAi from "./WorkersAi";

@@ -21,6 +21,7 @@ import * as Redacted from "effect/Redacted";
 import * as Headers from "effect/http/Headers";
 import * as HttpClient from "effect/http/HttpClient";
 import type { GatewayProvider } from "./Binding";
+import type { DefaultRequestOptions } from "./Gateway";
 
 /** Config resolved for building a gateway request against its HTTPS endpoint. */
 export interface GatewayUrlConfig {
@@ -44,13 +45,13 @@ export interface GatewayUrlConfig {
 }
 
 /** Options for a constructor that uses an explicit public gateway URL config. */
-export interface Options {
+export interface Options extends DefaultRequestOptions {
   /** The gateway's account id, gateway id and authenticated-gateway token. */
   readonly gateway: GatewayUrlConfig;
 }
 
 /** Options for a constructor that loads its public gateway URL config. */
-export interface ConfigOptions {
+export interface ConfigOptions extends DefaultRequestOptions {
   /** The gateway config to load. Defaults to {@link gatewayUrlConfig}. */
   readonly gateway?: Config.Config<GatewayUrlConfig>;
 }

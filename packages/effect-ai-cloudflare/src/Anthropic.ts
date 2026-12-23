@@ -19,6 +19,7 @@ import * as Layer from "effect/Layer";
 import { LanguageModel } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { gatewayUrl, type Options as BindingOptions } from "./Binding";
+import { gatewayClient } from "./internal/gateway";
 import * as Url from "./Url";
 
 /** The AI Gateway provider slug for Anthropic (a `GatewayProvider`). */
@@ -47,7 +48,14 @@ export const makeLanguageModel = (
 ): Effect.Effect<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
   Effect.gen(function* () {
     const apiUrl = yield* gatewayUrl(options.binding, ANTHROPIC_PROVIDER);
-    return yield* makeWithClient(options, AnthropicClient.make({ apiUrl, apiKey: undefined }));
+    return yield* makeWithClient(
+      options,
+      AnthropicClient.make({
+        apiUrl,
+        apiKey: undefined,
+        transformClient: gatewayClient(options.requestOptions),
+      }),
+    );
   });
 
 /** Provides the binding-routed `LanguageModel` as a layer. */
@@ -66,10 +74,10 @@ const makeLanguageModelUrl = (
       apiUrl: Url.gatewayBaseUrl(options.gateway, ANTHROPIC_PROVIDER),
       apiKey: undefined,
       transformClient: (client) =>
-        Url.redactGatewayToken(
-          HttpClient.mapRequest(client, (request) =>
-            HttpClientRequest.setHeaders(request, authHeader),
-          ),
+        client.pipe(
+          gatewayClient(options.requestOptions),
+          HttpClient.mapRequest(HttpClientRequest.setHeaders(authHeader)),
+          Url.redactGatewayToken,
         ),
     }),
   );

@@ -25,6 +25,7 @@
 
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import type { DefaultRequestOptions } from "./Gateway";
 
 /**
  * An AI Gateway provider slug: the route segment after the gateway id
@@ -73,9 +74,9 @@ export interface GatewayUniversalRequest {
 }
 
 /**
- * The options {@link gatewayRun} passes to the binding's `run()`: only the
- * abort `signal`. `gateway` and `extraHeaders` are declared `never` because
- * this package never sends them; naming them keeps an `Ai` from a
+ * The options {@link gatewayRun} passes to the binding's `run()`: the abort
+ * `signal`, and the request's `cf-aig-*` headers. `gateway` is declared `never`
+ * because this package never sends it; naming it keeps an `Ai` from a
  * `@cloudflare/workers-types` release whose `run()` options predate `signal`
  * (`{ gateway?, extraHeaders? }`) assignable to {@link WorkersAiBinding}.
  */
@@ -84,8 +85,8 @@ export interface GatewayRunOptions {
   readonly signal: AbortSignal;
   /** Never sent. */
   readonly gateway?: never;
-  /** Never sent. */
-  readonly extraHeaders?: never;
+  /** Headers for the gateway itself, not the provider: the `cf-aig-*` controls. */
+  readonly extraHeaders?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -125,7 +126,7 @@ export interface GatewayBinding {
 }
 
 /** Options for a constructor that routes through a Worker `AI` binding. */
-export interface Options {
+export interface Options extends DefaultRequestOptions {
   /** The binding and gateway id to route through. */
   readonly binding: GatewayBinding;
 }
@@ -190,12 +191,19 @@ export const gatewayUrl = (
  * returned `Response`'s status is otherwise the caller's to interpret — a
  * non-2xx gateway/provider response is a normal success here, not a
  * failure, so provider modules decide how to map it.
+ *
+ * `extraHeaders` reach the gateway, not the provider. They are the only
+ * `cf-aig-*` headers sent: this low-level call reads no `Gateway.GatewayOptions`.
  */
 export const gatewayRun = (
   binding: GatewayBinding,
   data: GatewayUniversalRequest,
+  extraHeaders?: Readonly<Record<string, string>>,
 ): Effect.Effect<Response, Cause.UnknownError> =>
   Effect.tryPromise({
-    try: (signal) => binding.ai.gateway(binding.gatewayId).run(data, { signal }),
+    try: (signal) =>
+      binding.ai
+        .gateway(binding.gatewayId)
+        .run(data, extraHeaders === undefined ? { signal } : { signal, extraHeaders }),
     catch: unknownError,
   });

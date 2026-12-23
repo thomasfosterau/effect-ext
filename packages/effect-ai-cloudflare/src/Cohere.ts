@@ -25,6 +25,8 @@ import { EmbeddingModel } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as RerankerModel from "@thomasfosterau/effect-ext/RerankerModel";
 import { gatewayUrl, type Options as BindingOptions, type GatewayProvider } from "./Binding";
+import type { GatewayRequestOptions } from "./Gateway";
+import { embeddingBatchKey, gatewayClient, withLogMetadata } from "./internal/gateway";
 import * as Url from "./Url";
 
 /** The AI Gateway provider slug for Cohere (a {@link GatewayProvider}). */
@@ -54,20 +56,38 @@ const makeWithClient = <A>(
 ): Effect.Effect<A, never, HttpClient.HttpClient> =>
   model.pipe(Effect.provideServiceEffect(CohereClient.CohereClient, client));
 
-const cohereClient = (apiUrl: string) => CohereClient.make({ apiUrl });
+const cohereClient = (apiUrl: string, requestOptions?: GatewayRequestOptions) =>
+  CohereClient.make({ apiUrl, transformClient: gatewayClient(requestOptions) });
 
-const cohereClientUrl = (gateway: Url.GatewayUrlConfig) => {
+const cohereClientUrl = ({ gateway, requestOptions }: Url.Options) => {
   const authHeader = Url.cfAigAuthorizationHeader(gateway);
   return CohereClient.make({
     apiUrl: Url.gatewayBaseUrl(gateway, COHERE_PROVIDER),
     transformClient: (client) =>
-      Url.redactGatewayToken(
-        HttpClient.mapRequest(client, (request) =>
-          HttpClientRequest.setHeaders(request, authHeader),
-        ),
+      client.pipe(
+        gatewayClient(requestOptions),
+        HttpClient.mapRequest(HttpClientRequest.setHeaders(authHeader)),
+        Url.redactGatewayToken,
       ),
   });
 };
+
+/** Cohere's embedding model, batching only calls the gateway may treat alike. */
+const cohereEmbeddings = ({ inputType }: EmbeddingOptions) =>
+  CohereEmbeddingModel.make({ inputType, batchKey: embeddingBatchKey });
+
+/** Cohere's reranker, its responses carrying the gateway's log ids. */
+const cohereReranker = Effect.map(CohereRerankerModel.make(), (service) =>
+  RerankerModel.RerankerModel.of({
+    ...service,
+    rerank: (request) =>
+      withLogMetadata(
+        service.rerank(request),
+        ({ results, usage }, metadata) =>
+          new RerankerModel.RerankResponse({ results, usage, metadata }),
+      ),
+  }),
+);
 
 /**
  * Constructs an `EmbeddingModel` through the gateway route resolved by a
@@ -78,7 +98,10 @@ export const makeEmbeddingModel = (
 ): Effect.Effect<EmbeddingModel.EmbeddingModel, never, HttpClient.HttpClient> =>
   Effect.gen(function* () {
     const apiUrl = yield* gatewayUrl(options.binding, COHERE_PROVIDER);
-    return yield* makeWithClient(CohereEmbeddingModel.make(options), cohereClient(apiUrl));
+    return yield* makeWithClient(
+      cohereEmbeddings(options),
+      cohereClient(apiUrl, options.requestOptions),
+    );
   });
 
 /** Provides the binding-routed `EmbeddingModel` as a layer. */
@@ -90,7 +113,7 @@ export const embeddingLayer = (
 const makeEmbeddingModelUrl = (
   options: EmbeddingOptions & Url.Options,
 ): Effect.Effect<EmbeddingModel.EmbeddingModel, never, HttpClient.HttpClient> =>
-  makeWithClient(CohereEmbeddingModel.make(options), cohereClientUrl(options.gateway));
+  makeWithClient(cohereEmbeddings(options), cohereClientUrl(options));
 
 /** Provides an `EmbeddingModel` over an explicit public gateway URL. */
 export const embeddingLayerUrl = (
@@ -120,7 +143,7 @@ export const makeReranker = (
 ): Effect.Effect<RerankerModel.Service, never, HttpClient.HttpClient> =>
   Effect.gen(function* () {
     const apiUrl = yield* gatewayUrl(options.binding, COHERE_PROVIDER);
-    return yield* makeWithClient(CohereRerankerModel.make(), cohereClient(apiUrl));
+    return yield* makeWithClient(cohereReranker, cohereClient(apiUrl, options.requestOptions));
   });
 
 /** Provides the binding-routed `RerankerModel` as a layer. */
@@ -132,7 +155,7 @@ export const rerankerLayer = (
 const makeRerankerUrl = (
   options: Url.Options,
 ): Effect.Effect<RerankerModel.Service, never, HttpClient.HttpClient> =>
-  makeWithClient(CohereRerankerModel.make(), cohereClientUrl(options.gateway));
+  makeWithClient(cohereReranker, cohereClientUrl(options));
 
 /** Provides a `RerankerModel` over an explicit public gateway URL. */
 export const rerankerLayerUrl = (

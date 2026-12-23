@@ -23,6 +23,8 @@ import type * as Redacted from "effect/Redacted";
 import { DecisionModel } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { fields } from "@thomasfosterau/effect-ext/OptionalKey";
+import type { DefaultRequestOptions } from "./Gateway";
+import { gatewayClient } from "./internal/gateway";
 import * as Url from "./Url";
 
 export * as CloudflareClient from "@effect/ai-cloudflare/CloudflareClient";
@@ -30,7 +32,7 @@ export * as CloudflareDecisionModel from "@effect/ai-cloudflare/CloudflareDecisi
 export * as CloudflareSchema from "@effect/ai-cloudflare/CloudflareSchema";
 
 /** Options for {@link makeCloudflareClient} and {@link cloudflareClientLayer}. */
-export interface CloudflareClientOptions {
+export interface CloudflareClientOptions extends DefaultRequestOptions {
   /** The gateway's account id, gateway id and authenticated-gateway token. */
   readonly gateway: Url.GatewayUrlConfig;
   /** The Cloudflare API token Workers AI REST authenticates with. */
@@ -95,7 +97,10 @@ export const makeCloudflareClient = (
     gatewayId: options.gateway.gatewayId,
     apiUrl: options.apiUrl,
     transformClient: (client) => {
-      const routed = HttpClient.mapRequest(client, HttpClientRequest.setHeaders(authHeader));
+      const routed = client.pipe(
+        gatewayClient(options.requestOptions),
+        HttpClient.mapRequest(HttpClientRequest.setHeaders(authHeader)),
+      );
       return Url.redactGatewayToken(
         transformClient === undefined ? routed : transformClient(routed),
       );
@@ -119,7 +124,11 @@ const resolveClientOptions = (
     return {
       gateway,
       apiToken,
-      ...fields({ apiUrl, transformClient: options?.transformClient }),
+      ...fields({
+        apiUrl,
+        transformClient: options?.transformClient,
+        requestOptions: options?.requestOptions,
+      }),
     };
   });
 
