@@ -519,3 +519,10 @@ export const ambientMotion = (): Option.Option<MotionEnvironment> => {
     }),
   );
 };
+
+/** `globalThis.ClipboardItem`, where it can say which types it supports. */
+export const ambientClipboardItem = (): Option.Option<{ supports(type: string): boolean }> =>
+  Option.filter(
+    Option.fromUndefinedOr<typeof globalThis.ClipboardItem>(globalThis.ClipboardItem),
+    (item) => P.hasProperty(item, "supports"),
+  );

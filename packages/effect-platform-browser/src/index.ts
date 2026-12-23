@@ -35,6 +35,11 @@ export * as CustomElements from "./CustomElements.ts";
 export * as Credentials from "./Credentials.ts";
 
 /**
+ * @since 0.15.0
+ */
+export * as DataTransfer from "./DataTransfer.ts";
+
+/**
  * @since 0.2.0
  */
 export * as Document from "./Document.ts";

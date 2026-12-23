@@ -7,6 +7,7 @@
  *
  * @since 0.2.0
  */
+import * as Blobs from "@thomasfosterau/effect-platform-worker-shared/Blobs";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -140,11 +141,9 @@ export const make = (platform?: AudioOutputLike): AudioOutput["Service"] => {
   const play = (audio: Uint8Array, mediaType: string) =>
     Effect.scoped(
       Effect.gen(function* () {
-        const url = yield* Effect.acquireRelease(
-          Effect.sync(() =>
-            platform.createObjectURL(new Blob([new Uint8Array(audio)], { type: mediaType })),
-          ),
-          (created) => Effect.sync(() => platform.revokeObjectURL(created)),
+        const url = yield* Blobs.objectUrl(
+          new Blob([new Uint8Array(audio)], { type: mediaType }),
+          platform,
         );
         const element = platform.element();
         const state = { ended: false };

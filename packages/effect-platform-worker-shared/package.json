@@ -46,6 +46,7 @@
     "./WorkerScope": "./src/WorkerScope.ts",
     "./WorkerRuntime": "./src/WorkerRuntime.ts",
     "./WorkerMessaging": "./src/WorkerMessaging.ts",
+    "./Compression": "./src/Compression.ts",
     "./CookieStore": "./src/CookieStore.ts",
     "./EventSource": "./src/EventSource.ts",
     "./Performance": "./src/Performance.ts",
@@ -53,6 +54,7 @@
     "./Caches": "./src/Caches.ts",
     "./StorageBuckets": "./src/StorageBuckets.ts",
     "./TaskScheduler": "./src/TaskScheduler.ts",
+    "./Blobs": "./src/Blobs.ts",
     "./BrowserFileSystem": "./src/BrowserFileSystem.ts",
     "./MediaCapabilities": "./src/MediaCapabilities.ts",
     "./MemoryFileSystemHandle": "./src/MemoryFileSystemHandle.ts",
@@ -106,6 +108,10 @@
         "types": "./dist/WorkerMessaging.d.ts",
         "import": "./dist/WorkerMessaging.js"
       },
+      "./Compression": {
+        "types": "./dist/Compression.d.ts",
+        "import": "./dist/Compression.js"
+      },
       "./CookieStore": {
         "types": "./dist/CookieStore.d.ts",
         "import": "./dist/CookieStore.js"
@@ -133,6 +139,10 @@
       "./TaskScheduler": {
         "types": "./dist/TaskScheduler.d.ts",
         "import": "./dist/TaskScheduler.js"
+      },
+      "./Blobs": {
+        "types": "./dist/Blobs.d.ts",
+        "import": "./dist/Blobs.js"
       },
       "./BrowserFileSystem": {
         "types": "./dist/BrowserFileSystem.d.ts",
