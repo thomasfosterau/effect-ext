@@ -8,6 +8,7 @@ import * as Arr from "effect/Array";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as CronExpression from "@thomasfosterau/effect-ext/CronExpression";
 import { Color, Font, Syntax } from "@thomasfosterau/effect-ext/Css";
 import * as Edtf from "@thomasfosterau/effect-ext/Edtf";
@@ -20,6 +21,7 @@ import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt";
 import * as Rfc9557 from "@thomasfosterau/effect-ext/Rfc9557";
 import * as Robots from "@thomasfosterau/effect-ext/Robots";
 import * as RRule from "@thomasfosterau/effect-ext/RRule";
+import * as StructuredField from "@thomasfosterau/effect-ext/StructuredField";
 import { LinkHeader, UriTemplate } from "@thomasfosterau/effect-ext/UriTemplate";
 import { mutate } from "./mutate.ts";
 
@@ -114,6 +116,9 @@ const FONTS: Samples = ["italic bold 12px/1.5 'A B', serif", "oblique 10deg", "l
 const LINKS: Samples = [
   '<http://x>; rel="next last"; title*=UTF-8\'en\'%e2%82%ac; anchor="#a", </y>;rel=prev',
 ];
+const FIELDS: Samples = [
+  'a=1;x;y=-2.5, b=("s \\"q" to/ken;q=0.5 :aGk=:);z=?0, c=@1659578233, d=%"f%c3%bc", *e',
+];
 const TEMPLATES: Samples = ["http://x/{a,b:3}{?c*,d}{&e}{#f}{;g}{.h}{/i*}{+j}"];
 const ROBOTS: Samples = [
   "User-agent: a*\nDisallow: /x*y$\nAllow: /%7ez\nCrawl-delay: 1.5\n# c\nSitemap: http://x\n\nuser-agent:*\ndisallow:",
@@ -146,6 +151,16 @@ describe("mutated input", () => {
     fuzz(
       LINKS,
       returns((text) => LinkHeader.parse(text)),
+    ),
+  );
+  it.effect("structured fields", () =>
+    fuzz(
+      FIELDS,
+      readsBack(
+        (text) => Effect.suspend(() => Effect.fromResult(StructuredField.parseDictionary(text))),
+        (value) =>
+          Result.getOrElse(StructuredField.serializeDictionary(value), (error) => error.message),
+      ),
     ),
   );
   it.effect("URI templates", () => fuzz(TEMPLATES, returns(UriTemplate.parse)));

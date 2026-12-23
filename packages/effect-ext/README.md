@@ -87,6 +87,7 @@ Guide: [web](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/ef
 | `Net` | The SSRF host block list, the URL safety check and the redirect-revalidating fetch. |
 | `NetNode` | A `Net.HostResolver` over `node:dns`, for the resolved-address SSRF check on Node. Not on the barrel. |
 | `Observability` | The structured JSON-line sink, the allow-listed span tracer, the `logEvent` trio, `describeError`, the auth-outcome signal and per-request metrics. |
+| `StructuredField` | Structured Field Values for HTTP (RFC 9651): the Items, Lists and Dictionaries behind `Permissions-Policy`, `Priority`, `Cache-Status` and Client Hints, parsed and serialised. |
 | `Negotiate` | The content-negotiation verdict over the representations you declare. |
 | `Robots` | The Robots Exclusion Protocol (RFC 9309): the library, the crawler side and the serving side. Needs `@thomasfosterau/effect-parse`. |
 | `Crawl` | Polite automated access: `PoliteClient` wraps any `HttpClient` so each request is identified, allowed by robots.txt, paced per origin (with `Crawl-delay`), paused on `429` / `503` and `Retry-After`, cached and revalidated (RFC 9111), bounded in time and size, and SSRF-checked on every redirect hop; plus `X-Robots-Tag` and `<meta name="robots">` directives. Pacing and cache stores are services, so several processes can share them. Needs `@thomasfosterau/effect-parse`. |

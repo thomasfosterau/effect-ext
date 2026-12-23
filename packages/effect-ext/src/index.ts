@@ -622,6 +622,14 @@ export * as StringBuf from "./StringBuf.ts";
 export * as StructOfArrays from "./StructOfArrays.ts";
 
 /**
+ * Structured Field Values for HTTP (RFC 9651): Items, Lists and Dictionaries,
+ * parsed and serialised.
+ *
+ * @since 0.15.0
+ */
+export * as StructuredField from "./StructuredField.ts";
+
+/**
  * The update tri-state: field schemas and readers.
  *
  * @since 0.1.0

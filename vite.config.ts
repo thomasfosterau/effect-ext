@@ -68,7 +68,7 @@ const generatorSnapshots = "packages/effect-asyncapi-generator/tests/fixtures/*.
 /** effect-ext's web-platform modules and their tests. */
 const webDirs = "{css,encoding,feed,json-feed,langtag,mime,observability,uri-template,web}";
 const webTests =
-  "packages/effect-ext/tests/{atom-feed,css,encoding,feed,har,json-feed,langtag,mime,opml,robots,rss-feed,sitemap,uri-template,warc,web}/**";
+  "packages/effect-ext/tests/{atom-feed,css,encoding,feed,har,json-feed,langtag,mime,opml,robots,rss-feed,sitemap,structured-field,uri-template,warc,web}/**";
 /**
  * effect-platform-browser's platform services and doubles, which were
  * effect-ext's `Browser` / `BrowserTesting` and keep those modules' web
@@ -119,7 +119,8 @@ export default defineConfig({
   fmt: {
     // CHANGELOG.md files are written by `changeset version` and never
     // hand-edited, so the formatter leaves them as Changesets wrote them;
-    // the generator's fixtures are file snapshots of its output, byte for byte.
+    // the generator's fixtures are file snapshots of its output, byte for byte;
+    // the vendored structured-field-tests stay as upstream wrote them.
     ignorePatterns: [
       "**/dist/**",
       "packages/*/docs/**",
@@ -127,6 +128,7 @@ export default defineConfig({
       "**/bench/results/**",
       "**/CHANGELOG.md",
       generatorSnapshots,
+      "packages/effect-ext/tests/structured-field/fixtures/structured-field-tests/**",
     ],
     overrides: [
       {
@@ -1069,6 +1071,24 @@ export default defineConfig({
       // of a quote-by-text table, and the offset conversions per code unit.
       // `TextSelection`'s DOM walks visit every node under the root per
       // anchor, and DOM child lists are linked, not arrays.
+      // Structured-field Dictionaries and Parameters are ordered, and a repeated
+      // key keeps its first position: a native `Map`'s contract, not `HashMap`'s.
+      {
+        files: [
+          "packages/effect-ext/src/StructuredField.ts",
+          "packages/effect-ext/src/internal/structured-field/**",
+          "packages/effect-ext/tests/structured-field/**",
+        ],
+        rules: { "effect/avoid-native-object-helpers": "off" },
+      },
+      // `StructuredField`'s parser and serialiser transcribe RFC 9651 §4's
+      // algorithms, which walk the field a character at a time.
+      {
+        files: ["packages/effect-ext/src/internal/structured-field/**"],
+        rules: {
+          "effect/imperative-loops": "off",
+        },
+      },
       {
         files: [
           "packages/effect-ext/src/internal/text-anchor/**",
