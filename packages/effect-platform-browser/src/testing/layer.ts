@@ -30,6 +30,7 @@ import * as TestLocks from "./locks.ts";
 import * as TestMediaDevices from "./media-devices.ts";
 import * as TestMediaCapabilities from "./media-capabilities.ts";
 import * as TestMediaSession from "./media-session.ts";
+import * as TestPayments from "./payments.ts";
 import * as TestPictureInPicture from "./picture-in-picture.ts";
 import * as TestWebAudio from "./web-audio.ts";
 import * as TestMediaQuery from "./media-query.ts";
@@ -100,6 +101,7 @@ export const layer = Layer.mergeAll(
   TestMediaCapabilities.layer(),
   TestMediaQuery.layer(),
   TestMediaSession.layer(),
+  TestPayments.layer(),
   TestPictureInPicture.layer(),
   TestNavigation.layer(),
   TestNavigator.layer(),

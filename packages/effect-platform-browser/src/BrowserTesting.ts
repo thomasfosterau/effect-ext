@@ -117,6 +117,7 @@ export * as TestMediaQuery from "./testing/media-query.ts";
 export * as TestNavigation from "./testing/navigation.ts";
 export * as TestNavigator from "./testing/navigator.ts";
 export * as TestNotifications from "./testing/notifications.ts";
+export * as TestPayments from "./testing/payments.ts";
 export * as TestPerformance from "./testing/performance.ts";
 export * as TestPageLifecycle from "./testing/page-lifecycle.ts";
 export * as TestPageVisibility from "./testing/page-visibility.ts";

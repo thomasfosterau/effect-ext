@@ -33,6 +33,7 @@ export default packageConfig({
     DomEvents: "src/DomEvents.ts",
     DomObservers: "src/DomObservers.ts",
     Dialog: "src/Dialog.ts",
+    Payments: "src/Payments.ts",
     PictureInPicture: "src/PictureInPicture.ts",
     Popover: "src/Popover.ts",
     ShadowDom: "src/ShadowDom.ts",

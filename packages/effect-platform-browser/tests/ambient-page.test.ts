@@ -31,6 +31,7 @@ import {
   Navigation,
   Navigator,
   Notifications,
+  Payments,
   PictureInPicture,
   ScreenOrientation,
   SpeechRecognition,
@@ -248,6 +249,17 @@ const motionEvent = {
   },
 };
 
+/** What each payment request was made with. */
+const paymentRequests: Array<unknown> = [];
+class FakePaymentRequest {
+  constructor(...args: ReadonlyArray<unknown>) {
+    paymentRequests.push(args);
+  }
+  canMakePayment() {
+    return Promise.resolve(true);
+  }
+}
+
 const queries: Array<{ readonly self: unknown; readonly query: string }> = [];
 function matchMedia(this: unknown, query: string) {
   queries.push({ self: this, query });
@@ -273,6 +285,7 @@ installGlobals({
   AudioContext: FakeAudioContext,
   OfflineAudioContext: FakeAudioContext,
   MediaMetadata: FakeMediaMetadata,
+  PaymentRequest: FakePaymentRequest,
   documentPictureInPicture: { requestWindow: () => Promise.resolve(pipWindow) },
 
   DeviceOrientationEvent: function DeviceOrientationEvent() {},
@@ -451,6 +464,15 @@ describe("Browser.layer over a page's globals", () => {
         available: [true],
         picked: "NotFound",
       });
+    }).pipe(Effect.provide(Browser.layer)),
+  );
+
+  it.effect("reaches the window's PaymentRequest", () =>
+    Effect.gen(function* () {
+      const methods = [{ supportedMethods: "https://pay.example" }];
+      const details = { total: { label: "Total", amount: { currency: "AUD", value: "9.00" } } };
+      expect(yield* Payments.canMakePayment(methods, details)).toBe(true);
+      expect(paymentRequests).toStrictEqual([[methods, details, undefined]]);
     }).pipe(Effect.provide(Browser.layer)),
   );
 

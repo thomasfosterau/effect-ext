@@ -73,6 +73,7 @@
     "./Notifications": "./src/Notifications.ts",
     "./PageLifecycle": "./src/PageLifecycle.ts",
     "./PageVisibility": "./src/PageVisibility.ts",
+    "./Payments": "./src/Payments.ts",
     "./PermissionStatus": "./src/PermissionStatus.ts",
     "./PictureInPicture": "./src/PictureInPicture.ts",
     "./Popover": "./src/Popover.ts",
@@ -252,6 +253,10 @@
       "./PageVisibility": {
         "types": "./dist/PageVisibility.d.ts",
         "import": "./dist/PageVisibility.js"
+      },
+      "./Payments": {
+        "types": "./dist/Payments.d.ts",
+        "import": "./dist/Payments.js"
       },
       "./PermissionStatus": {
         "types": "./dist/PermissionStatus.d.ts",
