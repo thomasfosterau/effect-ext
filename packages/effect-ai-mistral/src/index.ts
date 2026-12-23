@@ -9,6 +9,8 @@
  * - {@link MistralLanguageModel} — the `LanguageModel` implementation:
  *   prompt / tool / structured-output conversion and response decoding,
  *   exposed through `layer`, `model`, and `make`.
+ * - {@link MistralDocumentParseModel} — effect-ext's `DocumentParseModel` over
+ *   `/v1/ocr`.
  *
  * @example
  * ```ts
@@ -32,4 +34,5 @@
  */
 
 export * as MistralClient from "./MistralClient";
+export * as MistralDocumentParseModel from "./MistralDocumentParseModel";
 export * as MistralLanguageModel from "./MistralLanguageModel";

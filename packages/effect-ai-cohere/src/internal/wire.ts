@@ -346,6 +346,39 @@ export const RerankResponse = Schema.Struct({
 /** Decoded rerank response type. */
 export type RerankResponse = typeof RerankResponse.Type;
 
+// ── Parse ─────────────────────────────────────────────────────────────
+
+/** The `/v2/parse` request body. The image's URL may be a `data:` URL. */
+export interface ParseRequest {
+  readonly model: string;
+  readonly document: { readonly type: "image_url"; readonly image_url: string };
+  readonly output_format?: "markdown";
+}
+
+/** The decoded body of a `/v2/parse` response in the Markdown format. */
+export const ParseResponse = Schema.Struct({
+  id: Schema.optional(Schema.NullOr(Schema.String)),
+  pages: Schema.Array(
+    Schema.Struct({
+      index: Schema.Int,
+      markdown: Schema.Struct({ content: Schema.String }),
+    }),
+  ),
+  meta: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        finish_reason: Schema.optional(Schema.NullOr(Schema.String)),
+        billed_units: Schema.optional(
+          Schema.NullOr(Schema.Struct({ pages: Schema.optional(Schema.NullOr(Schema.Finite)) })),
+        ),
+      }),
+    ),
+  ),
+});
+
+/** Decoded parse response type. */
+export type ParseResponse = typeof ParseResponse.Type;
+
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
 /**

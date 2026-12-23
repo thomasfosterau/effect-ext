@@ -56,6 +56,9 @@ const EMBED_PATH = "/v2/embed";
 /** The rerank endpoint path, appended to the base URL. */
 const RERANK_PATH = "/v2/rerank";
 
+/** The document parsing endpoint path, appended to the base URL. */
+const PARSE_PATH = "/v2/parse";
+
 /**
  * The SSE sentinel some transports emit to close a streaming response.
  * Cohere's own stream ends by closing after the `message-end` event rather
@@ -110,6 +113,11 @@ export interface Service {
   readonly rerank: (
     request: Wire.RerankRequest,
   ) => Effect.Effect<Wire.RerankResponse, AiError.AiError>;
+
+  /** Turns an image of a document into Markdown through `/v2/parse`. */
+  readonly parse: (
+    request: Wire.ParseRequest,
+  ) => Effect.Effect<Wire.ParseResponse, AiError.AiError>;
 }
 
 /**
@@ -236,7 +244,21 @@ export const make = Effect.fnUntraced(function* (
     );
   };
 
-  return CohereClient.of({ chat, chatStream, embed, rerank });
+  const parse: Service["parse"] = (request) => {
+    const httpRequest = HttpClientRequest.post(PARSE_PATH, {
+      body: HttpBody.jsonUnsafe(request),
+    });
+    return httpClientOk.execute(httpRequest).pipe(
+      Effect.flatMap(HttpClientResponse.schemaBodyJson(Wire.ParseResponse)),
+      Effect.catchTags({
+        HttpClientError: (error: HttpClientError.HttpClientError) =>
+          Errors.mapHttpClientError(error, "parse"),
+        SchemaError: (error) => Effect.fail(Errors.mapSchemaError(error, "parse")),
+      }),
+    );
+  };
+
+  return CohereClient.of({ chat, chatStream, embed, rerank, parse });
 });
 
 /**

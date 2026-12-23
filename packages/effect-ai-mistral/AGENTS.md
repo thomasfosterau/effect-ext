@@ -1,10 +1,10 @@
 # @thomasfosterau/effect-ai-mistral
 
-A first-party provider over Mistral's OpenAI-compatible `/v1/chat/completions`: `MistralClient` (HTTP + SSE) and `MistralLanguageModel` (an `effect/ai` `LanguageModel`). It is the reference first-party provider the others mirror.
+A first-party provider over Mistral's OpenAI-compatible `/v1/chat/completions`: `MistralClient` (HTTP + SSE) and `MistralLanguageModel` (an `effect/ai` `LanguageModel`), and over `/v1/ocr`: `MistralDocumentParseModel` (an `effect-ext` `DocumentParseModel`). It is the reference first-party provider the others mirror.
 
 ## Boundary
 
-Peer: `effect` only. Imports only `@thomasfosterau/effect-ext`'s `AiProvider` from this workspace (a `workspace:^` dependency, `.fallowrc.json` zone `mistral`), for the failure mapping the providers share: it implements only upstream `effect/ai` services.
+Peer: `effect` only. Imports only `@thomasfosterau/effect-ext` from this workspace (a `workspace:^` dependency, `.fallowrc.json` zone `mistral`): `AiProvider`, for what the providers share, and `DocumentParseModel` and `Mime`, for the service it implements beyond `effect/ai`.
 
 ## Invariants
 

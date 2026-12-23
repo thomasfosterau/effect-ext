@@ -19,5 +19,6 @@ export default packageConfig({
     OpenAiModeration: "src/OpenAiModeration.ts",
     Url: "src/Url.ts",
     WorkersAi: "src/WorkersAi.ts",
+    WorkersAiDocumentParseModel: "src/WorkersAiDocumentParseModel.ts",
   },
 });

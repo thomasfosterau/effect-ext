@@ -36,9 +36,10 @@ const program = LanguageModel.generateText({ prompt: "Explain Effect in one line
 
 | Module | What it is |
 | --- | --- |
-| `CohereClient` | The HTTP client service for `/v2/chat` (with SSE), `/v2/embed` and `/v2/rerank` (`make` / `layer` / `layerConfig`). |
+| `CohereClient` | The HTTP client service for `/v2/chat` (with SSE), `/v2/embed`, `/v2/rerank` and `/v2/parse` (`make` / `layer` / `layerConfig`). |
 | `CohereLanguageModel` | The `LanguageModel` layer over Command chat models, with request `Config` (grounding `documents` and citations, `thinking`, `safetyMode`, `strictTools`) and `withConfigOverride`. |
 | `CohereEmbeddingModel` | The `EmbeddingModel` layer over `/v2/embed` (default `embed-v5.0-pro`, 1024 dimensions), and `embedQuantized` for `int8` / `uint8` / `binary` / `ubinary` vectors. |
+| `CohereDocumentParseModel` | The `DocumentParseModel` layer over `/v2/parse` (default `parse-v5.1`): Markdown from an image of a document. Cohere takes no PDFs, selects no pages and returns no page images. |
 | `CohereRerankerModel` | The `RerankerModel` layer over `/v2/rerank` (default `rerank-v5.0-pro`). |
 | `CohereClassifierModel` | The `ClassifierModel` layer, backed by chat with structured output. |
 

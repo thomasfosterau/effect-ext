@@ -15,6 +15,7 @@ import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import {
   ClassifierModel,
+  DocumentParseModel,
   ImageModel,
   ModerationModel,
   RerankerModel,
@@ -49,6 +50,21 @@ const moderation = ModerationModel.make({
       results: [{ isFlagged: false, categories: { hate: 0.1 }, flags: undefined }],
       usage: { inputTokens: undefined },
       modelId: undefined,
+      metadata,
+    }),
+});
+
+const documentParse = DocumentParseModel.make({
+  accepts: {
+    mediaTypes: ["text/plain"],
+    acceptsUrls: false,
+    selectsPages: false,
+    returnsImages: false,
+  },
+  parse: () =>
+    Effect.succeed({
+      pages: [{ index: 0, markdown: "# Title", images: [] }],
+      usage: { pages: undefined },
       metadata,
     }),
 });
@@ -97,6 +113,7 @@ describe("AI tag conventions", () => {
       expect(RerankerModel.isRerankerModel(yield* reranker)).toBe(true);
       expect(ClassifierModel.isClassifierModel(yield* classifier)).toBe(true);
       expect(ModerationModel.isModerationModel(yield* moderation)).toBe(true);
+      expect(DocumentParseModel.isDocumentParseModel(yield* documentParse)).toBe(true);
       expect(SpeechModel.isSpeechModel(yield* speech)).toBe(true);
       expect(ImageModel.isImageModel(yield* image)).toBe(true);
       expect(VoiceConversionModel.isVoiceConversionModel(yield* voiceConversion)).toBe(true);
@@ -126,6 +143,11 @@ describe("AI tag conventions", () => {
           Effect.provideServiceEffect(ModerationModel.ModerationModel, moderation),
         ),
       );
+      const parsed = yield* run(
+        DocumentParseModel.parse({
+          document: { data: new Uint8Array([1]), mediaType: "text/plain" },
+        }).pipe(Effect.provideServiceEffect(DocumentParseModel.DocumentParseModel, documentParse)),
+      );
       const spoken = yield* run(
         SpeechModel.generate({ text: "hello" }).pipe(
           Effect.provideServiceEffect(SpeechModel.SpeechModel, speech),
@@ -150,6 +172,7 @@ describe("AI tag conventions", () => {
       expect(reranked.metadata).toEqual(metadata);
       expect(classified.metadata).toEqual(metadata);
       expect(moderated.metadata).toEqual(metadata);
+      expect(parsed.metadata).toEqual(metadata);
       expect(spoken.metadata).toEqual(metadata);
       expect(drawn.metadata).toEqual(metadata);
       expect(converted.metadata).toEqual(metadata);
@@ -158,6 +181,7 @@ describe("AI tag conventions", () => {
       expect(operationName(spans, "RerankerModel.rerank")).toBe("rerank");
       expect(operationName(spans, "ClassifierModel.classify")).toBe("classify");
       expect(operationName(spans, "ModerationModel.moderate")).toBe("moderation");
+      expect(operationName(spans, "DocumentParseModel.parse")).toBe("document_parsing");
       expect(operationName(spans, "SpeechModel.generate")).toBe("text_to_speech");
       expect(operationName(spans, "SpeechModel.stream")).toBe("text_to_speech");
       expect(operationName(spans, "ImageModel.generate")).toBe("image_generation");

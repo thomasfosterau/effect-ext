@@ -33,6 +33,7 @@ import { languageModelLayer } from "@thomasfosterau/effect-ai-cloudflare/Anthrop
 import { gatewayRun, gatewayUrl, type GatewayBinding, type GatewayProvider, type GatewayUniversalRequest, type WorkersAiBinding, type WorkersAiGateway } from "@thomasfosterau/effect-ai-cloudflare/Binding";
 import { makeEmbeddingModel, makeReranker } from "@thomasfosterau/effect-ai-cloudflare/Cohere";
 import { makeModel } from "@thomasfosterau/effect-ai-cloudflare/OpenAiModeration";
+import { make as makeDocumentParse } from "@thomasfosterau/effect-ai-cloudflare/WorkersAiDocumentParseModel";
 
 interface Env {
   readonly AI: Ai;
@@ -57,6 +58,7 @@ export const anthropic = languageModelLayer({ binding, model: "claude" });
 export const embeddings = makeEmbeddingModel({ binding, inputType: "search_query" });
 export const reranker = makeReranker({ binding });
 export const moderation = makeModel({ binding });
+export const documentParse = makeDocumentParse({ ai: env.AI });
 
 // Every workers-types provider slug is a GatewayProvider, and the request
 // gatewayRun sends is one the binding's run() accepts.

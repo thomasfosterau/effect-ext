@@ -1,0 +1,150 @@
+/**
+ * What `DocumentParseModel.make` checks before and after the provider is
+ * called, and what it hands the provider.
+ *
+ * @module tests/ai/document-parse-model
+ */
+
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as DocumentParseModel from "@thomasfosterau/effect-ext/DocumentParseModel";
+
+const everything: DocumentParseModel.Accepts = {
+  mediaTypes: ["application/pdf"],
+  acceptsUrls: true,
+  selectsPages: true,
+  returnsImages: true,
+  maxBytes: 4,
+};
+
+const page = (index: number) => ({ index, markdown: `Page ${index}`, images: [] });
+
+const pdf: DocumentParseModel.Document = {
+  data: new Uint8Array([1, 2]),
+  mediaType: "application/pdf",
+};
+
+/** Parses with a provider that records what it is given and answers `pages`. */
+const run = (
+  options: DocumentParseModel.ParseOptions,
+  accepts: Partial<DocumentParseModel.Accepts> = {},
+  pages: DocumentParseModel.ProviderResponse["pages"] = [page(0)],
+) => {
+  const calls: Array<DocumentParseModel.ProviderOptions> = [];
+  return Effect.gen(function* () {
+    const model = yield* DocumentParseModel.make({
+      accepts: { ...everything, ...accepts },
+      parse: (request) =>
+        Effect.sync(() => {
+          calls.push(request);
+          return { pages, usage: { pages: pages.length } };
+        }),
+    });
+    return { calls, outcome: yield* Effect.result(model.parse(options)) };
+  });
+};
+
+const REFUSED: ReadonlyArray<
+  readonly [
+    message: string,
+    options: Partial<DocumentParseModel.ParseOptions>,
+    accepts?: Partial<DocumentParseModel.Accepts>,
+  ]
+> = [
+  ["does not accept text/plain", { document: { ...pdf, mediaType: "text/plain" } }],
+  ["does not accept pdf", { document: { ...pdf, mediaType: "pdf" } }],
+  ["5 bytes, over", { document: { ...pdf, data: new Uint8Array(5) } }],
+  ["could not be read", { document: { ...pdf, data: new URL("data:application/pdf") } }],
+  ["A file: URL", { document: { ...pdf, data: new URL("file:///a.pdf") } }],
+  [
+    "does not fetch URLs",
+    { document: { ...pdf, data: new URL("https://example.com/a.pdf") } },
+    { acceptsUrls: false },
+  ],
+  ["cannot select pages", { pages: [0] }, { selectsPages: false }],
+  ["No pages were selected", { pages: [] }],
+  ["whole numbers from 0", { pages: [0, -1] }],
+  ["whole numbers from 0", { pages: [0.5] }],
+  ["does not return the images", { includeImages: true }, { returnsImages: false }],
+];
+
+describe("DocumentParseModel", () => {
+  it.effect("gives the pages in document order, and the usage", () =>
+    Effect.gen(function* () {
+      const { outcome } = yield* run({ document: pdf }, {}, [page(2), page(0), page(1)]);
+      const response = yield* Effect.fromResult(outcome);
+
+      expect(response.pages.map(({ index }) => index)).toEqual([0, 1, 2]);
+      expect(response.usage.pages).toBe(3);
+    }),
+  );
+
+  it.effect("keeps each image with its page when the pages are sorted", () =>
+    Effect.gen(function* () {
+      const figure = { id: "figure.png", data: new Uint8Array([1]), mediaType: "image/png" };
+      const { outcome } = yield* run({ document: pdf, includeImages: true }, {}, [
+        { ...page(1), images: [figure] },
+        page(0),
+      ]);
+      const response = yield* Effect.fromResult(outcome);
+
+      expect(response.pages.map(({ images }) => images.length)).toEqual([0, 1]);
+      expect(response.pages[1]?.images[0]).toMatchObject(figure);
+    }),
+  );
+
+  it.effect("normalises the document and the page selection", () =>
+    Effect.gen(function* () {
+      const { calls } = yield* run({
+        document: {
+          data: new URL("data:application/pdf;base64,AQID"),
+          mediaType: "Application/PDF; version=2",
+          name: "a.pdf",
+        },
+        pages: [2, 0, 2],
+      });
+
+      expect(calls).toEqual([
+        {
+          document: {
+            data: new Uint8Array([1, 2, 3]),
+            mediaType: "application/pdf",
+            name: "a.pdf",
+          },
+          pages: [0, 2],
+          includeImages: false,
+        },
+      ]);
+    }),
+  );
+
+  it.effect("refuses what the provider does not accept before calling it", () =>
+    Effect.forEach(
+      REFUSED,
+      ([message, options, accepts]) =>
+        Effect.gen(function* () {
+          const { calls, outcome } = yield* run({ document: pdf, ...options }, accepts);
+          const error = yield* Effect.flip(Effect.fromResult(outcome));
+
+          expect(error.reason._tag).toBe("InvalidUserInputError");
+          expect(error.message).toContain(message);
+          expect(calls).toEqual([]);
+        }),
+      { concurrency: 1 },
+    ),
+  );
+
+  it.effect("fails on repeated, negative and unrequested pages", () =>
+    Effect.forEach(
+      [[page(0), page(0)], [page(-1)], [page(0), page(3)]],
+      (pages) =>
+        Effect.gen(function* () {
+          const { outcome } = yield* run({ document: pdf, pages: [0, 1] }, {}, pages);
+          const error = yield* Effect.flip(Effect.fromResult(outcome));
+
+          expect(error.reason._tag).toBe("InvalidOutputError");
+        }),
+      { concurrency: 1 },
+    ),
+  );
+});

@@ -53,6 +53,26 @@ const program = RerankerModel.rerank({
 
 Use `…LayerUrl` instead when the `GatewayUrlConfig` value is already explicit. Every `…LayerUrlConfig` also accepts no `gateway` option and then defaults to `Url.gatewayUrlConfig`: `CF_ACCOUNT_ID`, `CF_AIG_GATEWAY_ID` and `CF_AIG_TOKEN`, all required. Workers AI additionally defaults its API token to `CF_API_TOKEN`; its `apiToken` and `apiUrl` configs can be replaced just like `gateway`.
 
+## Document parsing example
+
+Workers AI converts PDFs, office documents, HTML and images to Markdown. It gives a document as one page, and takes its bytes rather than a URL.
+
+```ts
+import { Effect } from "effect";
+import { DocumentParseModel } from "@thomasfosterau/effect-ext";
+import { WorkersAiDocumentParseModel } from "@thomasfosterau/effect-ai-cloudflare";
+
+declare const env: { AI: Ai };
+declare const pdf: Uint8Array;
+
+const program = DocumentParseModel.parse({
+  document: { data: pdf, mediaType: "application/pdf", name: "report.pdf" },
+}).pipe(
+  Effect.map(({ pages }) => pages[0]?.markdown),
+  Effect.provide(WorkersAiDocumentParseModel.layer({ ai: env.AI })),
+);
+```
+
 ## Constructors
 
 Each module is a namespace on the root (`import { Cohere } from "@thomasfosterau/effect-ai-cloudflare"`) and its own subpath (`@thomasfosterau/effect-ai-cloudflare/Cohere`).
@@ -65,10 +85,11 @@ Each module is a namespace on the root (`import { Cohere } from "@thomasfosterau
 | `OpenAiModeration` | `makeModel`, `modelLayer` | `modelLayerUrl`, `modelLayerUrlConfig` |
 | `WorkersAi` client | REST only: `makeCloudflareClient`, `cloudflareClientLayer` | `cloudflareClientLayerConfig` |
 | `WorkersAi` decisions | REST only: `makeDecisionModel`, `decisionModelLayer` | `decisionModelLayerConfig` |
+| `WorkersAiDocumentParseModel` | `make`, `layer` (no gateway) | `layerUrl`, `layerUrlConfig` (Cloudflare's REST API, no gateway) |
 
 `make…` constructors return an effect containing the service. `…Layer` constructors provide that service through a Worker binding; `…LayerUrl` takes an explicit gateway value; `…LayerUrlConfig` loads it through `Config`.
 
-**Every HTTP-backed constructor requires an `HttpClient` from its caller.** Provide `FetchHttpClient.layer`, or provide your own client layer to add tracing, retries, rate limiting or test doubles; none is installed internally. Moderation's raw Worker `AI.run()` binding transport is the exception and has no HTTP requirement. Provider-call failures are `AiError`s naming the module and method; config layers can also fail construction with `ConfigError`.
+**Every HTTP-backed constructor requires an `HttpClient` from its caller.** Provide `FetchHttpClient.layer`, or provide your own client layer to add tracing, retries, rate limiting or test doubles; none is installed internally. Moderation's raw Worker `AI.run()` binding transport and document parsing's `env.AI.toMarkdown` are the exceptions and have no HTTP requirement. Provider-call failures are `AiError`s naming the module and method; config layers can also fail construction with `ConfigError`.
 
 | Shared module | What it contains |
 | --- | --- |

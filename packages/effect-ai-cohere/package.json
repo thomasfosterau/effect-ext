@@ -35,6 +35,7 @@
     ".": "./src/index.ts",
     "./CohereClassifierModel": "./src/CohereClassifierModel.ts",
     "./CohereClient": "./src/CohereClient.ts",
+    "./CohereDocumentParseModel": "./src/CohereDocumentParseModel.ts",
     "./CohereEmbeddingModel": "./src/CohereEmbeddingModel.ts",
     "./CohereLanguageModel": "./src/CohereLanguageModel.ts",
     "./CohereRerankerModel": "./src/CohereRerankerModel.ts"
@@ -55,6 +56,10 @@
       "./CohereClient": {
         "types": "./dist/CohereClient.d.ts",
         "import": "./dist/CohereClient.js"
+      },
+      "./CohereDocumentParseModel": {
+        "types": "./dist/CohereDocumentParseModel.d.ts",
+        "import": "./dist/CohereDocumentParseModel.js"
       },
       "./CohereEmbeddingModel": {
         "types": "./dist/CohereEmbeddingModel.d.ts",

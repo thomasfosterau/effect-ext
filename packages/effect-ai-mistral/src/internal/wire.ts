@@ -21,6 +21,7 @@
 
 import * as Arr from "effect/Array";
 import { flow } from "effect/Function";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -291,6 +292,52 @@ export const ChatCompletionChunk = Schema.Struct({
 
 /** Decoded streaming-chunk type. */
 export type ChatCompletionChunk = typeof ChatCompletionChunk.Type;
+
+// ── OCR ───────────────────────────────────────────────────────────────
+
+/** The document an OCR request reads. Either URL may be a `data:` URL. */
+export type OcrDocument =
+  | { readonly type: "image_url"; readonly image_url: string }
+  | {
+      readonly type: "document_url";
+      readonly document_url: string;
+      readonly document_name?: string;
+    };
+
+/** The `/v1/ocr` request body. */
+export interface OcrRequest {
+  readonly model: string;
+  readonly document: OcrDocument;
+  /** Counted from 0. */
+  readonly pages?: ReadonlyArray<number>;
+  readonly include_image_base64?: boolean;
+}
+
+/** The decoded body of a `/v1/ocr` response. */
+export const OcrResponse = Schema.Struct({
+  model: Schema.optional(Schema.NullOr(Schema.String)),
+  pages: Schema.Array(
+    Schema.Struct({
+      index: Schema.Int,
+      markdown: Schema.String,
+      images: Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          /** A `data:` URL. */
+          image_base64: Schema.optional(Schema.NullOr(Schema.String)),
+        }),
+      ).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+    }),
+  ),
+  usage_info: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({ pages_processed: Schema.optional(Schema.NullOr(Schema.Finite)) }),
+    ),
+  ),
+});
+
+/** Decoded OCR response type. */
+export type OcrResponse = typeof OcrResponse.Type;
 
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 

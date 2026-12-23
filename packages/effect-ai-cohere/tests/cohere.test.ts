@@ -39,10 +39,11 @@ import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import { AiError, EmbeddingModel, LanguageModel, Tool, Toolkit } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { ClassifierModel, RerankerModel } from "@thomasfosterau/effect-ext";
+import { ClassifierModel, DocumentParseModel, RerankerModel } from "@thomasfosterau/effect-ext";
 import {
   CohereClient,
   CohereClassifierModel,
+  CohereDocumentParseModel,
   CohereEmbeddingModel,
   CohereLanguageModel,
   CohereRerankerModel,
@@ -2007,3 +2008,78 @@ describe("CohereEmbeddingModel.embedQuantized", () => {
     );
   });
 });
+
+// ── Document parsing ──────────────────────────────────────────────────
+
+const scan = { data: new Uint8Array([1, 2, 3]), mediaType: "image/png" };
+
+layer(CohereDocumentParseModel.layer().pipe(Layer.provide(clientLayer())))(
+  "CohereDocumentParseModel",
+  (t) => {
+    t.effect("parses an image of a page", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() =>
+          jsonResponse({
+            id: "parse_1",
+            pages: [{ type: "markdown", index: 0, markdown: { content: "# Title", images: [] } }],
+            meta: { finish_reason: "COMPLETE", billed_units: { pages: 1 } },
+          }),
+        );
+
+        const response = yield* DocumentParseModel.parse({ document: scan }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(calls[0]?.url).toBe("https://api.cohere.com/v2/parse");
+        expect(calls[0]?.body).toEqual({
+          model: "parse-v5.1",
+          document: { type: "image_url", image_url: "data:image/png;base64,AQID" },
+          output_format: "markdown",
+        });
+        expect(response.pages.map(({ markdown }) => markdown)).toEqual(["# Title"]);
+        expect(response.usage.pages).toBe(1);
+        expect(response.metadata).toEqual({ cohere: { id: "parse_1", finishReason: "COMPLETE" } });
+      }),
+    );
+
+    t.effect("refuses a PDF and a page selection without a request", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(() => jsonResponse({ pages: [] }));
+        const failureOf = (options: DocumentParseModel.ParseOptions) =>
+          expectFailureInstanceOf(
+            DocumentParseModel.parse(options).pipe(
+              Effect.provideService(FetchHttpClient.Fetch, fetch),
+            ),
+            AiError.AiError,
+          );
+
+        const pdf = yield* failureOf({ document: { ...scan, mediaType: "application/pdf" } });
+        const pages = yield* failureOf({ document: scan, pages: [0] });
+
+        expect(pdf.message).toContain("does not accept application/pdf");
+        expect(pages.message).toContain("cannot select pages");
+        expect(calls).toEqual([]);
+      }),
+    );
+
+    t.effect("maps an HTTP failure and a malformed body to AiError", () =>
+      Effect.gen(function* () {
+        const failing = makeFetch(() => jsonResponse({ message: "boom" }, 500));
+        const malformed = makeFetch(() => jsonResponse({ pages: "nope" }));
+        const parseScan = DocumentParseModel.parse({ document: scan });
+
+        const http = yield* expectFailureInstanceOf(
+          parseScan.pipe(Effect.provideService(FetchHttpClient.Fetch, failing.fetch)),
+          AiError.AiError,
+        );
+        const decode = yield* expectFailureInstanceOf(
+          parseScan.pipe(Effect.provideService(FetchHttpClient.Fetch, malformed.fetch)),
+          AiError.AiError,
+        );
+
+        expect(http.method).toBe("parse");
+        expect(decode.method).toBe("parse");
+      }),
+    );
+  },
+);

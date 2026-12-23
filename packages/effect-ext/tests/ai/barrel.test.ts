@@ -24,6 +24,7 @@ const EXTENSION_ONLY = [
   "VoiceConversionModel",
   "Speaker",
   "Dictation",
+  "DocumentParseModel",
 ] as const;
 
 describe("effect-ext barrel: the AI abstractions", () => {
