@@ -92,6 +92,7 @@
     "./StorageEvents": "./src/StorageEvents.ts",
     "./TextSelection": "./src/TextSelection.ts",
     "./ViewTransitions": "./src/ViewTransitions.ts",
+    "./Windows": "./src/Windows.ts",
     "./WakeLock": "./src/WakeLock.ts",
     "./TrustedTypes": "./src/TrustedTypes.ts",
     "./UiSources": "./src/UiSources.ts",
@@ -334,6 +335,10 @@
       "./ViewTransitions": {
         "types": "./dist/ViewTransitions.d.ts",
         "import": "./dist/ViewTransitions.js"
+      },
+      "./Windows": {
+        "types": "./dist/Windows.d.ts",
+        "import": "./dist/Windows.js"
       },
       "./WakeLock": {
         "types": "./dist/WakeLock.d.ts",

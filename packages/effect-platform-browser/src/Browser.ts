@@ -53,10 +53,12 @@ import * as TrustedTypes from "./TrustedTypes.ts";
 import * as WakeLock from "./WakeLock.ts";
 import * as WebAudio from "./WebAudio.ts";
 
+import * as Windows from "./Windows.ts";
+
 /**
  * Every live service this package defines (`AudioOutput`, `Battery`, `Bluetooth`, `Broadcast`,
  * `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `EyeDropper`, `FilePicker`, `Frames`, `Fullscreen`, `Gamepads`, `IdleDetection`, `InstalledApp`, `Keyboard`, `LocalFonts`, `Locks`, `MediaDevices`, `MediaQuery`, `Motion`, `MediaSession`, `Navigation`, `Navigator`,
- * `Notifications`, `PageLifecycle`, `PageVisibility`, `Payments`, `PictureInPicture`, `PointerLock`, `ScreenOrientation`, `Screens`, `SpeechRecognition`, `SpeechSynthesis`, `ViewTransitions`, `TrustedTypes`, `WakeLock`, `WebAudio`) and the
+ * `Notifications`, `PageLifecycle`, `PageVisibility`, `Payments`, `PictureInPicture`, `PointerLock`, `ScreenOrientation`, `Screens`, `SpeechRecognition`, `SpeechSynthesis`, `ViewTransitions`, `TrustedTypes`, `WakeLock`, `WebAudio`, `Windows`) and the
  * `@effect/platform-browser` `Clipboard`, `Geolocation` and `Permissions`
  * services, over the ambient globals. Each degrades where its API is
  * missing, so the layer builds in any context — but provide only the
@@ -120,6 +122,7 @@ export const layer: Layer.Layer<
   | TrustedTypes.TrustedTypes
   | WakeLock.WakeLock
   | WebAudio.WebAudio
+  | Windows.Windows
   | Clipboard.Clipboard
   | Geolocation.Geolocation
   | Permissions.Permissions
@@ -167,6 +170,8 @@ export const layer: Layer.Layer<
   TrustedTypes.layer,
   WakeLock.layer,
   WebAudio.layer,
+
+  Windows.layer,
   Clipboard.layer,
   Geolocation.layer,
   Permissions.layer,

@@ -58,6 +58,8 @@ import type { ViewTransitionsEnvironment } from "../ViewTransitions.ts";
 
 import type { TrustedTypesLike } from "../TrustedTypes.ts";
 
+import type { WindowsEnvironment } from "../Windows.ts";
+
 /** `globalThis.navigator`, where the context has one. */
 export const ambientNavigator = (): Option.Option<Navigator> =>
   Option.fromUndefinedOr(globalThis.navigator);
@@ -593,3 +595,7 @@ export const ambientScreens = (): Option.Option<ScreensEnvironment> => {
 /** `globalThis.RTCPeerConnection`, where the context has one (a window). */
 export const ambientPeerConnection = (): Option.Option<PeerConnectionConstructorLike> =>
   Option.fromUndefinedOr<PeerConnectionConstructorLike>(globalThis.RTCPeerConnection);
+
+/** The window and its document, for popups, messages and storage access. */
+export const ambientWindows = (): Option.Option<WindowsEnvironment> =>
+  Option.map(ambientDocument(), (document) => ({ window: globalThis, document }));

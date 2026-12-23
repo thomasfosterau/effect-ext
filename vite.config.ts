@@ -632,6 +632,9 @@ export default defineConfig({
 
           // A document's `defaultView`, `null` once its window is gone.
           "packages/effect-platform-browser/src/CanvasElement.ts",
+
+          // `window.open`, `null` for a blocked popup.
+          "packages/effect-platform-browser/src/Windows.ts",
           // A drag event's `dataTransfer`, `null` for a synthetic event, and a
           // dropped item's `getAsFile` and `getAsFileSystemHandle`, `null` for
           // an item that is not a file.
@@ -821,6 +824,12 @@ export default defineConfig({
           "effecttsgo/strict-effect-provide": "off",
           "effect/no-unknown-parameters": "off",
         },
+      },
+      // A page's script, loaded by an iframe of the `Windows` browser suite,
+      // is an entry point: it runs its program.
+      {
+        files: ["packages/effect-platform-browser/tests/browser/fixtures/windows-echo.ts"],
+        rules: { "effect/effect-run-in-body": "off" },
       },
       // `Performance.measuredTracer` records a measure from `Span.end`, a
       // synchronous callback the fiber runtime makes, so it runs the measure
