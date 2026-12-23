@@ -54,28 +54,34 @@ const converse = (from: Rtc.Peer, to: Rtc.Peer, say: string) =>
     return yield* Stream.runHead(client.messages);
   });
 
-/** Registers the contract over `layer`. */
-export const rtcContract = <E>(label: string, layer: Layer.Layer<Rtc.Rtc, E>): void => {
+/** Registers the contract over `layer`; `connects` is whether two peers can reach each other. */
+export const rtcContract = <E>(
+  label: string,
+  layer: Layer.Layer<Rtc.Rtc, E>,
+  connects = true,
+): void => {
   describe(`Rtc contract (${label})`, () => {
-    it.live("connects two peers that both offer at once, and carries messages both ways", () =>
-      Effect.gen(function* () {
-        const { polite, impolite } = yield* pair;
-        const heard = yield* Effect.all(
-          [converse(polite, impolite, "hello"), converse(impolite, polite, "goodbye")],
-          { concurrency: 2 },
-        );
-        expect(heard).toEqual([
-          Option.some({ heard: "hello: hello" }),
-          Option.some({ heard: "goodbye: goodbye" }),
-        ]);
-        const state = yield* Stream.runHead(
-          Stream.filter(polite.connectionState, (current) => current === "connected"),
-        );
-        expect(state).toEqual(Option.some("connected"));
-      }).pipe(Effect.scoped, Effect.provide(layer)),
+    it.live.runIf(connects)(
+      "connects two peers that both offer at once, and carries messages both ways",
+      () =>
+        Effect.gen(function* () {
+          const { polite, impolite } = yield* pair;
+          const heard = yield* Effect.all(
+            [converse(polite, impolite, "hello"), converse(impolite, polite, "goodbye")],
+            { concurrency: 2 },
+          );
+          expect(heard).toEqual([
+            Option.some({ heard: "hello: hello" }),
+            Option.some({ heard: "goodbye: goodbye" }),
+          ]);
+          const state = yield* Stream.runHead(
+            Stream.filter(polite.connectionState, (current) => current === "connected"),
+          );
+          expect(state).toEqual(Option.some("connected"));
+        }).pipe(Effect.scoped, Effect.provide(layer)),
     );
 
-    it.live("ends a channel that either side closes, after what was sent", () =>
+    it.live.runIf(connects)("ends a channel that either side closes, after what was sent", () =>
       Effect.gen(function* () {
         const { polite, impolite } = yield* pair;
         const received = yield* Effect.forkChild(

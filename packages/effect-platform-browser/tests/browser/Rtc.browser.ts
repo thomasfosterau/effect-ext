@@ -16,9 +16,31 @@ const closedCleanly = ({ reason }: Socket.SocketError) =>
     Match.orElse(() => false),
   );
 
-describe.runIf("RTCPeerConnection" in globalThis)("Rtc", () => {
-  rtcContract("browser", Rtc.layer);
+/**
+ * Whether this browser looks for addresses to connect by. In CI, Playwright's
+ * Firefox never starts to: even two plain `RTCPeerConnection`s stay apart
+ * there, so the cases that connect are skipped.
+ */
+const gathers = async () => {
+  const connection = new RTCPeerConnection();
+  connection.createDataChannel("probe");
+  const found = new Promise<boolean>((resolve) => {
+    connection.addEventListener("icecandidate", () => resolve(true));
+    setTimeout(() => resolve(false), 3000);
+  });
+  await connection.setLocalDescription();
+  const gathered = await found;
+  connection.close();
+  return gathered;
+};
 
+const connects = "RTCPeerConnection" in globalThis && (await gathers());
+
+describe.runIf("RTCPeerConnection" in globalThis)("Rtc", () => {
+  rtcContract("browser", Rtc.layer, connects);
+});
+
+describe.runIf(connects)("Rtc between two peers", () => {
   it.live("carries more than the browser will hold unsent, and closes after it", () =>
     Effect.gen(function* () {
       const { polite, impolite } = yield* pair;
