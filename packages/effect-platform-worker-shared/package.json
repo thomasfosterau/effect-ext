@@ -41,6 +41,8 @@
     "./AppBadge": "./src/AppBadge.ts",
     "./Serial": "./src/Serial.ts",
     "./Usb": "./src/Usb.ts",
+    "./Reporting": "./src/Reporting.ts",
+    "./ComputePressure": "./src/ComputePressure.ts",
     "./Hid": "./src/Hid.ts",
     "./Sensors": "./src/Sensors.ts",
     "./WorkerScope": "./src/WorkerScope.ts",
@@ -89,6 +91,14 @@
       "./Usb": {
         "types": "./dist/Usb.d.ts",
         "import": "./dist/Usb.js"
+      },
+      "./Reporting": {
+        "types": "./dist/Reporting.d.ts",
+        "import": "./dist/Reporting.js"
+      },
+      "./ComputePressure": {
+        "types": "./dist/ComputePressure.d.ts",
+        "import": "./dist/ComputePressure.js"
       },
       "./Hid": {
         "types": "./dist/Hid.d.ts",

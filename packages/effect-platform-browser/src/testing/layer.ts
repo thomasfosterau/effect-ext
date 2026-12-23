@@ -46,6 +46,9 @@ import * as TestSerial from "./serial.ts";
 import * as TestSpeechRecognition from "./speech-recognition.ts";
 import * as TestSpeechSynthesis from "./speech-synthesis.ts";
 import * as TestStorageEvents from "./storage-events.ts";
+import * as TestReporting from "./reporting.ts";
+import * as TestComputePressure from "./compute-pressure.ts";
+import * as TestTrustedTypes from "./trusted-types.ts";
 import * as TestUsb from "./usb.ts";
 import * as TestWakeLock from "./wake-lock.ts";
 
@@ -115,6 +118,9 @@ export const layer = Layer.mergeAll(
   TestSpeechRecognition.layer(),
   TestSpeechSynthesis.layer(),
   TestStorageEvents.layer,
+  TestReporting.layer(),
+  TestComputePressure.layer(),
+  TestTrustedTypes.layer(),
   TestUsb.layer(),
   TestWakeLock.layer(),
   TestWebAudio.layer(),

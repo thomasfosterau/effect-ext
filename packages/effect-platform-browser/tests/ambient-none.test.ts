@@ -16,6 +16,7 @@ import {
   Navigator,
   SpeechRecognition,
   SpeechSynthesis,
+  TrustedTypes,
   WakeLock,
   WebAudio,
   MediaSession,
@@ -55,6 +56,8 @@ describe("Browser.layer without a navigator", () => {
         keyboard: (yield* Keyboard.Keyboard).supported,
         motion: (yield* Motion.Motion).supported,
         pointerLock: (yield* PointerLock.PointerLock).supported,
+
+        trustedTypes: (yield* TrustedTypes.TrustedTypes).supported,
         audio: (yield* AudioOutput.AudioOutput).supported,
         payments: (yield* Payments.Payments).supported,
       }).toStrictEqual({
@@ -79,6 +82,8 @@ describe("Browser.layer without a navigator", () => {
         keyboard: false,
         motion: { orientation: false, absolute: false, motion: false },
         pointerLock: false,
+
+        trustedTypes: false,
         audio: false,
         payments: false,
       });

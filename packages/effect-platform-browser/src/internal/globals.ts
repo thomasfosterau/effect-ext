@@ -51,6 +51,8 @@ import type { WebAudioEnvironment } from "../WebAudio.ts";
 
 import type { ViewTransitionsEnvironment } from "../ViewTransitions.ts";
 
+import type { TrustedTypesLike } from "../TrustedTypes.ts";
+
 /** `globalThis.navigator`, where the context has one. */
 export const ambientNavigator = (): Option.Option<Navigator> =>
   Option.fromUndefinedOr(globalThis.navigator);
@@ -540,3 +542,11 @@ export const ambientPaymentRequest = (): Option.Option<MakePaymentRequest> =>
     Option.fromUndefinedOr<typeof globalThis.PaymentRequest>(globalThis.PaymentRequest),
     (Request) => (methods, details, options) => new Request([...methods], details, options),
   );
+
+/** The window's `trustedTypes`, where the agent has it. */
+export const ambientTrustedTypes = (): Option.Option<TrustedTypesLike> => {
+  // The DOM lib has no Trusted Types; `navigator` stops this reading as a weak type.
+  const scope: { readonly trustedTypes?: TrustedTypesLike } & Pick<typeof globalThis, "navigator"> =
+    globalThis;
+  return Option.fromUndefinedOr(scope.trustedTypes);
+};

@@ -265,3 +265,8 @@ export * as BackgroundFetch from "./BackgroundFetch.ts";
  * @since 0.15.0
  */
 export * as Payments from "./Payments.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as TrustedTypes from "./TrustedTypes.ts";

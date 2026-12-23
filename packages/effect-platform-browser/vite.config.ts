@@ -67,6 +67,7 @@ export default packageConfig({
     SpeechSynthesis: "src/SpeechSynthesis.ts",
     StorageEvents: "src/StorageEvents.ts",
     TextSelection: "src/TextSelection.ts",
+    TrustedTypes: "src/TrustedTypes.ts",
     UiSources: "src/UiSources.ts",
     ViewTransitions: "src/ViewTransitions.ts",
     WakeLock: "src/WakeLock.ts",
