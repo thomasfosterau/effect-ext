@@ -1,5 +1,47 @@
 # @thomasfosterau/effect-ext
 
+## 0.15.0
+
+### Minor Changes
+
+- [#438](https://github.com/thomasfosterau/effect-ext/pull/438) [`4022306`](https://github.com/thomasfosterau/effect-ext/commit/4022306edd42692fc786874583a587888eeb5a57) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DocumentParseModel`, for turning a PDF, office document or image into Markdown.
+  
+  - `DocumentParseModel.parse({ document, pages, includeImages })` gives the document's pages as Markdown. A media type, size, URL, page selection or image request the provider does not support fails with an `AiError` before any request.
+  - `MistralDocumentParseModel` implements it over `/v1/ocr`, with page selection and page images. `MistralClient` gains `createOcr`.
+  - `WorkersAiDocumentParseModel` implements it over `env.AI.toMarkdown` or Cloudflare's REST API. A document is one page.
+  - `CohereDocumentParseModel` implements it over `/v2/parse`, for images. `CohereClient` gains `parse`.
+
+- [#439](https://github.com/thomasfosterau/effect-ext/pull/439) [`e303198`](https://github.com/thomasfosterau/effect-ext/commit/e30319881e54c08e35d5f5638e661755e6a2af62) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Edtf.relates` tells whether one date or period is before, after, overlaps, contains, is during or equals another, certainly (on every reading) or possibly (on some reading). `Edtf.asAt` asks whether a date falls in a period, `Edtf.extent` gives the start and end days they compare, and `Edtf.DateOrPeriod` is the schema of what they take. `Query.fields` gains `relates` and `asAt` over `Edtf` fields, as a new `Relate` node: a backend that matches every `Query.Expr` tag needs a case for it. `QueryParams` reads it as `filter[valid][certainlyContains]=1985-06` and `certainlyContains(valid, '1985-06')`. `Edtf` fields now also work in `Query.FilterFor` and `QueryParams`, which used to reject their values.
+
+- [#436](https://github.com/thomasfosterau/effect-ext/pull/436) [`3687518`](https://github.com/thomasfosterau/effect-ext/commit/3687518576d51163d3e7782f7add14021d8537c9) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - The evals toolkit reports tokens and cost, compares runs, and writes CI reports.
+  
+  - `usage` on every metric, case and suite result totals the tokens of its `LanguageModel` calls by model, in the terminal and JSON reports too. Provide `Usage.Pricing` for a cost. `usage` is a required field of `Result.MetricAggregate`, `CaseResult` and `SuiteResult`: code that builds these by hand adds `Usage.empty`.
+  - `Baseline.compare` finds the metrics that improved or regressed since a stored JSON report. The CLI takes `--baseline <file>`, `--tolerance <n>` and `--fail-on-regression`.
+  - `Reporter.junit` and `Reporter.githubSummary`, and the CLI's `--reporter junit` and `--reporter github`.
+
+- [#459](https://github.com/thomasfosterau/effect-ext/pull/459) [`3f50577`](https://github.com/thomasfosterau/effect-ext/commit/3f50577e8506dbf349daab6a6e90cb9c2eb0fa0d) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `MergePatch.fromStruct`: the schema of a JSON Merge Patch for the documents a struct describes. An absent member stays absent, `null` decodes to `Option.none()` and a value to `Option.some(value)`; nested structs take patches in turn. `rejectNull: true` refuses `null` for a member the document requires.
+
+- [#437](https://github.com/thomasfosterau/effect-ext/pull/437) [`4e7ed3a`](https://github.com/thomasfosterau/effect-ext/commit/4e7ed3a64749565dabf242d8e3af713c834735e1) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `MultimodalEmbeddingModel`, for embedding text, images and video into one vector space.
+  
+  - `MultimodalEmbeddingModel.embed({ inputs, inputType })` gives one vector per input. An input is an array of parts made with `text`, `image` and `video`. A media type, file size, pixel count or URL the provider does not take fails with an `AiError` before any request.
+  - `VoyageMultimodalEmbeddingModel` implements it over `/v1/multimodalembeddings`, and `VoyageClient` gains `createMultimodalEmbeddings`.
+  - `CohereMultimodalEmbeddingModel` implements it over `/v2/embed`, for text and images.
+  - `AiProvider.batchByWeight` splits items into batches within a provider's per-request limits.
+
+- [#430](https://github.com/thomasfosterau/effect-ext/pull/430) [`db8ccbc`](https://github.com/thomasfosterau/effect-ext/commit/db8ccbc99d07dab213c1a461bd16274007be155a) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `StructuredField`: parse and serialise Structured Field Values for HTTP (RFC 9651), the Items, Lists and Dictionaries behind `Permissions-Policy`, `Priority`, `Cache-Status` and Client Hints, with a `Schema` for each.
+
+- [#440](https://github.com/thomasfosterau/effect-ext/pull/440) [`6e1e028`](https://github.com/thomasfosterau/effect-ext/commit/6e1e02841da4ac0567d67de434d097a8d85b1e4a) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Wacz` reads and writes WACZ 1.1.1 files, the ZIP of WARC data, index, pages and hashes that `replayweb.page` and the Webrecorder tools use. `Wacz.read` checks every hash and reaches any record by its index entry; `Wacz.write` packs `Warc` records and a list of pages.
+
+### Patch Changes
+
+- [#434](https://github.com/thomasfosterau/effect-ext/pull/434) [`162c2a0`](https://github.com/thomasfosterau/effect-ext/commit/162c2a006a65120158c035ee84585b1e927a98b5) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `ElevenLabsTranscriptionModel.layerRealtime` (and `makeRealtime`) transcribes live audio through `TranscriptionModel.transcribeLive`, over Scribe's realtime WebSocket (`scribe_v3_live` by default, or `scribe_v2_realtime`). It needs a `Socket.WebSocketConstructor` that can send headers, such as `NodeSocket.layerWebSocketConstructor`; the API key is never put in the URL.
+  
+  `ElevenLabsTranscriptionModel.layer` now defaults to `scribe_v3` instead of `scribe_v1`, which ElevenLabs has deprecated. Pass `modelId: "scribe_v1"` to keep the old model. `Model` also lists `scribe_v2` and `scribe_v2_medical`.
+  
+  `ElevenLabsClient.Service` gains a `speechToTextRealtime` method, which a hand-written double must now provide.
+
+- [#431](https://github.com/thomasfosterau/effect-ext/pull/431) [`e5fc08b`](https://github.com/thomasfosterau/effect-ext/commit/e5fc08b4f6d434b709fd38c19f7d23ba9dc3b480) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `LinkHeader.parse` takes linear time on a header full of unclosed `<`: a link target can no longer contain `<` (RFC 8288 targets are URI references, which cannot).
+
 ## 0.14.1
 
 ### Patch Changes

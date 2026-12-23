@@ -1,5 +1,40 @@
 # @thomasfosterau/effect-platform-service-worker
 
+## 0.15.0
+
+### Minor Changes
+
+- [#453](https://github.com/thomasfosterau/effect-ext/pull/453) [`da489ff`](https://github.com/thomasfosterau/effect-ext/commit/da489ff994d53160c6c6d016ce686ed1b692c779) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add background sync registration, background fetch, static routes and share targets.
+  
+  - `ServiceWorkerContainer`: `registerSync`, `registerPeriodicSync`, `unregisterPeriodicSync` and `syncTags` (Chromium). `ContainerError` gains the reason `NotAllowed`.
+  - `BackgroundFetch` (browser): start a download that outlives the page, follow its progress and stop it (Chromium).
+  - `BackgroundFetch` (service worker): handlers for a download that succeeded, failed, was stopped or was clicked.
+  - `Fetch.staticRoutes`: routes the browser follows without starting the worker.
+  - `Fetch.shareTarget`: a route that decodes what another app shares, then redirects to a page.
+
+- [#451](https://github.com/thomasfosterau/effect-ext/pull/451) [`08ad444`](https://github.com/thomasfosterau/effect-ext/commit/08ad44403ca835f26543b5094fed98d3e893c714) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Caches` (the Cache Storage API as typed effects) moves to `effect-platform-worker-shared`, so a page can use it without depending on the service worker package.
+  
+  **Deprecated:** `@thomasfosterau/effect-platform-service-worker/Caches`, and `Caches` from that package's index. Both re-export the new module, and are removed in 0.16.0. Import `@thomasfosterau/effect-platform-worker-shared/Caches` instead.
+
+- [#428](https://github.com/thomasfosterau/effect-ext/pull/428) [`d8fcae7`](https://github.com/thomasfosterau/effect-ext/commit/d8fcae7d552ecd48f7c4bf438f052cad76fab767) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - A service worker is now a list of handlers that one synchronous call registers: `ServiceWorker.run(ServiceWorker.make(...handlers), layer)`. The layer is built inside the first event, so it may be asynchronous.
+  
+  New: `Lifecycle.onInstall`, `Lifecycle.onActivate`, `Lifecycle.migrate` (activation work that is retried until it succeeds, before the worker serves anything) and `Lifecycle.skipWaiting`; `Events.onEvent` for an extendable event with no handler of its own.
+  
+  **Breaking:** the listener builders are gone. Pass the handler to `ServiceWorker.make` instead of calling `addEventListener`:
+  
+  - `Events.extendableListener` → `Lifecycle.onInstall` / `Lifecycle.onActivate` (each takes an effect, not a callback), or `Events.onEvent`
+  - `Events.messageListener` / `pushListener` / `syncListener` / `periodicSyncListener` → `Events.onMessage` / `onPush` / `onSync` / `onPeriodicSync`
+  - `Fetch.fetchListener` → `Fetch.onFetch`
+  - `Notifications.notificationClickListener` / `notificationCloseListener` → `Notifications.onNotificationClick` / `onNotificationClose`
+  - `CookieSubscriptions.cookieChangeListener` → `CookieSubscriptions.onCookieChange`
+  
+  Fixed: an `install` handler that threw before returning its effect let the browser activate the version with nothing installed.
+
+### Patch Changes
+
+- Updated dependencies [[`08ad444`](https://github.com/thomasfosterau/effect-ext/commit/08ad44403ca835f26543b5094fed98d3e893c714), [`fd4f107`](https://github.com/thomasfosterau/effect-ext/commit/fd4f1070169039b02a14454f29caf90781017de0), [`16508cd`](https://github.com/thomasfosterau/effect-ext/commit/16508cd7ddae54c41ee4fd1a6d642e9a876b19b2), [`f663685`](https://github.com/thomasfosterau/effect-ext/commit/f6636859fa3e75daa18db4ca2e8051ce180f8c52), [`3b9d594`](https://github.com/thomasfosterau/effect-ext/commit/3b9d594f7851c8271528abcc8ebc0b5b1bdf1c4d), [`72da31a`](https://github.com/thomasfosterau/effect-ext/commit/72da31a36515a0c7d236809e99d821b8b7fc1e05), [`c5fd080`](https://github.com/thomasfosterau/effect-ext/commit/c5fd08042a4cd9a69136cabbbd07a08d33cf4645), [`0382b5c`](https://github.com/thomasfosterau/effect-ext/commit/0382b5cbf3b6bda4b84cdf390279c5cb4cef7776)]:
+  - @thomasfosterau/effect-platform-worker-shared@0.15.0
+
 ## 0.14.1
 
 ### Patch Changes

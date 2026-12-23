@@ -1,5 +1,63 @@
 # @thomasfosterau/effect-platform-worker-shared
 
+## 0.15.0
+
+### Minor Changes
+
+- [#451](https://github.com/thomasfosterau/effect-ext/pull/451) [`08ad444`](https://github.com/thomasfosterau/effect-ext/commit/08ad44403ca835f26543b5094fed98d3e893c714) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Caches` (the Cache Storage API as typed effects) moves to `effect-platform-worker-shared`, so a page can use it without depending on the service worker package.
+  
+  **Deprecated:** `@thomasfosterau/effect-platform-service-worker/Caches`, and `Caches` from that package's index. Both re-export the new module, and are removed in 0.16.0. Import `@thomasfosterau/effect-platform-worker-shared/Caches` instead.
+
+- [#446](https://github.com/thomasfosterau/effect-ext/pull/446) [`fd4f107`](https://github.com/thomasfosterau/effect-ext/commit/fd4f1070169039b02a14454f29caf90781017de0) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Canvas` to `effect-platform-worker-shared` and `CanvasElement` to `effect-platform-browser`.
+  
+  - `Canvas.context2d` and `Canvas.webgl2` give a context, or a `CanvasError` that says why there is none, on an element or an `OffscreenCanvas`. `contextLoss`, `untilLost` and `retryOnLost` handle a lost context.
+  - `Canvas.bitmap` and `Canvas.transferToBitmap` give an `ImageBitmap` that is closed with its scope. `Canvas.toBlob` and `Canvas.imageData` read a canvas.
+  - `CanvasElement.transferToWorker` hands an element's drawing to a worker. `CanvasElement.fitToDevicePixels` keeps an element sharp as its size and the screen's pixel ratio change.
+  - `CanvasTesting` (also `TestCanvas` in `BrowserTesting`) is a double that records what is drawn.
+
+- [#443](https://github.com/thomasfosterau/effect-ext/pull/443) [`16508cd`](https://github.com/thomasfosterau/effect-ext/commit/16508cd7ddae54c41ee4fd1a6d642e9a876b19b2) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Compression`, `Blobs` and `DataTransfer`.
+  
+  - `Compression.compress` and `Compression.decompress` run a byte stream through the platform's gzip, deflate or raw deflate, in a window or a worker. A `CompressionError` says whether the format is unsupported or the bytes are corrupt or truncated, and `Compression.supported` tests a format.
+  - `Blobs.objectUrl` makes an object URL that is revoked when its scope closes. `Blobs.stream` reads a blob's bytes, and `Blobs.fromStream` collects a byte stream into a `Blob`.
+  - `DataTransfer.dragSource` makes an element draggable for a scope and fills each drag. `DataTransfer.pastes` and `DataTransfer.copies` read and answer clipboard events, and `DataTransfer.clipboardSupports` tests a clipboard type.
+
+- [#450](https://github.com/thomasfosterau/effect-ext/pull/450) [`f663685`](https://github.com/thomasfosterau/effect-ext/commit/f6636859fa3e75daa18db4ca2e8051ce180f8c52) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add input devices and sensors.
+  
+  - `Gamepads`: connected pads, their buttons and sticks at each animation frame, and rumble that stops when interrupted.
+  - `PointerLock`: raw mouse movement for the lifetime of a scope.
+  - `Keyboard`: keys taken from the system while fullscreen, and the user's layout (Chromium).
+  - `Motion`: device orientation and motion, with the permission some browsers ask for.
+  - `Sensors` (worker-shared): accelerometer, gyroscope and orientation sensors as streams (Chromium).
+  - `BrowserTesting`: `TestGamepads`, `TestPointerLock`, `TestKeyboard`, `TestMotion` and `TestSensors`.
+
+- [#449](https://github.com/thomasfosterau/effect-ext/pull/449) [`3b9d594`](https://github.com/thomasfosterau/effect-ext/commit/3b9d594f7851c8271528abcc8ebc0b5b1bdf1c4d) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add media services.
+  
+  - `WebAudio`: scoped audio contexts, `resume` that says when a user gesture is missing, `decode`, `worklet`, `render`, `levels` per animation frame, and `layerAudioOutput` to play `AudioOutput` clips (and `LiveSpeech.speakerFromModel`) through a graph.
+  - `MediaSession`: lock-screen and headset controls as a stream, with scoped metadata.
+  - `PictureInPicture`: a floating video or window for as long as a scope is open.
+  - `MediaCapabilities`, in worker-shared: how well the agent plays or records a codec.
+  
+  `BrowserTesting` has a double for each, and `Browser.layer` provides the three window services.
+
+- [#444](https://github.com/thomasfosterau/effect-ext/pull/444) [`72da31a`](https://github.com/thomasfosterau/effect-ext/commit/72da31a36515a0c7d236809e99d821b8b7fc1e05) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `PageLifecycle`, `StorageEvents` and `StorageBuckets`.
+  
+  - `PageLifecycle` follows a page into and out of the back/forward cache, and through Chromium's freeze and resume. `onHide` starts a flush inside the event, and `refreshOnRestore` runs an effect again when a page is restored. `Browser.layer` provides it, and `TestPageLifecycle` is its double.
+  - `StorageEvents.changes` streams what other tabs write to `localStorage` or `sessionStorage`, and `StorageEvents.keyValueStoreChanges` decodes one key with a schema. `TestStorageEvents` is its double.
+  - `StorageBuckets.open` opens a named bucket with its own IndexedDB, caches and file system. Where the browser has no buckets it answers with the origin's default storage.
+
+- [#452](https://github.com/thomasfosterau/effect-ext/pull/452) [`c5fd080`](https://github.com/thomasfosterau/effect-ext/commit/c5fd08042a4cd9a69136cabbbd07a08d33cf4645) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add browser reports, compute pressure and Trusted Types.
+  
+  - `Reporting` (worker-shared): policy violations, deprecations and interventions as a stream, and `layerLogger` to send them to Effect's logger.
+  - `ComputePressure` (worker-shared): how hard the CPU is working, as a stream (Chromium).
+  - `TrustedTypes`: policies by name for pages that require Trusted Types, giving plain strings where the browser lacks them.
+  - `BrowserTesting`: `TestReporting`, `TestComputePressure` and `TestTrustedTypes`.
+
+- [#454](https://github.com/thomasfosterau/effect-ext/pull/454) [`0382b5c`](https://github.com/thomasfosterau/effect-ext/commit/0382b5cbf3b6bda4b84cdf390279c5cb4cef7776) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add WebRTC and WebTransport.
+  
+  - `Rtc` (browser): peer connections that close with their scope, `perfectNegotiation` over any signalling, and data channels as `effect/socket` `Socket`s, which `SocketApi` speaks over.
+  - `WebTransport` (worker-shared): a session with an HTTP/3 server, its streams as `Stream`s and `Sink`s, and datagrams.
+  - `BrowserTesting` gains `TestRtc`, two or more peers in one process, and `TestWebTransport`, an in-memory server.
+
 ## 0.14.1
 
 No changes in this release.
