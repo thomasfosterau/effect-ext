@@ -4,7 +4,7 @@
  * holds a non-modal dialog open for a scope. Interrupting either closes the
  * dialog, so no caller is left waiting on a `close` that never comes.
  *
- * @since 0.11.0
+ * @since 0.15.0
  */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -24,7 +24,7 @@ import { reasonOf } from "./internal/dom.ts";
  *   document, or is already open the other way (`InvalidStateError`).
  * - `Failed` — anything else; `cause` carries it.
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category errors
  */
 export type DialogErrorReason = "Unsupported" | "InvalidState" | "Failed";
@@ -40,7 +40,7 @@ export type DialogErrorReason = "Unsupported" | "InvalidState" | "Failed";
  * // "showModal: InvalidState"
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category errors
  */
 export class DialogError extends Schema.TaggedError<
@@ -63,7 +63,7 @@ export class DialogError extends Schema.TaggedError<
  * console.log(Dialog.dialogError("show", "Failed", undefined).reason) // "Failed"
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const dialogError = (
@@ -88,6 +88,15 @@ const tryDialog = (
       })
     : Effect.fail(dialogError(operation, "Unsupported", undefined));
 
+/**
+ * Whether an event is the dialog's own: a file input inside it fires a
+ * `cancel` that bubbles.
+ */
+const isOwn =
+  (dialog: HTMLDialogElement) =>
+  (event: Event): boolean =>
+    event.target === dialog;
+
 /** Closes `dialog` if it is still open. */
 const closeIfOpen = (dialog: HTMLDialogElement): Effect.Effect<void> =>
   Effect.sync(() => {
@@ -100,7 +109,7 @@ const closeIfOpen = (dialog: HTMLDialogElement): Effect.Effect<void> =>
  * `"none"`; the browser's default where omitted, or where the browser has no
  * `closedBy`.
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category models
  */
 export interface ModalOptions {
@@ -109,9 +118,9 @@ export interface ModalOptions {
 
 /**
  * Shows `dialog` modally and waits for it to close: `Some(returnValue)` when
- * it was closed (a `<form method="dialog">` button, `close(value)`), `None`
- * when it was cancelled (Esc, `requestClose()` without a value, a click
- * outside under `closedBy: "any"`). The return value is cleared first, so an
+ * it was closed (a `<form method="dialog">` button, `close(value)`,
+ * `requestClose(value)`), `None` when it was cancelled (Esc, `requestClose()`
+ * without a value, a click outside under `closedBy: "any"`). The return value is cleared first, so an
  * earlier answer never leaks into this one. Interrupting the wait closes the
  * dialog. Fails `InvalidState` for a dialog that is not in a document or is
  * open non-modally.
@@ -133,7 +142,7 @@ export interface ModalOptions {
  * }
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const modal = (
@@ -146,7 +155,7 @@ export const modal = (
       // including ones added after this, has decided whether to prevent it.
       const lastCancel: Array<Event> = [];
       const onCancel = (event: Event): void => {
-        lastCancel.splice(0, 1, event);
+        if (isOwn(dialog)(event)) lastCancel.splice(0, 1, event);
       };
       yield* Effect.acquireRelease(
         Effect.sync(() => dialog.addEventListener("cancel", onCancel)),
@@ -154,10 +163,12 @@ export const modal = (
       );
       if (options?.closedBy !== undefined) dialog.closedBy = options.closedBy;
       dialog.returnValue = "";
-      yield* tryDialog("showModal", dialog);
-      yield* Effect.addFinalizer(() => closeIfOpen(dialog));
-      yield* DomEvents.next(dialog, "close");
-      const cancelled = lastCancel.some((event) => !event.defaultPrevented);
+      yield* Effect.acquireRelease(tryDialog("showModal", dialog), () => closeIfOpen(dialog));
+      // `close` is queued, so one from just before this call can arrive while
+      // the dialog is open again.
+      yield* DomEvents.next(dialog, "close", { filter: () => !dialog.open });
+      const cancelled =
+        dialog.returnValue === "" && lastCancel.some((event) => !event.defaultPrevented);
       return cancelled ? Option.none<string>() : Option.some(dialog.returnValue);
     }),
   );
@@ -183,7 +194,7 @@ export const modal = (
  * }
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const show = (dialog: HTMLDialogElement): Effect.Effect<void, DialogError, Scope.Scope> =>
@@ -193,7 +204,7 @@ export const show = (dialog: HTMLDialogElement): Effect.Effect<void, DialogError
  * What {@link cancels} takes: `preventDefault` keeps the dialog open on each
  * cancel (as `closedBy: "none"` does for every request).
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category models
  */
 export interface CancelOptions {
@@ -220,8 +231,11 @@ export interface CancelOptions {
  * if ("document" in globalThis) Effect.runFork(guard(document.createElement("dialog")))
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const cancels = (dialog: HTMLDialogElement, options?: CancelOptions): Stream.Stream<Event> =>
-  DomEvents.events(dialog, "cancel", { preventDefault: options?.preventDefault ?? false });
+  DomEvents.events(dialog, "cancel", {
+    filter: isOwn(dialog),
+    preventDefault: options?.preventDefault ?? false,
+  });

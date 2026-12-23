@@ -6,6 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import { Dialog } from "@thomasfosterau/effect-platform-browser";
 
 /** A dialog in the document until the case's scope closes. */
@@ -46,6 +47,37 @@ export const dialogContract = (label: string): void => {
         requestClose(element);
         expect(yield* Fiber.join(fiber)).toStrictEqual(Option.none());
         expect(element.open).toBe(false);
+      }),
+    );
+
+    it.live("a cancel bubbling from a file input is not the dialog's", () =>
+      Effect.gen(function* () {
+        const element = yield* dialog;
+        const input = document.createElement("input");
+        element.append(input);
+        const cancels = yield* Effect.forkChild(Stream.runHead(Dialog.cancels(element)), {
+          startImmediately: true,
+        });
+        const fiber = yield* Effect.forkChild(Dialog.modal(element), { startImmediately: true });
+        yield* Effect.sleep("10 millis");
+        input.dispatchEvent(new Event("cancel", { bubbles: true }));
+        element.close();
+        expect(yield* Fiber.join(fiber)).toStrictEqual(Option.some(""));
+        expect(cancels.pollUnsafe()).toBeUndefined();
+      }),
+    );
+
+    it.live("a dialog shown again just after closing waits for its own close", () =>
+      Effect.gen(function* () {
+        const element = yield* dialog;
+        const first = yield* Effect.forkChild(Dialog.modal(element), { startImmediately: true });
+        yield* Effect.sleep("10 millis");
+        yield* Fiber.interrupt(first);
+        const second = yield* Effect.forkChild(Dialog.modal(element), { startImmediately: true });
+        yield* Effect.sleep("50 millis");
+        expect(element.open).toBe(true);
+        element.close("again");
+        expect(yield* Fiber.join(second)).toStrictEqual(Option.some("again"));
       }),
     );
 

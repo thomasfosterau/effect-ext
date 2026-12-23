@@ -5,7 +5,7 @@
  * effect while it shows. A browser without the API (Firefox before 125,
  * Safari before 17) fails `Unsupported`.
  *
- * @since 0.11.0
+ * @since 0.15.0
  */
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
@@ -25,7 +25,7 @@ import { reasonOf } from "./internal/dom.ts";
  *   (`NotSupportedError`), or is not in a document (`InvalidStateError`).
  * - `Failed` — anything else; `cause` carries it.
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category errors
  */
 export type PopoverErrorReason = "Unsupported" | "InvalidState" | "Failed";
@@ -42,7 +42,7 @@ export type PopoverErrorReason = "Unsupported" | "InvalidState" | "Failed";
  * // "showPopover: Unsupported"
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category errors
  */
 export class PopoverError extends Schema.TaggedError<
@@ -65,7 +65,7 @@ export class PopoverError extends Schema.TaggedError<
  * console.log(Popover.popoverError("hidePopover", "Failed", undefined).reason) // "Failed"
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const popoverError = (
@@ -109,7 +109,7 @@ const showing = (element: HTMLElement): boolean => element.matches(":popover-ope
  * }
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category getters
  */
 export const isOpen = (element: HTMLElement): Effect.Effect<boolean> =>
@@ -120,7 +120,7 @@ export const isOpen = (element: HTMLElement): Effect.Effect<boolean> =>
  * (its invoker, for focus return and anchor positioning), where the browser
  * accepts one.
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category models
  */
 export interface OpenOptions {
@@ -151,7 +151,7 @@ export interface OpenOptions {
  * }
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const open = (
@@ -178,7 +178,7 @@ export const open = (
 /**
  * A popover's state, `"open"` or `"closed"`.
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category models
  */
 export type State = "open" | "closed";
@@ -186,7 +186,7 @@ export type State = "open" | "closed";
 /**
  * One `toggle` event: the state the popover left and the one it entered.
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category models
  */
 export interface Toggle {
@@ -220,7 +220,7 @@ const toggleOf = (event: Event): Toggle => ({
  * if ("document" in globalThis) Effect.runFork(logToggles(document.createElement("div")))
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const toggles = (element: HTMLElement): Stream.Stream<Toggle> =>
@@ -244,7 +244,7 @@ export const toggles = (element: HTMLElement): Stream.Stream<Toggle> =>
  * if ("document" in globalThis) Effect.runFork(search(document.createElement("div")))
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category combinators
  */
 export const whileOpen: {

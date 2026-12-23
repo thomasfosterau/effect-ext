@@ -36,6 +36,16 @@ describe("Dialog in the browser", () => {
     }),
   );
 
+  it.live("requestClose with a value answers it", () =>
+    Effect.gen(function* () {
+      const element = yield* dialog;
+      const fiber = yield* Effect.forkChild(Dialog.modal(element), { startImmediately: true });
+      yield* Effect.sleep("10 millis");
+      element.requestClose("asked");
+      expect(yield* Fiber.join(fiber)).toStrictEqual(Option.some("asked"));
+    }),
+  );
+
   it.live("cancels with preventDefault keeps the dialog open on Esc", () =>
     Effect.gen(function* () {
       const element = yield* dialog;

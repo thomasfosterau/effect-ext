@@ -4,7 +4,7 @@
  * constructed stylesheet from CSS text; `adopt` adopts one into a document
  * or shadow root for the life of a scope.
  *
- * @since 0.11.0
+ * @since 0.15.0
  */
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -17,7 +17,7 @@ import { Document, type DomError, domError, tryDom } from "./Document.ts";
  * A stylesheet to adopt: a constructed `CSSStyleSheet`, or CSS text to build
  * one from.
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category models
  */
 export type Style = CSSStyleSheet | string;
@@ -26,7 +26,7 @@ export type Style = CSSStyleSheet | string;
  * What {@link attach} takes: the platform's `ShadowRootInit`, plus `styles`
  * to adopt into the new root, in order.
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category models
  */
 export interface AttachOptions extends ShadowRootInit {
@@ -77,7 +77,7 @@ const build = (
  * }
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const resolveStyles = (
@@ -113,7 +113,7 @@ export const resolveStyles = (
  * if ("document" in globalThis) Effect.runPromise(card(document.createElement("div")))
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const attach = (
@@ -152,7 +152,7 @@ export const attach = (
  * )
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const stylesheet = (css: string): Effect.Effect<CSSStyleSheet, DomError, Document> =>
@@ -187,7 +187,7 @@ export const stylesheet = (css: string): Effect.Effect<CSSStyleSheet, DomError, 
  * if ("document" in globalThis) Effect.runPromise(Effect.provide(dimmed(Effect.void), Document.layer))
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category constructors
  */
 export const adopt = (

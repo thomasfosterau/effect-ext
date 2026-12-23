@@ -88,7 +88,7 @@ export interface Definition<E = never, R = never> {
  * `shadow` attached (`Some` once attached; a declarative root the parser
  * attached is reused).
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category models
  */
 export interface Parts {
@@ -100,7 +100,7 @@ export interface Parts {
  * A form-associated element's saved state, as `ElementInternals.setFormValue`
  * stored it (its second argument, else its first).
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category models
  */
 export type FormState = File | string | FormData;

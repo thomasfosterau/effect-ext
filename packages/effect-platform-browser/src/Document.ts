@@ -611,7 +611,7 @@ const tryFontPromise = <A>(operation: string, run: () => Promise<A>): Effect.Eff
  * Effect.runPromise(Effect.provide(program, Document.layer)) // at once under Node
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category accessors
  */
 export const fontsReady: Effect.Effect<void, never, Document> = Effect.catchTag(
@@ -639,7 +639,7 @@ export const fontsReady: Effect.Effect<void, never, Document> = Effect.catchTag(
  * )
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category accessors
  */
 export const loadFont = (
@@ -675,7 +675,7 @@ export const loadFont = (
  * )
  * ```
  *
- * @since 0.11.0
+ * @since 0.15.0
  * @category accessors
  */
 export const addFont = (

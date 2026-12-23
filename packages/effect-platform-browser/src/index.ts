@@ -45,7 +45,7 @@ export * as Document from "./Document.ts";
 export * as DomEvents from "./DomEvents.ts";
 
 /**
- * @since 0.11.0
+ * @since 0.15.0
  */
 export * as Dialog from "./Dialog.ts";
 
@@ -182,11 +182,11 @@ export * as WakeLock from "./WakeLock.ts";
 export * as WebVitals from "./WebVitals.ts";
 
 /**
- * @since 0.11.0
+ * @since 0.15.0
  */
 export * as Popover from "./Popover.ts";
 
 /**
- * @since 0.11.0
+ * @since 0.15.0
  */
 export * as ShadowDom from "./ShadowDom.ts";
