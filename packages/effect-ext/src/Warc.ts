@@ -4,8 +4,9 @@
  * exchanges as request and response records.
  *
  * Records are read and written uncompressed: a `.warc.gz` is a gzip member
- * per record, which the caller adds or removes (`CompressionStream`). Nothing
- * here computes a `WARC-Block-Digest` or `WARC-Payload-Digest`.
+ * per record, which the caller adds or removes (`CompressionStream`; `Wacz`
+ * packs records that way). Nothing here computes a `WARC-Block-Digest` or
+ * `WARC-Payload-Digest`.
  *
  * @since 0.5.0
  */
