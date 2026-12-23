@@ -12,14 +12,17 @@
  *
  * @since 0.2.0
  */
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
 import { type DomError, domError, tryDom } from "./Document.ts";
 import { reasonOf } from "./internal/dom.ts";
+import * as ShadowDom from "./ShadowDom.ts";
 import { ambientCustomElements } from "./internal/globals.ts";
 
 /**
@@ -33,22 +36,74 @@ import { ambientCustomElements } from "./internal/globals.ts";
  * - `attributeChanged` — runs, in a scope of its own, for each change to an observed attribute,
  *   with its old and new values (`None` when absent). Changes made by the
  *   parser before connection are reported too, as the platform does.
+ * - `shadow` — a shadow root to attach as each element is constructed, with
+ *   `styles` adopted into it. CSS text is built into stylesheets once, on
+ *   the first element, and shared by every element after it.
+ * - `formAssociated` — makes the element a form control: it gets
+ *   `ElementInternals` (in `Parts`) to set its value, validity and state,
+ *   and the form callbacks below.
+ * - `formReset` — the form was reset; restore the default value.
+ * - `formStateRestore` — the browser restored the element's saved state:
+ *   after a reload or a history navigation (`"restore"`), or by autofill
+ *   (`"autocomplete"`).
+ * - `formDisabled` — the element was disabled or enabled, by its own
+ *   `disabled` attribute or an ancestor `<fieldset>`'s.
  *
- * A failure of either is logged, never thrown into the page.
+ * Each effect gets the element's {@link Parts}. A failure of any of them,
+ * or of attaching the shadow root, is logged, never thrown into the page.
  *
  * @since 0.2.0
  * @category models
  */
 export interface Definition<E = never, R = never> {
   readonly observedAttributes?: ReadonlyArray<string>;
-  readonly connected?: (element: HTMLElement) => Effect.Effect<unknown, E, R>;
+  readonly shadow?: ShadowDom.AttachOptions;
+  readonly formAssociated?: true;
+  readonly connected?: (element: HTMLElement, parts: Parts) => Effect.Effect<unknown, E, R>;
   readonly attributeChanged?: (
     element: HTMLElement,
     name: string,
     oldValue: Option.Option<string>,
     newValue: Option.Option<string>,
+    parts: Parts,
+  ) => Effect.Effect<unknown, E, R>;
+  readonly formReset?: (element: HTMLElement, parts: Parts) => Effect.Effect<unknown, E, R>;
+  readonly formStateRestore?: (
+    element: HTMLElement,
+    state: FormState,
+    mode: "restore" | "autocomplete",
+    parts: Parts,
+  ) => Effect.Effect<unknown, E, R>;
+  readonly formDisabled?: (
+    element: HTMLElement,
+    disabled: boolean,
+    parts: Parts,
   ) => Effect.Effect<unknown, E, R>;
 }
+
+/**
+ * What a defined element was built with, handed to each lifecycle effect:
+ * `internals`, its `ElementInternals` (`Some` for a `formAssociated`
+ * definition where the browser has them), and `shadowRoot`, the root
+ * `shadow` attached (`Some` once attached; a declarative root the parser
+ * attached is reused).
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export interface Parts {
+  readonly internals: Option.Option<ElementInternals>;
+  readonly shadowRoot: Option.Option<ShadowRoot>;
+}
+
+/**
+ * A form-associated element's saved state, as `ElementInternals.setFormValue`
+ * stored it (its second argument, else its first).
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export type FormState = File | string | FormData;
 
 /**
  * The custom elements service. Provide {@link layer} in a page.
@@ -137,15 +192,50 @@ export const make = (environment?: CustomElementsEnvironment): CustomElements["S
     define: <E, R>(name: string, definition: Definition<E, R>) =>
       Effect.flatMap(Effect.context<Exclude<R, Scope.Scope>>(), (context) => {
         const run = Effect.runForkWith(context);
+        const lifecycle = (effect: Effect.Effect<unknown, E, R>): void => {
+          run(logged(name, Effect.scoped(effect)));
+        };
         const observed = [...(definition.observedAttributes ?? [])];
-        const connected = definition.connected;
-        const attributeChanged = definition.attributeChanged;
+        const { connected, attributeChanged, formReset, formStateRestore, formDisabled, shadow } =
+          definition;
+        // Built on the first element, from its document, and shared after.
+        const sharedSheets: Array<ReadonlyArray<CSSStyleSheet>> = [];
+        const attachShadow = (element: HTMLElement, init: ShadowDom.AttachOptions) =>
+          Effect.gen(function* () {
+            const sheets = yield* Option.match(Arr.head(sharedSheets), {
+              onNone: () => ShadowDom.resolveStyles(element.ownerDocument, init.styles ?? []),
+              onSome: Effect.succeed,
+            });
+            sharedSheets.splice(0, 1, sheets);
+            return yield* ShadowDom.attach(element, { ...init, styles: sheets });
+          });
         class Defined extends Base {
           static readonly observedAttributes = observed;
+          static readonly formAssociated = definition.formAssociated === true;
           #fiber: Option.Option<Fiber.Fiber<void>> = Option.none();
+          readonly #parts: Parts;
+          constructor() {
+            super();
+            const internals =
+              definition.formAssociated === true && "attachInternals" in this
+                ? Option.some(this.attachInternals())
+                : Option.none<ElementInternals>();
+            const shadowRoot = Option.flatMap(Option.fromUndefinedOr(shadow), (init) =>
+              Exit.match(Effect.runSyncExit(attachShadow(this, init)), {
+                onFailure: (cause) => {
+                  run(logged(name, Effect.failCause(cause)));
+                  return Option.none<ShadowRoot>();
+                },
+                onSuccess: Option.some,
+              }),
+            );
+            this.#parts = { internals, shadowRoot };
+          }
           connectedCallback(): void {
             if (connected === undefined) return;
-            this.#fiber = Option.some(run(logged(name, Effect.scoped(connected(this)))));
+            this.#fiber = Option.some(
+              run(logged(name, Effect.scoped(connected(this, this.#parts)))),
+            );
           }
           disconnectedCallback(): void {
             Option.map(this.#fiber, (fiber) => fiber.interruptUnsafe());
@@ -157,19 +247,28 @@ export const make = (environment?: CustomElementsEnvironment): CustomElements["S
             newValue: string | null,
           ): void {
             if (attributeChanged === undefined) return;
-            run(
-              logged(
-                name,
-                Effect.scoped(
-                  attributeChanged(
-                    this,
-                    attribute,
-                    Option.fromNullOr(oldValue),
-                    Option.fromNullOr(newValue),
-                  ),
-                ),
+            lifecycle(
+              attributeChanged(
+                this,
+                attribute,
+                Option.fromNullOr(oldValue),
+                Option.fromNullOr(newValue),
+                this.#parts,
               ),
             );
+          }
+          formResetCallback(): void {
+            if (formReset !== undefined) lifecycle(formReset(this, this.#parts));
+          }
+          formStateRestoreCallback(
+            state: FormState | null,
+            mode: "restore" | "autocomplete",
+          ): void {
+            if (formStateRestore === undefined || state === null) return;
+            lifecycle(formStateRestore(this, state, mode, this.#parts));
+          }
+          formDisabledCallback(disabled: boolean): void {
+            if (formDisabled !== undefined) lifecycle(formDisabled(this, disabled, this.#parts));
           }
         }
         return Effect.as(
