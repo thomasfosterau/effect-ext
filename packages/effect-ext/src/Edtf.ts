@@ -652,9 +652,16 @@ const firstFailed = (checks: ReadonlyArray<readonly [boolean, string]>): Option.
     ([, reason]) => reason,
   );
 
+/** The largest exponent of a year within {@link maxYear}. */
+const maxExponent = 15;
+
 const yearError = (date: Date): Option.Option<string> => {
   const { year } = date;
   const yearHasX = year.digits.includes("X");
+  // Checked before the power is computed: `Y1E999999999` has a billion digits.
+  if (Option.exists(year.exponent, (exponent) => exponent > maxExponent)) {
+    return Option.some(`a year beyond ${maxYear} has no day count that fits 64 bits`);
+  }
   const magnitude = yearHasX
     ? 0n
     : BigInt(year.digits) * 10n ** BigInt(Option.getOrElse(year.exponent, () => 0));

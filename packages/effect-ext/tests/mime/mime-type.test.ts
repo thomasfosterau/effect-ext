@@ -111,3 +111,9 @@ describe("review regressions", () => {
     expect(Option.map(parsed, MimeType.serialize)).toStrictEqual(Option.some("text/plain;k=good"));
   });
 });
+
+it("reads a long run of white space once", () => {
+  // Reading it again from each character would take longer than the test may.
+  const parsed = MimeType.parse(`a/b;${" ".repeat(300_000)}c=d`);
+  expect(Option.map(parsed, MimeType.serialize)).toEqual(Option.some("a/b;c=d"));
+});

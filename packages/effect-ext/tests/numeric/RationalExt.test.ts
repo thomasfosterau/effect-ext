@@ -121,6 +121,12 @@ describe("RationalExt approximation", () => {
 });
 
 describe("RationalExt.parse", () => {
+  it("refuses an exponent whose exact value would not fit in memory", () => {
+    expect(RationalExt.parse("5e3111111111")).toEqual(Option.none());
+    expect(RationalExt.parse("5e-3111111111")).toEqual(Option.none());
+    expect(Option.isSome(RationalExt.parse("5e-6144"))).toBe(true);
+  });
+
   it("reads fractions and decimals with exponents, exactly", () => {
     expect(Option.map(RationalExt.parse(" 6/-8 "), str)).toEqual(Option.some("-3/4"));
     expect(Option.map(RationalExt.parse("  1.5E+2 "), str)).toEqual(Option.some("150"));

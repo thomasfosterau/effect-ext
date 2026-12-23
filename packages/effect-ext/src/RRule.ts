@@ -170,7 +170,7 @@ const until: Parser.Parser<Until> = Parser.gen(function* () {
 const positive = (label: string): Parser.Parser<number> =>
   Ascii.digit1.pipe(
     Parser.map(Number),
-    Parser.filter((n) => n >= 1),
+    Parser.filter((n) => n >= 1 && Number.isSafeInteger(n)),
     Parser.expected(label),
   );
 

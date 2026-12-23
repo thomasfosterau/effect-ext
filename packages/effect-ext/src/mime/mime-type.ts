@@ -38,8 +38,10 @@ export const MimeType = Schema.Struct({
 export type MimeType = typeof MimeType.Type;
 
 /** HTTP whitespace: LF, CR, TAB and SPACE. */
-const HTTP_WHITESPACE = /^[\n\r\t ]+|[\n\r\t ]+$/g;
-const TRAILING_HTTP_WHITESPACE = /[\n\r\t ]+$/;
+// The lookbehind starts a trailing match only at the start of its run, so a long run inside the
+// input is read once rather than once from each of its characters.
+const HTTP_WHITESPACE = /^[\n\r\t ]+|(?<![\n\r\t ])[\n\r\t ]+$/g;
+const TRAILING_HTTP_WHITESPACE = /(?<![\n\r\t ])[\n\r\t ]+$/;
 const LEADING_HTTP_WHITESPACE = /^[\n\r\t ]+/;
 /** HTTP token code points (RFC 9110 `tchar`). */
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
