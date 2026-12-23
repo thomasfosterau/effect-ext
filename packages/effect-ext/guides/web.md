@@ -500,6 +500,50 @@ const recorded = Effect.gen(function* () {
 
 Files are read and written uncompressed: for a `.warc.gz`, pipe each record through a `CompressionStream("gzip")` (one member per record) or the file through a `DecompressionStream`. Digests (`WARC-Block-Digest`, `WARC-Payload-Digest`) are not computed; pass them in `fields`. A recorded HTTP block holds the body as the client saw it, decoded where `fetch` decoded it, so `Content-Encoding` and `Transfer-Encoding` are dropped and `Content-Length` rewritten to match; a body that was not recorded (a stream, form data, or a server request body the handler owns) is marked `WARC-Truncated: unspecified`. Headers and query parameters are redacted as in `Har`.
 
+## Wacz
+
+WACZ 1.1.1 files (Web Archive Collection Zipped): WARC data, an index into it, the pages it holds and a manifest of hashes, in one ZIP. `replayweb.page` replays them, and Browsertrix, ArchiveWeb.page and `py-wacz` write them.
+
+### Usage
+
+Pack what a recorder collected, then read a page back:
+
+```ts
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Digest from "effect/crypto/Digest";
+import { Wacz, Warc } from "@thomasfosterau/effect-ext";
+
+const packed = Effect.gen(function* () {
+  const recorder = yield* Warc.Recorder;
+  return yield* Wacz.write({
+    records: yield* recorder.records,
+    pages: [{ url: "https://example.com/", ts: yield* DateTime.now, title: "Example" }],
+    title: "My archive",
+  });
+});
+
+const firstCapture = Effect.fn(function* (bytes: Uint8Array) {
+  const wacz = yield* Wacz.read(bytes);
+  return yield* Effect.forEach(
+    Wacz.lookup(wacz, "https://example.com/").slice(0, 1),
+    (entry) => wacz.record(entry),
+    { concurrency: 1 },
+  );
+}, Effect.provide(Digest.layerWebCrypto));
+```
+
+### API
+
+| Export | What it does |
+| --- | --- |
+| `read(bytes, { maxFileBytes? })` | Opens a file: checks its hashes, and gives `dataPackage`, `pages`, `extraPages`, `index`, `paths`, `file(path)` and `record(entry)`. Fails `WaczError` with a `reason` and the `path` at fault. |
+| `lookup(wacz, url)` | The captures of an exact URL, oldest first. |
+| `write({ records, pages, title?, … })` | Packs records and pages. |
+| `Page`, `DataPackage`, `Resource`, `IndexEntry` | What a file holds. |
+
+Both work on a whole file in memory and need `Digest`. A capture that answered a `POST` is indexed by its URL alone. Signed archives open, but their signature is not checked.
+
 ## Moving from effect-web
 
 Each `@thomasfosterau/effect-web` entry point, and each of its sibling packages, is now one subpath here with the same exports, so a move is an import change:

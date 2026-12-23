@@ -716,6 +716,13 @@ export * as Vec from "./Vec.ts";
 export * as VoiceConversionModel from "./VoiceConversionModel.ts";
 
 /**
+ * WACZ files: a ZIP of WARC data with an index, a page list and a manifest of hashes, read and written.
+ *
+ * @since 0.15.0
+ */
+export * as Wacz from "./Wacz.ts";
+
+/**
  * Web ARChive (WARC 1.0 / 1.1) files: read, streamed, written, and recorded from `HttpClient` and `HttpServer` exchanges.
  *
  * @since 0.5.0

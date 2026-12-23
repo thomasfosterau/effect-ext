@@ -91,6 +91,7 @@ Guide: [web](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/ef
 | `Negotiate` | The content-negotiation verdict over the representations you declare. |
 | `Robots` | The Robots Exclusion Protocol (RFC 9309): the library, the crawler side and the serving side. Needs `@thomasfosterau/effect-parse`. |
 | `Crawl` | Polite automated access: `PoliteClient` wraps any `HttpClient` so each request is identified, allowed by robots.txt, paced per origin (with `Crawl-delay`), paused on `429` / `503` and `Retry-After`, cached and revalidated (RFC 9111), bounded in time and size, and SSRF-checked on every redirect hop; plus `X-Robots-Tag` and `<meta name="robots">` directives. Pacing and cache stores are services, so several processes can share them. Needs `@thomasfosterau/effect-parse`. |
+| `Wacz` | WACZ 1.1.1 files, as the Webrecorder tools exchange web archives: read with their hashes checked, any record reached by its index entry, and written from `Warc` records and a list of pages. |
 | `Warc` | Web ARChive (WARC 1.0 / 1.1) files: a strict reader and a streaming decoder, a writer, `warcinfo` and record constructors, and a recorder that writes `HttpClient` and server exchanges as request and response records (secrets redacted). |
 | `AsyncApi` | AsyncAPI 3 documents for an `RpcGroup` served over a socket and for `SocketApi` endpoints, as `OpenApi` is for `HttpApi`. |
 | `SocketApi` | Typed message contracts for socket endpoints, and typed client and server connections over an Effect `Socket`. |

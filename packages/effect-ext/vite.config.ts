@@ -179,6 +179,7 @@ export default distExportsPackageConfig({
     "UriTemplate",
     "Url",
     "Vec",
+    "Wacz",
     "Warc",
     "Web",
     "Wrapping",
