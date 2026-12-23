@@ -1,14 +1,11 @@
 /**
- * A service worker's extendable events: listeners whose work runs as an
- * `Effect` inside `event.waitUntil` (`install`, `activate`, a schema-checked
- * `message` or `push`, a `sync` or `periodicsync` routed by tag), and
- * {@link EventLifetime}, where work that outlives a response goes.
+ * A service worker's extendable events as handlers for
+ * `ServiceWorker.make`: a schema-checked `message` or `push`, a `sync` or
+ * `periodicsync` routed by tag, and {@link EventLifetime}, where work that
+ * outlives a response goes.
  *
- * A listener is built by running an effect once, synchronously, while the
- * worker script evaluates: the browser only dispatches events to listeners
- * added during that first evaluation. Event types are structural, so this
- * entry compiles under the `dom` lib; the `webworker` lib's events satisfy
- * them.
+ * Event types are structural, so this entry compiles under the `dom` lib;
+ * the `webworker` lib's events satisfy them.
  *
  * @since 0.1.0
  */
@@ -16,6 +13,7 @@ import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 import * as internal from "./internal/events.ts";
+import type { Handler } from "./internal/events.ts";
 
 /**
  * The part of an `ExtendableEvent` (`install`, `activate`, and the base of
@@ -40,7 +38,7 @@ export interface ExtendableMessageEventLike extends ExtendableEventLike {
 
 /**
  * How background work outlives the effect that started it: inside a
- * listener built here, each call registers the work with the event's
+ * handler, each call registers the work with the event's
  * `waitUntil`, so the browser keeps the worker alive until it settles.
  * `extend` starts the effect on a detached fiber and returns at once; a
  * failure is logged at `Warning` and never reaches the caller.
@@ -51,8 +49,8 @@ export interface ExtendableMessageEventLike extends ExtendableEventLike {
 export type EventLifetimeService = internal.EventLifetimeService;
 
 /**
- * The current event's lifetime. The listeners in this package provide one
- * bound to the event they handle; outside a listener (a test) the default
+ * The current event's lifetime. The handlers in this package get one
+ * bound to the event they handle; outside a handler (a test) the default
  * forks the work detached with nothing to keep it alive.
  *
  * @example
@@ -75,73 +73,71 @@ export type EventLifetimeService = internal.EventLifetimeService;
 export const EventLifetime: Context.Reference<EventLifetimeService> = internal.EventLifetime;
 
 /**
- * Turns `handle` into a listener for an extendable event (`install`,
- * `activate`, or any other whose work belongs in `waitUntil`): the effect's
- * promise goes to `event.waitUntil`, so a failure rejects it. For `install`
- * that fails the installation, leaving the previous worker in charge; for
- * `activate` the browser logs it and activates anyway.
+ * Handles any other extendable event by its type, for one this package has
+ * no handler for (`backgroundfetchsuccess`, say): the effect runs inside
+ * `waitUntil`, and a failure is logged and rejects it. Use
+ * `Lifecycle.onInstall` and `Lifecycle.onActivate` for those two events.
  *
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
- * import { Caches, deleteCachesExcept, memoryCacheStorage, openCache } from "@thomasfosterau/effect-platform-service-worker/Caches"
- * import { extendableListener } from "@thomasfosterau/effect-platform-service-worker/Events"
+ * import { type ExtendableEventLike, onEvent } from "@thomasfosterau/effect-platform-service-worker/Events"
  *
- * const storage = memoryCacheStorage()
- * await Effect.runPromise(openCache("static-v1").pipe(Effect.provideService(Caches, storage)))
- *
- * // In a worker: `self.addEventListener("activate", onActivate)`.
- * const onActivate = Effect.runSync(
- *   extendableListener(() => deleteCachesExcept(["static-v2"])).pipe(
- *     Effect.provideService(Caches, storage),
- *   ),
+ * interface BackgroundFetchEvent extends ExtendableEventLike {
+ *   readonly registration: { readonly id: string }
+ * }
+ * const handler = onEvent("backgroundfetchsuccess", (event: BackgroundFetchEvent) =>
+ *   Effect.log(`downloaded ${event.registration.id}`),
  * )
- *
- * const pending: Array<Promise<unknown>> = []
- * onActivate({ waitUntil: (promise) => { pending.push(promise) } })
- * await Promise.all(pending) // [["static-v1"]]
+ * console.log(handler.type) // "backgroundfetchsuccess"
  * ```
  *
- * @since 0.1.0
- * @category listeners
+ * @since 0.15.0
+ * @category handlers
  */
-export const extendableListener: <Event extends ExtendableEventLike, E, R>(
+export const onEvent: <Event extends ExtendableEventLike, E, R>(
+  type: string,
   handle: (event: Event) => Effect.Effect<unknown, E, R>,
-) => Effect.Effect<(event: Event) => void, never, R> = internal.extendableListener;
+) => Handler<R> = internal.extendableHandler;
 
 /**
- * Turns `handle` into a `message` listener that decodes `event.data` with
- * `schema` first: a client's `postMessage` arrives as `unknown`, and this
- * is its boundary. A message that fails to decode is logged at `Warning`
- * and dropped (the listener's promise still resolves); a decoded one runs
- * `handle` inside `waitUntil`, as {@link extendableListener} does.
+ * Handles a `message`, decoding `event.data` with `schema` first: a
+ * client's `postMessage` arrives as `unknown`, and this is its boundary. A
+ * message that fails to decode is logged at `Warning` and dropped; a
+ * decoded one runs `handle` inside `waitUntil`.
+ *
+ * A page can message a worker that is still waiting to activate, so a
+ * message is never held for a `Lifecycle.migrate`.
  *
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Schema from "effect/Schema"
- * import { messageListener } from "@thomasfosterau/effect-platform-service-worker/Events"
+ * import { onMessage } from "@thomasfosterau/effect-platform-service-worker/Events"
+ * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
  *
  * const SkipWaiting = Schema.Struct({ type: Schema.Literal("SKIP_WAITING") })
  * const seen: Array<string> = []
  *
- * // In a worker, `handle` would call `self.skipWaiting()`.
- * const onMessage = Effect.runSync(
- *   messageListener(SkipWaiting, (message) => Effect.sync(() => seen.push(message.type))),
+ * // In a worker: `ServiceWorker.run(worker)`.
+ * const worker = ServiceWorker.make(
+ *   onMessage(SkipWaiting, (message) => Effect.sync(() => seen.push(message.type))),
  * )
+ * const self = new EventTarget()
+ * ServiceWorker.listen(self, worker)
  *
  * const pending: Array<Promise<unknown>> = []
  * const waitUntil = (promise: Promise<unknown>) => { pending.push(promise) }
- * onMessage({ data: { type: "SKIP_WAITING" }, waitUntil })
- * onMessage({ data: "not a message", waitUntil })
+ * self.dispatchEvent(Object.assign(new Event("message"), { data: { type: "SKIP_WAITING" }, waitUntil }))
+ * self.dispatchEvent(Object.assign(new Event("message"), { data: "not a message", waitUntil }))
  * await Promise.all(pending)
  * seen // ["SKIP_WAITING"]
  * ```
  *
  * @since 0.1.0
- * @category listeners
+ * @category handlers
  */
-export const messageListener = <
+export const onMessage = <
   S extends Schema.Constraint,
   Event extends ExtendableMessageEventLike,
   E,
@@ -149,8 +145,9 @@ export const messageListener = <
 >(
   schema: S,
   handle: (message: S["Type"], event: Event) => Effect.Effect<unknown, E, R>,
-): Effect.Effect<(event: Event) => void, never, R | S["DecodingServices"]> =>
-  internal.decodedListener(
+): Handler<R | S["DecodingServices"]> =>
+  internal.decodedHandler(
+    "message",
     schema,
     (event: Event) => Effect.succeed(event.data),
     "service-worker: message dropped",
@@ -179,8 +176,7 @@ export interface PushEventLike extends ExtendableEventLike {
 }
 
 /**
- * Turns `handle` into a `push` listener that parses the payload as JSON and
- * decodes it with `schema` first. A push with no payload decodes
+ * Handles a `push`, parsing the payload as JSON and decoding it with `schema` first. A push with no payload decodes
  * `undefined`; one whose payload is not JSON, or does not decode, is logged
  * at `Warning` and dropped. A decoded one runs `handle` inside `waitUntil`:
  * the place to show a notification, which browsers expect of every push.
@@ -189,33 +185,36 @@ export interface PushEventLike extends ExtendableEventLike {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Schema from "effect/Schema"
- * import { pushListener } from "@thomasfosterau/effect-platform-service-worker/Events"
+ * import { onPush } from "@thomasfosterau/effect-platform-service-worker/Events"
+ * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
  *
  * const NewMessage = Schema.Struct({ from: Schema.String })
  * const seen: Array<string> = []
  *
- * // In a worker: `self.addEventListener("push", onPush)`, and `handle`
- * // would call `Notifications.showNotification`.
- * const onPush = Effect.runSync(
- *   pushListener(NewMessage, (message) => Effect.sync(() => seen.push(message.from))),
+ * // In a worker: `ServiceWorker.run(worker)`.
+ * const worker = ServiceWorker.make(
+ *   onPush(NewMessage, (message) => Effect.sync(() => seen.push(message.from))),
  * )
+ * const self = new EventTarget()
+ * ServiceWorker.listen(self, worker)
  *
  * const pending: Array<Promise<unknown>> = []
  * const waitUntil = (promise: Promise<unknown>) => { pending.push(promise) }
- * onPush({ data: { json: () => ({ from: "ada" }) }, waitUntil })
- * onPush({ data: null, waitUntil })
+ * self.dispatchEvent(Object.assign(new Event("push"), { data: { json: () => ({ from: "ada" }) }, waitUntil }))
+ * self.dispatchEvent(Object.assign(new Event("push"), { data: null, waitUntil }))
  * await Promise.all(pending)
  * seen // ["ada"]
  * ```
  *
  * @since 0.1.0
- * @category listeners
+ * @category handlers
  */
-export const pushListener = <S extends Schema.Constraint, Event extends PushEventLike, E, R>(
+export const onPush = <S extends Schema.Constraint, Event extends PushEventLike, E, R>(
   schema: S,
   handle: (payload: S["Type"], event: Event) => Effect.Effect<unknown, E, R>,
-): Effect.Effect<(event: Event) => void, never, R | S["DecodingServices"]> =>
-  internal.decodedListener(
+): Handler<R | S["DecodingServices"]> =>
+  internal.decodedHandler(
+    "push",
     schema,
     (event: Event) => {
       const data = event.data;
@@ -263,8 +262,7 @@ export interface PeriodicSyncEventLike extends ExtendableEventLike {
 export type HandlerServices<Handlers> = internal.HandlerServices<Handlers>;
 
 /**
- * Turns a table of handlers, one per sync tag, into a `sync` listener. The
- * matched handler runs inside `waitUntil`, so a failure rejects it and the
+ * Handles `sync` with a table of handlers, one per sync tag. The matched handler runs inside `waitUntil`, so a failure rejects it and the
  * browser retries the sync later (until `lastChance`); a tag with no
  * handler is logged at `Warning` and settles at once, so it is not
  * retried.
@@ -272,63 +270,70 @@ export type HandlerServices<Handlers> = internal.HandlerServices<Handlers>;
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
- * import { syncListener } from "@thomasfosterau/effect-platform-service-worker/Events"
+ * import { onSync } from "@thomasfosterau/effect-platform-service-worker/Events"
+ * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
  *
  * const sent: Array<string> = []
  *
- * // In a worker: `self.addEventListener("sync", onSync)`.
- * const onSync = Effect.runSync(
- *   syncListener({
+ * // In a worker: `ServiceWorker.run(worker)`.
+ * const worker = ServiceWorker.make(
+ *   onSync({
  *     outbox: (event) => Effect.sync(() => sent.push(`outbox, last chance: ${event.lastChance}`)),
  *   }),
  * )
+ * const self = new EventTarget()
+ * ServiceWorker.listen(self, worker)
  *
  * const pending: Array<Promise<unknown>> = []
- * onSync({ tag: "outbox", lastChance: false, waitUntil: (promise) => { pending.push(promise) } })
+ * const waitUntil = (promise: Promise<unknown>) => { pending.push(promise) }
+ * self.dispatchEvent(Object.assign(new Event("sync"), { tag: "outbox", lastChance: false, waitUntil }))
  * await Promise.all(pending)
  * sent // ["outbox, last chance: false"]
  * ```
  *
  * @since 0.1.0
- * @category listeners
+ * @category handlers
  */
-export const syncListener: <
+export const onSync = <
   Event extends SyncEventLike,
   const Handlers extends Readonly<Record<string, internal.TagHandler<Event>>>,
 >(
   handlers: Handlers,
-) => Effect.Effect<(event: Event) => void, never, HandlerServices<Handlers>> =
-  /*#__PURE__*/ internal.taggedListener("sync");
+): Handler<HandlerServices<Handlers>> => internal.taggedHandler<Event, Handlers>("sync", handlers);
 
 /**
- * Turns a table of handlers, one per periodic sync tag, into a
- * `periodicsync` listener, as {@link syncListener} does for `sync`.
+ * Handles `periodicsync` with a table of handlers, one per periodic sync
+ * tag, as {@link onSync} does for `sync`.
  *
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
- * import { periodicSyncListener } from "@thomasfosterau/effect-platform-service-worker/Events"
+ * import { onPeriodicSync } from "@thomasfosterau/effect-platform-service-worker/Events"
+ * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
  *
  * const refreshed: Array<string> = []
  *
- * // In a worker: `self.addEventListener("periodicsync", onPeriodicSync)`.
- * const onPeriodicSync = Effect.runSync(
- *   periodicSyncListener({ "refresh-feed": () => Effect.sync(() => refreshed.push("feed")) }),
+ * // In a worker: `ServiceWorker.run(worker)`.
+ * const worker = ServiceWorker.make(
+ *   onPeriodicSync({ "refresh-feed": () => Effect.sync(() => refreshed.push("feed")) }),
  * )
+ * const self = new EventTarget()
+ * ServiceWorker.listen(self, worker)
  *
  * const pending: Array<Promise<unknown>> = []
- * onPeriodicSync({ tag: "refresh-feed", waitUntil: (promise) => { pending.push(promise) } })
+ * const waitUntil = (promise: Promise<unknown>) => { pending.push(promise) }
+ * self.dispatchEvent(Object.assign(new Event("periodicsync"), { tag: "refresh-feed", waitUntil }))
  * await Promise.all(pending)
  * refreshed // ["feed"]
  * ```
  *
  * @since 0.1.0
- * @category listeners
+ * @category handlers
  */
-export const periodicSyncListener: <
+export const onPeriodicSync = <
   Event extends PeriodicSyncEventLike,
   const Handlers extends Readonly<Record<string, internal.TagHandler<Event>>>,
 >(
   handlers: Handlers,
-) => Effect.Effect<(event: Event) => void, never, HandlerServices<Handlers>> =
-  /*#__PURE__*/ internal.taggedListener("periodicsync");
+): Handler<HandlerServices<Handlers>> =>
+  internal.taggedHandler<Event, Handlers>("periodicsync", handlers);

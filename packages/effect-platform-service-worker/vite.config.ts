@@ -11,6 +11,7 @@ export const coverageFloor: CoverageFloor = {
 
 export default packageConfig({
   coverageFloor,
+  browserTests: true,
   entry: {
     index: "src/index.ts",
     Caches: "src/Caches.ts",
@@ -18,8 +19,10 @@ export default packageConfig({
     CookieSubscriptions: "src/CookieSubscriptions.ts",
     Events: "src/Events.ts",
     Fetch: "src/Fetch.ts",
+    Lifecycle: "src/Lifecycle.ts",
     NavigationPreload: "src/NavigationPreload.ts",
     Notifications: "src/Notifications.ts",
+    ServiceWorker: "src/ServiceWorker.ts",
     ServiceWorkerRunner: "src/ServiceWorkerRunner.ts",
   },
 });

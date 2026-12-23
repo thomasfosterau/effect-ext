@@ -822,7 +822,28 @@ export default defineConfig({
           "effecttsgo/strict-effect-provide": "off",
         },
       },
-      // `fetchListener`'s route table is a heterogeneous tuple of
+      // `ServiceWorker.listen` is the worker's run boundary: the browser
+      // dispatches an event to it and takes a promise back.
+      {
+        files: ["packages/effect-platform-service-worker/src/ServiceWorker.ts"],
+        rules: {
+          "effect/effect-run-in-body": "off",
+        },
+      },
+      // A service worker handler names the event type it is dispatched
+      // (`(message, event: ExtendableMessageEvent) => …`), which `Handler`
+      // does not carry: the parameter is how a caller gets past the
+      // structural `*Like` slice.
+      {
+        files: [
+          "packages/effect-platform-service-worker/src/{CookieSubscriptions,Events,Notifications}.ts",
+          "packages/effect-platform-service-worker/src/internal/events.ts",
+        ],
+        rules: {
+          "typescript/no-unnecessary-type-parameters": "off",
+        },
+      },
+      // `onFetch`'s route table is a heterogeneous tuple of
       // `Route<unknown, any>`: a matched handler's failure is `unknown` (a
       // rejection is what `respondWith` turns into a network error).
       {
@@ -1283,6 +1304,7 @@ export default defineConfig({
         command: "echo 'test:browser: every contract green in every engine'",
         dependsOn: [
           "@thomasfosterau/effect-platform-browser#test:browser",
+          "@thomasfosterau/effect-platform-service-worker#test:browser",
           "@thomasfosterau/effect-platform-worker-shared#test:browser",
         ],
         cache: false,

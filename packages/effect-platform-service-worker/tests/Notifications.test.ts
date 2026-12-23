@@ -1,23 +1,25 @@
 /**
  * Unit tests for `Notifications`' registration notifications:
  * `showNotification`, `getNotifications` over a stub `Registration`, and
- * the `notificationclick` / `notificationclose` listeners.
+ * the `notificationclick` / `notificationclose` handlers.
  */
 
 import { describe, expect, it } from "vite-plus/test";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
   getNotifications,
-  notificationClickListener,
-  notificationCloseListener,
-  type NotificationEventLike,
+  onNotificationClick,
+  onNotificationClose,
   type PersistentNotificationLike,
   Registration,
   type ServiceWorkerRegistrationLike,
   showNotification,
 } from "@thomasfosterau/effect-platform-service-worker/Notifications";
+import { make } from "@thomasfosterau/effect-platform-service-worker/ServiceWorker";
+import { serving } from "./helpers.ts";
 
 /** An in-memory registration that records what it was asked to show. */
 const stubRegistration = (
@@ -49,16 +51,9 @@ const stubRegistration = (
   };
 };
 
-const notificationEvent = (
-  data: unknown,
-  pending: Array<Promise<unknown>>,
-  action = "",
-): NotificationEventLike => ({
+const notified = (data: unknown, action = "") => ({
   notification: { title: "t", tag: "", body: "", data, close: () => {} },
   action,
-  waitUntil: (promise) => {
-    pending.push(promise);
-  },
 });
 
 describe("showNotification / getNotifications", () => {
@@ -108,53 +103,46 @@ describe("showNotification / getNotifications", () => {
   });
 });
 
-describe("notification listeners", () => {
+describe("notification handlers", () => {
   const Chat = Schema.Struct({ room: Schema.String });
 
   it("runs a click handler on decoded data inside waitUntil, and drops the rest", async () => {
     const seen: Array<readonly [string, string]> = [];
-    const onClick = Effect.runSync(
-      notificationClickListener(Chat, (data, event) =>
-        Effect.sync(() => seen.push([data.room, event.action ?? ""])),
+    const worker = serving(
+      make(
+        onNotificationClick(Chat, (data, event) =>
+          Effect.sync(() => seen.push([data.room, event.action ?? ""])),
+        ),
       ),
+      Layer.empty,
     );
-    const pending: Array<Promise<unknown>> = [];
-    onClick(notificationEvent({ room: "general" }, pending, "reply"));
-    onClick(notificationEvent({ room: 1 }, pending));
-    onClick(notificationEvent(null, pending));
-    await Promise.all(pending);
-    expect(pending).toHaveLength(3);
+    worker.dispatch("notificationclick", notified({ room: "general" }, "reply"));
+    worker.dispatch("notificationclick", notified({ room: 1 }));
+    worker.dispatch("notificationclick", notified(null));
+    await Promise.all(worker.pending);
+    expect(worker.pending).toHaveLength(3);
     expect(seen).toStrictEqual([["general", "reply"]]);
   });
 
-  it("rejects waitUntil when the handler fails, and runs close handlers too", async () => {
-    const onClick = Effect.runSync(
-      notificationClickListener(Schema.Unknown, () => Effect.fail("nope")),
-    );
-    const failing: Array<Promise<unknown>> = [];
-    onClick(notificationEvent(1, failing));
-    await expect(failing[0]).rejects.toThrow("nope");
-
+  it("runs close handlers too", async () => {
     const dismissed: Array<unknown> = [];
-    const onClose = Effect.runSync(
-      notificationCloseListener(Schema.Finite, (data) => Effect.sync(() => dismissed.push(data))),
+    const worker = serving(
+      make(onNotificationClose(Schema.Finite, (data) => Effect.sync(() => dismissed.push(data)))),
+      Layer.empty,
     );
-    const pending: Array<Promise<unknown>> = [];
-    onClose(notificationEvent(7, pending));
-    await Promise.all(pending);
+    worker.dispatch("notificationclose", notified(7));
+    await Promise.all(worker.pending);
     expect(dismissed).toStrictEqual([7]);
   });
 
   it("shows a follow-up notification from a click, through the provided registration", async () => {
     const registration = stubRegistration();
-    const onClick = Effect.runSync(
-      notificationClickListener(Chat, (data) => showNotification(`Opened ${data.room}`)).pipe(
-        Effect.provideService(Registration, Option.some(registration)),
-      ),
+    const worker = serving(
+      make(onNotificationClick(Chat, (data) => showNotification(`Opened ${data.room}`))),
+      Layer.succeed(Registration, Option.some(registration)),
     );
-    const pending: Array<Promise<unknown>> = [];
-    onClick(notificationEvent({ room: "general" }, pending));
-    await Promise.all(pending);
+    worker.dispatch("notificationclick", notified({ room: "general" }));
+    await Promise.all(worker.pending);
     expect(registration.shown.map((entry) => entry.title)).toStrictEqual(["Opened general"]);
   });
 });

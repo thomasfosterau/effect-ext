@@ -1,7 +1,7 @@
 /**
  * The `fetch` event: the five standard caching strategies, `precache` for
  * `install`, and a synchronous route table that becomes a `fetch`
- * listener.
+ * handler.
  *
  * Every network step calls `FetchHttpClient.Fetch` from
  * `effect/http/FetchHttpClient` (default `globalThis.fetch`), the same
@@ -19,7 +19,13 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { type CacheError, type CacheHandle, openCache } from "./Caches.ts";
-import { EventLifetime, eventLifetime, type ExtendableEventLike } from "./internal/events.ts";
+import {
+  EventLifetime,
+  eventLifetime,
+  type ExtendableEventLike,
+  type Handler,
+  migrated,
+} from "./internal/events.ts";
 
 /**
  * A `fetch` the worker made rejected: the network was unreachable, the
@@ -435,9 +441,9 @@ const noPreload: Effect.Effect<Option.Option<Response>> = Effect.succeedNone;
 
 /**
  * The navigation preload response for the request being answered: inside
- * {@link fetchListener}, the event's `preloadResponse`, `None` when the
+ * {@link onFetch}, the event's `preloadResponse`, `None` when the
  * browser sent no preload (it was not enabled, or this is not a navigation)
- * or the preload failed. Outside a listener it is always `None`.
+ * or the preload failed. Outside a handler it is always `None`.
  *
  * @example
  * ```ts
@@ -480,23 +486,24 @@ const preloadOf = (preload: Promise<unknown>): Effect.Effect<Option.Option<Respo
  *
  * @example
  * ```ts
- * import * as Effect from "effect/Effect"
- * import { fetchListener, isNavigationRequest, networkOnly, route, withNavigationPreload } from "@thomasfosterau/effect-platform-service-worker/Fetch"
+ * import { isNavigationRequest, networkOnly, onFetch, route, withNavigationPreload } from "@thomasfosterau/effect-platform-service-worker/Fetch"
+ * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
  *
- * const onFetch = Effect.runSync(
- *   fetchListener([route(isNavigationRequest, withNavigationPreload(networkOnly))]),
+ * const worker = ServiceWorker.make(
+ *   onFetch([route(isNavigationRequest, withNavigationPreload(networkOnly))]),
  * )
+ * const self = new EventTarget()
+ * ServiceWorker.listen(self, worker)
  *
  * // In a worker the browser dispatches this event, with the preload in flight.
- * const navigation = Object.defineProperty(new Request("https://example.com/"), "mode", { value: "navigate" })
- * const answers: Array<Response | PromiseLike<Response>> = []
- * onFetch({
- *   request: navigation,
+ * const answers: Array<Promise<Response>> = []
+ * self.dispatchEvent(Object.assign(new Event("fetch"), {
+ *   request: Object.defineProperty(new Request("https://example.com/"), "mode", { value: "navigate" }),
  *   preloadResponse: Promise.resolve(new Response("preloaded")),
- *   respondWith: (response) => { answers.push(response) },
+ *   respondWith: (response: Promise<Response>) => { answers.push(response) },
  *   waitUntil: () => {},
- * })
- * Promise.resolve(answers[0]).then((response) => response?.text()).then(console.log) // "preloaded"
+ * }))
+ * await answers[0]?.then((response) => response.text()) // "preloaded"
  * ```
  *
  * @since 0.1.0
@@ -600,7 +607,7 @@ export const precache = (
   });
 
 /**
- * One entry of a {@link fetchListener} route table: a synchronous `match`
+ * One entry of a {@link onFetch} route table: a synchronous `match`
  * and the effect that answers a matched request.
  *
  * @since 0.1.0
@@ -631,7 +638,7 @@ export interface Route<E = never, R = never> {
  * ```
  *
  * @since 0.1.0
- * @category listeners
+ * @category handlers
  */
 export const route = <E, R>(
   match: (request: Request) => boolean,
@@ -659,78 +666,85 @@ type RoutesServices<Routes extends ReadonlyArray<Route<unknown, unknown>>> =
   Routes[number] extends Route<unknown, infer R> ? R : never;
 
 /**
- * Turns a route table into a `fetch` listener. The first route whose
- * `match` accepts the request answers it through `respondWith`; when none
- * does, the listener returns without calling `respondWith` and the browser
- * fetches the request itself, as if no worker were installed.
+ * Handles `fetch` with a route table. The first route whose `match` accepts
+ * the request answers it through `respondWith`; when none does, the
+ * browser fetches the request itself, as if no worker were installed.
  *
- * The listener runs each answer with the services the building effect was
- * given, and with `Events.EventLifetime` bound to the event, so a strategy's
- * background writes keep the worker alive. A failed answer rejects the
- * `respondWith` promise, which the page sees as a network error: the same
- * thing it sees when an unhandled fetch fails. Recover first (`Effect.catch`
- * in `handle`) to serve a fallback instead.
+ * Each answer runs with `Events.EventLifetime` bound to the event, so a
+ * strategy's background writes keep the worker alive. A failed answer
+ * rejects the `respondWith` promise, which the page sees as a network
+ * error: the same thing it sees when an unhandled fetch fails. Recover
+ * first (`Effect.catch` in `handle`) to serve a fallback instead.
+ *
+ * An answer waits for every `Lifecycle.migrate`. When one fails, the
+ * request goes to the network instead of to its route.
  *
  * @example
  * ```ts
- * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import * as FetchHttpClient from "effect/http/FetchHttpClient"
  * import { Caches, memoryCacheStorage } from "@thomasfosterau/effect-platform-service-worker/Caches"
- * import { cacheFirst, type FetchEventLike, fetchListener, networkFirst, isNavigationRequest, route } from "@thomasfosterau/effect-platform-service-worker/Fetch"
+ * import { cacheFirst, networkFirst, isNavigationRequest, onFetch, route } from "@thomasfosterau/effect-platform-service-worker/Fetch"
+ * import * as ServiceWorker from "@thomasfosterau/effect-platform-service-worker/ServiceWorker"
  *
- * const stub: typeof fetch = async () => new Response("from the network")
- *
- * // In a worker: `self.addEventListener("fetch", onFetch)`, with the
- * // effect run synchronously while the script evaluates.
- * const onFetch = Effect.runSync(
- *   fetchListener([
+ * const worker = ServiceWorker.make(
+ *   onFetch([
  *     route(isNavigationRequest, networkFirst({ cacheName: "pages" })),
  *     route((request) => request.url.endsWith(".js"), cacheFirst({ cacheName: "assets" })),
- *   ]).pipe(
- *     Effect.provideService(Caches, memoryCacheStorage()),
- *     Effect.provideService(FetchHttpClient.Fetch, stub),
+ *   ]),
+ * )
+ *
+ * // In a worker: `ServiceWorker.run(worker)`.
+ * const stub: typeof fetch = async () => new Response("from the network")
+ * const self = new EventTarget()
+ * ServiceWorker.listen(
+ *   self,
+ *   worker,
+ *   Layer.mergeAll(
+ *     Layer.succeed(Caches, memoryCacheStorage()),
+ *     Layer.succeed(FetchHttpClient.Fetch, stub),
  *   ),
  * )
  *
- * let answered: Promise<Response> | undefined
- * const event: FetchEventLike = {
+ * const answers: Array<Promise<Response>> = []
+ * self.dispatchEvent(Object.assign(new Event("fetch"), {
  *   request: new Request("https://example.com/app.js"),
- *   respondWith: (response) => { answered = Promise.resolve(response) },
+ *   respondWith: (response: Promise<Response>) => { answers.push(response) },
  *   waitUntil: () => {},
- * }
- * onFetch(event)
- * await answered?.then((response) => response.text()) // "from the network"
+ * }))
+ * await answers[0]?.then((response) => response.text()) // "from the network"
  * ```
  *
- * @since 0.1.0
- * @category listeners
+ * @since 0.15.0
+ * @category handlers
  */
-export const fetchListener = <const Routes extends ReadonlyArray<Route<unknown, any>>>(
+export const onFetch = <const Routes extends ReadonlyArray<Route<unknown, any>>>(
   routes: Routes,
-): Effect.Effect<(event: FetchEventLike) => void, never, RoutesServices<Routes>> =>
-  Effect.map(Effect.context<RoutesServices<Routes>>(), (context) => {
-    const run = Effect.runPromiseWith(context);
-    return (event: FetchEventLike) => {
-      const matched = routes.find((candidate) => candidate.match(event.request));
-      if (matched === undefined) return;
-      const preload = event.preloadResponse;
-      if (preload !== undefined) {
-        // Keeps the worker alive until the preload settles, used or not:
-        // the browser cancels an unsettled one when the event ends.
-        event.waitUntil(preload.then(constVoid, constVoid));
-      }
-      event.respondWith(
-        run(
-          matched
-            .handle(event.request)
-            .pipe(
-              Effect.provideService(EventLifetime, eventLifetime(event)),
-              Effect.provideService(
-                PreloadResponse,
-                preload === undefined ? noPreload : preloadOf(preload),
-              ),
-            ),
+): Handler<RoutesServices<Routes>> => ({
+  type: "fetch",
+  migration: Option.none(),
+  dispatch(event: FetchEventLike, run) {
+    const matched = routes.find((candidate) => candidate.match(event.request));
+    if (matched === undefined) return;
+    const preload = event.preloadResponse;
+    if (preload !== undefined) {
+      // Keeps the worker alive until the preload settles, used or not:
+      // the browser cancels an unsettled one when the event ends.
+      event.waitUntil(preload.then(constVoid, constVoid));
+    }
+    event.respondWith(
+      run(
+        Effect.matchEffect(migrated, {
+          onFailure: () => fetchRequest(event.request),
+          onSuccess: () => matched.handle(event.request),
+        }).pipe(
+          Effect.provideService(EventLifetime, eventLifetime(event)),
+          Effect.provideService(
+            PreloadResponse,
+            preload === undefined ? noPreload : preloadOf(preload),
+          ),
         ),
-      );
-    };
-  });
+      ),
+    );
+  },
+});

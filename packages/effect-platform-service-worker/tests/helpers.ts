@@ -1,3 +1,10 @@
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
+import {
+  listen,
+  type ServiceWorker,
+} from "@thomasfosterau/effect-platform-service-worker/ServiceWorker";
 import type {
   ClientLike,
   ClientsLike,
@@ -62,4 +69,38 @@ export const clientsStub = (
     ...overrides,
   };
   return self;
+};
+
+/**
+ * A worker listening on an `EventTarget`: `dispatch` sends it an extendable
+ * event with `fields`, and `settled` waits for everything the events were
+ * extended with. `logs` collects what it logged.
+ */
+export const serving = <R, E>(worker: ServiceWorker<R>, layer: Layer.Layer<R, E>) => {
+  const self = new EventTarget();
+  const pending: Array<Promise<unknown>> = [];
+  const logs: Array<string> = [];
+  const logger = Logger.make(({ message }) => {
+    logs.push(String(message));
+  });
+  listen(self, worker, Layer.provideMerge(layer, Logger.layer([logger])));
+  return {
+    pending,
+    logs,
+    dispatch: (type: string, fields: Readonly<Record<string, unknown>> = {}): void => {
+      self.dispatchEvent(
+        Object.assign(new Event(type), fields, {
+          waitUntil: (promise: Promise<unknown>) => {
+            pending.push(promise);
+          },
+        }),
+      );
+    },
+    settled: Effect.tryPromise({ try: () => Promise.allSettled(pending), catch: String }),
+  };
+};
+
+/** What a buggy handler does before it returns an effect. */
+export const buggy = (): never => {
+  throw new TypeError("handler bug");
 };

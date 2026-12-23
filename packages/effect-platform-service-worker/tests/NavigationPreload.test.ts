@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import {
   disable,
@@ -10,16 +11,16 @@ import {
   state,
 } from "@thomasfosterau/effect-platform-service-worker/NavigationPreload";
 import {
-  type FetchEventLike,
-  fetchListener,
   isNavigationRequest,
   networkOnly,
+  onFetch,
   PreloadResponse,
   route,
   withNavigationPreload,
 } from "@thomasfosterau/effect-platform-service-worker/Fetch";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { domError } from "./helpers.ts";
+import { make } from "@thomasfosterau/effect-platform-service-worker/ServiceWorker";
+import { domError, serving } from "./helpers.ts";
 
 /** An in-memory manager; `reject` makes every call reject with it. */
 const manager = (reject?: unknown) => {
@@ -88,48 +89,37 @@ describe("NavigationPreload", () => {
 const navigation = (url = "https://example.com/") =>
   Object.defineProperty(new Request(url), "mode", { value: "navigate" });
 
-/** A fetch event, with a preload when one is given, and what the listener did with it. */
-const preloadEvent = (preloadResponse: Option.Option<Promise<unknown>>) => {
-  const extended: Array<Promise<unknown>> = [];
-  let answer: Option.Option<PromiseLike<Response> | Response> = Option.none();
-  const event: FetchEventLike = {
-    request: navigation(),
-    waitUntil: (promise) => {
-      extended.push(promise);
-    },
-    respondWith: (response) => {
-      answer = Option.some(response);
-    },
-  };
-  const withPreload: FetchEventLike = Option.match(preloadResponse, {
-    onNone: () => event,
-    onSome: (preload) => Object.assign(event, { preloadResponse: preload }),
-  });
-  const text = Effect.flatMap(
-    Effect.suspend(() => Effect.fromOption(answer)),
-    (response) =>
-      Effect.tryPromise({
-        try: () => Promise.resolve(response).then((settled) => settled.text()),
-        catch: String,
-      }),
-  );
-  return { event: withPreload, extended, text };
-};
-
 const network: typeof fetch = () => Promise.resolve(new Response("network"));
 
-const preloadingListener = fetchListener([
-  route(isNavigationRequest, withNavigationPreload(networkOnly)),
-]).pipe(Effect.provideService(FetchHttpClient.Fetch, network));
+/** What a preloading worker answers a navigation with, given the event's preload. */
+const answer = (preload: Option.Option<Promise<unknown>>) => {
+  const worker = serving(
+    make(onFetch([route(isNavigationRequest, withNavigationPreload(networkOnly))])),
+    Layer.succeed(FetchHttpClient.Fetch, network),
+  );
+  const text = Effect.tryPromise({
+    try: () =>
+      new Promise<Response>((resolve) => {
+        worker.dispatch("fetch", {
+          request: navigation(),
+          respondWith: resolve,
+          ...Option.match(preload, {
+            onNone: () => ({}),
+            onSome: (preloadResponse) => ({ preloadResponse }),
+          }),
+        });
+      }).then((response) => response.text()),
+    catch: String,
+  });
+  return { text, pending: worker.pending };
+};
 
 describe("withNavigationPreload", () => {
   it.effect("answers with the preload, and keeps the worker alive until it settles", () =>
     Effect.gen(function* () {
-      const listener = yield* preloadingListener;
-      const fake = preloadEvent(Option.some(Promise.resolve(new Response("preloaded"))));
-      listener(fake.event);
-      expect(yield* fake.text).toBe("preloaded");
-      expect(fake.extended).toHaveLength(1);
+      const preloaded = answer(Option.some(Promise.resolve(new Response("preloaded"))));
+      expect(yield* preloaded.text).toBe("preloaded");
+      expect(preloaded.pending).toHaveLength(1);
     }),
   );
 
@@ -137,26 +127,20 @@ describe("withNavigationPreload", () => {
     "falls back to the strategy without a preload, with an empty one, or a failed one",
     () =>
       Effect.gen(function* () {
-        const listener = yield* preloadingListener;
+        // Each is made as its event is, so a rejection is never left unhandled.
         const preloads = [
-          Option.none(),
-          Option.some(Promise.resolve(undefined)),
-          Option.some(Promise.reject(new TypeError("offline"))),
+          () => Option.none(),
+          () => Option.some(Promise.resolve(undefined)),
+          () => Option.some(Promise.reject(new TypeError("offline"))),
         ];
-        const answers = yield* Effect.forEach(
-          preloads,
-          (preload) => {
-            const fake = preloadEvent(preload);
-            listener(fake.event);
-            return fake.text;
-          },
-          { concurrency: 1 },
-        );
+        const answers = yield* Effect.forEach(preloads, (preload) => answer(preload()).text, {
+          concurrency: 1,
+        });
         expect(answers).toEqual(["network", "network", "network"]);
       }),
   );
 
-  it.effect("sees no preload outside a listener", () =>
+  it.effect("sees no preload outside a handler", () =>
     Effect.gen(function* () {
       const preload = yield* PreloadResponse;
       expect(Option.isNone(yield* preload)).toBe(true);

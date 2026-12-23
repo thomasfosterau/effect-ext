@@ -174,7 +174,7 @@ const call = <A>(
 /**
  * Turns navigation preload on: from now on the browser preloads each
  * navigation this worker controls. Call it from `activate` (see
- * `Events.extendableListener`).
+ * `Lifecycle.onActivate`).
  *
  * @example
  * ```ts

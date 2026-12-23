@@ -9,6 +9,7 @@ import {
   installGlobals,
 } from "../../effect-platform-worker-shared/tests/globals.ts";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as WorkerRunner from "effect/workers/WorkerRunner";
@@ -16,13 +17,17 @@ import {
   Caches,
   Clients,
   CookieSubscriptions,
+  Lifecycle,
   NavigationPreload,
   Notifications,
+  ServiceWorker,
   ServiceWorkerRunner,
 } from "@thomasfosterau/effect-platform-service-worker";
 import { clientsStub } from "./helpers.ts";
 
 const shown: Array<string> = [];
+const listened: Array<string> = [];
+const skipped: Array<string> = [];
 
 installGlobals({
   ServiceWorkerGlobalScope: fakeScopeConstructor(),
@@ -41,7 +46,12 @@ installGlobals({
       getState: async () => ({ enabled: true }),
     },
   },
-  addEventListener: () => {},
+  addEventListener: (type: string) => {
+    listened.push(type);
+  },
+  skipWaiting: async () => {
+    skipped.push("skipWaiting");
+  },
   removeEventListener: () => {},
 });
 
@@ -77,6 +87,22 @@ describe("the ambient defaults", () => {
     Effect.gen(function* () {
       yield* CookieSubscriptions.subscribe([{ url: "/" }]);
       expect(yield* CookieSubscriptions.subscriptions).toEqual([{ name: Option.none(), url: "/" }]);
+    }),
+  );
+
+  it("registers every listener on globalThis before `run` returns", () => {
+    listened.length = 0;
+    ServiceWorker.run(
+      ServiceWorker.make(Lifecycle.onInstall(Effect.void), Lifecycle.onActivate(Effect.void)),
+    );
+    ServiceWorker.run(ServiceWorker.make(Lifecycle.onInstall(Effect.void)), Layer.empty);
+    expect(listened).toEqual(["install", "activate", "install"]);
+  });
+
+  it.effect("skips waiting through globalThis", () =>
+    Effect.gen(function* () {
+      yield* Lifecycle.skipWaiting;
+      expect(skipped).toEqual(["skipWaiting"]);
     }),
   );
 
