@@ -1,6 +1,6 @@
 /**
  * Wire-format definitions for Voyage AI's `/v1/embeddings`,
- * `/v1/contextualizedembeddings` and `/v1/rerank` endpoints.
+ * `/v1/contextualizedembeddings`, `/v1/multimodalembeddings` and `/v1/rerank` endpoints.
  *
  * Request payloads are hand-built plain objects (typed by the `*Request`
  * interfaces here) rather than encoded through a schema — the provider
@@ -57,6 +57,23 @@ export interface ContextualizedEmbeddingRequest {
   readonly input_type?: InputType;
   readonly output_dimension?: number;
   readonly output_dtype?: OutputDtype;
+}
+
+/** One part of a multimodal input. The `*_base64` parts are `data:` URLs. */
+export type MultimodalContent =
+  | { readonly type: "text"; readonly text: string }
+  | { readonly type: "image_url"; readonly image_url: string }
+  | { readonly type: "image_base64"; readonly image_base64: string }
+  | { readonly type: "video_url"; readonly video_url: string }
+  | { readonly type: "video_base64"; readonly video_base64: string };
+
+/** The `/v1/multimodalembeddings` request body. One request may not mix URL and base64 parts. */
+export interface MultimodalEmbeddingRequest {
+  readonly model: string;
+  readonly inputs: ReadonlyArray<{ readonly content: ReadonlyArray<MultimodalContent> }>;
+  readonly input_type?: InputType;
+  readonly output_dimension?: number;
+  readonly truncation?: boolean;
 }
 
 /** The full `/v1/rerank` request body. */
@@ -122,6 +139,28 @@ export const ContextualizedEmbeddingResponse = Schema.Struct({
 
 /** Decoded contextualized embeddings response type. */
 export type ContextualizedEmbeddingResponse = typeof ContextualizedEmbeddingResponse.Type;
+
+// ── Multimodal embeddings response ────────────────────────────────────
+
+/** The decoded body of a `/v1/multimodalembeddings` response. */
+export const MultimodalEmbeddingResponse = Schema.Struct({
+  object: Schema.optional(Schema.String),
+  data: Schema.Array(EmbeddingDatum),
+  model: Schema.optional(Schema.String),
+  usage: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        text_tokens: Schema.optional(Schema.NullOr(Schema.Finite)),
+        image_pixels: Schema.optional(Schema.NullOr(Schema.Finite)),
+        video_pixels: Schema.optional(Schema.NullOr(Schema.Finite)),
+        total_tokens: Schema.optional(Schema.NullOr(Schema.Finite)),
+      }),
+    ),
+  ),
+});
+
+/** Decoded multimodal embeddings response type. */
+export type MultimodalEmbeddingResponse = typeof MultimodalEmbeddingResponse.Type;
 
 // ── Rerank response ───────────────────────────────────────────────────
 

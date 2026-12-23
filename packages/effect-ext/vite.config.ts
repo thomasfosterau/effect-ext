@@ -17,6 +17,7 @@ const aiModules = [
   "DocumentParseModel",
   "ImageModel",
   "ModerationModel",
+  "MultimodalEmbeddingModel",
   "RerankerModel",
   "Speaker",
   "SpeechModel",

@@ -39,7 +39,12 @@ import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import { AiError, EmbeddingModel, LanguageModel, Tool, Toolkit } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { ClassifierModel, DocumentParseModel, RerankerModel } from "@thomasfosterau/effect-ext";
+import {
+  ClassifierModel,
+  DocumentParseModel,
+  MultimodalEmbeddingModel,
+  RerankerModel,
+} from "@thomasfosterau/effect-ext";
 import {
   CohereClient,
   CohereClassifierModel,
@@ -2009,6 +2014,129 @@ describe("CohereEmbeddingModel.embedQuantized", () => {
   });
 });
 
+// ── Multimodal embeddings ─────────────────────────────────────────────
+
+const { image, text, video } = MultimodalEmbeddingModel;
+
+/** Answers each input with the number of parts it has. */
+const countParts = ({ body }: CapturedRequest) => {
+  const inputs = Schema.decodeUnknownSync(
+    Schema.Array(Schema.Struct({ content: Schema.Array(Schema.Json) })),
+  )(body["inputs"]);
+  return jsonResponse({
+    embeddings: { float: inputs.map(({ content }) => [content.length]) },
+    meta: { billed_units: { input_tokens: 4, images: 1, image_tokens: 3 } },
+  });
+};
+
+layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))(
+  "CohereMultimodalEmbeddingModel",
+  (t) => {
+    t.effect("embeds text and images together, keeping input order", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(countParts);
+
+        const response = yield* MultimodalEmbeddingModel.embed({
+          inputType: "query",
+          inputs: [[text("a cat"), image(new Uint8Array([1, 2, 3]), "image/png")], [text("b")]],
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(calls[0]?.url).toBe("https://api.cohere.com/v2/embed");
+        expect(calls[0]?.body).toEqual({
+          model: "embed-v5.0-pro",
+          input_type: "search_query",
+          output_dimension: 1024,
+          embedding_types: ["float"],
+          inputs: [
+            {
+              content: [
+                { type: "text", text: "a cat" },
+                { type: "image_url", image_url: { url: "data:image/png;base64,AQID" } },
+              ],
+            },
+            { content: [{ type: "text", text: "b" }] },
+          ],
+        });
+        expect(response.embeddings.map(({ vector }) => vector)).toEqual([[2], [1]]);
+        expect(response.usage.inputTokens).toBe(4);
+        expect(response.metadata).toEqual({ cohere: { images: 1, imageTokens: 3 } });
+      }),
+    );
+
+    t.effect("splits batches at 96 inputs and at 20 MB of images", () =>
+      Effect.gen(function* () {
+        const many = makeFetch(countParts);
+        const large = makeFetch(countParts);
+        const photo = image(new Uint8Array(11_000_000), "image/png");
+
+        const response = yield* MultimodalEmbeddingModel.embed({
+          inputs: Arr.makeBy(97, () => [text("a")]),
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, many.fetch));
+        yield* MultimodalEmbeddingModel.embed({ inputs: [[photo], [photo]] }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, large.fetch),
+        );
+
+        expect(many.calls).toHaveLength(2);
+        expect(many.calls[0]?.body.input_type).toBe("search_document");
+        expect(response.embeddings).toHaveLength(97);
+        expect(response.usage.inputTokens).toBe(8);
+        expect(large.calls).toHaveLength(2);
+      }),
+    );
+
+    t.effect("refuses an input with over 20 MB of images, without a request", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(countParts);
+        const photo = image(new Uint8Array(11_000_000), "image/png");
+
+        const failure = yield* expectFailureInstanceOf(
+          MultimodalEmbeddingModel.embed({ inputs: [[text("a")], [photo, photo]] }).pipe(
+            Effect.provideService(FetchHttpClient.Fetch, fetch),
+          ),
+          AiError.AiError,
+        );
+
+        expect(failure.message).toContain("Input 1 has more than");
+        expect(calls).toEqual([]);
+      }),
+    );
+
+    t.effect("refuses video and URLs, without a request", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(countParts);
+        const failureOf = (part: MultimodalEmbeddingModel.ContentPart) =>
+          expectFailureInstanceOf(
+            MultimodalEmbeddingModel.embed({ inputs: [[part]] }).pipe(
+              Effect.provideService(FetchHttpClient.Fetch, fetch),
+            ),
+            AiError.AiError,
+          );
+
+        const clip = yield* failureOf(video(new Uint8Array([1]), "video/mp4"));
+        const linked = yield* failureOf(image(new URL("https://example.com/a.png"), "image/png"));
+
+        expect(clip.message).toContain("does not accept videos");
+        expect(linked.message).toContain("does not fetch URLs");
+        expect(calls).toEqual([]);
+      }),
+    );
+
+    t.effect("fails when Cohere omits float embeddings", () =>
+      Effect.gen(function* () {
+        const { fetch } = makeFetch(() => jsonResponse({ embeddings: { int8: [[1]] } }));
+
+        const failure = yield* expectFailureInstanceOf(
+          MultimodalEmbeddingModel.embed({ inputs: [[text("a")]] }).pipe(
+            Effect.provideService(FetchHttpClient.Fetch, fetch),
+          ),
+          AiError.AiError,
+        );
+
+        expect(failure.reason._tag).toBe("InvalidOutputError");
+      }),
+    );
+  },
+);
 // ── Document parsing ──────────────────────────────────────────────────
 
 const scan = { data: new Uint8Array([1, 2, 3]), mediaType: "image/png" };

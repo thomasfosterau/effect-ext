@@ -1,6 +1,6 @@
 /**
  * `VoyageClient` — the low-level Effect service for Voyage AI's
- * `/v1/embeddings` and `/v1/rerank` endpoints. It wraps an `HttpClient` with
+ * `/v1/embeddings`, `/v1/multimodalembeddings` and `/v1/rerank` endpoints. It wraps an `HttpClient` with
  * base-URL prefixing and bearer authentication, then exposes one call per
  * endpoint, each mapping every failure into the unified `AiError` type.
  * `VoyageEmbeddingModel` and `VoyageRerankerModel` are built on top of it.
@@ -43,6 +43,9 @@ const EMBEDDINGS_PATH = "/v1/embeddings";
 /** The contextualized chunk embeddings endpoint path, appended to the base URL. */
 const CONTEXTUALIZED_EMBEDDINGS_PATH = "/v1/contextualizedembeddings";
 
+/** The multimodal embeddings endpoint path, appended to the base URL. */
+const MULTIMODAL_EMBEDDINGS_PATH = "/v1/multimodalembeddings";
+
 /** The rerank endpoint path, appended to the base URL. */
 const RERANK_PATH = "/v1/rerank";
 
@@ -51,7 +54,7 @@ const RERANK_PATH = "/v1/rerank";
 // =============================================================================
 
 /**
- * The Voyage client service. Both methods surface only `AiError` on the
+ * The Voyage client service. Every method surfaces only `AiError` on the
  * error channel, so consumers never handle transport- or schema-level
  * failures directly.
  */
@@ -77,6 +80,20 @@ export interface Service {
   ) => Effect.Effect<
     readonly [
       body: Wire.ContextualizedEmbeddingResponse,
+      response: HttpClientResponse.HttpClientResponse,
+    ],
+    AiError.AiError
+  >;
+
+  /**
+   * Requests embeddings of interleaved text, images and video, returning the
+   * decoded body paired with the raw HTTP response.
+   */
+  readonly createMultimodalEmbeddings: (
+    request: Wire.MultimodalEmbeddingRequest,
+  ) => Effect.Effect<
+    readonly [
+      body: Wire.MultimodalEmbeddingResponse,
       response: HttpClientResponse.HttpClientResponse,
     ],
     AiError.AiError
@@ -217,7 +234,31 @@ export const make = Effect.fnUntraced(function* (
     );
   };
 
-  return VoyageClient.of({ createEmbeddings, createContextualizedEmbeddings, createRerank });
+  const createMultimodalEmbeddings: Service["createMultimodalEmbeddings"] = (request) => {
+    const httpRequest = HttpClientRequest.post(MULTIMODAL_EMBEDDINGS_PATH, {
+      body: HttpBody.jsonUnsafe(request),
+    });
+    return httpClientOk.execute(httpRequest).pipe(
+      Effect.flatMap((response) =>
+        HttpClientResponse.schemaBodyJson(Wire.MultimodalEmbeddingResponse)(response).pipe(
+          Effect.map((body) => [body, response] as const),
+        ),
+      ),
+      Effect.catchTags({
+        HttpClientError: (error: HttpClientError.HttpClientError) =>
+          Errors.mapHttpClientError(error, "createMultimodalEmbeddings"),
+        SchemaError: (error) =>
+          Effect.fail(Errors.mapSchemaError(error, "createMultimodalEmbeddings")),
+      }),
+    );
+  };
+
+  return VoyageClient.of({
+    createEmbeddings,
+    createContextualizedEmbeddings,
+    createMultimodalEmbeddings,
+    createRerank,
+  });
 });
 
 // =============================================================================

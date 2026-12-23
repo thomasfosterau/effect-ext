@@ -183,7 +183,7 @@ Guide: [ai](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/eff
 
 | Subpath | What it is |
 | --- | --- |
-| `RerankerModel`, `ClassifierModel`, `DocumentParseModel`, `SpeechModel`, `ImageModel`, `ModerationModel`, `VoiceConversionModel` | The provider-neutral AI service abstractions `effect/ai` lacks, each shaped like its `EmbeddingModel`. Speech-to-text is `effect/ai`'s own `TranscriptionModel`. |
+| `RerankerModel`, `ClassifierModel`, `DocumentParseModel`, `SpeechModel`, `ImageModel`, `ModerationModel`, `MultimodalEmbeddingModel`, `VoiceConversionModel` | The provider-neutral AI service abstractions `effect/ai` lacks, each shaped like its `EmbeddingModel`. Speech-to-text is `effect/ai`'s own `TranscriptionModel`. |
 | `AiProvider` | What the AI provider packages share: the `AiError` mapping for an HTTP client's failures, redacted headers, and request-payload helpers. |
 | `Speaker`, `Dictation` | Speech said out loud on the device and live speech to text, whoever provides them (the browser's own engines through `@thomasfosterau/effect-platform-browser`'s `LiveSpeech`, or a `SpeechModel` with an audio sink). |
 

@@ -40,6 +40,7 @@ const program = LanguageModel.generateText({ prompt: "Explain Effect in one line
 | `CohereLanguageModel` | The `LanguageModel` layer over Command chat models, with request `Config` (grounding `documents` and citations, `thinking`, `safetyMode`, `strictTools`) and `withConfigOverride`. |
 | `CohereEmbeddingModel` | The `EmbeddingModel` layer over `/v2/embed` (default `embed-v5.0-pro`, 1024 dimensions), and `embedQuantized` for `int8` / `uint8` / `binary` / `ubinary` vectors. |
 | `CohereDocumentParseModel` | The `DocumentParseModel` layer over `/v2/parse` (default `parse-v5.1`): Markdown from an image of a document. Cohere takes no PDFs, selects no pages and returns no page images. |
+| `CohereMultimodalEmbeddingModel` | The `MultimodalEmbeddingModel` layer over `/v2/embed` (default `embed-v5.0-pro`, 1024 dimensions): text and images, interleaved. Pass images as bytes; Cohere fetches no URLs and takes no video, so both fail before the request. A large batch is split. |
 | `CohereRerankerModel` | The `RerankerModel` layer over `/v2/rerank` (default `rerank-v5.0-pro`). |
 | `CohereClassifierModel` | The `ClassifierModel` layer, backed by chat with structured output. |
 

@@ -208,6 +208,28 @@ describe("AiProvider helpers", () => {
   });
 });
 
+/** Batches weighed by length, where items starting with "u" are a group of their own. */
+const split = (items: ReadonlyArray<string>, maxItems: number) =>
+  AiProvider.batchByWeight(items, {
+    maxItems,
+    maxWeight: 4,
+    weight: (item) => item.length,
+    group: (item) => (item.startsWith("u") ? "url" : "bytes"),
+  });
+
+describe("AiProvider.batchByWeight", () => {
+  it("starts a batch at the item limit, the weight limit and a change of group", () => {
+    expect(split(["a", "b", "c"], 2)).toEqual([["a", "b"], ["c"]]);
+    expect(split(["aa", "bb", "c"], 9)).toEqual([["aa", "bb"], ["c"]]);
+    expect(split(["a", "u", "v", "b"], 9)).toEqual([["a"], ["u"], ["v", "b"]]);
+  });
+
+  it("sends an item over the weight limit alone", () => {
+    expect(split(["a", "bbbbbb", "c"], 9)).toEqual([["a"], ["bbbbbb"], ["c"]]);
+    expect(split([], 9)).toEqual([]);
+  });
+});
+
 describe("AiProvider.annotateCurrentSpan", () => {
   it.effect("writes GenAI attributes on the current span", () =>
     Effect.gen(function* () {

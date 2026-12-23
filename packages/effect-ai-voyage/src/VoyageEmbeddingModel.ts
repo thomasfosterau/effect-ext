@@ -23,7 +23,6 @@
  * @copyright Thomas Foster
  */
 
-import * as Order from "effect/Order";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -31,10 +30,17 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as EmbeddingModel from "effect/ai/EmbeddingModel";
 import * as AiModel from "effect/ai/Model";
-import { annotateCurrentSpan } from "@thomasfosterau/effect-ext/AiProvider";
+import { annotateCurrentSpan, batchByWeight } from "@thomasfosterau/effect-ext/AiProvider";
 import { VoyageClient } from "./VoyageClient";
-import type * as Wire from "./internal/wire";
 import * as AiError from "effect/ai/AiError";
+import {
+  estimateTokens,
+  inInputOrder,
+  MAX_INPUTS_PER_REQUEST,
+  sortByIndex,
+  totalOf,
+} from "./internal/batch";
+import type * as Wire from "./internal/wire";
 
 // =============================================================================
 // Model / dimension matrix
@@ -213,54 +219,25 @@ export interface Options {
 // Embedding Model
 // =============================================================================
 
-/** The most inputs one Voyage embeddings request may carry. */
-const MAX_INPUTS_PER_REQUEST = 1000;
-
 /** The token cap used for a model {@link EMBEDDING_MODELS} does not list: the lowest any model has. */
 const DEFAULT_MAX_TOTAL_TOKENS = 120_000;
 
 /**
- * A deliberately high token estimate for one input, so a batch sized by it
- * stays under the model's real per-request token limit: Voyage's tokenizers
- * average about four characters a token on English text, and this counts
- * one token per three characters.
- */
-const estimateTokens = (input: string): number => Math.ceil(input.length / 3) + 1;
-
-/**
- * Splits `inputs` into consecutive batches of at most
- * {@link MAX_INPUTS_PER_REQUEST} inputs whose estimated tokens stay within
- * the model's `maxTotalTokens`. An input estimated over the limit on its own
- * goes alone, and Voyage's `truncation` decides what happens to it.
+ * Splits `inputs` into batches within Voyage's per-request limits. An input
+ * estimated over the token limit on its own goes alone, and Voyage's
+ * `truncation` decides what happens to it.
  */
 const batchInputs = (
   model: string,
   inputs: ReadonlyArray<string>,
-): Array<ReadonlyArray<string>> => {
-  const limit = isKnownModel(model)
-    ? EMBEDDING_MODELS[model].maxTotalTokens
-    : DEFAULT_MAX_TOTAL_TOKENS;
-  const batches = Arr.reduce(
-    inputs,
-    Arr.empty<{ readonly inputs: Array<string>; tokens: number }>(),
-    (acc, input) => {
-      const estimate = estimateTokens(input);
-      const fits = Option.exists(
-        Arr.last(acc),
-        (last) => last.inputs.length < MAX_INPUTS_PER_REQUEST && last.tokens + estimate <= limit,
-      );
-      if (fits) {
-        const last = acc[acc.length - 1];
-        last.inputs.push(input);
-        last.tokens += estimate;
-      } else {
-        acc.push({ inputs: [input], tokens: estimate });
-      }
-      return acc;
-    },
-  );
-  return batches.map((batch) => batch.inputs);
-};
+): ReadonlyArray<ReadonlyArray<string>> =>
+  batchByWeight(inputs, {
+    maxItems: MAX_INPUTS_PER_REQUEST,
+    maxWeight: isKnownModel(model)
+      ? EMBEDDING_MODELS[model].maxTotalTokens
+      : DEFAULT_MAX_TOTAL_TOKENS,
+    weight: estimateTokens,
+  });
 
 const invalidInput = (method: string, description: string): AiError.AiError =>
   AiError.make({
@@ -333,12 +310,9 @@ const embedBatched = (
           .pipe(Effect.map(([body]) => body)),
       { concurrency: 1 },
     );
-    const reported = Arr.getSomes(
+    const inputTokens = totalOf(
       responses.map((body) => Option.fromUndefinedOr(body.usage?.total_tokens)),
     );
-    const inputTokens = Arr.isReadonlyArrayNonEmpty(reported)
-      ? Option.some(Arr.reduce(reported, 0, (sum, n) => sum + n))
-      : Option.none();
     yield* annotateCurrentSpan({
       provider: { name: "voyage" },
       operation: { name: "embeddings" },
@@ -458,35 +432,3 @@ export const model = (
   options: Options,
 ): AiModel.Model<"voyage", EmbeddingModel.EmbeddingModel, VoyageClient> =>
   AiModel.make("voyage", options.model, layer(options));
-
-// =============================================================================
-// Response Conversion
-// =============================================================================
-
-/** Sorts entries by their reported `index`; entries without one keep their arrival order. */
-const sortByIndex = <A>(
-  entries: ReadonlyArray<A>,
-  index: (entry: A) => Option.Option<number>,
-): Array<A> =>
-  Arr.map(
-    Arr.sort(
-      entries.map((entry, arrivalOrder) => ({
-        entry,
-        order: Option.getOrElse(index(entry), () => arrivalOrder),
-      })),
-      Order.mapInput(Order.Number, (item: { readonly order: number }) => item.order),
-    ),
-    ({ entry }) => entry,
-  );
-
-/**
- * A response's vectors in the request's input order, whatever order Voyage
- * reports them in. `EmbeddingModel.make` validates that exactly one result
- * was returned per input.
- */
-const inInputOrder = (body: {
-  readonly data: ReadonlyArray<Wire.EmbeddingResponse["data"][number]>;
-}): Array<Array<number>> =>
-  sortByIndex(body.data, (datum) => Option.fromNullishOr(datum.index)).map((datum) => [
-    ...datum.embedding,
-  ]);

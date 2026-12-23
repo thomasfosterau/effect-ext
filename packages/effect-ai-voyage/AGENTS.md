@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-ai-voyage
 
-A first-party provider over Voyage AI: `VoyageClient` (`/v1/embeddings`, `/v1/contextualizedembeddings`, `/v1/rerank`), `VoyageEmbeddingModel` (an `effect/ai` `EmbeddingModel`) and `VoyageRerankerModel` (an `effect-ext` `RerankerModel`). Shaped like `effect-ai-mistral`.
+A first-party provider over Voyage AI: `VoyageClient` (`/v1/embeddings`, `/v1/contextualizedembeddings`, `/v1/multimodalembeddings`, `/v1/rerank`), `VoyageEmbeddingModel` (an `effect/ai` `EmbeddingModel`), and `VoyageMultimodalEmbeddingModel` and `VoyageRerankerModel` (`effect-ext` services). Shaped like `effect-ai-mistral`.
 
 ## Boundary
 
@@ -15,3 +15,4 @@ Peer: `effect`. May import `@thomasfosterau/effect-ext` (a `workspace:*` depende
 - **Embeddings come back in input order**, sorted by Voyage's reported `index` (arrival order when absent); `EmbeddingModel.make` checks one result per input.
 - **`EMBEDDING_MODELS` gates only what it knows**: any model id is accepted and an unknown id goes to Voyage as-is, but a known model's `outputDimension` must be one it lists (checked before any request), and its `maxTotalTokens` sizes the batches.
 - **Batches stay within Voyage's per-request limits**: at most 1000 inputs, and estimated tokens (one per three characters, deliberately high) within `maxTotalTokens`; batches run in order and usage is summed.
+- **A multimodal request is all URLs or all bytes**, because Voyage refuses a mix: the batches split on it, and one input with both fails before the request. Token estimates are upper bounds: an image of unknown size counts as 16 million pixels, a video as a whole input's 32,000 tokens.

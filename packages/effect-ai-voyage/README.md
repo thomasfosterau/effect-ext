@@ -40,6 +40,7 @@ const program = Effect.flatMap(EmbeddingModel.EmbeddingModel, (model) =>
 | --- | --- |
 | `VoyageClient` | The HTTP client service (`make` / `layer` / `layerConfig`), with `apiKey`, `apiUrl` and `transformClient` options. |
 | `VoyageEmbeddingModel` | The `EmbeddingModel` layer, with `inputType`, `outputDimension` and the `EMBEDDING_MODELS` matrix (dimensions, context and per-request token limits); `embedQuantized` (int8, uint8, binary, ubinary) and `embedContextualized` (`voyage-context-3`). Large inputs are split across requests within Voyage's per-request limits. |
+| `VoyageMultimodalEmbeddingModel` | The `MultimodalEmbeddingModel` layer over `/v1/multimodalembeddings` (default `voyage-multimodal-3.5`, 1024 dimensions): text, images and MP4 video, interleaved. Voyage's media types, 20 MB and 16 million pixel limits are checked before the request, and a large batch is split. One input cannot mix URLs with bytes. |
 | `VoyageRerankerModel` | The `RerankerModel` layer and the `RERANKER_MODELS` ids. |
 
 Every failure leaves the provider as an `AiError`. Per-export detail is in the [source doc comments](https://github.com/thomasfosterau/effect-ext/tree/trunk/packages/effect-ai-voyage/src).

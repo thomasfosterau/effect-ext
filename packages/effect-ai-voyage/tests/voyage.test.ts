@@ -13,6 +13,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest";
+import * as Arr from "effect/Array";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -24,10 +25,11 @@ import * as Redacted from "effect/Redacted";
 import * as Tracer from "effect/Tracer";
 import { AiError, EmbeddingModel } from "effect/ai";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { RerankerModel } from "@thomasfosterau/effect-ext";
+import { MultimodalEmbeddingModel, RerankerModel } from "@thomasfosterau/effect-ext";
 import {
   VoyageClient,
   VoyageEmbeddingModel,
+  VoyageMultimodalEmbeddingModel,
   VoyageRerankerModel,
 } from "@thomasfosterau/effect-ai-voyage";
 import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
@@ -775,6 +777,193 @@ describe("VoyageEmbeddingModel.embedContextualized", () => {
 
         expect(http.method).toBe("createContextualizedEmbeddings");
         expect(decode.method).toBe("createContextualizedEmbeddings");
+      }),
+    );
+  });
+});
+
+// ── Multimodal embeddings ─────────────────────────────────────────────
+
+const multimodalLayer = (options?: VoyageMultimodalEmbeddingModel.Options) =>
+  VoyageMultimodalEmbeddingModel.layer(options).pipe(Layer.provide(clientLayer));
+
+const { image, text, video } = MultimodalEmbeddingModel;
+
+const photo = image(new Uint8Array([1, 2, 3]), "image/png");
+const linkedPhoto = image(new URL("https://example.com/a.jpg"), "image/jpeg");
+const linkedClip = video(new URL("https://example.com/a.mp4"), "video/mp4");
+
+/** Answers each input with the number of parts it has, in reverse order. */
+const countParts = (captured: CapturedRequest) => {
+  const inputs = Schema.decodeUnknownSync(
+    Schema.Array(Schema.Struct({ content: Schema.Array(Schema.Json) })),
+  )(captured.body["inputs"]);
+  return jsonResponse({
+    data: inputs.map(({ content }, index) => ({ embedding: [content.length], index })).toReversed(),
+    model: "voyage-multimodal-3.5",
+    usage: { text_tokens: 2, image_pixels: 100, total_tokens: 5 },
+  });
+};
+
+describe("VoyageMultimodalEmbeddingModel", () => {
+  layer(multimodalLayer())((t) => {
+    t.effect("embeds text, bytes and video, keeping input order", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(countParts);
+
+        const response = yield* MultimodalEmbeddingModel.embed({
+          inputType: "document",
+          inputs: [
+            [text("a harbour")],
+            [text("at dawn"), photo],
+            [video(new Uint8Array([4]), "video/mp4"), text("x"), text("y")],
+          ],
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(calls).toHaveLength(1);
+        expect(calls[0]?.url).toBe("https://api.voyageai.com/v1/multimodalembeddings");
+        expect(calls[0]?.body).toEqual({
+          model: "voyage-multimodal-3.5",
+          input_type: "document",
+          inputs: [
+            { content: [{ type: "text", text: "a harbour" }] },
+            {
+              content: [
+                { type: "text", text: "at dawn" },
+                { type: "image_base64", image_base64: "data:image/png;base64,AQID" },
+              ],
+            },
+            {
+              content: [
+                { type: "video_base64", video_base64: "data:video/mp4;base64,BA==" },
+                { type: "text", text: "x" },
+                { type: "text", text: "y" },
+              ],
+            },
+          ],
+        });
+        expect(response.embeddings.map(({ vector }) => vector)).toEqual([[1], [2], [3]]);
+        expect(response.usage.inputTokens).toBe(5);
+        expect(response.metadata).toEqual({ voyage: { textTokens: 2, imagePixels: 100 } });
+      }),
+    );
+
+    t.effect("sends URLs and bytes in separate requests and sums their usage", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(countParts);
+
+        const response = yield* MultimodalEmbeddingModel.embed({
+          inputs: [[linkedPhoto], [text("a"), linkedClip], [photo, text("b"), text("c")]],
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(calls.map(({ body }) => body["inputs"])).toEqual([
+          [
+            { content: [{ type: "image_url", image_url: "https://example.com/a.jpg" }] },
+            {
+              content: [
+                { type: "text", text: "a" },
+                { type: "video_url", video_url: "https://example.com/a.mp4" },
+              ],
+            },
+          ],
+          [
+            {
+              content: [
+                { type: "image_base64", image_base64: "data:image/png;base64,AQID" },
+                { type: "text", text: "b" },
+                { type: "text", text: "c" },
+              ],
+            },
+          ],
+        ]);
+        expect(response.embeddings.map(({ vector }) => vector)).toEqual([[1], [2], [3]]);
+        expect(response.usage.inputTokens).toBe(10);
+      }),
+    );
+
+    t.effect("splits a batch that may pass 320,000 tokens", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(countParts);
+
+        // A video counts as 32,000 tokens, so ten fill a request.
+        yield* MultimodalEmbeddingModel.embed({
+          inputs: Arr.makeBy(11, () => [linkedClip]),
+        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+        expect(calls.map(({ body }) => body["inputs"])).toEqual([
+          expect.objectContaining({ length: 10 }),
+          expect.objectContaining({ length: 1 }),
+        ]);
+      }),
+    );
+
+    t.effect("refuses an input that mixes URLs and bytes, without a request", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(countParts);
+
+        const failure = yield* expectFailureInstanceOf(
+          MultimodalEmbeddingModel.embed({ inputs: [[text("a")], [linkedPhoto, photo]] }).pipe(
+            Effect.provideService(FetchHttpClient.Fetch, fetch),
+          ),
+          AiError.AiError,
+        );
+
+        expect(failure.reason._tag).toBe("InvalidUserInputError");
+        expect(failure.message).toContain("Input 1 mixes URLs and bytes");
+        expect(calls).toEqual([]);
+      }),
+    );
+
+    t.effect("maps an HTTP failure and a malformed body to AiError", () =>
+      Effect.gen(function* () {
+        const failing = makeFetch(() => jsonResponse({ detail: "boom" }, 500));
+        const malformed = makeFetch(() => jsonResponse({ data: "nope" }));
+        const embedText = MultimodalEmbeddingModel.embed({ inputs: [[text("a")]] });
+
+        const http = yield* expectFailureInstanceOf(
+          embedText.pipe(Effect.provideService(FetchHttpClient.Fetch, failing.fetch)),
+          AiError.AiError,
+        );
+        const decode = yield* expectFailureInstanceOf(
+          embedText.pipe(Effect.provideService(FetchHttpClient.Fetch, malformed.fetch)),
+          AiError.AiError,
+        );
+
+        expect(http.method).toBe("createMultimodalEmbeddings");
+        expect(decode.method).toBe("createMultimodalEmbeddings");
+      }),
+    );
+  });
+
+  layer(multimodalLayer({ outputDimension: 256, truncation: false }))((t) => {
+    t.effect("sends the dimension and truncation when set", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(countParts);
+
+        yield* MultimodalEmbeddingModel.embed({ inputs: [[text("a")]] }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+
+        expect(calls[0]?.body).toMatchObject({ output_dimension: 256, truncation: false });
+      }),
+    );
+  });
+
+  layer(multimodalLayer({ model: "voyage-multimodal-3", outputDimension: 256 }))((t) => {
+    t.effect("refuses what the model does not offer, without a request", () =>
+      Effect.gen(function* () {
+        const { calls, fetch } = makeFetch(countParts);
+        const failureOf = (parts: ReadonlyArray<MultimodalEmbeddingModel.ContentPart>) =>
+          expectFailureInstanceOf(
+            MultimodalEmbeddingModel.embed({ inputs: [parts] }).pipe(
+              Effect.provideService(FetchHttpClient.Fetch, fetch),
+            ),
+            AiError.AiError,
+          );
+
+        expect((yield* failureOf([linkedClip])).message).toContain("does not accept videos");
+        expect((yield* failureOf([text("a")])).message).toContain("output dimension 256");
+        expect(calls).toEqual([]);
       }),
     );
   });
