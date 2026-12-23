@@ -44,17 +44,28 @@ JSON Merge Patch ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)): a patch s
 
 - `MergePatch.apply(document, patch)` — the patched document.
 - `MergePatch.diff(from, to)` — the patch that turns `from` into `to`, or `Option.none()` when there is none (a patch can't set a member to `null`, since `null` means "remove").
+- `MergePatch.fromStruct(schema, { rejectNull? })` — the schema of a patch for the documents a struct describes. An absent member stays absent, `null` decodes to `Option.none()` and a value to `Option.some(value)`, which `TriState.read` reads. A member that is itself a struct (or an optional or nullable one) takes a patch in turn; anything else is replaced whole. RFC 7396 lets a patch remove any member; `rejectNull: true` refuses it for one the document requires.
 
 ```ts
-import { Option } from "effect";
+import { Option, Schema } from "effect";
 import { MergePatch } from "@thomasfosterau/effect-ext";
 
 MergePatch.apply({ title: "Hello", draft: true }, { draft: null }); // { title: "Hello" }
 MergePatch.diff({ title: "Hello", draft: true }, { title: "Hi" }); // Option.some({ title: "Hi", draft: null })
 MergePatch.diff({ a: 1 }, { a: null }); // Option.none() — no patch can set a member to null
+
+const Note = Schema.Struct({ title: Schema.String, summary: Schema.optionalKey(Schema.String) });
+const NotePatch = MergePatch.fromStruct(Note);
+Schema.decodeUnknownSync(NotePatch)({ summary: null }); // { summary: Option.none() }
+MergePatch.apply(
+  { title: "Hello", summary: "Hi" },
+  Schema.encodeSync(NotePatch)({ summary: Option.none() }),
+); // { title: "Hello" }
 ```
 
-When to use which: `TriState` for a known set of fields on a typed update input, `MergePatch` for any JSON document — a REST API's PATCH body, a stored JSON column, a config file.
+A patched document can still break a rule about the whole of it, so decode it with the document's own schema before you store it.
+
+When to use which: `TriState` for hand-picked clearable fields on a typed update input, `MergePatch.fromStruct` for a patch with the shape of a whole schema, `MergePatch.apply` and `diff` for any JSON document — a REST API's PATCH body, a stored JSON column, a config file.
 
 ## Issues
 

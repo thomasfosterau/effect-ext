@@ -2,11 +2,15 @@
  * @module tests/MergePatch
  *
  * `MergePatch.apply` against the 15 examples of RFC 7396 Appendix A, the
- * `__proto__` / `toString` member names, `diff`'s `Option.none()` cases, and a
- * property test: `apply(from, diff(from, to))` equals `to`.
+ * `__proto__` / `toString` member names, `diff`'s `Option.none()` cases, a
+ * property test (`apply(from, diff(from, to))` equals `to`), and `fromStruct`:
+ * the three states, nested structs, `rejectNull`, and that a decoded patch
+ * encodes to the same bytes and applies like the untyped one.
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import * as Eq from "effect/Equal";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -119,4 +123,97 @@ describe("property", () => {
         : Eq.equals(MergePatch.apply(from, patch.value), to);
     },
   );
+});
+
+describe("fromStruct", () => {
+  class Address extends Schema.Class<Address, { readonly brand: unique symbol }>("Address")({
+    street: Schema.String,
+    city: Schema.String,
+  }) {}
+
+  const Person = Schema.Struct({
+    name: Schema.String,
+    born: Schema.optional(Schema.DateTimeUtcFromString),
+    nickname: Schema.NullOr(Schema.String),
+    motto: Schema.OptionFromNullOr(Schema.String),
+    bio: Schema.OptionFromOptionalKey(Schema.String),
+    role: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("guest"))),
+    extra: Schema.optionalKey(Schema.Json),
+    home: Address,
+    work: Schema.optionalKey(
+      Schema.NullOr(Schema.Struct({ desk: Schema.FiniteFromString, floor: Schema.Finite })),
+    ),
+    tags: Schema.Array(Schema.NullOr(Schema.String)),
+  });
+  const Patch = MergePatch.fromStruct(Person);
+  const decode = Schema.decodeUnknownSync(Patch);
+  const encode = Schema.encodeSync(Patch);
+
+  it("leaves absent members absent", () => {
+    expect(decode({})).toStrictEqual({});
+  });
+
+  it("reads null as a removal for every member, whatever its schema accepts", () => {
+    const patch = R.map(Person.fields, () => null);
+    const decoded = decode(patch);
+    expect(decoded).toStrictEqual(R.map(Person.fields, () => Option.none()));
+    expect(encode(decoded)).toStrictEqual(patch);
+  });
+
+  it("decodes each value with its field's schema, and structs as patches", () => {
+    const patch = {
+      born: "1815-12-10T00:00:00.000Z",
+      nickname: "Ada",
+      motto: "Onwards",
+      bio: "Wrote programs",
+      role: "admin",
+      extra: { theme: "dark", font: null },
+      home: { city: "London", street: null },
+      work: { desk: "12" },
+      tags: ["a", null],
+    };
+    const decoded = decode(patch);
+    expect(decoded).toStrictEqual({
+      born: Option.some(DateTime.makeUnsafe(patch.born)),
+      nickname: Option.some("Ada"),
+      motto: Option.some(Option.some("Onwards")),
+      bio: Option.some(Option.some("Wrote programs")),
+      role: Option.some("admin"),
+      extra: Option.some({ theme: "dark", font: null }),
+      home: Option.some({ city: Option.some("London"), street: Option.none() }),
+      work: Option.some({ desk: Option.some(12) }),
+      tags: Option.some(["a", null]),
+    });
+    expect(encode(decoded)).toStrictEqual(patch);
+  });
+
+  it("refuses a value its field's schema refuses, at any depth", () => {
+    expect(Option.isNone(Schema.decodeUnknownOption(Patch)({ name: 1 }))).toBe(true);
+    expect(Option.isNone(Schema.decodeUnknownOption(Patch)({ home: { city: 1 } }))).toBe(true);
+  });
+
+  it("with rejectNull, refuses null only for members the document requires", () => {
+    const strict = Schema.decodeUnknownOption(MergePatch.fromStruct(Person, { rejectNull: true }));
+    const refused = R.keys(
+      R.filter(Person.fields, (_, key) => Option.isNone(strict(R.singleton(key, null)))),
+    );
+    expect(refused).toStrictEqual(["name", "home", "tags"]);
+    expect(Option.isNone(strict({ work: { desk: null } }))).toBe(true);
+    expect(strict({ name: "Ada" })).toStrictEqual(Option.some({ name: Option.some("Ada") }));
+  });
+
+  it("applies once encoded, giving a document the struct decodes", () => {
+    const patched = MergePatch.apply(
+      { title: "Hello", author: { name: "Ada", url: "https://a.example" } },
+      Schema.encodeSync(
+        MergePatch.fromStruct(
+          Schema.Struct({
+            title: Schema.String,
+            author: Schema.Struct({ name: Schema.String, url: Schema.optionalKey(Schema.String) }),
+          }),
+        ),
+      )({ author: Option.some({ url: Option.none() }) }),
+    );
+    expect(patched).toEqual({ title: "Hello", author: { name: "Ada" } });
+  });
 });
