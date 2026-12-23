@@ -460,7 +460,6 @@ export const mediaStreamSource = (
   // `getDisplayMedia`, so it is the platform's `MediaStream`.
   context.createMediaStreamSource(stream as MediaStream);
 
-
 /** `navigator.getGamepads`, bound to `navigator`, and the window its events fire on, where the context has both. */
 export const ambientGamepads = (): Option.Option<GamepadsEnvironment> =>
   Option.map(

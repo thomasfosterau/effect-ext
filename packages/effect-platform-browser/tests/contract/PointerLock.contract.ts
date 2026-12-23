@@ -20,12 +20,18 @@ export const pointerLockContract = <R>(
   layer: Layer.Layer<R | PointerLock.PointerLock>,
 ): void => {
   describe(`PointerLock contract (${label})`, () => {
-    it.live("holds the pointer for the scope, and ends the movements with it", () =>
+    it.live("holds the pointer for the scope, and ends the movements with it", ({ skip }) =>
       Effect.gen(function* () {
         const target = yield* element;
         const moves = yield* Effect.scoped(
           Effect.gen(function* () {
-            yield* fromClick(PointerLock.lock(target));
+            yield* fromClick(PointerLock.lock(target)).pipe(
+              // Playwright's WebKit refuses the lock because its window has no focus.
+              Effect.catchIf(
+                (error) => String(error.cause).includes("window to have focus"),
+                () => Effect.sync(() => skip("the window has no focus")),
+              ),
+            );
             const held = yield* Stream.runHead(PointerLock.changes);
             expect(Option.flatten(held)).toStrictEqual(Option.some(target));
             return yield* Effect.forkDetach(Stream.runDrain(PointerLock.movements), {

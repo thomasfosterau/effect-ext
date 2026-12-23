@@ -216,7 +216,6 @@ export * as PictureInPicture from "./PictureInPicture.ts";
  */
 export * as WebAudio from "./WebAudio.ts";
 
-
 /**
  * @since 0.15.0
  */

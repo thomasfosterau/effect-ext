@@ -30,7 +30,6 @@ export * as WorkerScope from "./WorkerScope.ts";
  */
 export * as Caches from "./Caches.ts";
 
-
 /**
  * @since 0.15.0
  */

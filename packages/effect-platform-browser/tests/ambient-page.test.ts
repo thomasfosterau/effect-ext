@@ -27,7 +27,6 @@ import {
   MediaDevices,
   MediaQuery,
   MediaSession,
-
   Motion,
   Navigation,
   Navigator,
@@ -239,7 +238,6 @@ class FakeMediaMetadata {
 }
 /** A picture-in-picture window that is already closed. */
 const pipWindow = Object.assign(new EventTarget(), { closed: true, close: () => {} });
-
 
 /** iOS's prompt, a static that reads `this`; the orientation event has none here. */
 const prompted: Array<unknown> = [];
@@ -476,7 +474,6 @@ describe("Browser.layer over a page's globals", () => {
       });
     }).pipe(Effect.scoped, Effect.provide(Browser.layer)),
   );
-
 
   it.effect("wires the input devices to the window and the navigator", () =>
     Effect.gen(function* () {

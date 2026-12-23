@@ -16,3 +16,8 @@ export const fromClick = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effec
       userEvent.click(document.body).catch((cause: unknown) => resume(Effect.die(cause)));
     }),
   );
+
+/** Clicks the page, as the user would: the activation a guarded API needs. */
+export const click = Effect.orDie(
+  Effect.tryPromise({ try: () => userEvent.click(document.body), catch: String }),
+);

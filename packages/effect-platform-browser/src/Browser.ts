@@ -91,7 +91,6 @@ export const layer: Layer.Layer<
   | MediaDevices.MediaDevices
   | MediaQuery.MediaQuery
   | MediaSession.MediaSession
-
   | Motion.Motion
   | Navigation.Navigation
   | Navigator.Navigator
@@ -99,7 +98,6 @@ export const layer: Layer.Layer<
   | PageLifecycle.PageLifecycle
   | PageVisibility.PageVisibility
   | PictureInPicture.PictureInPicture
-
   | PointerLock.PointerLock
   | ScreenOrientation.ScreenOrientation
   | SpeechRecognition.SpeechRecognition
