@@ -9,6 +9,35 @@ import * as Schema from "effect/Schema";
 import { Headers } from "effect/http";
 import { LinkHeader } from "@thomasfosterau/effect-ext/UriTemplate";
 
+/** The faster of three runs, after one to warm up, so a pause in one doesn't count. */
+const parseMillis = (header: string): number => {
+  LinkHeader.parse(header);
+  return Math.min(
+    ...[1, 2, 3].map(() => {
+      const start = performance.now();
+      LinkHeader.parse(header);
+      return performance.now() - start;
+    }),
+  );
+};
+
+describe("LinkHeader.parse — hostile headers", () => {
+  it("starts a target at the last `<` before its `>`", () => {
+    expect(LinkHeader.parse("<a<b>; rel=next")).toStrictEqual([
+      LinkHeader.make("b", { rel: "next" }),
+    ]);
+    expect(LinkHeader.parse("<<<<")).toStrictEqual([]);
+  });
+
+  // Growth, not a time budget: 8 times the input takes 8 times as long when
+  // parsing is linear, and 64 times when it is quadratic.
+  it("takes linear time on a header of unclosed `<`", () => {
+    const small = parseMillis("<".repeat(5000));
+    const large = parseMillis("<".repeat(40_000));
+    expect(large).toBeLessThan(Math.max(small, 0.5) * 24);
+  });
+});
+
 describe("LinkHeader.parse — RFC 8288 §3.5", () => {
   it("reads a target, rel and title", () => {
     const [link] = LinkHeader.parse(
