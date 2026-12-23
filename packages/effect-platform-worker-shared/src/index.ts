@@ -5,6 +5,8 @@ export * as AppBadge from "./AppBadge.ts";
 export * as Blobs from "./Blobs.ts";
 export * as BrowserFileSystem from "./BrowserFileSystem.ts";
 export * as Compression from "./Compression.ts";
+
+export * as Canvas from "./Canvas.ts";
 export * as CookieStore from "./CookieStore.ts";
 export * as EventSource from "./EventSource.ts";
 export * as Gpu from "./Gpu.ts";

@@ -627,11 +627,16 @@ export default defineConfig({
           "packages/effect-platform-browser/src/{Gamepads,Motion,PointerLock}.ts",
           "packages/effect-platform-browser/src/testing/{gamepads,motion,pointer-lock}.ts",
           "packages/effect-platform-worker-shared/src/Sensors.ts",
+
+          // A document's `defaultView`, `null` once its window is gone.
+          "packages/effect-platform-browser/src/CanvasElement.ts",
           // A drag event's `dataTransfer`, `null` for a synthetic event, and a
           // dropped item's `getAsFile` and `getAsFileSystemHandle`, `null` for
           // an item that is not a file.
           "packages/effect-platform-browser/src/FileDrop.ts",
           "packages/effect-platform-browser/src/testing/file-drop.ts",
+          // `getContext`, `null` for a canvas with another context.
+          "packages/effect-platform-worker-shared/src/Canvas.ts",
           // `cookieStore.get`, which resolves `null` for a cookie that is not set.
           "packages/effect-platform-worker-shared/src/CookieStore.ts",
           // `mark` and `measure`, which return no entry in older agents.
@@ -734,11 +739,12 @@ export default defineConfig({
       // `GPUAdapter` and `GPUDevice` the package calls, then stands in for
       // the whole interface: it is cast once per object, and mirrors the
       // platform's own shapes (`null` scopes, rejected promises of `Error`s,
-      // mutable bookkeeping a test reads). The browser package's fake audio
-      // contexts and picture-in-picture window do the same.
+      // mutable bookkeeping a test reads). Its canvas double does the same for
+      // drawing contexts, and the browser package's fake audio contexts and
+      // picture-in-picture window do too.
       {
         files: [
-          "packages/effect-platform-worker-shared/src/GpuTesting.ts",
+          "packages/effect-platform-worker-shared/src/{Gpu,Canvas}Testing.ts",
           "packages/effect-platform-browser/src/testing/{picture-in-picture,web-audio}.ts",
         ],
         rules: {

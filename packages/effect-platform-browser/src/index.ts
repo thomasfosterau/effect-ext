@@ -30,6 +30,11 @@ export * as Browser from "./Browser.ts";
 export * as CustomElements from "./CustomElements.ts";
 
 /**
+ * @since 0.15.0
+ */
+export * as CanvasElement from "./CanvasElement.ts";
+
+/**
  * @since 0.1.0
  */
 export * as Credentials from "./Credentials.ts";
