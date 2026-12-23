@@ -20,6 +20,10 @@ import {
   WebAudio,
   MediaSession,
   PictureInPicture,
+  Gamepads,
+  Keyboard,
+  Motion,
+  PointerLock,
 } from "@thomasfosterau/effect-platform-browser";
 
 installGlobals({ navigator: undefined });
@@ -45,6 +49,11 @@ describe("Browser.layer without a navigator", () => {
         webAudio: (yield* WebAudio.WebAudio).supported,
         mediaSession: (yield* MediaSession.MediaSession).supported,
         pictureInPicture: (yield* PictureInPicture.PictureInPicture).supported,
+
+        gamepads: (yield* Gamepads.Gamepads).supported,
+        keyboard: (yield* Keyboard.Keyboard).supported,
+        motion: (yield* Motion.Motion).supported,
+        pointerLock: (yield* PointerLock.PointerLock).supported,
         audio: (yield* AudioOutput.AudioOutput).supported,
       }).toStrictEqual({
         userAgent: "",
@@ -63,6 +72,11 @@ describe("Browser.layer without a navigator", () => {
         webAudio: false,
         mediaSession: false,
         pictureInPicture: { video: false, document: false },
+
+        gamepads: false,
+        keyboard: false,
+        motion: { orientation: false, absolute: false, motion: false },
+        pointerLock: false,
         audio: false,
       });
     }).pipe(Effect.provide(Browser.layer)),

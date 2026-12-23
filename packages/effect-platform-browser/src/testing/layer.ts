@@ -21,6 +21,11 @@ import * as TestInstalledApp from "./installed-app.ts";
 import * as TestFullscreen from "./fullscreen.ts";
 import * as TestGeolocation from "./geolocation.ts";
 import * as TestIdleDetection from "./idle-detection.ts";
+import * as TestGamepads from "./gamepads.ts";
+import * as TestKeyboard from "./keyboard.ts";
+import * as TestMotion from "./motion.ts";
+import * as TestPointerLock from "./pointer-lock.ts";
+import * as TestSensors from "./sensors.ts";
 import * as TestLocks from "./locks.ts";
 import * as TestMediaDevices from "./media-devices.ts";
 import * as TestMediaCapabilities from "./media-capabilities.ts";
@@ -85,6 +90,11 @@ export const layer = Layer.mergeAll(
   TestFullscreen.layer(),
   TestGeolocation.layer(),
   TestIdleDetection.layer(),
+  TestGamepads.layer(),
+  TestKeyboard.layer(),
+  TestMotion.layer(),
+  TestPointerLock.layer(),
+  TestSensors.layer(),
   TestLocks.layer(),
   TestMediaDevices.layer(),
   TestMediaCapabilities.layer(),

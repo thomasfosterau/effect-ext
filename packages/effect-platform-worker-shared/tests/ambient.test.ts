@@ -7,8 +7,11 @@ import { describe, expect, it } from "@effect/vitest";
 import { fakeScopeConstructor, installGlobals } from "./globals.ts";
 import * as Effect from "effect/Effect";
 import * as Caches from "@thomasfosterau/effect-platform-worker-shared/Caches";
+
+import * as Stream from "effect/Stream";
 import * as Serial from "@thomasfosterau/effect-platform-worker-shared/Serial";
 import * as Hid from "@thomasfosterau/effect-platform-worker-shared/Hid";
+import * as Sensors from "@thomasfosterau/effect-platform-worker-shared/Sensors";
 import * as Usb from "@thomasfosterau/effect-platform-worker-shared/Usb";
 import * as AppBadge from "@thomasfosterau/effect-platform-worker-shared/AppBadge";
 import * as WorkerScope from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
@@ -37,6 +40,8 @@ installGlobals({
   crossOriginIsolated: false,
   navigator,
   caches: Caches.memoryCacheStorage(),
+
+  Gyroscope: EventTarget,
 });
 
 describe("WorkerScope's ambient default", () => {
@@ -66,6 +71,9 @@ describe("AppBadge's ambient default", () => {
       expect(yield* Serial.ports).toEqual([]);
       expect(yield* Usb.devices).toEqual([]);
       expect(yield* Hid.devices).toEqual([]);
+      const missing = yield* Effect.flip(Stream.runDrain(Sensors.readings("Accelerometer")));
+      expect(missing.reason).toBe("Unsupported");
+      expect(yield* Sensors.Sensors.useSync(({ supported }) => supported("Gyroscope"))).toBe(true);
     }),
   );
 });

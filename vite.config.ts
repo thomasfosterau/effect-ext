@@ -621,6 +621,12 @@ export default defineConfig({
           // `document.pictureInPictureElement`.
           "packages/effect-platform-browser/src/{MediaSession,PictureInPicture}.ts",
           "packages/effect-platform-browser/src/testing/{media-session,picture-in-picture}.ts",
+
+          // A gamepad's empty slot and missing motor, `pointerLockElement`, and
+          // the angles, axes and sensor readings a device can't give.
+          "packages/effect-platform-browser/src/{Gamepads,Motion,PointerLock}.ts",
+          "packages/effect-platform-browser/src/testing/{gamepads,motion,pointer-lock}.ts",
+          "packages/effect-platform-worker-shared/src/Sensors.ts",
           // A drag event's `dataTransfer`, `null` for a synthetic event, and a
           // dropped item's `getAsFile` and `getAsFileSystemHandle`, `null` for
           // an item that is not a file.

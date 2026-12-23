@@ -9,6 +9,7 @@ import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import {
@@ -20,10 +21,13 @@ import {
   DomObservers,
   FilePicker,
   Frames,
+  Gamepads,
   InstalledApp,
+  Keyboard,
   MediaDevices,
   MediaQuery,
   MediaSession,
+  Motion,
   Navigation,
   Navigator,
   Notifications,
@@ -63,6 +67,16 @@ class FakeNavigator {
     playbackState: "none",
     setActionHandler: () => {},
     setPositionState: () => {},
+  };
+
+  readonly pads = [null, { index: 1, id: "Pad", mapping: "", timestamp: 1, buttons: [], axes: [] }];
+  getGamepads(this: FakeNavigator) {
+    return this.pads;
+  }
+  readonly keyboard = {
+    lock: () => Promise.resolve(),
+    unlock: () => {},
+    getLayoutMap: () => Promise.resolve([["KeyQ", "a"]]),
   };
   readonly battery = Object.assign(new EventTarget(), {
     charging: true,
@@ -225,6 +239,15 @@ class FakeMediaMetadata {
 /** A picture-in-picture window that is already closed. */
 const pipWindow = Object.assign(new EventTarget(), { closed: true, close: () => {} });
 
+/** iOS's prompt, a static that reads `this`; the orientation event has none here. */
+const prompted: Array<unknown> = [];
+const motionEvent = {
+  requestPermission(this: unknown) {
+    prompted.push(this === motionEvent);
+    return Promise.resolve("granted");
+  },
+};
+
 const queries: Array<{ readonly self: unknown; readonly query: string }> = [];
 function matchMedia(this: unknown, query: string) {
   queries.push({ self: this, query });
@@ -251,6 +274,9 @@ installGlobals({
   OfflineAudioContext: FakeAudioContext,
   MediaMetadata: FakeMediaMetadata,
   documentPictureInPicture: { requestWindow: () => Promise.resolve(pipWindow) },
+
+  DeviceOrientationEvent: function DeviceOrientationEvent() {},
+  DeviceMotionEvent: motionEvent,
   launchQueue,
   requestAnimationFrame,
   cancelAnimationFrame,
@@ -447,6 +473,24 @@ describe("Browser.layer over a page's globals", () => {
         window: pipWindow,
       });
     }).pipe(Effect.scoped, Effect.provide(Browser.layer)),
+  );
+
+  it.effect("wires the input devices to the window and the navigator", () =>
+    Effect.gen(function* () {
+      expect({
+        pads: Arr.map(yield* Gamepads.connected, ({ id }) => id),
+        layout: HashMap.toEntries(yield* Keyboard.layoutMap),
+        motion: (yield* Motion.Motion).supported,
+        permission: yield* Motion.requestPermission,
+        prompted,
+      }).toStrictEqual({
+        pads: ["Pad"],
+        layout: [["KeyQ", "a"]],
+        motion: { orientation: true, absolute: false, motion: true },
+        permission: "granted",
+        prompted: [true],
+      });
+    }).pipe(Effect.provide(Browser.layer)),
   );
 
   it.effect("follows connectivity through the window's own events", () =>
