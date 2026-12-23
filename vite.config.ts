@@ -579,7 +579,7 @@ export default defineConfig({
           "packages/effect-platform-service-worker/src/{Clients,Events}.ts",
           // The page's mirrors: `controller`, the registration's workers,
           // `getRegistration`, `getSubscription`.
-          "packages/effect-platform-browser/src/{ServiceWorkerContainer,PushManager}.ts",
+          "packages/effect-platform-browser/src/{BackgroundFetch,ServiceWorkerContainer,PushManager}.ts",
           // The observer entries: `rootBounds`, a mutation record's
           // `attributeName` and `oldValue`.
           "packages/effect-platform-browser/src/DomObservers.ts",

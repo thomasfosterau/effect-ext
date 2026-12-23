@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import { openCache, type CacheError } from "@thomasfosterau/effect-platform-worker-shared/Caches";
-import { onFetch, route } from "@thomasfosterau/effect-platform-service-worker/Fetch";
+import { onFetch, route, staticRoutes } from "@thomasfosterau/effect-platform-service-worker/Fetch";
 import {
   migrate,
   onActivate,
@@ -46,6 +46,14 @@ const worker = Match.value(kind).pipe(
   Match.when("slow-install", () => make(onInstall(slow("install")))),
   Match.when("slow-activate", () => make(onActivate(Effect.ignore(slow("activate"))), answering)),
   Match.when("slow-migrate", () => make(migrate("db", slow("migrate")), answering)),
+  Match.when("static-routes", () =>
+    make(
+      staticRoutes([
+        { condition: { urlPattern: { pathname: "*/answer-direct" } }, source: "network" },
+      ]),
+      answering,
+    ),
+  ),
   Match.orElse(() => make()),
 );
 

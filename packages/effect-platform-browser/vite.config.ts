@@ -49,6 +49,7 @@ export default packageConfig({
     PageLifecycle: "src/PageLifecycle.ts",
     PageVisibility: "src/PageVisibility.ts",
     PermissionStatus: "src/PermissionStatus.ts",
+    BackgroundFetch: "src/BackgroundFetch.ts",
     PushManager: "src/PushManager.ts",
     PointerLock: "src/PointerLock.ts",
     ScreenOrientation: "src/ScreenOrientation.ts",

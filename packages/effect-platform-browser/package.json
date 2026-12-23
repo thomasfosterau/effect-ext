@@ -74,6 +74,7 @@
     "./PermissionStatus": "./src/PermissionStatus.ts",
     "./PictureInPicture": "./src/PictureInPicture.ts",
     "./Popover": "./src/Popover.ts",
+    "./BackgroundFetch": "./src/BackgroundFetch.ts",
     "./PushManager": "./src/PushManager.ts",
     "./PointerLock": "./src/PointerLock.ts",
     "./ScreenOrientation": "./src/ScreenOrientation.ts",
@@ -253,6 +254,10 @@
         "types": "./dist/Popover.d.ts",
         "import": "./dist/Popover.js"
       },
+      "./BackgroundFetch": {
+        "types": "./dist/BackgroundFetch.d.ts",
+        "import": "./dist/BackgroundFetch.js"
+      },
       "./PushManager": {
         "types": "./dist/PushManager.d.ts",
         "import": "./dist/PushManager.js"
@@ -316,6 +321,7 @@
     "@effect/language-service": "catalog:",
     "@effect/platform-browser": "catalog:",
     "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-platform-service-worker": "workspace:*",
     "@vitest/coverage-istanbul": "catalog:",
     "effect": "catalog:",
     "happy-dom": "catalog:",

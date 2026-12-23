@@ -74,7 +74,7 @@ export const EventLifetime: Context.Reference<EventLifetimeService> = internal.E
 
 /**
  * Handles any other extendable event by its type, for one this package has
- * no handler for (`backgroundfetchsuccess`, say): the effect runs inside
+ * no handler for (`paymentrequest`, say): the effect runs inside
  * `waitUntil`, and a failure is logged and rejects it. Use
  * `Lifecycle.onInstall` and `Lifecycle.onActivate` for those two events.
  *
@@ -83,13 +83,13 @@ export const EventLifetime: Context.Reference<EventLifetimeService> = internal.E
  * import * as Effect from "effect/Effect"
  * import { type ExtendableEventLike, onEvent } from "@thomasfosterau/effect-platform-service-worker/Events"
  *
- * interface BackgroundFetchEvent extends ExtendableEventLike {
- *   readonly registration: { readonly id: string }
+ * interface PaymentRequestEvent extends ExtendableEventLike {
+ *   readonly paymentRequestId: string
  * }
- * const handler = onEvent("backgroundfetchsuccess", (event: BackgroundFetchEvent) =>
- *   Effect.log(`downloaded ${event.registration.id}`),
+ * const handler = onEvent("paymentrequest", (event: PaymentRequestEvent) =>
+ *   Effect.log(`pay ${event.paymentRequestId}`),
  * )
- * console.log(handler.type) // "backgroundfetchsuccess"
+ * console.log(handler.type) // "paymentrequest"
  * ```
  *
  * @since 0.15.0
