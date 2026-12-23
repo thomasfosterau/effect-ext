@@ -25,6 +25,7 @@ import {
   ambientLocation,
   ambientNavigation,
 } from "./internal/globals.ts";
+import { type ViewTransitions, withViewTransition } from "./ViewTransitions.ts";
 
 /**
  * How a navigation moves through the session history.
@@ -43,6 +44,7 @@ export type NavigationType = "push" | "replace" | "reload" | "traverse";
  */
 export interface HistoryEntryLike {
   readonly url: string | null;
+  readonly index?: number;
   getState(): unknown;
 }
 
@@ -67,7 +69,7 @@ export interface NavigationResultLike {
  */
 export interface NavigateEventLike {
   readonly navigationType: NavigationType;
-  readonly destination: { readonly url: string; getState(): unknown };
+  readonly destination: { readonly url: string; readonly index?: number; getState(): unknown };
   readonly canIntercept: boolean;
   readonly hashChange: boolean;
   readonly downloadRequest: string | null;
@@ -138,7 +140,9 @@ export interface NavigationEnvironment {
 /**
  * Where a navigation is going, as an `intercept` handler sees it. `state`
  * is the destination entry's raw state (`undefined` for a new entry
- * without one).
+ * without one). `from` is the URL it leaves. `direction` is `"back"` for an
+ * earlier entry, `"forward"` for a later or a new one, and `"none"` for a
+ * reload or a replacement.
  *
  * @since 0.1.0
  * @category models
@@ -148,6 +152,21 @@ export interface Destination {
   readonly navigationType: NavigationType;
   readonly hashChange: boolean;
   readonly state: unknown;
+  /** @since 0.15.0 */
+  readonly from: Option.Option<URL>;
+  /** @since 0.15.0 */
+  readonly direction: "forward" | "back" | "none";
+}
+
+/**
+ * How {@link intercept} renders: `viewTransition` runs each handler's effect
+ * inside a view transition of the types it returns.
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export interface InterceptOptions {
+  readonly viewTransition: (destination: Destination) => ReadonlyArray<string>;
 }
 
 /**
@@ -346,12 +365,31 @@ const awaitFinished = (operation: Operation, result: () => NavigationResultLike)
     }),
   ).pipe(Effect.asVoid);
 
-const destinationOf = (event: NavigateEventLike): Option.Option<Destination> =>
+/** Which way through the history `event` goes from `current`. */
+const directionOf = (
+  event: NavigateEventLike,
+  current: HistoryEntryLike | null,
+): Destination["direction"] => {
+  if (event.navigationType === "push") return "forward";
+  if (event.navigationType !== "traverse") return "none";
+  const indexes = Option.all([
+    Option.fromUndefinedOr(event.destination.index),
+    Option.fromNullishOr(current?.index),
+  ]);
+  return Option.exists(indexes, ([to, from]) => to < from) ? "back" : "forward";
+};
+
+const destinationOf = (
+  event: NavigateEventLike,
+  current: HistoryEntryLike | null,
+): Option.Option<Destination> =>
   Option.map(toUrl(event.destination.url), (url) => ({
     url,
     navigationType: event.navigationType,
     hashChange: event.hashChange,
     state: event.destination.getState(),
+    from: Option.flatMap(Option.fromNullishOr(current?.url), toUrl),
+    direction: directionOf(event, current),
   }));
 
 const overNavigation = (navigation: NavigationLike): NavigationService => {
@@ -386,7 +424,7 @@ const overNavigation = (navigation: NavigationLike): NavigationService => {
         const run = Effect.runPromiseWith(context);
         const onNavigate = (event: NavigateEventLike): void => {
           if (!event.canIntercept || event.downloadRequest !== null) return;
-          const effect = Option.flatMap(destinationOf(event), handler);
+          const effect = Option.flatMap(destinationOf(event, navigation.currentEntry), handler);
           if (Option.isSome(effect)) {
             event.intercept({ handler: () => run(effect.value, { signal: event.signal }) });
           }
@@ -711,12 +749,28 @@ export const setState = <S extends Schema.Top>(
     ),
   );
 
+/** {@link intercept}, which needs `ViewTransitions` only to run view transitions. */
+interface Intercept {
+  <E, R>(
+    handler: (destination: Destination) => Option.Option<Effect.Effect<void, E, R>>,
+  ): Effect.Effect<void, NavigationError, Navigation | R | Scope.Scope>;
+  <E, R>(
+    handler: (destination: Destination) => Option.Option<Effect.Effect<void, E, R>>,
+    options: InterceptOptions,
+  ): Effect.Effect<void, NavigationError, Navigation | ViewTransitions | R | Scope.Scope>;
+}
+
 /**
  * Takes over each navigation `handler` returns an effect for, until the
  * scope closes: the URL changes at once, the effect renders the
  * destination, and a newer navigation interrupts it. Navigations the page
  * cannot intercept (cross-origin, downloads) are left to the browser.
  * Fails `Unsupported` without the Navigation API.
+ *
+ * With `options.viewTransition`, each effect runs as the update of a view
+ * transition of the types it returns, so the browser animates between the
+ * two routes. The page is frozen while the effect runs: load a route's data
+ * before rendering it, or keep it quick.
  *
  * @example
  * ```ts
@@ -736,10 +790,44 @@ export const setState = <S extends Schema.Top>(
  * Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(TestNavigation.layer())))
  * ```
  *
+ * **Example** (Sliding forward and back)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as Option from "effect/Option"
+ * import { Navigation, ViewTransitions } from "@thomasfosterau/effect-platform-browser"
+ *
+ * // CSS then matches `:active-view-transition-type(back)`.
+ * const routes = Navigation.intercept(
+ *   (destination) => Option.some(Effect.log(`render ${destination.url.pathname}`)),
+ *   { viewTransition: ({ direction }) => [direction] },
+ * )
+ * const program = Effect.andThen(routes, Effect.never)
+ * if ("navigation" in globalThis) {
+ *   Effect.runFork(
+ *     program.pipe(
+ *       Effect.scoped,
+ *       Effect.provide(Navigation.layer),
+ *       Effect.provide(ViewTransitions.layer),
+ *     ),
+ *   )
+ * }
+ * ```
+ *
  * @since 0.1.0
  * @category accessors
  */
-export const intercept = <E, R>(
+export const intercept: Intercept = <E, R>(
   handler: (destination: Destination) => Option.Option<Effect.Effect<void, E, R>>,
-): Effect.Effect<void, NavigationError, Navigation | R | Scope.Scope> =>
-  Navigation.use((self) => self.intercept(handler));
+  options?: InterceptOptions,
+): Effect.Effect<void, NavigationError, Navigation | ViewTransitions | R | Scope.Scope> =>
+  Navigation.use((self) =>
+    options === undefined
+      ? self.intercept(handler)
+      : self.intercept((destination) =>
+          Option.map(
+            handler(destination),
+            withViewTransition({ types: options.viewTransition(destination) }),
+          ),
+        ),
+  );

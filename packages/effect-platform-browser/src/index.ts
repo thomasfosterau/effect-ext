@@ -1,4 +1,9 @@
 /**
+ * @since 0.15.0
+ */
+export * as Animations from "./Animations.ts";
+
+/**
  * @since 0.11.0
  */
 export * as AppTabs from "./AppTabs.ts";
@@ -190,6 +195,11 @@ export * as StorageEvents from "./StorageEvents.ts";
  * @since 0.11.0
  */
 export * as TextSelection from "./TextSelection.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as ViewTransitions from "./ViewTransitions.ts";
 
 /**
  * @since 0.1.0

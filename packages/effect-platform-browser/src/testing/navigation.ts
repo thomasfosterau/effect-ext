@@ -153,7 +153,7 @@ interface InFlight {
 
 class TestNavigateEvent implements NavigateEventLike {
   readonly navigationType: NavigationType;
-  readonly destination: { readonly url: string; getState(): unknown };
+  readonly destination: NavigateEventLike["destination"];
   readonly canIntercept: boolean;
   readonly hashChange: boolean;
   readonly downloadRequest: string | null;
@@ -182,7 +182,11 @@ class TestNavigationApi extends Listeners<NavigateEventLike> implements Navigati
   }
   get currentEntry(): HistoryEntryLike {
     const entry = this.#session.current;
-    return { url: entry.url, getState: () => clone(entry.state) };
+    return {
+      url: entry.url,
+      index: this.#session.index,
+      getState: () => clone(entry.state),
+    };
   }
   navigate(
     url: string,
@@ -243,7 +247,11 @@ class TestNavigationApi extends Listeners<NavigateEventLike> implements Navigati
     this.#inFlight = Option.some(inFlight);
     const event = new TestNavigateEvent({
       navigationType,
-      destination: { url: href, getState: () => clone(state) },
+      destination: {
+        url: href,
+        index: Option.getOrElse(traverseTo, () => -1),
+        getState: () => clone(state),
+      },
       canIntercept:
         downloadRequest === null &&
         new URL(href).origin === new URL(this.#session.current.url).origin,

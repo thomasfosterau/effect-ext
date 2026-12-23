@@ -14,6 +14,7 @@ export default packageConfig({
   browserTests: true,
   entry: {
     index: "src/index.ts",
+    Animations: "src/Animations.ts",
     AppTabs: "src/AppTabs.ts",
     AudioOutput: "src/AudioOutput.ts",
     Battery: "src/Battery.ts",
@@ -66,6 +67,7 @@ export default packageConfig({
     StorageEvents: "src/StorageEvents.ts",
     TextSelection: "src/TextSelection.ts",
     UiSources: "src/UiSources.ts",
+    ViewTransitions: "src/ViewTransitions.ts",
     WakeLock: "src/WakeLock.ts",
     WebAudio: "src/WebAudio.ts",
     WebVitals: "src/WebVitals.ts",
