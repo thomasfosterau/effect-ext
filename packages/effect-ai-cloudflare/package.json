@@ -40,6 +40,7 @@
     "./Anthropic": "./src/Anthropic.ts",
     "./Binding": "./src/Binding.ts",
     "./Cohere": "./src/Cohere.ts",
+    "./Gateway": "./src/Gateway.ts",
     "./OpenAiModeration": "./src/OpenAiModeration.ts",
     "./Url": "./src/Url.ts",
     "./WorkersAi": "./src/WorkersAi.ts",
@@ -65,6 +66,10 @@
       "./Cohere": {
         "types": "./dist/Cohere.d.ts",
         "import": "./dist/Cohere.js"
+      },
+      "./Gateway": {
+        "types": "./dist/Gateway.d.ts",
+        "import": "./dist/Gateway.js"
       },
       "./OpenAiModeration": {
         "types": "./dist/OpenAiModeration.d.ts",

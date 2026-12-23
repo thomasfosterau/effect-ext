@@ -77,6 +77,7 @@ import { AiError, type Prompt } from "effect/ai";
 import { HttpClient } from "effect/http";
 import * as ModerationModel from "@thomasfosterau/effect-ext/ModerationModel";
 import type { Options as BindingOptions, GatewayProvider } from "./Binding";
+import { gatewayClient, withLogMetadata } from "./internal/gateway";
 import { requestViaBinding, requestViaUrl, type GatewayCall } from "./internal/transport";
 import * as Url from "./Url";
 
@@ -292,6 +293,22 @@ const moderateVia =
       Effect.map(mapModerationResponse),
     );
 
+/** Builds the service, its responses carrying the gateway's log ids. */
+const makeService = (
+  moderate: ReturnType<typeof moderateVia>,
+): Effect.Effect<ModerationModel.Service> =>
+  Effect.map(ModerationModel.make({ moderate }), (service) =>
+    ModerationModel.ModerationModel.of({
+      ...service,
+      moderate: (request) =>
+        withLogMetadata(
+          service.moderate(request),
+          ({ results, usage, modelId }, metadata) =>
+            new ModerationModel.ModerationResponse({ results, usage, modelId, metadata }),
+        ),
+    }),
+  );
+
 /**
  * Builds a `ModerationModel.Service` over the gateway's Worker-binding
  * universal endpoint. This raw binding transport has no `HttpClient`
@@ -300,9 +317,9 @@ const moderateVia =
 export const makeModel = (
   options: Options & BindingOptions,
 ): Effect.Effect<ModerationModel.Service> => {
-  const { binding, ...modelOptions } = options;
-  return ModerationModel.make({
-    moderate: moderateVia((input) =>
+  const { binding, requestOptions, ...modelOptions } = options;
+  return makeService(
+    moderateVia((input) =>
       requestViaBinding(
         ORIGIN,
         binding,
@@ -314,9 +331,10 @@ export const makeModel = (
         },
         OmniModerationResponse,
         modelOptions.onCall,
+        requestOptions,
       ),
     ),
-  });
+  );
 };
 
 /** Provides the binding-routed `ModerationModel` as a layer. */
@@ -328,17 +346,20 @@ export const modelLayer = (
 const makeModelUrl = (
   options: Options & Url.Options,
 ): Effect.Effect<ModerationModel.Service, never, HttpClient.HttpClient> => {
-  const { gateway, ...modelOptions } = options;
+  const { gateway, requestOptions, ...modelOptions } = options;
   return Effect.gen(function* () {
-    const httpClient = Url.redactGatewayToken(yield* HttpClient.HttpClient);
+    const httpClient = (yield* HttpClient.HttpClient).pipe(
+      gatewayClient(requestOptions),
+      Url.redactGatewayToken,
+    );
     const url = `${Url.gatewayBaseUrl(gateway, OPENAI_PROVIDER)}/${MODERATIONS_ENDPOINT}`;
     const headers = {
       ...Url.cfAigAuthorizationHeader(gateway),
       ...moderationHeaders(modelOptions),
     };
 
-    return yield* ModerationModel.make({
-      moderate: moderateVia((input) =>
+    return yield* makeService(
+      moderateVia((input) =>
         requestViaUrl(
           ORIGIN,
           httpClient,
@@ -349,7 +370,7 @@ const makeModelUrl = (
           modelOptions.onCall,
         ),
       ),
-    });
+    );
   });
 };
 

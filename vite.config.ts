@@ -278,6 +278,7 @@ export default defineConfig({
         files: [
           "packages/effect-ai-cloudflare/tests/cohere.test.ts",
           "packages/effect-ai-cloudflare/tests/cohere-url.test.ts",
+          "packages/effect-ai-cloudflare/tests/gateway.test.ts",
           "packages/effect-ai-cloudflare/tests/openai-moderation.test.ts",
           "packages/effect-ai-cloudflare/tests/openai-moderation-url.test.ts",
           "packages/effect-ai-cloudflare/tests/workers-ai.test.ts",

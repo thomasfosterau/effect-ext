@@ -16,6 +16,7 @@ export default packageConfig({
     Anthropic: "src/Anthropic.ts",
     Binding: "src/Binding.ts",
     Cohere: "src/Cohere.ts",
+    Gateway: "src/Gateway.ts",
     OpenAiModeration: "src/OpenAiModeration.ts",
     Url: "src/Url.ts",
     WorkersAi: "src/WorkersAi.ts",

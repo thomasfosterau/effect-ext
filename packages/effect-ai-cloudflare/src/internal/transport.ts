@@ -31,11 +31,14 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
+import * as R from "effect/Record";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { AiError } from "effect/ai";
 import { Headers, HttpBody, HttpClient, HttpClientRequest } from "effect/http";
 import { makeErrorMappers, redactHeaders } from "@thomasfosterau/effect-ext/AiProvider";
+import type { GatewayRequestOptions } from "../Gateway";
+import { recordLog, requestHeaders } from "./gateway";
 import { gatewayRun, type GatewayBinding, type GatewayUniversalRequest } from "../Binding";
 
 /** Which provider module and method an `AiError` is reported from. */
@@ -98,11 +101,12 @@ const bindingTransportFailure = (
   binding: GatewayBinding,
   data: GatewayUniversalRequest,
   cause: unknown,
+  reason: "TransportError" | "EncodeError" = "TransportError",
 ): AiError.AiError =>
   failure(
     origin,
     new AiError.NetworkError({
-      reason: "TransportError",
+      reason,
       method: "POST",
       url: `ai-gateway://${binding.gatewayId}/${data.provider}/${data.endpoint}`,
       description: `${origin.module} ${origin.method} gateway call failed: ${String(cause)}`,
@@ -186,7 +190,8 @@ const decodeNormalized = <S extends Schema.Top>(
 /**
  * Runs one request through the gateway's Worker-binding universal `run()`
  * endpoint and decodes the JSON response against a schema. `onCall`, when
- * given, observes the call once it settles.
+ * given, observes the call once it settles. `requestOptions` are the gateway
+ * controls sent by default; ones it can't take fail the call unsent.
  */
 export const requestViaBinding = <S extends Schema.Top>(
   origin: Origin,
@@ -194,11 +199,26 @@ export const requestViaBinding = <S extends Schema.Top>(
   data: GatewayUniversalRequest,
   schema: S,
   onCall?: OnGatewayCall,
+  requestOptions?: GatewayRequestOptions,
 ): Effect.Effect<S["Type"], AiError.AiError, S["DecodingServices"]> =>
   decodeResponse(
     origin,
-    gatewayRun(binding, data).pipe(
-      Effect.mapError((cause) => bindingTransportFailure(origin, binding, data, cause)),
+    requestHeaders(requestOptions).pipe(
+      Effect.mapError((error) =>
+        bindingTransportFailure(
+          origin,
+          binding,
+          data,
+          `Invalid AI Gateway request options: ${error.message}`,
+          "EncodeError",
+        ),
+      ),
+      Effect.flatMap((headers) =>
+        gatewayRun(binding, data, R.isEmptyRecord(headers) ? undefined : headers).pipe(
+          Effect.mapError((cause) => bindingTransportFailure(origin, binding, data, cause)),
+        ),
+      ),
+      Effect.tap((response) => recordLog(Headers.fromInput(response.headers))),
       Effect.map((response): NormalizedResponse => ({
         status: response.status,
         headers: Headers.fromInput(response.headers),

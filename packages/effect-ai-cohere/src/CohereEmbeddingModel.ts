@@ -67,6 +67,12 @@ export interface Options {
    * @default 1024
    */
   readonly outputDimension?: number;
+  /**
+   * `EmbeddingModel.make`'s `batchKey`: concurrent `embed` calls share a
+   * request only when it returns equal keys. Return whatever a
+   * `transformClient` reads from the caller's context.
+   */
+  readonly batchKey?: Exclude<Parameters<typeof EmbeddingModel.make>[0]["batchKey"], undefined>;
 }
 
 const missingEmbeddings = (method: string, type: string) =>
@@ -91,6 +97,7 @@ export const make = (
     const model = options.model ?? EMBEDDING_MODEL;
     const outputDimension = options.outputDimension ?? EMBEDDING_DIMENSIONS;
     return yield* EmbeddingModel.make({
+      batchKey: options.batchKey,
       embedMany: ({ inputs }) =>
         client
           .embed({

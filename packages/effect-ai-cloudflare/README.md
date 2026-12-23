@@ -73,6 +73,44 @@ const program = DocumentParseModel.parse({
 );
 ```
 
+## Gateway controls
+
+`Gateway.withGatewayOptions` sets the gateway's per-request controls (caching, logging, timeout, retries, metadata, billing) for the calls inside it. `requestOptions` on any constructor sets defaults, which a call overrides field by field.
+
+```ts
+import { Effect } from "effect";
+import { RerankerModel } from "@thomasfosterau/effect-ext";
+import { Gateway } from "@thomasfosterau/effect-ai-cloudflare";
+
+const program = Effect.gen(function* () {
+  const response = yield* RerankerModel.rerank({ query: "needle", documents: ["hay"] }).pipe(
+    Gateway.withGatewayOptions({
+      cacheTtl: "1 hour",
+      maxAttempts: 3,
+      metadata: { team: "search" },
+    }),
+  );
+  return response.metadata?.cloudflare; // { gateway: [{ logId, requestId, step }] }
+});
+```
+
+| Option           | Header                   | Limits                                |
+| ---------------- | ------------------------ | ------------------------------------- |
+| `skipCache`      | `cf-aig-skip-cache`      |                                       |
+| `cacheTtl`       | `cf-aig-cache-ttl`       | at least 60 seconds                   |
+| `cacheKey`       | `cf-aig-cache-key`       | printable ASCII                       |
+| `collectLog`     | `cf-aig-collect-log`     |                                       |
+| `requestTimeout` | `cf-aig-request-timeout` |                                       |
+| `maxAttempts`    | `cf-aig-max-attempts`    | 1 to 5                                |
+| `retryDelay`     | `cf-aig-retry-delay`     | up to 60 seconds                      |
+| `backoff`        | `cf-aig-backoff`         | `constant`, `linear` or `exponential` |
+| `metadata`       | `cf-aig-metadata`        | 10 entries, no name starting `cf.`    |
+| `noWholesale`    | `cf-aig-no-wholesale`    |                                       |
+
+An option outside its limits fails the call with an `AiError` before a request is sent. For `streamText`, provide the options to the stream: `Stream.provideService(Gateway.GatewayOptions, { … })`.
+
+The gateway's log ids, which you need to attach feedback to a request, are in a reranker's and a moderation's `metadata.cloudflare.gateway` and on the current span (`cloudflare.ai_gateway.log_id`, `.request_id`, `.step`). For any other call, `Gateway.withGatewayLogs(effect)` returns them beside its result.
+
 ## Constructors
 
 Each module is a namespace on the root (`import { Cohere } from "@thomasfosterau/effect-ai-cloudflare"`) and its own subpath (`@thomasfosterau/effect-ai-cloudflare/Cohere`).
@@ -93,6 +131,7 @@ Each module is a namespace on the root (`import { Cohere } from "@thomasfosterau
 
 | Shared module | What it contains |
 | --- | --- |
+| `Gateway` | Per-request controls and log ids: `GatewayRequestOptions`, `GatewayOptions`, `withGatewayOptions`, `withGatewayLogs`. |
 | `Binding` | The Worker-binding transport: `GatewayBinding`, `Options`, `gatewayUrl`, `gatewayRun`. |
 | `Url` | The public-HTTPS transport: `GatewayUrlConfig`, `Options`, `ConfigOptions`, `gatewayUrlConfig`, `gatewayBaseUrl`, `cfAigAuthorizationHeader`. |
 
