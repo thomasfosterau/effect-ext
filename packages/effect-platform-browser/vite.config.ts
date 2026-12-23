@@ -58,6 +58,8 @@ export default packageConfig({
     BackgroundFetch: "src/BackgroundFetch.ts",
     PushManager: "src/PushManager.ts",
     PointerLock: "src/PointerLock.ts",
+
+    Rtc: "src/Rtc.ts",
     ScreenOrientation: "src/ScreenOrientation.ts",
     ServiceWorkerContainer: "src/ServiceWorkerContainer.ts",
     FileDrop: "src/FileDrop.ts",

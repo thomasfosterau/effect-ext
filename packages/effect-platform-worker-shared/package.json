@@ -47,6 +47,7 @@
     "./Sensors": "./src/Sensors.ts",
     "./WorkerScope": "./src/WorkerScope.ts",
     "./WorkerRuntime": "./src/WorkerRuntime.ts",
+    "./WebTransport": "./src/WebTransport.ts",
     "./WorkerMessaging": "./src/WorkerMessaging.ts",
     "./Compression": "./src/Compression.ts",
     "./Canvas": "./src/Canvas.ts",
@@ -115,6 +116,10 @@
       "./WorkerRuntime": {
         "types": "./dist/WorkerRuntime.d.ts",
         "import": "./dist/WorkerRuntime.js"
+      },
+      "./WebTransport": {
+        "types": "./dist/WebTransport.d.ts",
+        "import": "./dist/WebTransport.js"
       },
       "./WorkerMessaging": {
         "types": "./dist/WorkerMessaging.d.ts",

@@ -644,6 +644,11 @@ export default defineConfig({
           // not ask for them.
           "packages/effect-platform-browser/src/Payments.ts",
           "packages/effect-platform-browser/src/testing/payments.ts",
+
+          // A peer connection's `localDescription`, the `null` candidate that
+          // ends gathering, and `replaceTrack`, which takes `null` to send none.
+          "packages/effect-platform-browser/src/Rtc.ts",
+          "packages/effect-platform-browser/src/testing/rtc.ts",
           // `cookieStore.get`, which resolves `null` for a cookie that is not set.
           "packages/effect-platform-worker-shared/src/CookieStore.ts",
           // `mark` and `measure`, which return no entry in older agents.

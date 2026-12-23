@@ -45,6 +45,7 @@ import * as TestPerformance from "./performance.ts";
 import * as TestPageLifecycle from "./page-lifecycle.ts";
 import * as TestPageVisibility from "./page-visibility.ts";
 import * as TestPermissions from "./permissions.ts";
+import * as TestRtc from "./rtc.ts";
 import * as TestScreenOrientation from "./screen-orientation.ts";
 import * as TestSerial from "./serial.ts";
 import * as TestSpeechRecognition from "./speech-recognition.ts";
@@ -55,6 +56,7 @@ import * as TestComputePressure from "./compute-pressure.ts";
 import * as TestTrustedTypes from "./trusted-types.ts";
 import * as TestUsb from "./usb.ts";
 import * as TestWakeLock from "./wake-lock.ts";
+import * as TestWebTransport from "./web-transport.ts";
 
 /**
  * Every service `layer` from `@thomasfosterau/effect-platform-browser` provides,
@@ -120,6 +122,7 @@ export const layer = Layer.mergeAll(
   TestPageVisibility.layer(),
   TestPerformance.layer(),
   TestPermissions.layer(),
+  TestRtc.layer(),
   TestScreenOrientation.layer(),
   TestScreens.layer(),
   TestSerial.layer(),
@@ -132,4 +135,6 @@ export const layer = Layer.mergeAll(
   TestUsb.layer(),
   TestWakeLock.layer(),
   TestWebAudio.layer(),
+
+  TestWebTransport.layer(),
 );

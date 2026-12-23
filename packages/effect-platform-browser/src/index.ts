@@ -285,3 +285,8 @@ export * as Screens from "./Screens.ts";
  * @since 0.15.0
  */
 export * as LocalFonts from "./LocalFonts.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as Rtc from "./Rtc.ts";

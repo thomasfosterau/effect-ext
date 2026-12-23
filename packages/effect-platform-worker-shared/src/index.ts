@@ -25,6 +25,7 @@ export * as Serial from "./Serial.ts";
 export * as StorageBuckets from "./StorageBuckets.ts";
 export * as TaskScheduler from "./TaskScheduler.ts";
 export * as Usb from "./Usb.ts";
+export * as WebTransport from "./WebTransport.ts";
 export * as WorkerMessaging from "./WorkerMessaging.ts";
 export * as WorkerRuntime from "./WorkerRuntime.ts";
 export * as WorkerScope from "./WorkerScope.ts";
