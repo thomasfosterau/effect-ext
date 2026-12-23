@@ -227,9 +227,18 @@ const MIME_FORMATS: ReadonlyArray<readonly [string, FeedFormat]> = [
   ["application/feed+json", "json"],
 ];
 
+// Each construct ends at its first terminator and starts on a character no
+// other one starts on, so the expression has one way to read any prefix and
+// matching is linear in the body's length.
+const PI = /<\?[^?]*(?:\?(?!>)[^?]*)*\?>/.source;
+const COMMENT = /<!--[^-]*(?:-(?!->)[^-]*)*-->/.source;
+const MISC = `(?:\\s|${PI}|${COMMENT})*`;
+/** An internal subset: literals, comments and instructions may hold a `]`. */
+const SUBSET = `[^\\]"'<]*(?:(?:"[^"]*"|'[^']*'|${COMMENT}|${PI}|<(?!\\?|!--))[^\\]"'<]*)*`;
+const DOCTYPE = `<!DOCTYPE[^>[]*(?:\\[${SUBSET}\\]\\s*)?>`;
+
 /** The first element's qualified name, past the prolog, comments and DOCTYPE. */
-const ROOT =
-  /^(?:\s|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>[]*(?:\[[\s\S]*?\])?\s*>)*<([A-Za-z_][\w.:-]*)/;
+const ROOT = /* @__PURE__ */ new RegExp(`^${MISC}(?:${DOCTYPE}${MISC})?<([A-Za-z_][\\w.:-]*)`);
 
 /**
  * The format a body is in, from its first element (or a JSON object), or,
