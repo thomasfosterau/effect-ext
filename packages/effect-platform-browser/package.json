@@ -89,6 +89,7 @@
     "./TextSelection": "./src/TextSelection.ts",
     "./ViewTransitions": "./src/ViewTransitions.ts",
     "./WakeLock": "./src/WakeLock.ts",
+    "./TrustedTypes": "./src/TrustedTypes.ts",
     "./UiSources": "./src/UiSources.ts",
     "./WebAudio": "./src/WebAudio.ts",
     "./WebVitals": "./src/WebVitals.ts"
@@ -317,6 +318,10 @@
       "./WakeLock": {
         "types": "./dist/WakeLock.d.ts",
         "import": "./dist/WakeLock.js"
+      },
+      "./TrustedTypes": {
+        "types": "./dist/TrustedTypes.d.ts",
+        "import": "./dist/TrustedTypes.js"
       },
       "./UiSources": {
         "types": "./dist/UiSources.d.ts",

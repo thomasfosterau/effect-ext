@@ -616,6 +616,8 @@ export default defineConfig({
           // A Bluetooth device's `name` and `gatt`, and a characteristic's
           // `value`, each missing until the platform has one.
           "packages/effect-platform-browser/src/Bluetooth.ts",
+          // A report's body, and what it can't say.
+          "packages/effect-platform-worker-shared/src/Reporting.ts",
           "packages/effect-platform-browser/src/testing/bluetooth.ts",
           // `mediaSession.metadata` and a removed action handler, and
           // `document.pictureInPictureElement`.

@@ -74,6 +74,13 @@
  *   first if told to.
  * - `TestSensors` — readings a `Control` gives, for `Sensors` (from
  *   `effect-platform-worker-shared`).
+
+
+ * - `TestReporting` — reports a `Control` raises, for `Reporting` (from
+ *   `effect-platform-worker-shared`).
+ * - `TestComputePressure` — a machine a `Control` puts under load, for
+ *   `ComputePressure` (from `effect-platform-worker-shared`).
+ * - `TestTrustedTypes` — a page that allows the policies it is told to.
  * - `TestPageLifecycle` — a page a `Control` hides, freezes and restores
  *   from the back/forward cache.
  * - `TestStorageEvents` — another tab, whose writes to storage a `Control`
@@ -139,3 +146,7 @@ export * as TestKeyboard from "./testing/keyboard.ts";
 export * as TestMotion from "./testing/motion.ts";
 export * as TestPointerLock from "./testing/pointer-lock.ts";
 export * as TestSensors from "./testing/sensors.ts";
+
+export * as TestComputePressure from "./testing/compute-pressure.ts";
+export * as TestReporting from "./testing/reporting.ts";
+export * as TestTrustedTypes from "./testing/trusted-types.ts";

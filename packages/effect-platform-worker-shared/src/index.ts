@@ -38,3 +38,13 @@ export * as Caches from "./Caches.ts";
  * @since 0.15.0
  */
 export * as Sensors from "./Sensors.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as ComputePressure from "./ComputePressure.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as Reporting from "./Reporting.ts";

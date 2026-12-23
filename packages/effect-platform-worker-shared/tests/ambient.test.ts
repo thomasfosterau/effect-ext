@@ -9,6 +9,9 @@ import * as Effect from "effect/Effect";
 import * as Caches from "@thomasfosterau/effect-platform-worker-shared/Caches";
 
 import * as Stream from "effect/Stream";
+
+import * as ComputePressure from "@thomasfosterau/effect-platform-worker-shared/ComputePressure";
+import * as Reporting from "@thomasfosterau/effect-platform-worker-shared/Reporting";
 import * as Serial from "@thomasfosterau/effect-platform-worker-shared/Serial";
 import * as Hid from "@thomasfosterau/effect-platform-worker-shared/Hid";
 import * as Sensors from "@thomasfosterau/effect-platform-worker-shared/Sensors";
@@ -42,6 +45,9 @@ installGlobals({
   caches: Caches.memoryCacheStorage(),
 
   Gyroscope: EventTarget,
+
+  ReportingObserver: function ReportingObserver() {},
+  PressureObserver: undefined,
 });
 
 describe("WorkerScope's ambient default", () => {
@@ -58,6 +64,17 @@ describe("Caches' ambient default", () => {
     Effect.gen(function* () {
       yield* Caches.openCache("v1");
       expect(yield* Caches.cacheNames).toEqual(["v1"]);
+    }),
+  );
+});
+
+describe("the ambient observers", () => {
+  it.effect("are the globals, each supported where there is one", () =>
+    Effect.gen(function* () {
+      expect({
+        reporting: (yield* Reporting.Reporting).supported,
+        pressure: (yield* ComputePressure.ComputePressure).supported,
+      }).toStrictEqual({ reporting: true, pressure: false });
     }),
   );
 });

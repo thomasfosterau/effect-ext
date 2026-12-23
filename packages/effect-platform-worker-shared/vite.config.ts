@@ -17,6 +17,8 @@ export default packageConfig({
     AppBadge: "src/AppBadge.ts",
     Serial: "src/Serial.ts",
     Usb: "src/Usb.ts",
+    Reporting: "src/Reporting.ts",
+    ComputePressure: "src/ComputePressure.ts",
     Hid: "src/Hid.ts",
     Sensors: "src/Sensors.ts",
     WorkerScope: "src/WorkerScope.ts",
