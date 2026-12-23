@@ -2,6 +2,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import { AudioOutput, Frames, WebAudio } from "@thomasfosterau/effect-platform-browser";
 import { silence, webAudioContract } from "../contract/WebAudio.contract.ts";
 import { click } from "./click.ts";
@@ -18,12 +19,14 @@ describe("WebAudio in the browser", () => {
     }).pipe(Effect.scoped, Effect.provide(WebAudio.layer)),
   );
 
-  it.live("starts after a click, and plays a clip to its end", () =>
+  it.live("starts after a click, and plays a clip to its end", ({ skip }) =>
     Effect.gen(function* () {
       const context = yield* WebAudio.context();
       const before = navigator.userActivation.hasBeenActive;
       yield* click;
-      yield* WebAudio.resume(context);
+      const started = yield* Effect.timeoutOption(WebAudio.resume(context), "5 seconds");
+      // Firefox waits for an audio device, which a CI machine does not have.
+      if (Option.isNone(started)) skip("the context never started: no audio device");
       expect({ before, state: context.state }).toStrictEqual({ before: false, state: "running" });
       yield* AudioOutput.play(silence(), "audio/wav").pipe(
         Effect.provide(WebAudio.layerAudioOutput(context)),

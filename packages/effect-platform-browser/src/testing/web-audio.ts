@@ -191,9 +191,9 @@ class FakeContext extends EventTarget {
     this.enter("closed");
     return Promise.resolve();
   }
-  /** One frame per byte: enough to tell clips apart. */
+  /** One frame per byte: enough to tell clips apart. A single byte is no audio file. */
   decodeAudioData(data: ArrayBuffer) {
-    return data.byteLength === 0
+    return data.byteLength === 1
       ? refuse("EncodingError")
       : Promise.resolve(buffer(data.byteLength, this.sampleRate, 1));
   }

@@ -62,6 +62,15 @@ describe("MediaSession", () => {
     }).pipe(Effect.provide(TestMediaSession.layer())),
   );
 
+  it.effect("shows no position for a live stream the agent can't describe", () =>
+    Effect.gen(function* () {
+      const control = yield* TestMediaSession.Control;
+      yield* MediaSession.setPosition({ duration: "5 minutes", position: "30 seconds" });
+      yield* MediaSession.setPosition({ duration: "Infinity", position: "30 seconds" });
+      expect(yield* control.position).toStrictEqual({});
+    }).pipe(Effect.provide(TestMediaSession.layer({ liveStreams: false }))),
+  );
+
   it.effect("does nothing without the API", () =>
     Effect.gen(function* () {
       const control = yield* TestMediaSession.Control;

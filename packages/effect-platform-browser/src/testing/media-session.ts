@@ -21,7 +21,9 @@ import {
 
 /**
  * The in-memory session's setup: `supported` (default `true`) removes the
- * API when `false`, and `unavailable` lists controls the agent refuses.
+ * API when `false`, `unavailable` lists controls the agent refuses, and
+ * `liveStreams: false` makes it refuse an infinite duration, as Firefox and
+ * Safari do.
  *
  * @since 0.15.0
  * @category models
@@ -29,6 +31,7 @@ import {
 export interface Options {
   readonly supported?: boolean;
   readonly unavailable?: ReadonlyArray<Action>;
+  readonly liveStreams?: boolean;
 }
 
 /**
@@ -102,7 +105,8 @@ export const make = (options?: Options): Fixture => {
       else MutableHashMap.set(handlers, action, handler);
     },
     setPositionState: (position) => {
-      if (!isValidPosition(position)) throw new TypeError("not a position");
+      const refused = position.duration === Infinity && options?.liveStreams === false;
+      if (refused || !isValidPosition(position)) throw new TypeError("not a position");
       positions.push(position);
     },
   };

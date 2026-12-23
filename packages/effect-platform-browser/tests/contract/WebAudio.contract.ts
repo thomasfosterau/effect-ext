@@ -69,8 +69,12 @@ export const webAudioContract = (
           channels: 1,
           left: 844,
         });
-        const error = yield* Effect.flip(WebAudio.decode(context, new Uint8Array()));
-        expect(error.reason).toBe("InvalidData");
+        const errors = yield* Effect.forEach(
+          [new Uint8Array(), new Uint8Array(1)],
+          (nothing) => Effect.flip(WebAudio.decode(context, nothing)),
+          { concurrency: 1 },
+        );
+        expect(errors.map(({ reason }) => reason)).toStrictEqual(["InvalidData", "InvalidData"]);
       }).pipe(Effect.scoped, Effect.provide(layer)),
     );
 

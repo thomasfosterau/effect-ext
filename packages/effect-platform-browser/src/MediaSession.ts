@@ -117,8 +117,9 @@ export interface Metadata {
 }
 
 /**
- * How far through it is. An infinite `duration` is a live stream; an empty
- * object clears the position.
+ * How far through it is. An infinite `duration` is a live stream, which shows
+ * no position in a browser that has no way to say so (Firefox, Safari). An
+ * empty object clears the position.
  *
  * @since 0.15.0
  * @category models
@@ -284,7 +285,15 @@ const over = <M>({ session, metadata }: MediaSessionEnvironment<M>): MediaSessio
       Effect.sync(() => {
         session.playbackState = state;
       }),
-    setPosition: (position) => attempt(() => session.setPositionState(positionState(position))),
+    setPosition: (position) => {
+      const state = positionState(position);
+      const set = attempt(() => session.setPositionState(state));
+      // Firefox and Safari take no infinite duration: a live stream shows no
+      // position there.
+      return state.duration === Infinity
+        ? set.pipe(Effect.catch(() => attempt(() => session.setPositionState({}))))
+        : set;
+    },
   });
 };
 

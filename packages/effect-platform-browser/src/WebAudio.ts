@@ -212,9 +212,12 @@ const over = (environment: WebAudioEnvironment): WebAudio["Service"] => {
         watch(audioContext, ["statechange"], () => audioContext.state),
         (state) => state === "closed",
       ),
-    // Decoding detaches the buffer it is given, so it gets a copy.
     decode: (audioContext, bytes) =>
-      attempt(() => audioContext.decodeAudioData(new Uint8Array(bytes).buffer)),
+      // Safari never answers for an empty file.
+      bytes.byteLength === 0
+        ? Effect.fail(failure("InvalidData", undefined))
+        : // Decoding detaches the buffer it is given, so it gets a copy.
+          attempt(() => audioContext.decodeAudioData(new Uint8Array(bytes).buffer)),
     worklet: (audioContext, moduleUrl) =>
       // Typed as always there, but missing outside a secure context.
       Effect.fromNullishOr(audioContext.audioWorklet).pipe(
