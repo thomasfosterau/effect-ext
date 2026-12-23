@@ -44,6 +44,7 @@
     "./Browser": "./src/Browser.ts",
     "./BrowserTesting": "./src/BrowserTesting.ts",
     "./CanvasElement": "./src/CanvasElement.ts",
+    "./ContactPicker": "./src/ContactPicker.ts",
     "./Credentials": "./src/Credentials.ts",
     "./CustomElements": "./src/CustomElements.ts",
     "./DataTransfer": "./src/DataTransfer.ts",
@@ -72,6 +73,7 @@
     "./Motion": "./src/Motion.ts",
     "./Navigation": "./src/Navigation.ts",
     "./Navigator": "./src/Navigator.ts",
+    "./Nfc": "./src/Nfc.ts",
     "./Notifications": "./src/Notifications.ts",
     "./PageLifecycle": "./src/PageLifecycle.ts",
     "./PageVisibility": "./src/PageVisibility.ts",
@@ -143,6 +145,10 @@
       "./CanvasElement": {
         "types": "./dist/CanvasElement.d.ts",
         "import": "./dist/CanvasElement.js"
+      },
+      "./ContactPicker": {
+        "types": "./dist/ContactPicker.d.ts",
+        "import": "./dist/ContactPicker.js"
       },
       "./Credentials": {
         "types": "./dist/Credentials.d.ts",
@@ -255,6 +261,10 @@
       "./Navigator": {
         "types": "./dist/Navigator.d.ts",
         "import": "./dist/Navigator.js"
+      },
+      "./Nfc": {
+        "types": "./dist/Nfc.d.ts",
+        "import": "./dist/Nfc.js"
       },
       "./Notifications": {
         "types": "./dist/Notifications.d.ts",

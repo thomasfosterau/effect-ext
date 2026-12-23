@@ -10,6 +10,7 @@ import * as TestBattery from "./battery.ts";
 import * as TestBluetooth from "./bluetooth.ts";
 import * as TestBroadcast from "./broadcast.ts";
 import * as TestClipboard from "./clipboard.ts";
+import * as TestContactPicker from "./contact-picker.ts";
 import * as TestCookieStore from "./cookie-store.ts";
 import * as TestCredentials from "./credentials.ts";
 import * as TestDomObservers from "./dom-observers.ts";
@@ -34,6 +35,7 @@ import * as TestMediaDevices from "./media-devices.ts";
 import * as TestMediaCapabilities from "./media-capabilities.ts";
 import * as TestMediaSession from "./media-session.ts";
 import * as TestPayments from "./payments.ts";
+import * as TestNfc from "./nfc.ts";
 import * as TestPictureInPicture from "./picture-in-picture.ts";
 import * as TestScreens from "./screens.ts";
 import * as TestWebAudio from "./web-audio.ts";
@@ -90,6 +92,7 @@ export const layer = Layer.mergeAll(
   TestBluetooth.layer(),
   TestBroadcast.layer,
   TestClipboard.layer(),
+  TestContactPicker.layer(),
   TestCookieStore.layer(),
   TestCredentials.layer(),
   TestDomObservers.layer(),
@@ -115,6 +118,7 @@ export const layer = Layer.mergeAll(
   TestMediaQuery.layer(),
   TestMediaSession.layer(),
   TestPayments.layer(),
+  TestNfc.layer(),
   TestPictureInPicture.layer(),
   TestNavigation.layer(),
   TestNavigator.layer(),

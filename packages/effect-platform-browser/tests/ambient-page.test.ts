@@ -17,6 +17,7 @@ import {
   Battery,
   Bluetooth,
   Browser,
+  ContactPicker,
   Credentials,
   DomObservers,
   EyeDropper,
@@ -32,6 +33,7 @@ import {
   Motion,
   Navigation,
   Navigator,
+  Nfc,
   Notifications,
   Payments,
   PictureInPicture,
@@ -95,6 +97,10 @@ class FakeNavigator {
   getInstalledRelatedApps(this: FakeNavigator) {
     return Promise.resolve(this.relatedApps);
   }
+  readonly contacts = {
+    getProperties: () => Promise.resolve(["name"]),
+    select: () => Promise.resolve([]),
+  };
   readonly bluetooth = Object.assign(new EventTarget(), {
     getAvailability: () => Promise.resolve(true),
     requestDevice: () => Promise.reject(new DOMException("closed", "NotFoundError")),
@@ -279,6 +285,15 @@ function getScreenDetails(this: unknown) {
   return Promise.resolve(Object.assign(new EventTarget(), { screens: [], currentScreen: {} }));
 }
 
+/** A reader with a tag already in range of every write. */
+const nfcWrites: Array<unknown> = [];
+class FakeNdefReader extends EventTarget {
+  write(message: unknown) {
+    nfcWrites.push(message);
+    return Promise.resolve();
+  }
+}
+
 const queries: Array<{ readonly self: unknown; readonly query: string }> = [];
 function matchMedia(this: unknown, query: string) {
   queries.push({ self: this, query });
@@ -309,6 +324,7 @@ installGlobals({
   OfflineAudioContext: FakeAudioContext,
   MediaMetadata: FakeMediaMetadata,
   PaymentRequest: FakePaymentRequest,
+  NDEFReader: FakeNdefReader,
   documentPictureInPicture: { requestWindow: () => Promise.resolve(pipWindow) },
 
   DeviceOrientationEvent: function DeviceOrientationEvent() {},
@@ -514,6 +530,16 @@ describe("Browser.layer over a page's globals", () => {
         screens: Option.some([]),
         windowCalls: [true, true],
       });
+    }).pipe(Effect.provide(Browser.layer)),
+  );
+
+  it.effect("reaches the window's NFC reader and the navigator's contacts", () =>
+    Effect.gen(function* () {
+      yield* Nfc.write("hello");
+      expect({
+        nfcWrites,
+        offered: yield* ContactPicker.properties,
+      }).toStrictEqual({ nfcWrites: ["hello"], offered: ["name"] });
     }).pipe(Effect.provide(Browser.layer)),
   );
 

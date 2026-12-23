@@ -6,6 +6,7 @@ import {
   AudioOutput,
   Bluetooth,
   Browser,
+  ContactPicker,
   Credentials,
   EyeDropper,
   FilePicker,
@@ -18,6 +19,7 @@ import {
   Navigator,
   Screens,
   Rtc,
+  Nfc,
   SpeechRecognition,
   SpeechSynthesis,
   TrustedTypes,
@@ -68,6 +70,8 @@ describe("Browser.layer without a navigator", () => {
         screens: (yield* Screens.Screens).supported,
         localFonts: (yield* LocalFonts.LocalFonts).supported,
         rtc: (yield* Rtc.Rtc).supported,
+        nfc: (yield* Nfc.Nfc).supported,
+        contacts: (yield* ContactPicker.ContactPicker).supported,
       }).toStrictEqual({
         userAgent: "",
         languages: [],
@@ -98,6 +102,8 @@ describe("Browser.layer without a navigator", () => {
         screens: false,
         localFonts: false,
         rtc: false,
+        nfc: false,
+        contacts: false,
       });
     }).pipe(Effect.provide(Browser.layer)),
   );

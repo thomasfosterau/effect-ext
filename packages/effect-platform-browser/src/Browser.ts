@@ -12,6 +12,7 @@ import * as AudioOutput from "./AudioOutput.ts";
 import * as Battery from "./Battery.ts";
 import * as Bluetooth from "./Bluetooth.ts";
 import * as Broadcast from "./Broadcast.ts";
+import * as ContactPicker from "./ContactPicker.ts";
 import * as Credentials from "./Credentials.ts";
 import * as CustomElements from "./CustomElements.ts";
 import * as Document from "./Document.ts";
@@ -35,6 +36,7 @@ import * as MediaSession from "./MediaSession.ts";
 import * as Motion from "./Motion.ts";
 import * as Navigation from "./Navigation.ts";
 import * as Navigator from "./Navigator.ts";
+import * as Nfc from "./Nfc.ts";
 import * as Notifications from "./Notifications.ts";
 import * as PageLifecycle from "./PageLifecycle.ts";
 import * as PageVisibility from "./PageVisibility.ts";
@@ -57,7 +59,7 @@ import * as Windows from "./Windows.ts";
 
 /**
  * Every live service this package defines (`AudioOutput`, `Battery`, `Bluetooth`, `Broadcast`,
- * `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `EyeDropper`, `FilePicker`, `Frames`, `Fullscreen`, `Gamepads`, `IdleDetection`, `InstalledApp`, `Keyboard`, `LocalFonts`, `Locks`, `MediaDevices`, `MediaQuery`, `Motion`, `MediaSession`, `Navigation`, `Navigator`,
+ * `ContactPicker`, `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `EyeDropper`, `FilePicker`, `Frames`, `Fullscreen`, `Gamepads`, `IdleDetection`, `InstalledApp`, `Keyboard`, `LocalFonts`, `Locks`, `MediaDevices`, `MediaQuery`, `Motion`, `MediaSession`, `Navigation`, `Navigator`, `Nfc`,
  * `Notifications`, `PageLifecycle`, `PageVisibility`, `Payments`, `PictureInPicture`, `PointerLock`, `ScreenOrientation`, `Screens`, `SpeechRecognition`, `SpeechSynthesis`, `ViewTransitions`, `TrustedTypes`, `WakeLock`, `WebAudio`, `Windows`) and the
  * `@effect/platform-browser` `Clipboard`, `Geolocation` and `Permissions`
  * services, over the ambient globals. Each degrades where its API is
@@ -86,6 +88,7 @@ export const layer: Layer.Layer<
   | Battery.Battery
   | Bluetooth.Bluetooth
   | Broadcast.Broadcast
+  | ContactPicker.ContactPicker
   | Credentials.Credentials
   | CustomElements.CustomElements
   | Document.Document
@@ -107,6 +110,7 @@ export const layer: Layer.Layer<
   | Motion.Motion
   | Navigation.Navigation
   | Navigator.Navigator
+  | Nfc.Nfc
   | Notifications.Notifications
   | PageLifecycle.PageLifecycle
   | PageVisibility.PageVisibility
@@ -131,6 +135,7 @@ export const layer: Layer.Layer<
   Battery.layer,
   Bluetooth.layer,
   Broadcast.layer,
+  ContactPicker.layer,
   Credentials.layer,
   CustomElements.layer,
   EyeDropper.layer,
@@ -153,6 +158,7 @@ export const layer: Layer.Layer<
   Motion.layer,
   Navigation.layer,
   Navigator.layer,
+  Nfc.layer,
   Notifications.layer,
   PageLifecycle.layer,
   PageVisibility.layer,
