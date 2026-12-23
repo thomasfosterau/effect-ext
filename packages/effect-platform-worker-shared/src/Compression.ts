@@ -97,8 +97,10 @@ const through =
           catch: (cause) => fail("Unsupported", cause),
         });
         const writer = transform.writable.getWriter();
+        // A call on a stream that has already failed rejects with a generic
+        // `TypeError`; `closed` rejects with the fault itself.
         const attempt = (run: () => Promise<void>) =>
-          Effect.tryPromise({ try: run, catch: onError });
+          Effect.tryPromise({ try: () => run().catch(() => writer.closed), catch: onError });
         yield* Effect.addFinalizer(() => Effect.ignore(attempt(() => writer.abort())));
         const feed = Effect.andThen(
           Stream.runForEach(self, (chunk) => attempt(() => writer.write(unshared(chunk)))),

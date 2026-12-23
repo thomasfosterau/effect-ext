@@ -5,14 +5,16 @@ import * as Stream from "effect/Stream";
 import * as Compression from "@thomasfosterau/effect-platform-worker-shared/Compression";
 import { installGlobals } from "./globals.ts";
 
+const outOfMemory = new DOMException("out of memory", "QuotaExceededError");
+
 /** An engine whose streams refuse `deflate-raw`, as Chromium's did before 103, and break on gzip. */
-class OldCompressionStream extends TransformStream<Uint8Array, Uint8Array> {
+class OldCompressionStream {
+  readonly readable = new ReadableStream<Uint8Array>();
+  readonly writable = new WritableStream<Uint8Array>({
+    start: (controller) => controller.error(outOfMemory),
+  });
   constructor(format: string) {
     if (format === "deflate-raw") throw new TypeError("Unsupported compression format");
-    super({
-      transform: (_, controller) =>
-        controller.error(new DOMException("out of memory", "QuotaExceededError")),
-    });
   }
 }
 
@@ -41,13 +43,12 @@ describe("Compression on an old engine", () => {
     }),
   );
 
-  it.effect("fails Failed for any other fault, with its cause", () =>
+  it.live("fails Failed for any other fault, with its cause, also once the stream is dead", () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        Stream.runDrain(Compression.compress("gzip")(Stream.make(new Uint8Array([1])))),
-      );
+      const late = Stream.fromEffectDrain(Effect.sleep("5 millis"));
+      const error = yield* Effect.flip(Stream.runDrain(Compression.compress("gzip")(late)));
       expect([error.reason, error.message]).toStrictEqual(["Failed", "gzip: Failed"]);
-      expect(error.cause).toMatchObject({ name: "QuotaExceededError" });
+      expect(error.cause).toBe(outOfMemory);
     }),
   );
 });
