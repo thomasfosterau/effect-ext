@@ -64,6 +64,7 @@
     "./Navigation": "./src/Navigation.ts",
     "./Navigator": "./src/Navigator.ts",
     "./Notifications": "./src/Notifications.ts",
+    "./PageLifecycle": "./src/PageLifecycle.ts",
     "./PageVisibility": "./src/PageVisibility.ts",
     "./PermissionStatus": "./src/PermissionStatus.ts",
     "./Popover": "./src/Popover.ts",
@@ -73,6 +74,7 @@
     "./ShadowDom": "./src/ShadowDom.ts",
     "./SpeechRecognition": "./src/SpeechRecognition.ts",
     "./SpeechSynthesis": "./src/SpeechSynthesis.ts",
+    "./StorageEvents": "./src/StorageEvents.ts",
     "./TextSelection": "./src/TextSelection.ts",
     "./WakeLock": "./src/WakeLock.ts",
     "./UiSources": "./src/UiSources.ts",
@@ -203,6 +205,10 @@
         "types": "./dist/Notifications.d.ts",
         "import": "./dist/Notifications.js"
       },
+      "./PageLifecycle": {
+        "types": "./dist/PageLifecycle.d.ts",
+        "import": "./dist/PageLifecycle.js"
+      },
       "./PageVisibility": {
         "types": "./dist/PageVisibility.d.ts",
         "import": "./dist/PageVisibility.js"
@@ -238,6 +244,10 @@
       "./SpeechSynthesis": {
         "types": "./dist/SpeechSynthesis.d.ts",
         "import": "./dist/SpeechSynthesis.js"
+      },
+      "./StorageEvents": {
+        "types": "./dist/StorageEvents.d.ts",
+        "import": "./dist/StorageEvents.js"
       },
       "./TextSelection": {
         "types": "./dist/TextSelection.d.ts",

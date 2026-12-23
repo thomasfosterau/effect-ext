@@ -123,6 +123,11 @@ export * as Navigator from "./Navigator.ts";
 export * as Notifications from "./Notifications.ts";
 
 /**
+ * @since 0.15.0
+ */
+export * as PageLifecycle from "./PageLifecycle.ts";
+
+/**
  * @since 0.1.0
  */
 export * as PageVisibility from "./PageVisibility.ts";
@@ -161,6 +166,11 @@ export * as SpeechRecognition from "./SpeechRecognition.ts";
  * @since 0.1.0
  */
 export * as SpeechSynthesis from "./SpeechSynthesis.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as StorageEvents from "./StorageEvents.ts";
 
 /**
  * Web Annotation selectors over the DOM: describe a `Range` as quote and

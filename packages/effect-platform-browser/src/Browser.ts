@@ -28,6 +28,7 @@ import * as MediaQuery from "./MediaQuery.ts";
 import * as Navigation from "./Navigation.ts";
 import * as Navigator from "./Navigator.ts";
 import * as Notifications from "./Notifications.ts";
+import * as PageLifecycle from "./PageLifecycle.ts";
 import * as PageVisibility from "./PageVisibility.ts";
 import * as ScreenOrientation from "./ScreenOrientation.ts";
 import * as SpeechRecognition from "./SpeechRecognition.ts";
@@ -37,7 +38,7 @@ import * as WakeLock from "./WakeLock.ts";
 /**
  * Every live service this package defines (`AudioOutput`, `Battery`, `Bluetooth`, `Broadcast`,
  * `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `FilePicker`, `Frames`, `Fullscreen`, `IdleDetection`, `InstalledApp`, `Locks`, `MediaDevices`, `MediaQuery`, `Navigation`, `Navigator`,
- * `Notifications`, `PageVisibility`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `WakeLock`) and the
+ * `Notifications`, `PageLifecycle`, `PageVisibility`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `WakeLock`) and the
  * `@effect/platform-browser` `Clipboard`, `Geolocation` and `Permissions`
  * services, over the ambient globals. Each degrades where its API is
  * missing, so the layer builds in any context — but provide only the
@@ -81,6 +82,7 @@ export const layer: Layer.Layer<
   | Navigation.Navigation
   | Navigator.Navigator
   | Notifications.Notifications
+  | PageLifecycle.PageLifecycle
   | PageVisibility.PageVisibility
   | ScreenOrientation.ScreenOrientation
   | SpeechRecognition.SpeechRecognition
@@ -109,6 +111,7 @@ export const layer: Layer.Layer<
   Navigation.layer,
   Navigator.layer,
   Notifications.layer,
+  PageLifecycle.layer,
   PageVisibility.layer,
   ScreenOrientation.layer,
   SpeechRecognition.layer,
