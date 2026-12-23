@@ -290,3 +290,8 @@ export * as LocalFonts from "./LocalFonts.ts";
  * @since 0.15.0
  */
 export * as Rtc from "./Rtc.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as Windows from "./Windows.ts";

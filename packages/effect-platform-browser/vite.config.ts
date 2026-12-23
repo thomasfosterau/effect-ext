@@ -77,6 +77,8 @@ export default packageConfig({
     ViewTransitions: "src/ViewTransitions.ts",
     WakeLock: "src/WakeLock.ts",
     WebAudio: "src/WebAudio.ts",
+
+    Windows: "src/Windows.ts",
     WebVitals: "src/WebVitals.ts",
   },
 });

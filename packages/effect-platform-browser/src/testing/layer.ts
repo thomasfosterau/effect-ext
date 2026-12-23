@@ -57,6 +57,7 @@ import * as TestTrustedTypes from "./trusted-types.ts";
 import * as TestUsb from "./usb.ts";
 import * as TestWakeLock from "./wake-lock.ts";
 import * as TestWebTransport from "./web-transport.ts";
+import * as TestWindows from "./windows.ts";
 
 /**
  * Every service `layer` from `@thomasfosterau/effect-platform-browser` provides,
@@ -137,4 +138,6 @@ export const layer = Layer.mergeAll(
   TestWebAudio.layer(),
 
   TestWebTransport.layer(),
+
+  TestWindows.layer(),
 );

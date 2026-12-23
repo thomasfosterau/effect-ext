@@ -156,3 +156,5 @@ export * as TestReporting from "./testing/reporting.ts";
 export * as TestTrustedTypes from "./testing/trusted-types.ts";
 
 export * as TestWebTransport from "./testing/web-transport.ts";
+
+export * as TestWindows from "./testing/windows.ts";
