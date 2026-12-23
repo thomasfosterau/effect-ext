@@ -593,6 +593,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(vitest@5.1.1)
+      '@thomasfosterau/effect-platform-service-worker':
+        specifier: workspace:*
+        version: link:../effect-platform-service-worker
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 5.1.1(vitest@5.1.1)

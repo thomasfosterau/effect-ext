@@ -35,6 +35,7 @@
     "./Fetch": "./src/Fetch.ts",
     "./Lifecycle": "./src/Lifecycle.ts",
     "./NavigationPreload": "./src/NavigationPreload.ts",
+    "./BackgroundFetch": "./src/BackgroundFetch.ts",
     "./Notifications": "./src/Notifications.ts",
     "./ServiceWorker": "./src/ServiceWorker.ts",
     "./ServiceWorkerRunner": "./src/ServiceWorkerRunner.ts"
@@ -75,6 +76,10 @@
       "./NavigationPreload": {
         "types": "./dist/NavigationPreload.d.ts",
         "import": "./dist/NavigationPreload.js"
+      },
+      "./BackgroundFetch": {
+        "types": "./dist/BackgroundFetch.d.ts",
+        "import": "./dist/BackgroundFetch.js"
       },
       "./Notifications": {
         "types": "./dist/Notifications.d.ts",

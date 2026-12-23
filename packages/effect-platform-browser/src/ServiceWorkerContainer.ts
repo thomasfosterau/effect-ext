@@ -1,7 +1,8 @@
 /**
  * The page side of a service worker (`navigator.serviceWorker`): register
  * one, wait for it, follow its updates and its control of the page, and
- * talk to the controller through a schema-typed endpoint.
+ * talk to the controller through a schema-typed endpoint. It also asks for
+ * the background syncs the worker handles.
  *
  * {@link Container} defaults to `navigator.serviceWorker`, read on first
  * use and never at import; it is `Option.none()` where the browser has
@@ -11,6 +12,7 @@
  * @since 0.1.0
  */
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -46,6 +48,31 @@ export interface ServiceWorkerLike extends Stream.EventListener, WorkerMessaging
 }
 
 /**
+ * The slice of a `SyncManager` (`registration.sync`, Chromium only) this
+ * module calls.
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export interface SyncManagerLike {
+  register(tag: string): Promise<void>;
+  getTags(): Promise<ReadonlyArray<string>>;
+}
+
+/**
+ * The slice of a `PeriodicSyncManager` (`registration.periodicSync`, Chromium
+ * only) this module calls.
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export interface PeriodicSyncManagerLike {
+  register(tag: string, options: { readonly minInterval: number }): Promise<void>;
+  unregister(tag: string): Promise<void>;
+  getTags(): Promise<ReadonlyArray<string>>;
+}
+
+/**
  * The structural slice of a `ServiceWorkerRegistration` this module uses.
  * The `T | null` members are the platform's spelling; this module reads
  * them as `Option`.
@@ -58,6 +85,8 @@ export interface RegistrationLike extends Stream.EventListener {
   readonly installing: ServiceWorkerLike | null;
   readonly waiting: ServiceWorkerLike | null;
   readonly active: ServiceWorkerLike | null;
+  readonly sync?: SyncManagerLike;
+  readonly periodicSync?: PeriodicSyncManagerLike;
   update(): Promise<void>;
   unregister(): Promise<boolean>;
 }
@@ -102,15 +131,22 @@ export type ContainerOperation =
   | "getRegistration"
   | "update"
   | "unregister"
-  | "controller";
+  | "controller"
+  | "registerSync"
+  | "registerPeriodicSync"
+  | "unregisterPeriodicSync"
+  | "syncTags";
 
 /**
  * Why a call failed.
  *
- * - `Unsupported` — the context has no `navigator.serviceWorker`.
+ * - `Unsupported` — the context has no `navigator.serviceWorker`, or the
+ *   browser no background sync.
  * - `Security` — the origin may not register (`SecurityError`): an
  *   insecure origin, a script on another origin, a scope above the
  *   script's path without `Service-Worker-Allowed`.
+ * - `NotAllowed` — the user, or the browser, forbids background sync. A
+ *   periodic one needs an installed app.
  * - `InvalidScript` — the script failed to fetch or evaluate (`TypeError`).
  * - `InvalidState` — the registration was already unregistered.
  * - `NoController` — the page is not controlled (its first load, or a hard
@@ -123,6 +159,7 @@ export type ContainerOperation =
 export type ContainerErrorReason =
   | "Unsupported"
   | "Security"
+  | "NotAllowed"
   | "InvalidScript"
   | "InvalidState"
   | "NoController"
@@ -154,10 +191,15 @@ export class ContainerError extends Schema.TaggedError<
     "update",
     "unregister",
     "controller",
+    "registerSync",
+    "registerPeriodicSync",
+    "unregisterPeriodicSync",
+    "syncTags",
   ]),
   reason: Schema.Literals([
     "Unsupported",
     "Security",
+    "NotAllowed",
     "InvalidScript",
     "InvalidState",
     "NoController",
@@ -173,6 +215,12 @@ export class ContainerError extends Schema.TaggedError<
 const REJECTIONS = {
   SecurityError: "Security",
   TypeError: "InvalidScript",
+  InvalidStateError: "InvalidState",
+} satisfies Readonly<Record<string, ContainerErrorReason>>;
+
+/** A background sync's rejections: a `TypeError` is a bad tag, not a bad script. */
+const SYNC_REJECTIONS = {
+  NotAllowedError: "NotAllowed",
   InvalidStateError: "InvalidState",
 } satisfies Readonly<Record<string, ContainerErrorReason>>;
 
@@ -230,6 +278,12 @@ const call = <A>(operation: ContainerOperation, run: () => Promise<A>) =>
   Effect.tryPromise({
     try: run,
     catch: (cause) => containerError(operation, reasonOf(cause, REJECTIONS, "Failed"), cause),
+  });
+
+const callSync = <A>(operation: ContainerOperation, run: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: run,
+    catch: (cause) => containerError(operation, reasonOf(cause, SYNC_REJECTIONS, "Failed"), cause),
   });
 
 const withContainer = <A, E>(
@@ -575,3 +629,133 @@ export const controllerEndpoint = <Send, SendEncoded, Receive, ReceiveEncoded>(
       },
     }),
   );
+
+/** Calls a sync manager of the page's active registration, which the browser may not have. */
+const withManager = <Manager, A>(
+  operation: ContainerOperation,
+  read: (registration: RegistrationLike) => Manager | undefined,
+  use: (manager: Manager) => Promise<A>,
+): Effect.Effect<A, ContainerError> =>
+  withContainer(operation, (container) =>
+    call(operation, () => container.ready).pipe(
+      Effect.flatMap((registration) =>
+        Effect.fromOption(Option.fromUndefinedOr(read(registration)), () =>
+          containerError(operation, "Unsupported", undefined),
+        ),
+      ),
+      Effect.flatMap((manager) => callSync(operation, () => use(manager))),
+    ),
+  );
+
+/**
+ * Asks for one `sync` event with this tag in the service worker (Chromium
+ * only): at once when the user is online, else when they are again, even if
+ * the page has closed. Handle it with `effect-platform-service-worker`'s
+ * `Events.onSync`. Waits for {@link ready}.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { registerSync } from "@thomasfosterau/effect-platform-browser/ServiceWorkerContainer"
+ *
+ * // Where there is no background sync, the page sends the outbox itself.
+ * const send = (flush: Effect.Effect<void>) =>
+ *   Effect.catch(registerSync("outbox"), () => flush)
+ * Effect.runPromise(send(Effect.log("sent from the page")))
+ * ```
+ *
+ * @since 0.15.0
+ * @category background sync
+ */
+export const registerSync = (tag: string): Effect.Effect<void, ContainerError> =>
+  withManager(
+    "registerSync",
+    ({ sync }) => sync,
+    (manager) => manager.register(tag),
+  );
+
+/**
+ * Asks for a `periodicsync` event with this tag from time to time, never more
+ * often than `minInterval` (Chromium only, for an installed app). Handle it
+ * with `effect-platform-service-worker`'s `Events.onPeriodicSync`. Waits for
+ * {@link ready}.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { registerPeriodicSync } from "@thomasfosterau/effect-platform-browser/ServiceWorkerContainer"
+ *
+ * const program = Effect.flip(registerPeriodicSync("refresh-feed", "1 day"))
+ * Effect.runPromise(program).then((error) => console.log(error.reason)) // "Unsupported" under Node
+ * ```
+ *
+ * @since 0.15.0
+ * @category background sync
+ */
+export const registerPeriodicSync = (
+  tag: string,
+  minInterval: Duration.Input,
+): Effect.Effect<void, ContainerError> =>
+  withManager(
+    "registerPeriodicSync",
+    ({ periodicSync }) => periodicSync,
+    (manager) => manager.register(tag, { minInterval: Duration.toMillis(minInterval) }),
+  );
+
+/**
+ * Stops the `periodicsync` events with this tag; it is no error if there are
+ * none.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { unregisterPeriodicSync } from "@thomasfosterau/effect-platform-browser/ServiceWorkerContainer"
+ *
+ * const program = Effect.flip(unregisterPeriodicSync("refresh-feed"))
+ * Effect.runPromise(program).then((error) => console.log(error.operation)) // "unregisterPeriodicSync"
+ * ```
+ *
+ * @since 0.15.0
+ * @category background sync
+ */
+export const unregisterPeriodicSync = (tag: string): Effect.Effect<void, ContainerError> =>
+  withManager(
+    "unregisterPeriodicSync",
+    ({ periodicSync }) => periodicSync,
+    (manager) => manager.unregister(tag),
+  );
+
+const tagsOf = (
+  manager?: Pick<SyncManagerLike, "getTags">,
+): Effect.Effect<ReadonlyArray<string>, ContainerError> =>
+  manager === undefined ? Effect.succeed([]) : callSync("syncTags", () => manager.getTags());
+
+/**
+ * The tags still waiting for a `sync` event, and those that get
+ * `periodicsync` ones. A browser with only one of the two APIs has no tags
+ * for the other; one with neither fails `Unsupported`.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { syncTags } from "@thomasfosterau/effect-platform-browser/ServiceWorkerContainer"
+ *
+ * Effect.runPromise(Effect.flip(syncTags)).then((error) => console.log(error.reason))
+ * // "Unsupported" under Node
+ * ```
+ *
+ * @since 0.15.0
+ * @category background sync
+ */
+export const syncTags: Effect.Effect<
+  { readonly oneOff: ReadonlyArray<string>; readonly periodic: ReadonlyArray<string> },
+  ContainerError
+> = withContainer("syncTags", (container) =>
+  Effect.flatMap(
+    call("syncTags", () => container.ready),
+    ({ sync, periodicSync }) =>
+      sync === undefined && periodicSync === undefined
+        ? Effect.fail(containerError("syncTags", "Unsupported", undefined))
+        : Effect.all({ oneOff: tagsOf(sync), periodic: tagsOf(periodicSync) }, { concurrency: 2 }),
+  ),
+);

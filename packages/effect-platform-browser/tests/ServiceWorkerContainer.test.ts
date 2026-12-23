@@ -53,6 +53,16 @@ const within = (stub: SWC.ServiceWorkerContainerLike) =>
 
 const settle = Effect.repeat(Effect.yieldNow, { times: 20 });
 
+/** A container whose background syncs are refused with `cause`. */
+const refusingSync = (cause: Error) =>
+  Object.assign(container(), {
+    ready: Promise.resolve(
+      Object.assign(registration(), {
+        sync: { register: () => Promise.reject(cause), getTags: async () => ["a"] },
+      }),
+    ),
+  });
+
 describe("ServiceWorkerContainer", () => {
   it.effect("fails Unsupported without a container", () =>
     Effect.gen(function* () {
@@ -161,6 +171,76 @@ describe("ServiceWorkerContainer", () => {
         SWC.controllerEndpoint({ send: Schema.String, receive: Schema.String }),
       );
       expect(error.reason).toBe("NoController");
+    }).pipe(within(container())),
+  );
+
+  it.effect("registers background syncs, and lists and stops them", () => {
+    const registered: Array<unknown> = [];
+    const stub = container();
+    return Effect.gen(function* () {
+      yield* SWC.registerSync("outbox");
+      yield* SWC.registerPeriodicSync("feed", "1 minute");
+      yield* SWC.unregisterPeriodicSync("feed");
+      expect(registered).toEqual(["outbox", ["feed", { minInterval: 60_000 }], "no feed"]);
+      expect(yield* SWC.syncTags).toEqual({ oneOff: ["outbox"], periodic: ["feed"] });
+    }).pipe(
+      within(
+        Object.assign(stub, {
+          ready: Promise.resolve(
+            Object.assign(registration(), {
+              sync: {
+                register: async (tag: string) => {
+                  registered.push(tag);
+                },
+                getTags: async () => ["outbox"],
+              },
+              periodicSync: {
+                register: async (tag: string, options: unknown) => {
+                  registered.push([tag, options]);
+                },
+                unregister: async (tag: string) => {
+                  registered.push(`no ${tag}`);
+                },
+                getTags: async () => ["feed"],
+              },
+            }),
+          ),
+        }),
+      ),
+    );
+  });
+
+  it.effect("says why a background sync was refused", () => {
+    const reason = Effect.map(Effect.flip(SWC.registerSync("a")), (error) => error.reason);
+    return Effect.gen(function* () {
+      expect(yield* reason.pipe(within(refusingSync(domError("NotAllowedError"))))).toBe(
+        "NotAllowed",
+      );
+      expect(yield* reason.pipe(within(refusingSync(new TypeError("tag"))))).toBe("Failed");
+      expect(yield* SWC.syncTags.pipe(within(refusingSync(new TypeError("tag"))))).toEqual({
+        oneOff: ["a"],
+        periodic: [],
+      });
+    });
+  });
+
+  it.effect("fails background syncs Unsupported without a manager", () =>
+    Effect.gen(function* () {
+      const errors = yield* Effect.all(
+        [
+          Effect.flip(SWC.registerSync("a")),
+          Effect.flip(SWC.registerPeriodicSync("a", "1 day")),
+          Effect.flip(SWC.unregisterPeriodicSync("a")),
+          Effect.flip(SWC.syncTags),
+        ],
+        { concurrency: 1 },
+      );
+      expect(errors.map(({ message }) => message)).toEqual([
+        "serviceWorker.registerSync: Unsupported",
+        "serviceWorker.registerPeriodicSync: Unsupported",
+        "serviceWorker.unregisterPeriodicSync: Unsupported",
+        "serviceWorker.syncTags: Unsupported",
+      ]);
     }).pipe(within(container())),
   );
 });

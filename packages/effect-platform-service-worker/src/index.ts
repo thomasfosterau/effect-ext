@@ -52,3 +52,8 @@ export * as ServiceWorker from "./ServiceWorker.ts";
  * @since 0.1.0
  */
 export * as ServiceWorkerRunner from "./ServiceWorkerRunner.ts";
+
+/**
+ * @since 0.15.0
+ */
+export * as BackgroundFetch from "./BackgroundFetch.ts";

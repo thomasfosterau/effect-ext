@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-platform-service-worker
 
-Service workers, from the inside: only APIs a `ServiceWorkerGlobalScope` exposes (`Fetch`, `Events`, `Lifecycle`, `NavigationPreload`, `Notifications`, `Clients`, `CookieSubscriptions`, `ServiceWorker`, `ServiceWorkerRunner`). Nothing here runs on a page's main thread: `navigator.serviceWorker` (registration, updates, the controller) belongs with the browser main-thread APIs, not this package. A test may fake the worker's globals.
+Service workers, from the inside: only APIs a `ServiceWorkerGlobalScope` exposes (`BackgroundFetch`, `Fetch`, `Events`, `Lifecycle`, `NavigationPreload`, `Notifications`, `Clients`, `CookieSubscriptions`, `ServiceWorker`, `ServiceWorkerRunner`). Nothing here runs on a page's main thread: `navigator.serviceWorker` (registration, updates, the controller) belongs with the browser main-thread APIs, not this package. A test may fake the worker's globals.
 
 ## Boundary
 
