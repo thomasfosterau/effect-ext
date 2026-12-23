@@ -20,6 +20,7 @@ import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as SchemaGetter from "effect/SchemaGetter";
 import type { Score } from "./Score.ts";
+import type { UsageSummary } from "./Usage.ts";
 
 /**
  * One trial's outcome for a metric: a score, or the scorer's Effect failed.
@@ -81,6 +82,8 @@ export interface MetricAggregate {
   readonly summary: Option.Option<Summary>;
   readonly errorCount: number;
   readonly passed: boolean;
+  /** What the metric's own model calls used, over every trial. A cached trial used nothing. */
+  readonly usage: UsageSummary;
 }
 
 /** The shapes `JSON.stringify` gives an `Option` (its `toJSON`). */
@@ -90,16 +93,18 @@ const isSomeJson = Schema.is(
 const isNoneJson = Schema.is(Schema.TaggedStruct("None", { _id: Schema.Literal("Option") }));
 
 /**
- * A `JSON.stringify` replacer that writes a metric's `summary` the way the
- * JSON reports document it: the {@link Summary} itself, or `null` when every
- * trial errored, rather than an `Option`'s `{ _id, _tag }` envelope.
+ * A `JSON.stringify` replacer that writes a result's `Option`s the way the
+ * JSON reports document them, rather than as `{ _id, _tag }` envelopes: a
+ * metric's `summary` is the {@link Summary} itself, or `null` when every trial
+ * errored, and a usage `cost` is the number, or left out when it is unknown.
  *
  * @since 0.1.0
  */
 export const summaryReplacer: SchemaGetter.JsonReplacer = (key, value) => {
-  if (key !== "summary") return value;
+  if (key !== "summary" && key !== "cost") return value;
   if (isSomeJson(value)) return value.value;
-  return isNoneJson(value) ? null : value;
+  if (!isNoneJson(value)) return value;
+  return key === "summary" ? null : undefined;
 };
 
 // ── Outcome-explaining / rendering seam ──────────────────────────────
@@ -191,6 +196,8 @@ export interface CaseResult<Golden = unknown, Output = unknown> {
   readonly taskFailures: ReadonlyArray<TaskTrialFailure>;
   readonly metrics: ReadonlyArray<MetricAggregate>;
   readonly passed: boolean;
+  /** What the case's task and metrics used, over every trial, failed ones included. */
+  readonly usage: UsageSummary;
 }
 
 /**
@@ -203,6 +210,8 @@ export interface SuiteResult<Golden = unknown, Output = unknown> {
   readonly cases: ReadonlyArray<CaseResult<Golden, Output>>;
   readonly passed: boolean;
   readonly durationMillis: number;
+  /** What the whole suite used. */
+  readonly usage: UsageSummary;
 }
 
 // ── Cross-case aggregation ───────────────────────────────────────────

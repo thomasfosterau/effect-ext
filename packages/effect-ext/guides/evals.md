@@ -82,10 +82,12 @@ const program = Runner.runSuite(suite, {
 
 ## Reporters
 
-`Reporter` is a named sink for a completed `Result.SuiteResult`; a reporter never fails the run — `terminal` and `json` both catch their own errors and log a warning instead.
+`Reporter` is a named sink for a completed `Result.SuiteResult`; a reporter never fails the run: each catches its own errors and logs a warning instead.
 
 - **`Reporter.terminal`** — a plain-text table to stdout: one row per case per metric (`pass/fail`, mean/spread, the last reason).
 - **`Reporter.json(path)`** — the full result model as JSON, written via `effect`'s `FileSystem` service (so it's testable with `FileSystem.layerNoop`, no real disk needed).
+- **`Reporter.junit({ path? })`** — JUnit XML for a CI system to render: one `testcase` per eval case. A missed threshold is a `failure`; a task or metric that would not run is an `error`.
+- **`Reporter.githubSummary`** — appends Markdown to the GitHub Actions job summary: metric means, tokens and each failure. Does nothing when `GITHUB_STEP_SUMMARY` is not set.
 
 ### JSON schema
 
@@ -131,6 +133,50 @@ const program = Runner.runSuite(suite, {
 ```
 
 `summary` is `null` in the JSON when every trial for that metric errored (no scores to summarize); in the typed `Result.MetricAggregate` it is an `Option<Summary>`, and `Result.summaryReplacer` is the `JSON.stringify` replacer that writes it this way. `taskOutputs` holds, per trial whose task produced an output, that output and the task's wall-clock duration (retries included); a trial served from the cache is `cached: true` with a `durationMillis` of `0`, so leave it out of a latency figure. `taskFailures` is empty unless the task itself failed for some trial, in which case that trial contributes to no metric's `trials` array at all (there was no output to score).
+
+Each suite, case and metric also has a `usage`: `{ inputTokens, outputTokens, models, cost? }`, with `cost` only when `Usage.Pricing` gives one.
+
+## Usage and cost
+
+The runner counts the tokens of every `LanguageModel` call that a task or a metric makes, retries and failed trials included, and totals them on each `MetricAggregate`, `CaseResult` and `SuiteResult` as `usage`, broken out by the model id the response carries. A trial served from the cache used none.
+
+Provide `Usage.Pricing` to get a cost. There is no built-in price table, since it would go stale:
+
+```ts
+import { Layer, Option, Record } from "effect";
+import { Usage } from "@thomasfosterau/effect-ext/evals";
+
+const prices: Record.ReadonlyRecord<string, Usage.Price> = {
+  "my-model": { inputPerMTok: 3, outputPerMTok: 15 },
+};
+
+// In an eval file, merge this into `layer`.
+const PricingLive = Layer.succeed(Usage.Pricing, (model) => Record.get(prices, model));
+```
+
+- The id is the one in the response, often a dated one (`my-model-2026-01-01`), and the function may match it however you like.
+- A total `cost` is `None` when any model used has no price, so a partial cost is never read as the whole. Each model's own cost is in `usage.models`.
+- Every input token costs `inputPerMTok`: prompt-cache discounts are not modelled.
+- Call `Usage.record({ model, inputTokens })` in a task or scorer for what the runner cannot see, such as an embedding request.
+
+## Comparing with a baseline
+
+A JSON report, from the CLI or `Reporter.json`, is also a baseline for later runs:
+
+```ts
+import { Effect } from "effect";
+import { Baseline, type Result } from "@thomasfosterau/effect-ext/evals";
+
+const check = (results: ReadonlyArray<Result.SuiteResult>, storedJson: string) =>
+  Effect.gen(function* () {
+    const baseline = yield* Baseline.parse(storedJson);
+    const comparison = Baseline.compare(Baseline.summarize(results), baseline, { tolerance: 0.05 });
+    yield* Effect.log(Baseline.format(comparison));
+    return comparison.regressed;
+  });
+```
+
+A metric regresses when its mean falls by more than `tolerance` (default `0`), or when a case that passed it now fails it; the comparison lists the cases behind each regression. Means are over the cases both runs scored. Suites and metrics are matched by name and cases by their golden, so an edited golden is a new case. New and missing cases are counted, and are never a regression.
 
 ## Retrieval ranking metrics
 
@@ -271,6 +317,7 @@ pnpm effect-evals run packages/my-pkg/evals                # explicit glob(s)
 pnpm effect-evals run --trials 3 --filter translation     # flags before positional globs
 pnpm effect-evals run --reporter terminal                 # terminal only (default: both terminal and json)
 pnpm effect-evals run --force --out ./tmp/results.json    # bypass the cache, write elsewhere
+pnpm effect-evals run --baseline main.json --fail-on-regression --tolerance 0.05
 pnpm effect-evals --help                                  # full flag reference
 ```
 
@@ -280,11 +327,44 @@ pnpm effect-evals --help                                  # full flag reference
 | `--trials <n>` | Overrides every matched suite's `trials` (and the eval file's own `options.trials`). |
 | `--concurrency <n>` | Overrides both `caseConcurrency` and `metricConcurrency`. |
 | `--force` | Bypasses the result cache for this run. |
-| `--reporter json\|terminal` | Repeatable. Which reporter(s) to produce; both run when omitted. |
+| `--reporter json\|terminal\|junit\|github` | Repeatable. Which reporter(s) to produce; `terminal` and `json` when omitted. |
 | `--filter <substring>` | Only runs suites whose name contains this substring. |
 | `--out <path>` | Where the JSON reporter writes its combined report. Default `.effect-evals/results.json`. |
+| `--junit-out <path>` | Where the JUnit reporter writes its combined report. Default `.effect-evals/junit.xml`. |
+| `--baseline <file>` | Compares the run with an earlier run's JSON report, and prints what changed. |
+| `--tolerance <n>` | How far a metric's mean may fall below the baseline before it is a regression. Default `0`. |
+| `--fail-on-regression` | Fails the run on a regression against `--baseline`. |
 
-**Exit code** is non-zero iff any _executed_ suite misses its threshold — a suite skipped for missing credentials never fails the run, but is listed in both the terminal output (a `SKIP` line) and the JSON report's `skipped` array.
+**Exit code** is non-zero iff any _executed_ suite misses its threshold — a suite skipped for missing credentials never fails the run, but is listed in both the terminal output (a `SKIP` line) and the JSON report's `skipped` array. With `--fail-on-regression`, a regression also makes it non-zero, as does a `--baseline` file that cannot be read, which stops the run before it makes a model call.
+
+### In CI
+
+Keep the default branch's report as the baseline, and compare each pull request with it. On GitHub Actions:
+
+```yaml
+- uses: actions/cache/restore@v4
+  with:
+    path: baseline.json
+    key: evals-baseline-${{ github.run_id }}
+    restore-keys: evals-baseline-
+
+- run: |
+    args=(--reporter terminal --reporter json --reporter junit --reporter github)
+    if [ -f baseline.json ]; then
+      args+=(--baseline baseline.json --fail-on-regression --tolerance 0.05)
+    fi
+    pnpm effect-evals run "${args[@]}"
+
+- if: github.ref_name == github.event.repository.default_branch
+  run: cp .effect-evals/results.json baseline.json
+- if: github.ref_name == github.event.repository.default_branch
+  uses: actions/cache/save@v4
+  with:
+    path: baseline.json
+    key: evals-baseline-${{ github.run_id }}
+```
+
+The job summary then shows the scores, tokens and comparison, and `.effect-evals/junit.xml` is ready for whichever test reporter you use. Pull requests from forks have no credentials, so their suites are skipped. An LLM judge's scores vary between runs: use `--trials` and a `--tolerance` wider than that variation.
 
 **Loading strategy.** Eval files are plain TypeScript, loaded via Node's own dynamic `import()` (type stripping is on by default from Node 22.18; eval files must be erasable-syntax-only) plus this package's own extensionless-import resolution hook ([`src/evals/cli/loader.mjs`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/src/evals/cli/loader.mjs), installed in-thread with `module.registerHooks()`) — never tsx and never `NODE_OPTIONS`, because the Node flags must be literal argv on the one `node` hop. `bin/effect-evals.js` is a small, flagless launcher that re-execs `node` with those flags as literal argv pointed at the built CLI, `dist/evals/cli/main.js` (Node refuses to type-strip under `node_modules`, so only your own `*.eval.ts` files are type-stripped, never the package) — the only hop, so no intermediate launcher can drop them.
 
@@ -302,6 +382,8 @@ pnpm effect-evals --help                                  # full flag reference
 | [`EvalFile`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/src/evals/EvalFile.ts) | The `*.eval.ts` contract shared by every execution surface: `EvalFile`, `AnySuite`. |
 | [`Runner`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/src/evals/Runner.ts) | `Suite`, `makeSuite`, `TaskDefinition`, `makeTask`, `runSuite`, `RunnerOptions`; `RetrievalPort`, `RetrievalGolden`, `RetrievalSuite`, `runRetrievalSuite`; `isConfigError` (the credential-gating test). |
 | [`Result`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/src/evals/Result.ts) | The typed suite → case → trial → metric result model; `summarize`, `aggregate`, `lastReason`, `formatSpread`, `summaryReplacer`. |
+| [`Usage`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/src/evals/Usage.ts) | Tokens and cost: `Pricing`, `record`, `collect`, `summarize` |
+| [`Baseline`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/src/evals/Baseline.ts) | Comparison with a stored run: `parse`, `summarize`, `compare`, `format` |
 | [`Cache`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/src/evals/Cache.ts) | `layerMemory` / `layerFileSystem`, `hashKey`. |
 | [`Reporter`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/src/evals/Reporter.ts) | `Reporter`, `makeReporter`, `terminal`, `json`, `formatTerminalTable`. |
 | [`Ranking`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/src/evals/metrics/Ranking.ts) | `ndcg` / `recall` / `mrr` / `precision`, `scoreCase`, `metricKey`; `ndcgAtK` / `recallAtK` / `mrrAtK` / `precisionAtK` (or `scorerAtK`) as scorers, `metricAtK` / `metricsAtK`. |

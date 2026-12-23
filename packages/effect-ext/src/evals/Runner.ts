@@ -26,6 +26,9 @@
  *   `ignoreErrors` (default `false`) controls whether an error excludes that
  *   trial from the metric's aggregate (and doesn't affect pass/fail) or
  *   forces the metric — and the case — to fail.
+ * - **Usage**: the tokens every `LanguageModel` call used, retries and failed
+ *   trials included, are totalled per metric, case and suite, and priced when
+ *   {@link Usage.Pricing} is provided. A cached trial used none.
  *
  * @module Runner
  *
@@ -54,6 +57,7 @@ import * as Reporter from "./Reporter.ts";
 import * as Result from "./Result.ts";
 import type { Score } from "./Score.ts";
 import * as Threshold from "./Threshold.ts";
+import * as Usage from "./Usage.ts";
 
 /**
  * Whether a `layer` build failure is a `Config.ConfigError` — the
@@ -228,7 +232,9 @@ const defaultRetrySchedule = Schedule.max([
 );
 
 type ResolvedConfig = Required<Omit<RunnerOptions, "reporters" | "judgeModelId">> &
-  Pick<RunnerOptions, "judgeModelId">;
+  Pick<RunnerOptions, "judgeModelId"> & {
+    readonly pricing: (model: string) => Option.Option<Usage.Price>;
+  };
 
 /** Retries only on a retryable `AiError`; any other failure (or a non-retryable `AiError`) surfaces immediately. */
 const retryAiErrors = <A, E, RIn>(
@@ -291,8 +297,13 @@ type TaskRunOutcome<Output> =
       readonly output: Output;
       readonly durationMillis: number;
       readonly cached: boolean;
+      readonly usage: ReadonlyArray<Usage.UsageRecord>;
     }
-  | { readonly _tag: "Failed"; readonly error: unknown };
+  | {
+      readonly _tag: "Failed";
+      readonly error: unknown;
+      readonly usage: ReadonlyArray<Usage.UsageRecord>;
+    };
 
 const runTaskTrial = <Golden, Output, TaskE, TaskR>(
   task: TaskDefinition<Golden, Output, TaskE, TaskR>,
@@ -311,16 +322,17 @@ const runTaskTrial = <Golden, Output, TaskE, TaskR>(
           output: cached.value,
           durationMillis: 0,
           cached: true,
+          usage: [],
         };
       }
     }
 
-    const timedResult = yield* Effect.result(
-      Effect.timed(retryAiErrors(task.run(golden), config.taskRetrySchedule)),
+    const [timedResult, usage] = yield* Usage.collect(
+      Effect.result(Effect.timed(retryAiErrors(task.run(golden), config.taskRetrySchedule))),
     );
 
     if (EffectResult.isFailure(timedResult)) {
-      return { _tag: "Failed" as const, error: timedResult.failure };
+      return { _tag: "Failed" as const, error: timedResult.failure, usage };
     }
 
     const [duration, output] = timedResult.success;
@@ -333,12 +345,14 @@ const runTaskTrial = <Golden, Output, TaskE, TaskR>(
       output,
       durationMillis: Duration.toMillis(duration),
       cached: false,
+      usage,
     };
   });
 
 interface MetricTrialResult {
   readonly metric: string;
   readonly outcome: Result.MetricTrialOutcome;
+  readonly usage: ReadonlyArray<Usage.UsageRecord>;
 }
 
 const runMetricTrial = <Golden, Output, MetricE, MetricR>(
@@ -363,18 +377,20 @@ const runMetricTrial = <Golden, Output, MetricE, MetricR>(
         return {
           metric: metric.name,
           outcome: { _tag: "Scored" as const, trial, score: cached.value, cached: true },
+          usage: [],
         };
       }
     }
 
-    const evaluated = yield* Effect.result(
-      retryAiErrors(Metric.evaluate(metric, evalCase), config.metricRetrySchedule),
+    const [evaluated, usage] = yield* Usage.collect(
+      Effect.result(retryAiErrors(Metric.evaluate(metric, evalCase), config.metricRetrySchedule)),
     );
 
     if (EffectResult.isFailure(evaluated)) {
       return {
         metric: metric.name,
         outcome: { _tag: "Errored" as const, trial, error: evaluated.failure, cached: false },
+        usage,
       };
     }
 
@@ -385,6 +401,7 @@ const runMetricTrial = <Golden, Output, MetricE, MetricR>(
     return {
       metric: metric.name,
       outcome: { _tag: "Scored" as const, trial, score: evaluated.success.score, cached: false },
+      usage,
     };
   });
 
@@ -394,8 +411,14 @@ type TrialRun<Output> =
       readonly trial: number;
       readonly taskOutput: Result.TaskTrialOutput<Output>;
       readonly metricOutcomes: ReadonlyArray<MetricTrialResult>;
+      readonly taskUsage: ReadonlyArray<Usage.UsageRecord>;
     }
-  | { readonly _tag: "TaskFailed"; readonly trial: number; readonly error: unknown };
+  | {
+      readonly _tag: "TaskFailed";
+      readonly trial: number;
+      readonly error: unknown;
+      readonly taskUsage: ReadonlyArray<Usage.UsageRecord>;
+    };
 
 type TaskSucceededRun<Output> = Extract<TrialRun<Output>, { readonly _tag: "TaskSucceeded" }>;
 
@@ -410,7 +433,12 @@ const runTrial = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
     const taskOutcome = yield* runTaskTrial(task, golden, trial, config);
 
     if (P.isTagged(taskOutcome, "Failed")) {
-      return { _tag: "TaskFailed" as const, trial, error: taskOutcome.error };
+      return {
+        _tag: "TaskFailed" as const,
+        trial,
+        error: taskOutcome.error,
+        taskUsage: taskOutcome.usage,
+      };
     }
 
     const evalCase: EvaluatedCase<Golden, Output> = {
@@ -435,6 +463,7 @@ const runTrial = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
         cached: taskOutcome.cached,
       },
       metricOutcomes,
+      taskUsage: taskOutcome.usage,
     };
   });
 
@@ -466,12 +495,17 @@ const runCase = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
     // One name → outcome map per successful trial, so aggregating below is
     // O(trials × metrics) instead of an O(trials × metrics²) linear scan.
     const outcomesByMetric = successes.map((run) =>
-      R.fromEntries(run.metricOutcomes.map((entry) => [entry.metric, entry.outcome] as const)),
+      R.fromEntries(run.metricOutcomes.map((entry) => [entry.metric, entry] as const)),
     );
 
     const metricAggregates = metrics.map((metric): Result.MetricAggregate => {
-      const outcomes = Arr.getSomes(
+      const entries = Arr.getSomes(
         outcomesByMetric.map((byMetric) => R.get(byMetric, metric.name)),
+      );
+      const outcomes = entries.map((entry) => entry.outcome);
+      const usage = Usage.summarize(
+        Arr.flatMap(entries, (entry) => entry.usage),
+        config.pricing,
       );
       const scores = Arr.filterMap(outcomes, (outcome) =>
         P.isTagged(outcome, "Scored")
@@ -485,7 +519,7 @@ const runCase = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
       const passed =
         Option.exists(summary, (spread) => Threshold.passes(metric.threshold, spread.mean)) &&
         (config.ignoreErrors || errorCount === 0);
-      return { metric: metric.name, trials: outcomes, summary, errorCount, passed };
+      return { metric: metric.name, trials: outcomes, summary, errorCount, passed, usage };
     });
 
     const passed =
@@ -500,6 +534,13 @@ const runCase = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
       taskFailures,
       metrics: metricAggregates,
       passed,
+      usage: Usage.summarize(
+        Arr.appendAll(
+          Arr.flatMap(trialRuns, (run) => run.taskUsage),
+          Arr.flatMap(successes, (run) => Arr.flatMap(run.metricOutcomes, (entry) => entry.usage)),
+        ),
+        config.pricing,
+      ),
     };
   });
 
@@ -543,6 +584,7 @@ export const runSuite = <
       ...Struct.pick(options, ["judgeModelId"]),
       taskRetrySchedule: options.taskRetrySchedule ?? defaultRetrySchedule,
       metricRetrySchedule: options.metricRetrySchedule ?? defaultRetrySchedule,
+      pricing: yield* Usage.Pricing,
     };
 
     const goldens = yield* suite.dataset.goldens;
@@ -558,6 +600,7 @@ export const runSuite = <
       cases,
       passed: cases.every((caseResult) => caseResult.passed),
       durationMillis: Duration.toMillis(duration),
+      usage: Usage.combine(cases.map((caseResult) => caseResult.usage)),
     };
 
     yield* Effect.forEach(options.reporters ?? [], (reporter) => reporter.report(result), {

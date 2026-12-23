@@ -9,7 +9,7 @@
  */
 
 import { Argument, Flag } from "effect/cli";
-import { DEFAULT_OUT_PATH } from "./Report.ts";
+import { DEFAULT_JUNIT_PATH, DEFAULT_OUT_PATH } from "./Report.ts";
 import { DEFAULT_GLOB } from "./Run.ts";
 
 /** Glob patterns to match `*.eval.ts` files; defaults to {@link DEFAULT_GLOB} when none are given. */
@@ -37,7 +37,12 @@ export const force = Flag.Boolean("force").pipe(
 );
 
 /** Which reporter(s) to produce; repeatable. Defaults to both terminal and JSON when omitted. */
-export const reporter = Flag.Literals("reporter", ["json", "terminal"] as const).pipe(
+export const reporter = Flag.Literals("reporter", [
+  "json",
+  "terminal",
+  "junit",
+  "github",
+] as const).pipe(
   Flag.atLeast(0),
   Flag.withDescription("Reporter(s) to run — repeatable (default: both terminal and json)"),
 );
@@ -52,4 +57,28 @@ export const filter = Flag.String("filter").pipe(
 export const out = Flag.String("out").pipe(
   Flag.withDefault(DEFAULT_OUT_PATH),
   Flag.withDescription("Where to write the JSON report"),
+);
+
+/** Where the JUnit reporter writes its combined report. */
+export const junitOut = Flag.String("junit-out").pipe(
+  Flag.withDefault(DEFAULT_JUNIT_PATH),
+  Flag.withDescription("Where to write the JUnit report"),
+);
+
+/** An earlier run's JSON report to compare this run with. */
+export const baseline = Flag.String("baseline").pipe(
+  Flag.optional,
+  Flag.withDescription("Compare with an earlier run's JSON report"),
+);
+
+/** How far a metric's mean may fall below the baseline's before it counts as a regression. */
+export const tolerance = Flag.Finite("tolerance").pipe(
+  Flag.withDefault(0),
+  Flag.withDescription("How far a metric's mean may fall below the baseline (default: 0)"),
+);
+
+/** Whether a regression against `--baseline` fails the run. */
+export const failOnRegression = Flag.Boolean("fail-on-regression").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription("Fail the run on a regression against --baseline"),
 );

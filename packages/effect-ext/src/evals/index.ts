@@ -24,8 +24,11 @@
  *   `Runner` produces.
  * - {@link Cache} — content-hash result caching behind `effect`'s own
  *   `KeyValueStore`.
- * - {@link Reporter} — terminal and JSON sinks for a completed
- *   {@link Result.SuiteResult}.
+ * - {@link Reporter} — terminal, JSON, JUnit and GitHub job summary sinks for a
+ *   completed {@link Result.SuiteResult}.
+ * - {@link Usage} — the tokens a run used, and their cost once
+ *   {@link Usage.Pricing} is provided.
+ * - {@link Baseline} — what got better or worse than a stored run.
  * - The deterministic scorer catalog ({@link ExactMatch}, {@link Levenshtein},
  *   {@link JsonValidity}, {@link SchemaMatch}, {@link EmbeddingSimilarity},
  *   {@link ToolCallCorrectness}) — judge-free, reproducible {@link Scorer}s
@@ -46,6 +49,7 @@
  */
 
 export * as AnswerRelevancy from "./metrics/rag/AnswerRelevancy.ts";
+export * as Baseline from "./Baseline.ts";
 export * as Cache from "./Cache.ts";
 export * as ContextualPrecision from "./metrics/rag/ContextualPrecision.ts";
 export * as ContextualRecall from "./metrics/rag/ContextualRecall.ts";
@@ -67,6 +71,7 @@ export * as Runner from "./Runner.ts";
 export * as Score from "./Score.ts";
 export * as Scorer from "./Scorer.ts";
 export * as Threshold from "./Threshold.ts";
+export * as Usage from "./Usage.ts";
 
 export * as EmbeddingSimilarity from "./scorers/EmbeddingSimilarity.ts";
 export * as ExactMatch from "./scorers/ExactMatch.ts";

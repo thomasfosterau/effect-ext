@@ -549,6 +549,10 @@
       "types": "./dist/evals/index.d.ts",
       "default": "./dist/evals/index.js"
     },
+    "./evals/Baseline": {
+      "types": "./dist/evals/Baseline.d.ts",
+      "default": "./dist/evals/Baseline.js"
+    },
     "./evals/Cache": {
       "types": "./dist/evals/Cache.d.ts",
       "default": "./dist/evals/Cache.js"
@@ -600,6 +604,10 @@
     "./evals/Threshold": {
       "types": "./dist/evals/Threshold.d.ts",
       "default": "./dist/evals/Threshold.js"
+    },
+    "./evals/Usage": {
+      "types": "./dist/evals/Usage.d.ts",
+      "default": "./dist/evals/Usage.js"
     },
     "./evals/metrics/GEval": {
       "types": "./dist/evals/metrics/GEval.d.ts",

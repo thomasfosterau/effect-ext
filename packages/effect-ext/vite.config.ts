@@ -26,6 +26,7 @@ const aiModules = [
 
 /** The evals toolkit: one subpath per module under `./evals/`, beside the barrel. */
 const evalsModules = [
+  "Baseline",
   "Cache",
   "Dataset",
   "EvalCase",
@@ -39,6 +40,7 @@ const evalsModules = [
   "Score",
   "Scorer",
   "Threshold",
+  "Usage",
   "metrics/GEval",
   "metrics/Ranking",
   "metrics/rag/AnswerRelevancy",

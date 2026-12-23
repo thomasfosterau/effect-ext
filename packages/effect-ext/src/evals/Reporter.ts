@@ -15,6 +15,7 @@
  *   "suite": "string",
  *   "passed": true,
  *   "durationMillis": 1234,
+ *   "usage": { "inputTokens": 900, "outputTokens": 120, "models": { "<model id>": { "inputTokens": 900, "outputTokens": 120 } } },
  *   "cases": [
  *     {
  *       "golden": "<the golden, as-is>",
@@ -39,7 +40,9 @@
  * }
  * ```
  *
- * `summary` is `null` when every trial errored (no scores to summarize).
+ * `summary` is `null` when every trial errored (no scores to summarize). Each
+ * case and each metric also has a `usage` of the suite's shape, and every
+ * `usage` and model has a `cost` when {@link Usage.Pricing} gives one.
  *
  * @module Reporter
  *
@@ -52,17 +55,22 @@ import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
+import { renderJunit } from "./internal/junit.ts";
+import { renderMarkdown } from "./internal/markdown.ts";
+import { appendStepSummary } from "./internal/stepSummary.ts";
 import * as Result from "./Result.ts";
+import * as Usage from "./Usage.ts";
 
 /**
  * A named sink that consumes a completed suite's result; never fails.
  *
  * @since 0.1.0
  */
-export interface Reporter<R = never> {
+export interface Reporter<RIn = never> {
   readonly name: string;
-  readonly report: (result: Result.SuiteResult) => Effect.Effect<void, never, R>;
+  readonly report: (result: Result.SuiteResult) => Effect.Effect<void, never, RIn>;
 }
 
 /**
@@ -70,12 +78,13 @@ export interface Reporter<R = never> {
  *
  * @since 0.1.0
  */
-export const makeReporter = <R = never>(options: Reporter<R>): Reporter<R> => options;
+export const makeReporter = <RIn = never>(options: Reporter<RIn>): Reporter<RIn> => options;
 
 const passFail = (passed: boolean): string => (passed ? "PASS" : "FAIL");
 
 /**
- * Renders a {@link Result.SuiteResult} as a plain-text table: metric, score, pass/fail, reason, spread.
+ * Renders a {@link Result.SuiteResult} as a plain-text table: metric, score,
+ * pass/fail, reason, spread, then the tokens used and their cost if known.
  *
  * @since 0.1.0
  */
@@ -94,7 +103,10 @@ export const formatTerminalTable = (result: Result.SuiteResult): string => {
         `      ${metric.metric.padEnd(24)} ${passFail(metric.passed).padEnd(4)} ${Result.formatSpread(metric.summary).padEnd(40)} ${Result.lastReason(metric)}`,
     ),
   ]);
-  return Arr.prepend(caseLines, header).join("\n");
+  const usageLines = R.isEmptyReadonlyRecord(result.usage.models)
+    ? []
+    : [`  Tokens: ${Usage.format(result.usage)}`];
+  return [header, ...caseLines, ...usageLines].join("\n");
 };
 
 /**
@@ -135,3 +147,45 @@ export const json = (path: string): Reporter<FileSystem.FileSystem> =>
         Effect.catch((error) => Effect.logWarning(`json reporter failed to write ${path}`, error)),
       ),
   });
+
+/**
+ * Writes the suite as JUnit XML, which most CI systems read, to `path`
+ * (default `junit.xml`): one `testcase` per eval case. A case that missed a
+ * threshold is a `failure`; one whose task or metric would not run is an
+ * `error`.
+ *
+ * **Example** (Naming the report)
+ *
+ * ```ts
+ * import { Reporter } from "@thomasfosterau/effect-ext/evals"
+ *
+ * Reporter.junit({ path: "reports/evals.xml" }).name // → "junit"
+ * ```
+ *
+ * @since 0.15.0
+ */
+export const junit = (
+  options: { readonly path?: string } = {},
+): Reporter<FileSystem.FileSystem> => {
+  const path = options.path ?? "junit.xml";
+  return makeReporter({
+    name: "junit",
+    report: (result) =>
+      FileSystem.FileSystem.pipe(
+        Effect.flatMap((fs) => fs.writeFileString(path, renderJunit([result]))),
+        Effect.catch((error) => Effect.logWarning(`junit reporter failed to write ${path}`, error)),
+      ),
+  });
+};
+
+/**
+ * Appends the suite to the GitHub Actions job summary as Markdown: the metric
+ * means, the tokens used, and each failure. Does nothing when
+ * `GITHUB_STEP_SUMMARY` is not set.
+ *
+ * @since 0.15.0
+ */
+export const githubSummary: Reporter<FileSystem.FileSystem> = makeReporter({
+  name: "github-summary",
+  report: (result) => appendStepSummary(renderMarkdown([result])),
+});

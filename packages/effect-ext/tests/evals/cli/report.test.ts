@@ -9,13 +9,20 @@
  */
 
 import { expect, layer } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
+import { Baseline, Usage } from "../../../src/evals/index.ts";
 import type { CliReport } from "../../../src/evals/cli/Report.ts";
-import { writeJsonReport } from "../../../src/evals/cli/Report.ts";
+import {
+  writeGithubSummary,
+  writeJsonReport,
+  writeJunitReport,
+} from "../../../src/evals/cli/Report.ts";
 
 const passingReport: CliReport = {
   ran: [
@@ -26,6 +33,7 @@ const passingReport: CliReport = {
           suite: "translation-quality",
           passed: true,
           durationMillis: 5,
+          usage: Usage.empty,
           cases: [],
         },
       ],
@@ -69,7 +77,21 @@ layer(Path.layer)("Report.writeJsonReport", (t) => {
         written.map((file) =>
           Schema.decodeSync(Schema.fromJsonString(Schema.Unknown))(file.content),
         ),
-      ).toEqual([passingReport]);
+      ).toMatchObject([
+        {
+          ...passingReport,
+          ran: [
+            {
+              suites: [
+                {
+                  suite: "translation-quality",
+                  usage: { inputTokens: 0, outputTokens: 0, models: {} },
+                },
+              ],
+            },
+          ],
+        },
+      ]);
     }),
   );
 
@@ -116,6 +138,73 @@ layer(Path.layer)("Report.writeJsonReport", (t) => {
       expect(
         yield* writeJsonReport("out.json", passingReport).pipe(
           Effect.provideService(FileSystem.FileSystem, testFs),
+        ),
+      ).toBeUndefined();
+    }),
+  );
+
+  t.effect("writes the comparison to the job summary, with the cases that regressed", () =>
+    Effect.gen(function* () {
+      let summary = "";
+      yield* writeGithubSummary(
+        passingReport,
+        Option.some(
+          Baseline.compare(
+            [
+              {
+                suite: "s",
+                cases: [
+                  {
+                    golden: "worse",
+                    isPassed: true,
+                    metrics: [{ metric: "m", isPassed: true, summary: Option.some({ mean: 0.5 }) }],
+                  },
+                  { golden: "broken", isPassed: false, metrics: [] },
+                ],
+              },
+            ],
+            [
+              {
+                suite: "s",
+                cases: [
+                  {
+                    golden: "worse",
+                    isPassed: true,
+                    metrics: [{ metric: "m", isPassed: true, summary: Option.some({ mean: 1 }) }],
+                  },
+                  { golden: "broken", isPassed: true, metrics: [] },
+                ],
+              },
+            ],
+          ),
+        ),
+      ).pipe(
+        Effect.provideService(
+          FileSystem.FileSystem,
+          FileSystem.makeNoop({
+            writeFileString: (_path, content) =>
+              Effect.sync(() => {
+                summary = content;
+              }),
+          }),
+        ),
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromUnknown({ GITHUB_STEP_SUMMARY: "summary.md" }),
+        ),
+      );
+      expect(summary).toContain("### ❌ Compared with the baseline");
+      expect(summary).toContain("| s | m | 1.000 | 0.500 | Regressed |");
+      expect(summary).toContain("| worse | m | 1.000 | 0.500 | no |");
+      expect(summary).toContain("| s | broken |");
+    }),
+  );
+
+  t.effect("logs a warning instead of failing when the JUnit write fails", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* writeJunitReport("junit.xml", passingReport).pipe(
+          Effect.provideService(FileSystem.FileSystem, FileSystem.makeNoop({})),
         ),
       ).toBeUndefined();
     }),
