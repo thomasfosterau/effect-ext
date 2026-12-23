@@ -1,0 +1,26 @@
+{
+  "ran": [
+    {
+      "file": "lower-score.eval.ts",
+      "suites": [
+        {
+          "suite": "fixture-baseline",
+          "passed": true,
+          "durationMillis": 1,
+          "cases": [
+            {
+              "golden": "Bonjour",
+              "trials": 1,
+              "passed": true,
+              "metrics": [{ "metric": "tone", "passed": true, "summary": { "mean": 1 } }]
+            },
+            { "golden": "Ciao", "trials": 1, "passed": true, "metrics": [] }
+          ]
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "failed": [],
+  "passed": true
+}

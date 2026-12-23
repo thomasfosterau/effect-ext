@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, expect, vi } from "@effect/vitest";
 import { describeLayerPerTest } from "../helpers/layerPerTest.ts";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -60,6 +61,7 @@ const runCli = (
           writes.push({ path: path, content });
         }),
       makeDirectory: () => Effect.void,
+      readFileString: nodeFs.readFileString,
     });
     return yield* Command.runWith(runCommand, { version: "0.0.0" })(args).pipe(
       Effect.provideService(FileSystem.FileSystem, testFs),
@@ -152,6 +154,86 @@ describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live:
         expect(writes).toHaveLength(1);
         const output = logSpy.mock.calls.map((call) => String(call[0])).join("\n");
         expect(output).toContain("fixture-greetings");
+      }),
+    );
+
+    t.effect(
+      "--baseline reports a regression, which --fail-on-regression turns into a failure",
+      () =>
+        Effect.gen(function* () {
+          const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+          const args = ["run", fixture("lower-score.eval.ts"), "--reporter", "terminal"];
+          const baseline = ["--baseline", fixture("baseline.json")];
+
+          yield* runCli([...args, ...baseline]);
+          const output = logSpy.mock.calls.map((call) => String(call[0])).join("\n");
+          expect(output).toContain("Baseline: REGRESSED (1 compared, 0 new, 1 missing)");
+          expect(output).toContain("scored lower: Bonjour (1.000 → 0.500)");
+          expect(process.exitCode).toBeUndefined();
+
+          yield* runCli([...args, ...baseline, "--fail-on-regression", "--tolerance", "0.6"]);
+          expect(process.exitCode).toBeUndefined();
+
+          yield* runCli([...args, ...baseline, "--fail-on-regression"]);
+          expect(process.exitCode).toBe(1);
+        }),
+    );
+
+    t.effect("refuses an unreadable or missing baseline before running anything", () =>
+      Effect.gen(function* () {
+        const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+        yield* runCli(["run", fixture("sample.eval.ts"), "--baseline", fixture("absent.json")]);
+        expect(process.exitCode).toBe(1);
+        process.exitCode = undefined;
+        yield* runCli(["run", fixture("sample.eval.ts"), "--fail-on-regression"]);
+        expect(process.exitCode).toBe(1);
+
+        expect(logSpy).not.toHaveBeenCalled();
+        expect(errorSpy.mock.calls.map((call) => String(call[0]))).toEqual([
+          expect.stringContaining("could not read the baseline"),
+          expect.stringContaining("needs --baseline"),
+        ]);
+      }),
+    );
+
+    t.effect("--reporter junit and github cover the files that did not run", () =>
+      Effect.gen(function* () {
+        vi.spyOn(console, "log").mockImplementation(() => {});
+        const writes: Array<{ path: string; content: string }> = [];
+
+        yield* runCli(
+          [
+            "run",
+            fixture("sample.eval.ts"),
+            fixture("config-gated.eval.ts"),
+            fixture("invalid.eval.ts"),
+            "--reporter",
+            "junit",
+            "--reporter",
+            "github",
+            "--junit-out",
+            "junit.xml",
+            "--baseline",
+            fixture("baseline.json"),
+          ],
+          writes,
+        ).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ GITHUB_STEP_SUMMARY: "summary.md" }),
+          ),
+        );
+
+        expect(writes.map((file) => file.path)).toEqual(["junit.xml", "summary.md"]);
+        const [junit, summary] = writes.map((file) => file.content);
+        expect(junit).toContain('<testsuites tests="3" failures="0" errors="1"');
+        expect(junit).toContain("<skipped message=");
+        expect(summary).toContain("### ✅ fixture-greetings");
+        expect(summary).toContain("| skipped |");
+        expect(summary).toContain("| did not run |");
+        expect(summary).toContain("### ✅ Compared with the baseline");
       }),
     );
   },

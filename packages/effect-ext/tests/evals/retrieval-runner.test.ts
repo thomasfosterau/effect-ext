@@ -21,7 +21,7 @@ import * as R from "effect/Record";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import * as Option from "effect/Option";
-import { Cache, Dataset, Result, Runner, Threshold } from "../../src/evals/index.ts";
+import { Cache, Dataset, Result, Runner, Threshold, Usage } from "../../src/evals/index.ts";
 
 const goldens: ReadonlyArray<Runner.RetrievalGolden> = [
   { name: "exact", query: "monstera deliciosa", relevant: { "taxon:monstera-deliciosa": 3 } },
@@ -350,6 +350,7 @@ const scoredAggregate = (metric: string, mean: number): Result.MetricAggregate =
   trials: [{ _tag: "Scored", trial: 1, score: { score: mean }, cached: false }],
   summary: Option.some(Result.summarize([mean])),
   errorCount: 0,
+  usage: Usage.empty,
   passed: true,
 });
 const erroredAggregate = (metric: string): Result.MetricAggregate => ({
@@ -357,6 +358,7 @@ const erroredAggregate = (metric: string): Result.MetricAggregate => ({
   trials: [{ _tag: "Errored", trial: 1, error: "boom", cached: false }],
   summary: Option.none(),
   errorCount: 1,
+  usage: Usage.empty,
   passed: false,
 });
 const makeCaseResult = (
@@ -367,11 +369,13 @@ const makeCaseResult = (
   trials: 1,
   taskOutputs: [],
   taskFailures,
+  usage: Usage.empty,
   metrics,
   passed: true,
 });
 const makeSuiteResult = (cases: ReadonlyArray<Result.CaseResult>): Result.SuiteResult => ({
   suite: "s",
+  usage: Usage.empty,
   cases,
   passed: true,
   durationMillis: 0,

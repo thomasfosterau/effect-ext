@@ -395,16 +395,18 @@ The Effect-native LLM evaluation toolkit: goldens, eval cases, scorers, threshol
 
 ### Boundary
 
-Everything under `src/evals/` (one subpath per module under `./evals/`, listed in `evalsModules` in `vite.config.ts`, plus the `./evals` barrel `src/evals/index.ts`) and the bin `bin/effect-evals.js`. Imports `effect` only, and nothing from the rest of effect-ext; `@effect/platform-node` is imported by `src/evals/cli/main.ts` alone. Builds `dist/evals/cli/main.js` beside the subpaths (not exported). `src/evals/cli/` and `src/evals/index.ts` are excluded from docgen.
+Everything under `src/evals/` (one subpath per module under `./evals/`, listed in `evalsModules` in `vite.config.ts`, plus the `./evals` barrel `src/evals/index.ts`) and the bin `bin/effect-evals.js`. Imports `effect` only, and nothing from the rest of effect-ext but `src/internal/xml.ts` (for JUnit); `@effect/platform-node` is imported by `src/evals/cli/main.ts` alone. Builds `dist/evals/cli/main.js` beside the subpaths (not exported). `src/evals/cli/` and `src/evals/index.ts` are excluded from docgen.
 
 ### Invariants
 
 - **Node type-strips a consumer's `*.eval.ts` files**, and the toolkit's relative imports carry `.ts`, as the rest of effect-ext's do (`erasableSyntaxOnly` is on workspace-wide).
 - **The bin is a flagless launcher with exactly one hop**: `bin/effect-evals.js` re-execs `node --disable-warning=ExperimentalWarning --import <loader.mjs> dist/evals/cli/main.js …argv`, flags as literal argv, never `NODE_OPTIONS` or tsx. The CLI runs as built JavaScript because Node refuses to type-strip under `node_modules`; only the consumer's own `*.eval.ts` files are type-stripped. Never `--no-warnings` (it hides every warning, #81). `bin/**` and `src/evals/cli/loader.mjs` (shipped in `files`) run before any Effect runtime exists, hence their lint override.
-- **Credential gating**: an eval file whose `layer` fails with a `Config.ConfigError` is reported as skipped, never failed (`Runner.isConfigError`). The CLI sets `process.exitCode = 1` only when an executed suite misses its threshold.
+- **Credential gating**: an eval file whose `layer` fails with a `Config.ConfigError` is reported as skipped, never failed (`Runner.isConfigError`). The CLI sets `process.exitCode = 1` only when an executed suite misses its threshold, a file fails to run, or `--fail-on-regression` finds a regression.
 - **Retry only a retryable `AiError`** (`isRetryable`); any other failure is a typed trial error. A metric that fails is `Errored`, distinct from a `Scored` miss; `ignoreErrors` decides whether it drops out of the aggregate or fails the case.
 - **The cache key is data, never code**: a SHA-256 (`crypto.subtle`) of the canonicalised golden, task `id`, metric name, `judgeModelId` and trial. Canonicalising yields `Schema.Json` with sorted keys and writes what `JSON.stringify` would (a value JSON cannot spell is an omitted key, or `null` in an array), plus explicit `__date` / `__map` / `__set` / `__bigint` forms; the pinned-digest test guards existing keys. Changing a task's or metric's behaviour means bumping its `id` / name.
 - **A reporter never fails the run**: `terminal` and `json` catch their own errors and log a warning.
+- **Usage is read from responses, not providers**: `Usage.collect` provides `effect/ai`'s `CurrentSpanTransformer`, calling the one it shadows, around each task and metric trial, outside the retries. A price is always the caller's (`Usage.Pricing`).
+- **A baseline is a JSON report**: `Baseline`'s schemas decode a subset of what `Reporter.json` and the CLI write, so changing `suite`, `golden`, `passed`, `metric` or `summary.mean` there breaks stored baselines.
 - **A failed retrieval query is not a zero**: it lands in `taskFailures` and is excluded from every mean; `runRetrievalSuite` is sequential by default and truncates an over-returning port to `k`.
 
 ### Terms

@@ -11,7 +11,8 @@
     "src/UriTemplate.ts",
     "src/Web.ts",
     "src/evals/index.ts",
-    "src/evals/cli/**"
+    "src/evals/cli/**",
+    "src/evals/internal/**"
   ],
   "runExamples": true,
   "parseCompilerOptions": {

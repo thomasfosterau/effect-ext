@@ -14,12 +14,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Result } from "../../src/evals/index.ts";
+import { Result, Usage } from "../../src/evals/index.ts";
 
 const scoredMetric = (score: number, reason?: string): Result.MetricAggregate => ({
   metric: "exact-match",
   passed: score >= 1,
   errorCount: 0,
+  usage: Usage.empty,
   summary: Option.some(Result.summarize([score])),
   trials: [{ _tag: "Scored", trial: 1, cached: false, score: { score, reason } }],
 });
@@ -60,6 +61,7 @@ describe("Result.lastReason", () => {
       metric: "exact-match",
       passed: true,
       errorCount: 0,
+      usage: Usage.empty,
       summary: Option.some(Result.summarize([0, 1])),
       trials: [
         { _tag: "Scored", trial: 1, cached: false, score: { score: 0, reason: "no match" } },
@@ -74,6 +76,7 @@ describe("Result.lastReason", () => {
       metric: "exact-match",
       passed: true,
       errorCount: 1,
+      usage: Usage.empty,
       summary: Option.some(Result.summarize([1])),
       trials: [
         { _tag: "Errored", trial: 1, cached: false, error: "judge unavailable" },
@@ -88,6 +91,7 @@ describe("Result.lastReason", () => {
       metric: "exact-match",
       passed: false,
       errorCount: 2,
+      usage: Usage.empty,
       summary: Option.none(),
       trials: [
         { _tag: "Errored", trial: 1, cached: false, error: "first failure" },
@@ -111,6 +115,7 @@ describe("Result.lastReason", () => {
       metric: "exact-match",
       passed: false,
       errorCount: 0,
+      usage: Usage.empty,
       summary: Option.none(),
       trials: [],
     };

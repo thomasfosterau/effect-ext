@@ -21,7 +21,7 @@ interface Captured {
   readonly trials: Option.Option<number>;
   readonly concurrency: Option.Option<number>;
   readonly force: boolean;
-  readonly reporter: ReadonlyArray<"json" | "terminal">;
+  readonly reporter: ReadonlyArray<"json" | "terminal" | "junit" | "github">;
   readonly filter: Option.Option<string>;
   readonly out: string;
 }
