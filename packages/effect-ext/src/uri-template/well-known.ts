@@ -5,6 +5,7 @@
  *
  * @since 0.1.0
  */
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -81,7 +82,7 @@ export class WellKnownError extends Schema.TaggedError<
 
 /** RFC 3986 `segment-nz`: one or more `pchar`s. */
 const SEGMENT_NZ = /^(?:[A-Za-z0-9\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f]{2})+$/u;
-const SCHEMES = ["http:", "https:", "ws:", "wss:"];
+const SCHEMES = HashSet.make("http:", "https:", "ws:", "wss:");
 
 /**
  * Whether `suffix` may follow `/.well-known/`: a non-empty path segment
@@ -127,7 +128,7 @@ export const url = (origin: string | URL, suffix: string): Result.Result<URL, We
     );
   }
   const parsed = Option.filter(parseUrl(origin), (parsedOrigin) =>
-    SCHEMES.includes(parsedOrigin.protocol),
+    HashSet.has(SCHEMES, parsedOrigin.protocol),
   );
   return Option.isNone(parsed)
     ? Result.fail(

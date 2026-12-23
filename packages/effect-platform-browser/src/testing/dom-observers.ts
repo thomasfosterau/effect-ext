@@ -428,7 +428,7 @@ export const make = (options?: Options): Fixture => {
         Effect.callback<void>((resume) => {
           if (Arr.isReadonlyArrayNonEmpty(watching(target, kind))) {
             resume(Effect.void);
-            return;
+            return Effect.void;
           }
           const waiter: Waiter = { kind, target, resume: () => resume(Effect.void) };
           waiters.push(waiter);

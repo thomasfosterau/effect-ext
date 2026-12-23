@@ -7,6 +7,7 @@
  * @since 0.1.0
  */
 import * as Arr from "effect/Array";
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import {
@@ -309,20 +310,24 @@ export interface SniffOptions {
 }
 
 /** The exact `Content-Type` values that set the check-for-apache-bug flag (§5.1). */
-const APACHE_BUG_TYPES: ReadonlyArray<string> = [
+const APACHE_BUG_TYPES: HashSet.HashSet<string> = HashSet.make(
   "text/plain",
   "text/plain; charset=ISO-8859-1",
   "text/plain; charset=iso-8859-1",
   "text/plain; charset=UTF-8",
-];
+);
 
-const UNKNOWN_TYPES: ReadonlyArray<string> = ["unknown/unknown", "application/unknown", "*/*"];
+const UNKNOWN_TYPES: HashSet.HashSet<string> = HashSet.make(
+  "unknown/unknown",
+  "application/unknown",
+  "*/*",
+);
 
 /**
  * Standard matches that only name a container: a custom signature that
  * looks inside it (OOXML, ODF, EPUB in a ZIP) refines them.
  */
-const GENERIC_CONTAINERS: ReadonlyArray<string> = ["application/zip"];
+const GENERIC_CONTAINERS: HashSet.HashSet<string> = HashSet.make("application/zip");
 
 const firstMatch = (
   signatures: ReadonlyArray<Signature>,
@@ -351,7 +356,7 @@ const identifyUnknown = (bytes: Uint8Array, options: SniffOptions): string => {
   const custom = () => firstMatch(options.signatures ?? [], bytes);
   return Option.match(standard, {
     onSome: (type) =>
-      GENERIC_CONTAINERS.includes(type) ? Option.getOrElse(custom(), () => type) : type,
+      HashSet.has(GENERIC_CONTAINERS, type) ? Option.getOrElse(custom(), () => type) : type,
     onNone: () =>
       Option.getOrElse(custom(), () =>
         bytes.some(isBinaryDataByte) ? "application/octet-stream" : "text/plain",
@@ -418,7 +423,7 @@ export const sniff = (bytes: Uint8Array, options: SniffOptions = {}): MimeType =
   const header = bytes.subarray(0, 1445);
   const supplied = Option.flatMap(Option.fromNullishOr(options.supplied), parse);
   return Option.match(
-    Option.filter(supplied, (mimeType) => !UNKNOWN_TYPES.includes(essence(mimeType))),
+    Option.filter(supplied, (mimeType) => !HashSet.has(UNKNOWN_TYPES, essence(mimeType))),
     {
       onNone: () => computed(identifyUnknown(header, options)),
       onSome: (mimeType) => {
@@ -427,7 +432,7 @@ export const sniff = (bytes: Uint8Array, options: SniffOptions = {}): MimeType =
         }
         if (
           options.checkForApacheBug === true &&
-          APACHE_BUG_TYPES.includes(options.supplied ?? "")
+          HashSet.has(APACHE_BUG_TYPES, options.supplied ?? "")
         ) {
           return computed(textOrBinary(header));
         }

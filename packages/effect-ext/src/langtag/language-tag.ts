@@ -12,6 +12,7 @@
  *
  * @since 0.1.0
  */
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
@@ -253,7 +254,7 @@ export const script = (tag: LanguageTag): Option.Option<string> => subtags(tag).
 export const region = (tag: LanguageTag): Option.Option<string> => subtags(tag).region;
 
 /** Scripts written right to left (ISO 15924), lowercase. */
-const RTL_SCRIPTS: ReadonlyArray<string> = [
+const RTL_SCRIPTS: HashSet.HashSet<string> = HashSet.make(
   "adlm",
   "arab",
   "aran",
@@ -279,7 +280,7 @@ const RTL_SCRIPTS: ReadonlyArray<string> = [
   "syrc",
   "thaa",
   "yezi",
-];
+);
 
 /**
  * Languages whose default script is written right to left. A language
@@ -287,7 +288,7 @@ const RTL_SCRIPTS: ReadonlyArray<string> = [
  * right-to-left (Kurdish, written mostly in Latin, is not; Central Kurdish,
  * `ckb`, is).
  */
-const RTL_LANGUAGES: ReadonlyArray<string> = [
+const RTL_LANGUAGES: HashSet.HashSet<string> = HashSet.make(
   "ar",
   "arc",
   "ckb",
@@ -306,7 +307,7 @@ const RTL_LANGUAGES: ReadonlyArray<string> = [
   "ug",
   "ur",
   "yi",
-];
+);
 
 /**
  * A text-direction hint for content in `tag`, for an HTML `dir`: `"rtl"`
@@ -332,10 +333,10 @@ const RTL_LANGUAGES: ReadonlyArray<string> = [
 export const direction = (tag: LanguageTag): "ltr" | "rtl" => {
   const parts = subtags(tag);
   const rtl = Option.match(parts.script, {
-    onSome: (code) => RTL_SCRIPTS.includes(code.toLowerCase()),
+    onSome: (code) => HashSet.has(RTL_SCRIPTS, code.toLowerCase()),
     onNone: () =>
       Option.match(parts.language, {
-        onSome: (language) => RTL_LANGUAGES.includes(language),
+        onSome: (language) => HashSet.has(RTL_LANGUAGES, language),
         onNone: () => false,
       }),
   });

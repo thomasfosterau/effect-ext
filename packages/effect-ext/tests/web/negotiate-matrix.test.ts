@@ -22,6 +22,7 @@
  * `q`) falls through.
  */
 import { describe, expect, it } from "vite-plus/test";
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import type { MimeType } from "@thomasfosterau/effect-ext/Mime";
 import { JSONAPI_MEDIA_TYPE } from "@thomasfosterau/effect-ext/Web";
@@ -36,14 +37,14 @@ import {
 
 const ORIGIN = "https://thomasfoster.au";
 const ATOMIC = "https://jsonapi.org/ext/atomic";
-const EXTENSIONS = [ATOMIC];
+const EXTENSIONS = HashSet.make(ATOMIC);
 
 /** JSON:API §5: `profile`, and `ext` naming only declared extensions. */
 const acceptsJsonApiParameters = (mediaType: MimeType.MimeType): boolean =>
   mediaType.parameters.every(
     ([name, value]) =>
       name === "profile" ||
-      (name === "ext" && value.split(" ").every((uri) => EXTENSIONS.includes(uri))),
+      (name === "ext" && value.split(" ").every((uri) => HashSet.has(EXTENSIONS, uri))),
   );
 
 const jsonApi: Representation = {

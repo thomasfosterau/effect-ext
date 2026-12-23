@@ -27,6 +27,7 @@
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
@@ -46,7 +47,7 @@ import { parseUrl } from "./internal/url.ts";
 import { optionalKey } from "./OptionalKey.ts";
 
 /** Hostnames that always resolve to loopback / internal networks. */
-const BLOCKED_HOSTNAMES: ReadonlyArray<string> = ["localhost"];
+const BLOCKED_HOSTNAMES: HashSet.HashSet<string> = HashSet.make("localhost");
 
 /** Hostname suffixes reserved for non-public name resolution. */
 const BLOCKED_HOST_SUFFIXES: ReadonlyArray<string> = [
@@ -135,7 +136,7 @@ const isBlockedIp = (ip: NetAddress.IpAddress): boolean =>
 
 /** Whether a name (an IP literal already ruled out) is reserved for internal resolution. */
 const isBlockedName = (host: string): boolean =>
-  BLOCKED_HOSTNAMES.includes(host) ||
+  HashSet.has(BLOCKED_HOSTNAMES, host) ||
   Arr.some(BLOCKED_HOST_SUFFIXES, (suffix) => host.endsWith(suffix));
 
 /**
@@ -426,7 +427,7 @@ export class FetchFailed extends Schema.TaggedError<
 const MAX_REDIRECT_HOPS = 5;
 
 /** HTTP status codes that carry a `Location` redirect. */
-const REDIRECT_STATUSES: ReadonlyArray<number> = [301, 302, 303, 307, 308];
+const REDIRECT_STATUSES: HashSet.HashSet<number> = HashSet.make(301, 302, 303, 307, 308);
 
 /**
  * A validated final response: the response itself and the URL the bytes
@@ -651,7 +652,7 @@ export const withSafeRedirects =
         // the redirect target before any request is made to it.
         const current = yield* Effect.fromResult(checkRedirectUrl(currentUrl, httpsOnly));
         const response = yield* self.postprocess(Effect.succeed(request));
-        if (!REDIRECT_STATUSES.includes(response.status)) return response;
+        if (!HashSet.has(REDIRECT_STATUSES, response.status)) return response;
         yield* discard(response);
         const location = Option.fromNullishOr(response.headers["location"]).pipe(
           Option.filter((value) => value !== ""),
@@ -704,17 +705,17 @@ export const withSafeRedirects =
   };
 
 /** Fetch's method normalisation: the standard methods upper-cased, any other kept as written. */
-const FETCH_NORMALISED_METHODS: ReadonlyArray<string> = [
+const FETCH_NORMALISED_METHODS: HashSet.HashSet<string> = HashSet.make(
   "DELETE",
   "GET",
   "HEAD",
   "OPTIONS",
   "POST",
   "PUT",
-];
+);
 const normaliseMethod = (method: string): string => {
   const upper = method.toUpperCase();
-  return FETCH_NORMALISED_METHODS.includes(upper) ? upper : method;
+  return HashSet.has(FETCH_NORMALISED_METHODS, upper) ? upper : method;
 };
 
 /**

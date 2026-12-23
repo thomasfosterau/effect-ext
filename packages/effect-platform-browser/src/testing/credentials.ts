@@ -11,6 +11,7 @@ import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { Base64Url } from "effect/encoding";
+import * as HashSet from "effect/HashSet";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -180,7 +181,7 @@ const passwordCredential = (data: PasswordData): CredentialLike & PasswordData =
 
 const noAccount = () => Promise.reject(new DOMException("no account", "NetworkError"));
 
-const ALGORITHMS: ReadonlyArray<number> = [-7, -257];
+const ALGORITHMS: HashSet.HashSet<number> = HashSet.make(-7, -257);
 
 const utf8 = (text: string): ArrayBuffer => new TextEncoder().encode(text).buffer;
 
@@ -274,7 +275,7 @@ class FakeContainer implements CredentialsContainerLike {
     if (Arr.some(this.stored, (stored) => listed(stored.rawId, publicKey.excludeCredentials))) {
       return Promise.reject(new DOMException("already registered", "InvalidStateError"));
     }
-    if (!Arr.some(publicKey.pubKeyCredParams, (param) => ALGORITHMS.includes(param.alg))) {
+    if (!Arr.some(publicKey.pubKeyCredParams, (param) => HashSet.has(ALGORITHMS, param.alg))) {
       return Promise.reject(new DOMException("no supported algorithm", "NotSupportedError"));
     }
     const rawId = Uint8Array.of(this.stored.length + 1, 0xca, 0xfe);

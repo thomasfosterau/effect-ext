@@ -6,6 +6,7 @@
  * @since 0.1.0
  */
 import * as Arr from "effect/Array";
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Str from "effect/String";
@@ -108,7 +109,7 @@ const GENERIC_FAMILIES: ReadonlyArray<string> = [
 ];
 
 /** Keywords a family name made of identifiers may not start with (CSS Fonts 4 §2.1.1). */
-const RESERVED_FAMILY_KEYWORDS: ReadonlyArray<string> = [
+const RESERVED_FAMILY_KEYWORDS: HashSet.HashSet<string> = HashSet.make(
   ...GENERIC_FAMILIES,
   "initial",
   "inherit",
@@ -116,9 +117,9 @@ const RESERVED_FAMILY_KEYWORDS: ReadonlyArray<string> = [
   "default",
   "revert",
   "revert-layer",
-];
+);
 
-const ABSOLUTE_SIZES: ReadonlyArray<string> = [
+const ABSOLUTE_SIZES: HashSet.HashSet<string> = HashSet.make(
   "xx-small",
   "x-small",
   "small",
@@ -127,10 +128,10 @@ const ABSOLUTE_SIZES: ReadonlyArray<string> = [
   "x-large",
   "xx-large",
   "xxx-large",
-];
+);
 
 /** The `font-width` (`font-stretch`) keywords the `font` shorthand takes. */
-const WIDTHS: ReadonlyArray<string> = [
+const WIDTHS: HashSet.HashSet<string> = HashSet.make(
   "normal",
   "ultra-condensed",
   "extra-condensed",
@@ -140,16 +141,16 @@ const WIDTHS: ReadonlyArray<string> = [
   "expanded",
   "extra-expanded",
   "ultra-expanded",
-];
+);
 
-const SYSTEM_FONTS: ReadonlyArray<string> = [
+const SYSTEM_FONTS: HashSet.HashSet<string> = HashSet.make(
   "caption",
   "icon",
   "menu",
   "message-box",
   "small-caption",
   "status-bar",
-];
+);
 
 /** The comma-separated groups of `values`, each without whitespace. */
 const commaGroups = (values: Values): ReadonlyArray<Values> => {
@@ -168,7 +169,7 @@ const identFamily = (idents: Arr.NonEmptyReadonlyArray<string>): Option.Option<F
   if (idents.length === 1 && GENERIC_FAMILIES.includes(head)) {
     return Option.some({ _tag: "Generic", name: head });
   }
-  return RESERVED_FAMILY_KEYWORDS.includes(head)
+  return HashSet.has(RESERVED_FAMILY_KEYWORDS, head)
     ? Option.none()
     : Option.some({ _tag: "Family", name: idents.join(" ") });
 };
@@ -289,7 +290,10 @@ const sizeOf = (value: ComponentValue): Option.Option<FontSize> =>
     Option.map(nonNegativeLength(value), (length): FontSize => ({ _tag: "Length", length })),
     () =>
       Option.flatMap(keyword(value), (name) =>
-        ABSOLUTE_SIZES.includes(name) || name === "larger" || name === "smaller" || name === "math"
+        HashSet.has(ABSOLUTE_SIZES, name) ||
+        name === "larger" ||
+        name === "smaller" ||
+        name === "math"
           ? Option.some<FontSize>({ _tag: "Keyword", keyword: name })
           : Option.none(),
       ),
@@ -374,7 +378,7 @@ const addKeyword = (leading: Leading, value: ComponentValue): Option.Option<Lead
   if (name === "small-caps" && Option.isNone(leading.variant)) {
     return Option.some({ ...leading, variant: Option.some("small-caps") });
   }
-  if (WIDTHS.includes(name) && Option.isNone(leading.width)) {
+  if (HashSet.has(WIDTHS, name) && Option.isNone(leading.width)) {
     return Option.some({ ...leading, width: Option.some(name) });
   }
   return Option.isNone(leading.weight)
@@ -452,7 +456,7 @@ const sizeAndLineHeight = (
 export const parse = (input: string | Values): Option.Option<Font> => {
   const values = valuesOf(input);
   const systemFont = Option.flatMap(single(values), keyword);
-  if (Option.exists(systemFont, (name) => SYSTEM_FONTS.includes(name))) {
+  if (Option.exists(systemFont, (name) => HashSet.has(SYSTEM_FONTS, name))) {
     return Option.map(systemFont, (name) => ({ _tag: "SystemFont", name }));
   }
   const parts = significant(values);
