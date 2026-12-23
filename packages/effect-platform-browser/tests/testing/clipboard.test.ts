@@ -3,15 +3,15 @@
  * `@effect/platform-browser`'s `Clipboard`.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Clipboard from "@effect/platform-browser/Clipboard";
 import * as Effect from "effect/Effect";
 import { TestClipboard } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 
 describe("TestClipboard", () => {
-  it("reads and writes text, clears, and exposes the contents", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("reads and writes text, clears, and exposes the contents", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const clipboard = yield* Clipboard.Clipboard;
           const control = yield* TestClipboard.Control;
@@ -24,37 +24,37 @@ describe("TestClipboard", () => {
           return { seeded, written, pasted, cleared: yield* control.text };
         }),
         TestClipboard.layer("seed"),
-      ),
-    );
-    expect(result).toStrictEqual({
-      seeded: "seed",
-      written: "copied",
-      pasted: "pasted by the user",
-      cleared: "",
-    });
-  });
+      );
+      expect(result).toStrictEqual({
+        seeded: "seed",
+        written: "copied",
+        pasted: "pasted by the user",
+        cleared: "",
+      });
+    }),
+  );
 
-  it("stores written items in place of text", async () => {
-    const { clipboard, control } = TestClipboard.make("text");
-    // `ClipboardItem` is browser-only; the double stores whatever it is given.
-    const items: ClipboardItems = [];
-    const result = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.effect("stores written items in place of text", () =>
+    Effect.gen(function* () {
+      const { clipboard, control } = TestClipboard.make("text");
+      // `ClipboardItem` is browser-only; the double stores whatever it is given.
+      const items: ClipboardItems = [];
+      const result = yield* Effect.gen(function* () {
         yield* clipboard.write(items);
         return {
           read: yield* clipboard.read,
           items: yield* control.items,
           text: yield* control.text,
         };
-      }),
-    );
-    expect(result).toStrictEqual({ read: items, items, text: "" });
-  });
+      });
+      expect(result).toStrictEqual({ read: items, items, text: "" });
+    }),
+  );
 
-  it("fails every operation while denied", async () => {
-    const { clipboard, control } = TestClipboard.make();
-    const result = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.effect("fails every operation while denied", () =>
+    Effect.gen(function* () {
+      const { clipboard, control } = TestClipboard.make();
+      const result = yield* Effect.gen(function* () {
         yield* control.setDenied(true);
         const errors = yield* Effect.all(
           [
@@ -68,16 +68,16 @@ describe("TestClipboard", () => {
         yield* control.setDenied(false);
         yield* clipboard.writeString("ok");
         return { messages: errors.map((error) => error.message), text: yield* control.text };
-      }),
-    );
-    expect(result).toStrictEqual({
-      messages: [
-        "Unable to read a string from clipboard",
-        "Unable to read from clipboard",
-        "Unable to write a string to clipboard",
-        "Unable to write to clipboard",
-      ],
-      text: "ok",
-    });
-  });
+      });
+      expect(result).toStrictEqual({
+        messages: [
+          "Unable to read a string from clipboard",
+          "Unable to read from clipboard",
+          "Unable to write a string to clipboard",
+          "Unable to write to clipboard",
+        ],
+        text: "ok",
+      });
+    }),
+  );
 });

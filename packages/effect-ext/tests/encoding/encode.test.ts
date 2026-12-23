@@ -6,7 +6,7 @@
  * against the runtime's `TextDecoder` and against the bundled tables (a
  * runtime with only UTF-8), then `encode` and `encodeStream`.
  */
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -60,9 +60,6 @@ const ALL_BYTES = Uint8Array.from({ length: 256 }, (_, byte) => byte);
 const concat = (parts: ReadonlyArray<Uint8Array>): Uint8Array =>
   Uint8Array.from(parts.flatMap((part) => Array.from(part)));
 
-const run = <A, E>(effect: Effect.Effect<A, E>): Exit.Exit<A, E> =>
-  Effect.runSync(Effect.exit(effect));
-
 const failureOf = <A, E>(exit: Exit.Exit<A, E>): Option.Option<E> =>
   Exit.isFailure(exit) ? Exit.findErrorOption(exit) : Option.none();
 
@@ -100,106 +97,132 @@ describe.each(backends)("single-byte decoding on %s", (_, setUp) => {
     vi.unstubAllGlobals();
   });
 
-  it.each(SINGLE_BYTE)("%s (single-byte-decoder.any.js)", (encoding) => {
-    setUp();
-    expect(Encoding.isSupported(encoding)).toBe(true);
-    expect(run(Encoding.decode(ALL_BYTES, { encoding, fatal: false }))).toStrictEqual(
-      Exit.succeed(expected(encoding)),
-    );
-  });
+  it.effect.each(SINGLE_BYTE)("%s (single-byte-decoder.any.js)", (encoding) =>
+    Effect.gen(function* () {
+      setUp();
+      expect(Encoding.isSupported(encoding)).toBe(true);
+      expect(yield* Encoding.decode(ALL_BYTES, { encoding, fatal: false })).toBe(
+        expected(encoding),
+      );
+    }),
+  );
 
-  it.each(SINGLE_BYTE)("%s (textdecoder-fatal-single-byte.any.js)", (encoding) => {
-    setUp();
-    const bad = badOf(encoding);
-    const rejected = Array.from(ALL_BYTES).filter((byte) =>
-      Exit.isFailure(run(Encoding.decode(Uint8Array.of(byte), { encoding }))),
-    );
-    expect(rejected).toStrictEqual(bad);
-    // The offset of the first rejected byte in a run of every byte.
-    Option.map(Option.fromUndefinedOr(bad[0]), (first) => {
+  it.effect.each(SINGLE_BYTE)("%s (textdecoder-fatal-single-byte.any.js)", (encoding) =>
+    Effect.gen(function* () {
+      setUp();
+      const bad = badOf(encoding);
+      const rejected = yield* Effect.filter(
+        Array.from(ALL_BYTES),
+        (byte) => Effect.isFailure(Encoding.decode(Uint8Array.of(byte), { encoding })),
+        { concurrency: 1 },
+      );
+      expect(rejected).toStrictEqual(bad);
+      // The offset of the first rejected byte in a run of every byte.
+      const exit = yield* Effect.exit(Encoding.decode(ALL_BYTES, { encoding }));
       expect(
-        Option.map(failureOf(run(Encoding.decode(ALL_BYTES, { encoding }))), (error) =>
+        Option.map(failureOf(exit), (error) =>
           error instanceof Encoding.DecodeError ? error.offset : -1,
         ),
-      ).toStrictEqual(Option.some(first));
-    });
-  });
+      ).toStrictEqual(Option.fromUndefinedOr(bad[0]));
+    }),
+  );
 });
 
 const encode = (text: string, options?: Encoding.EncodeOptions) =>
-  run(Encoding.encode(text, options));
+  Effect.exit(Encoding.encode(text, options));
 
 describe("encode, the single-byte encodings", () => {
-  it.each(SINGLE_BYTE)("%s round-trips every mapped byte", (encoding) => {
-    const mapped = Uint8Array.from(
-      Array.from(ALL_BYTES).filter((byte) => !badOf(encoding).includes(byte)),
-    );
-    const text = Effect.runSync(Encoding.decode(mapped, { encoding }));
-    expect(encode(text, { encoding })).toStrictEqual(Exit.succeed(mapped));
-  });
+  it.effect.each(SINGLE_BYTE)("%s round-trips every mapped byte", (encoding) =>
+    Effect.gen(function* () {
+      const mapped = Uint8Array.from(
+        Array.from(ALL_BYTES).filter((byte) => !badOf(encoding).includes(byte)),
+      );
+      const text = yield* Encoding.decode(mapped, { encoding });
+      expect(yield* encode(text, { encoding })).toStrictEqual(Exit.succeed(mapped));
+    }),
+  );
 
-  it("fails on an unmappable code point with its offset and code point", () => {
-    const failure = failureOf(encode("ab→c", { encoding: "windows-1252" }));
-    expect(
-      Option.map(failure, (error) =>
-        error instanceof Encoding.EncodeError
-          ? [error.encoding, error.offset, error.codePoint]
-          : [],
-      ),
-    ).toStrictEqual(Option.some(["windows-1252", 2, 0x2192]));
-  });
+  it.effect("fails on an unmappable code point with its offset and code point", () =>
+    Effect.gen(function* () {
+      const failure = failureOf(yield* encode("ab→c", { encoding: "windows-1252" }));
+      expect(
+        Option.map(failure, (error) =>
+          error instanceof Encoding.EncodeError
+            ? [error.encoding, error.offset, error.codePoint]
+            : [],
+        ),
+      ).toStrictEqual(Option.some(["windows-1252", 2, 0x2192]));
+    }),
+  );
 
-  it("counts the offset in UTF-16 code units, an astral code point taking two", () => {
-    const failure = failureOf(encode("😀x😀", { encoding: "ISO-8859-2" }));
-    expect(
-      Option.map(failure, (error) =>
-        error instanceof Encoding.EncodeError ? [error.offset, error.codePoint] : [],
-      ),
-    ).toStrictEqual(Option.some([0, 0x1f600]));
-    const later = failureOf(encode("x😀", { encoding: "ISO-8859-2" }));
-    expect(
-      Option.map(later, (error) => (error instanceof Encoding.EncodeError ? error.offset : -1)),
-    ).toStrictEqual(Option.some(1));
-  });
+  it.effect("counts the offset in UTF-16 code units, an astral code point taking two", () =>
+    Effect.gen(function* () {
+      const failure = failureOf(yield* encode("😀x😀", { encoding: "ISO-8859-2" }));
+      expect(
+        Option.map(failure, (error) =>
+          error instanceof Encoding.EncodeError ? [error.offset, error.codePoint] : [],
+        ),
+      ).toStrictEqual(Option.some([0, 0x1f600]));
+      const later = failureOf(yield* encode("x😀", { encoding: "ISO-8859-2" }));
+      expect(
+        Option.map(later, (error) => (error instanceof Encoding.EncodeError ? error.offset : -1)),
+      ).toStrictEqual(Option.some(1));
+    }),
+  );
 
-  it('writes &#N; for an unmappable code point under errorMode: "html"', () => {
-    expect(encode("a→😀", { encoding: "windows-1252", errorMode: "html" })).toStrictEqual(
-      Exit.succeed(new TextEncoder().encode("a&#8594;&#128512;")),
-    );
-  });
+  it.effect('writes &#N; for an unmappable code point under errorMode: "html"', () =>
+    Effect.gen(function* () {
+      expect(yield* encode("a→😀", { encoding: "windows-1252", errorMode: "html" })).toStrictEqual(
+        Exit.succeed(new TextEncoder().encode("a&#8594;&#128512;")),
+      );
+    }),
+  );
 
-  it("encodes a lone surrogate as U+FFFD, which a single-byte encoding cannot represent", () => {
-    expect(
-      Option.map(failureOf(encode("a\uD800", { encoding: "windows-1252" })), (error) =>
-        error instanceof Encoding.EncodeError ? error.codePoint : -1,
-      ),
-    ).toStrictEqual(Option.some(0xfffd));
-  });
+  it.effect(
+    "encodes a lone surrogate as U+FFFD, which a single-byte encoding cannot represent",
+    () =>
+      Effect.gen(function* () {
+        expect(
+          Option.map(failureOf(yield* encode("a\uD800", { encoding: "windows-1252" })), (error) =>
+            error instanceof Encoding.EncodeError ? error.codePoint : -1,
+          ),
+        ).toStrictEqual(Option.some(0xfffd));
+      }),
+  );
 });
 
 describe("encode, UTF-8 and x-user-defined", () => {
-  it("encodes UTF-8 as TextEncoder does, by default, a lone surrogate as U+FFFD", () => {
-    const text = "aé€😀\uDC00b";
-    expect(encode(text)).toStrictEqual(Exit.succeed(new TextEncoder().encode(text)));
-  });
+  it.effect("encodes UTF-8 as TextEncoder does, by default, a lone surrogate as U+FFFD", () =>
+    Effect.gen(function* () {
+      const text = "aé€😀\uDC00b";
+      expect(yield* encode(text)).toStrictEqual(Exit.succeed(new TextEncoder().encode(text)));
+    }),
+  );
 
-  it("encodes x-user-defined's U+F780 to U+F7FF as bytes 0x80 to 0xFF", () => {
-    expect(encode("A", { encoding: "x-user-defined" })).toStrictEqual(
-      Exit.succeed(Uint8Array.of(0x41, 0x80, 0xff)),
-    );
-    expect(Exit.isFailure(encode("é", { encoding: "x-user-defined" }))).toBe(true);
-  });
+  it.effect("encodes x-user-defined's U+F780 to U+F7FF as bytes 0x80 to 0xFF", () =>
+    Effect.gen(function* () {
+      expect(yield* encode("A", { encoding: "x-user-defined" })).toStrictEqual(
+        Exit.succeed(Uint8Array.of(0x41, 0x80, 0xff)),
+      );
+      expect(Exit.isFailure(yield* encode("é", { encoding: "x-user-defined" }))).toBe(true);
+    }),
+  );
 });
 
 describe("encodings without an encoder", () => {
-  it("fails with UnsupportedEncodingError for replacement, UTF-16 and (for now) the CJK encodings", () => {
-    (["replacement", "UTF-16LE", "UTF-16BE", "GBK", "Shift_JIS"] as const).forEach((encoding) => {
-      expect(Encoding.canEncode(encoding)).toBe(false);
-      expect(
-        Option.map(failureOf(encode("a", { encoding })), (error) => [error._tag, error.encoding]),
-      ).toStrictEqual(Option.some(["UnsupportedEncodingError", encoding]));
-    });
-  });
+  it.effect.each(["replacement", "UTF-16LE", "UTF-16BE", "GBK", "Shift_JIS"] as const)(
+    "fails with UnsupportedEncodingError for %s without its tables",
+    (encoding) =>
+      Effect.gen(function* () {
+        expect(Encoding.canEncode(encoding)).toBe(false);
+        expect(
+          Option.map(failureOf(yield* encode("a", { encoding })), (error) => [
+            error._tag,
+            error.encoding,
+          ]),
+        ).toStrictEqual(Option.some(["UnsupportedEncodingError", encoding]));
+      }),
+  );
 
   it("maps them to an output encoding as the standard does", () => {
     expect(Encoding.getOutputEncoding("replacement")).toBe("UTF-8");
@@ -209,7 +232,7 @@ describe("encodings without an encoder", () => {
 });
 
 const encodeChunks = (chunks: ReadonlyArray<string>, options?: Encoding.EncodeOptions) =>
-  run(
+  Effect.exit(
     Effect.map(
       Stream.runCollect(Encoding.encodeStream(Stream.fromIterable(chunks), options)),
       (parts) => Array.from(parts),
@@ -217,28 +240,36 @@ const encodeChunks = (chunks: ReadonlyArray<string>, options?: Encoding.EncodeOp
   );
 
 describe("encodeStream", () => {
-  it("joins a surrogate pair split across chunks, and agrees with encode", () => {
-    const exit = encodeChunks(["a\uD83D", "\uDE00b"]);
-    expect(Exit.map(exit, concat)).toStrictEqual(Exit.succeed(new TextEncoder().encode("a😀b")));
-  });
+  it.effect("joins a surrogate pair split across chunks, and agrees with encode", () =>
+    Effect.gen(function* () {
+      const exit = yield* encodeChunks(["a\uD83D", "\uDE00b"]);
+      expect(Exit.map(exit, concat)).toStrictEqual(Exit.succeed(new TextEncoder().encode("a😀b")));
+    }),
+  );
 
-  it("encodes a high surrogate left at the end as U+FFFD", () => {
-    expect(Exit.map(encodeChunks(["a\uD83D"]), concat)).toStrictEqual(
-      Exit.succeed(Uint8Array.of(0x61, 0xef, 0xbf, 0xbd)),
-    );
-  });
+  it.effect("encodes a high surrogate left at the end as U+FFFD", () =>
+    Effect.gen(function* () {
+      expect(Exit.map(yield* encodeChunks(["a\uD83D"]), concat)).toStrictEqual(
+        Exit.succeed(Uint8Array.of(0x61, 0xef, 0xbf, 0xbd)),
+      );
+    }),
+  );
 
-  it("counts a failure's offset from the start of the stream", () => {
-    const failure = failureOf(encodeChunks(["abc", "d→"], { encoding: "ISO-8859-15" }));
-    expect(
-      Option.map(failure, (error) => (error instanceof Encoding.EncodeError ? error.offset : -1)),
-    ).toStrictEqual(Option.some(4));
-  });
+  it.effect("counts a failure's offset from the start of the stream", () =>
+    Effect.gen(function* () {
+      const failure = failureOf(yield* encodeChunks(["abc", "d→"], { encoding: "ISO-8859-15" }));
+      expect(
+        Option.map(failure, (error) => (error instanceof Encoding.EncodeError ? error.offset : -1)),
+      ).toStrictEqual(Option.some(4));
+    }),
+  );
 
-  it("runs twice with a fresh encoder", () => {
-    const stream = Encoding.encodeStream(Stream.make("x\uD83D"));
-    const once = Effect.runSync(Stream.runCollect(stream));
-    const twice = Effect.runSync(Stream.runCollect(stream));
-    expect(Array.from(twice)).toStrictEqual(Array.from(once));
-  });
+  it.effect("runs twice with a fresh encoder", () =>
+    Effect.gen(function* () {
+      const stream = Encoding.encodeStream(Stream.make("x\uD83D"));
+      const once = yield* Stream.runCollect(stream);
+      const twice = yield* Stream.runCollect(stream);
+      expect(Array.from(twice)).toStrictEqual(Array.from(once));
+    }),
+  );
 });

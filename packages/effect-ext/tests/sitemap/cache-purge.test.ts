@@ -3,7 +3,7 @@
  * parameter and the log lines read off Effect's logger.
  */
 
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";
@@ -37,19 +37,18 @@ const purgeTagsForResourceType = makePurgeTagsForResourceType([
 ]);
 
 /** Runs `effect` capturing every log line's annotations. */
-const runLogging = async <A>(effect: Effect.Effect<A>) => {
-  const lines: Array<{ readonly message: unknown; readonly annotations: Annotations }> = [];
-  const capture = Logger.make<unknown, void>(({ message, fiber }) => {
-    lines.push({ message, annotations: fiber.getRef(References.CurrentLogAnnotations) });
-  });
-  const value = await Effect.runPromise(
-    effect.pipe(
+const runLogging = <A>(effect: Effect.Effect<A>) =>
+  Effect.gen(function* () {
+    const lines: Array<{ readonly message: unknown; readonly annotations: Annotations }> = [];
+    const capture = Logger.make<unknown, void>(({ message, fiber }) => {
+      lines.push({ message, annotations: fiber.getRef(References.CurrentLogAnnotations) });
+    });
+    const value = yield* effect.pipe(
       Effect.provide(Logger.layer([capture])),
       Effect.provideService(References.MinimumLogLevel, "All"),
-    ),
-  );
-  return { value, lines };
-};
+    );
+    return { value, lines };
+  });
 
 describe("makePurgeTagsForResourceType", () => {
   it("tags a sitemap-eligible type with sitemap + feed", () => {
@@ -73,63 +72,74 @@ describe("makePurgeTagsForResourceType", () => {
 type Purge = NonNullable<CachePurgeContext["cache"]>["purge"];
 
 describe("purgeCacheTags", () => {
-  it("calls ctx.cache.purge with the given tags", async () => {
-    const purge = vi.fn<Purge>(async () => ({ success: true, errors: [] }));
-    await Effect.runPromise(purgeCacheTags(Option.some({ cache: { purge } }), ["sitemap", "feed"]));
-    expect(purge).toHaveBeenCalledWith({ tags: ["sitemap", "feed"] });
-  });
+  it.effect("calls ctx.cache.purge with the given tags", () =>
+    Effect.gen(function* () {
+      const purge = vi.fn<Purge>(async () => ({ success: true, errors: [] }));
+      yield* purgeCacheTags(Option.some({ cache: { purge } }), ["sitemap", "feed"]);
+      expect(purge).toHaveBeenCalledWith({ tags: ["sitemap", "feed"] });
+    }),
+  );
 
-  it("is a no-op for an empty tag list — never calls purge", async () => {
-    const purge = vi.fn<Purge>(async () => ({ success: true, errors: [] }));
-    await Effect.runPromise(purgeCacheTags(Option.some({ cache: { purge } }), []));
-    expect(purge).not.toHaveBeenCalled();
-  });
+  it.effect("is a no-op for an empty tag list — never calls purge", () =>
+    Effect.gen(function* () {
+      const purge = vi.fn<Purge>(async () => ({ success: true, errors: [] }));
+      yield* purgeCacheTags(Option.some({ cache: { purge } }), []);
+      expect(purge).not.toHaveBeenCalled();
+    }),
+  );
 
-  it("is a no-op when ctx.cache is absent (local dev, Workers Cache unavailable)", async () => {
-    await expect(
-      Effect.runPromise(purgeCacheTags(Option.some({}), ["sitemap"])),
-    ).resolves.toBeUndefined();
-    await expect(
-      Effect.runPromise(purgeCacheTags(Option.none(), ["sitemap"])),
-    ).resolves.toBeUndefined();
+  it.effect("is a no-op when ctx.cache is absent (local dev, Workers Cache unavailable)", () =>
+    Effect.gen(function* () {
+      expect(yield* purgeCacheTags(Option.some({}), ["sitemap"])).toBeUndefined();
+      expect(yield* purgeCacheTags(Option.none(), ["sitemap"])).toBeUndefined();
+    }),
+  );
+
+  it.effect("logs a purge failure rather than failing (dropped purge, not a dropped request)", () =>
+    Effect.gen(function* () {
+      const purge = vi.fn<Purge>(() =>
+        Promise.reject(new TestFailure({ message: "purge unavailable" })),
+      );
+      const { lines } = yield* runLogging(
+        purgeCacheTags(Option.some({ cache: { purge } }), ["sitemap"]),
+      );
+      expect(lines).toHaveLength(1);
+      expect(lines[0]?.annotations).toMatchObject({
+        event: "cache-purge.failed",
+        tags: ["sitemap"],
+      });
+      expect(lines[0]?.annotations["cause"]).toBe("TestFailure: purge unavailable");
+    }),
+  );
+
+  it.effect("logs a resolved success: false result rather than dropping it silently", () =>
+    Effect.gen(function* () {
+      const errors = [{ code: 10000, message: "internal error" }];
+      const purge = vi.fn<Purge>(async () => ({ success: false, errors }));
+      const { lines } = yield* runLogging(
+        purgeCacheTags(Option.some({ cache: { purge } }), ["sitemap"]),
+      );
+      expect(lines).toHaveLength(1);
+      expect(lines[0]?.annotations).toMatchObject({
+        event: "cache-purge.rejected",
+        tags: ["sitemap"],
+        errors,
+      });
+    }),
+  );
+
+  it.effect("does not log when the purge resolves success: true", () =>
+    Effect.gen(function* () {
+      const purge = vi.fn<Purge>(async () => ({ success: true, errors: [] }));
+      const { lines } = yield* runLogging(
+        purgeCacheTags(Option.some({ cache: { purge } }), ["sitemap"]),
+      );
+      expect(lines).toEqual([]);
+    }),
+  );
+
+  it("the Promise form resolves through the same path, and without a cache", async () => {
     await expect(purgeCacheTagsPromise(Option.none(), ["sitemap"])).resolves.toBeUndefined();
-  });
-
-  it("logs a purge failure rather than failing (dropped purge, not a dropped request)", async () => {
-    const purge = vi.fn<Purge>(async () => {
-      throw new TestFailure({ message: "purge unavailable" });
-    });
-    const { lines } = await runLogging(
-      purgeCacheTags(Option.some({ cache: { purge } }), ["sitemap"]),
-    );
-    expect(lines).toHaveLength(1);
-    expect(lines[0]?.annotations).toMatchObject({ event: "cache-purge.failed", tags: ["sitemap"] });
-    expect(lines[0]?.annotations["cause"]).toBe("TestFailure: purge unavailable");
-  });
-
-  it("logs a resolved success: false result rather than dropping it silently", async () => {
-    const errors = [{ code: 10000, message: "internal error" }];
-    const purge = vi.fn<Purge>(async () => ({ success: false, errors }));
-    const { lines } = await runLogging(
-      purgeCacheTags(Option.some({ cache: { purge } }), ["sitemap"]),
-    );
-    expect(lines).toHaveLength(1);
-    expect(lines[0]?.annotations).toMatchObject({
-      event: "cache-purge.rejected",
-      tags: ["sitemap"],
-      errors,
-    });
-  });
-
-  it("does not log when the purge resolves success: true", async () => {
-    const purge = vi.fn<Purge>(async () => ({ success: true, errors: [] }));
-    const { lines } = await runLogging(
-      purgeCacheTags(Option.some({ cache: { purge } }), ["sitemap"]),
-    );
-    expect(lines).toEqual([]);
-  });
-
-  it("the Promise form resolves through the same path", async () => {
     const purge = vi.fn<Purge>(async () => ({ success: true, errors: [] }));
     await expect(
       purgeCacheTagsPromise(Option.some({ cache: { purge } }), ["feed"]),

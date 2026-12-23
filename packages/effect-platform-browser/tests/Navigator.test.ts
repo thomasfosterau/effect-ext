@@ -4,7 +4,7 @@
  * the degraded paths, through `Navigator.make` over a sparse navigator.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -13,9 +13,9 @@ import { Navigator } from "@thomasfosterau/effect-platform-browser";
 import { TestNavigator, observe } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 
 describe("Navigator.info", () => {
-  it("reports the agent's self-description", async () => {
-    const info = await Effect.runPromise(
-      Effect.provide(
+  it.effect("reports the agent's self-description", () =>
+    Effect.gen(function* () {
+      const info = yield* Effect.provide(
         Navigator.info,
         TestNavigator.layer({
           userAgent: "Agent/2",
@@ -26,25 +26,25 @@ describe("Navigator.info", () => {
           globalPrivacyControl: true,
           webdriver: true,
         }),
-      ),
-    );
-    expect(info).toStrictEqual({
-      userAgent: "Agent/2",
-      languages: ["en-AU", "en"],
-      hardwareConcurrency: Option.some(8),
-      deviceMemoryGiB: Option.some(4),
-      maxTouchPoints: 5,
-      cookieEnabled: true,
-      pdfViewerEnabled: Option.none(),
-      webdriver: true,
-      globalPrivacyControl: Option.some(true),
-    });
-  });
+      );
+      expect(info).toStrictEqual({
+        userAgent: "Agent/2",
+        languages: ["en-AU", "en"],
+        hardwareConcurrency: Option.some(8),
+        deviceMemoryGiB: Option.some(4),
+        maxTouchPoints: 5,
+        cookieEnabled: true,
+        pdfViewerEnabled: Option.none(),
+        webdriver: true,
+        globalPrivacyControl: Option.some(true),
+      });
+    }),
+  );
 
-  it("takes documented defaults where the agent says nothing", async () => {
-    const navigator = Navigator.make({});
-    const result = await Effect.runPromise(
-      Effect.all(
+  it.effect("takes documented defaults where the agent says nothing", () =>
+    Effect.gen(function* () {
+      const navigator = Navigator.make({});
+      const result = yield* Effect.all(
         {
           info: navigator.info,
           onLine: navigator.onLine,
@@ -57,57 +57,60 @@ describe("Navigator.info", () => {
           connectionChanges: Stream.runCollect(navigator.connectionChanges),
         },
         { concurrency: 1 },
-      ),
-    );
-    expect(result).toStrictEqual({
-      info: {
-        userAgent: "",
-        languages: [],
-        hardwareConcurrency: Option.none(),
-        deviceMemoryGiB: Option.none(),
-        maxTouchPoints: 0,
-        cookieEnabled: false,
-        pdfViewerEnabled: Option.none(),
-        webdriver: false,
-        globalPrivacyControl: Option.none(),
-      },
-      onLine: true,
-      connection: Option.none(),
-      userActivation: Option.none(),
-      canShare: false,
-      vibrate: false,
-      onLineChanges: [true],
-      languageChanges: [[]],
-      connectionChanges: [],
-    });
-  });
+      );
+      expect(result).toStrictEqual({
+        info: {
+          userAgent: "",
+          languages: [],
+          hardwareConcurrency: Option.none(),
+          deviceMemoryGiB: Option.none(),
+          maxTouchPoints: 0,
+          cookieEnabled: false,
+          pdfViewerEnabled: Option.none(),
+          webdriver: false,
+          globalPrivacyControl: Option.none(),
+        },
+        onLine: true,
+        connection: Option.none(),
+        userActivation: Option.none(),
+        canShare: false,
+        vibrate: false,
+        onLineChanges: [true],
+        languageChanges: [[]],
+        connectionChanges: [],
+      });
+    }),
+  );
 
-  it("falls back from an empty `languages` to `language`", async () => {
-    const languages = await Effect.runPromise(
-      Navigator.make({ navigator: { languages: [], language: "de" } }).languages,
-    );
-    expect(languages).toStrictEqual(["de"]);
-    const none = await Effect.runPromise(Navigator.make({ navigator: { language: "" } }).languages);
-    expect(none).toStrictEqual([]);
-  });
+  it.effect("falls back from an empty `languages` to `language`", () =>
+    Effect.gen(function* () {
+      const languages = yield* Navigator.make({ navigator: { languages: [], language: "de" } })
+        .languages;
+      expect(languages).toStrictEqual(["de"]);
+      const none = yield* Navigator.make({ navigator: { language: "" } }).languages;
+      expect(none).toStrictEqual([]);
+    }),
+  );
 
-  it("reports no languages where the agent lists none", async () => {
-    const info = await Effect.runPromise(
-      Effect.provide(Navigator.info, TestNavigator.layer({ languages: [] })),
-    );
-    expect(info.languages).toStrictEqual([]);
-  });
+  it.effect("reports no languages where the agent lists none", () =>
+    Effect.gen(function* () {
+      const info = yield* Effect.provide(Navigator.info, TestNavigator.layer({ languages: [] }));
+      expect(info.languages).toStrictEqual([]);
+    }),
+  );
 
-  it("builds the live layer under Node", async () => {
-    const info = await Effect.runPromise(Effect.provide(Navigator.info, Navigator.layer));
-    expect(info.userAgent).toMatch(/Node/);
-  });
+  it.effect("builds the live layer under Node", () =>
+    Effect.gen(function* () {
+      const info = yield* Effect.provide(Navigator.info, Navigator.layer);
+      expect(info.userAgent).toMatch(/Node/);
+    }),
+  );
 });
 
 describe("Navigator change streams", () => {
-  it("emits connectivity now and on each flip, deduplicated", async () => {
-    const seen = await Effect.runPromise(
-      Effect.provide(
+  it.effect("emits connectivity now and on each flip, deduplicated", () =>
+    Effect.gen(function* () {
+      const seen = yield* Effect.provide(
         Effect.gen(function* () {
           const control = yield* TestNavigator.Control;
           const fiber = yield* observe(Navigator.onLineChanges, 3);
@@ -117,14 +120,14 @@ describe("Navigator change streams", () => {
           return yield* Fiber.join(fiber);
         }),
         TestNavigator.layer(),
-      ),
-    );
-    expect(seen).toStrictEqual([true, false, true]);
-  });
+      );
+      expect(seen).toStrictEqual([true, false, true]);
+    }),
+  );
 
-  it("waits for connectivity with awaitOnLine", async () => {
-    const order = await Effect.runPromise(
-      Effect.provide(
+  it.effect("waits for connectivity with awaitOnLine", () =>
+    Effect.gen(function* () {
+      const order = yield* Effect.provide(
         Effect.gen(function* () {
           const control = yield* TestNavigator.Control;
           const log: Array<string> = [];
@@ -140,14 +143,14 @@ describe("Navigator change streams", () => {
           return log;
         }),
         TestNavigator.layer({ onLine: false }),
-      ),
-    );
-    expect(order).toStrictEqual(["still offline", "online"]);
-  });
+      );
+      expect(order).toStrictEqual(["still offline", "online"]);
+    }),
+  );
 
-  it("emits languages on languagechange, ignoring an unchanged list", async () => {
-    const seen = await Effect.runPromise(
-      Effect.provide(
+  it.effect("emits languages on languagechange, ignoring an unchanged list", () =>
+    Effect.gen(function* () {
+      const seen = yield* Effect.provide(
         Effect.gen(function* () {
           const control = yield* TestNavigator.Control;
           const fiber = yield* observe(Navigator.languageChanges, 2);
@@ -156,14 +159,14 @@ describe("Navigator change streams", () => {
           return yield* Fiber.join(fiber);
         }),
         TestNavigator.layer(),
-      ),
-    );
-    expect(seen).toStrictEqual([["en-US"], ["fr", "en"]]);
-  });
+      );
+      expect(seen).toStrictEqual([["en-US"], ["fr", "en"]]);
+    }),
+  );
 
-  it("reads and follows the network connection", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("reads and follows the network connection", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const navigator = yield* Navigator.Navigator;
           const control = yield* TestNavigator.Control;
@@ -174,31 +177,31 @@ describe("Navigator change streams", () => {
           return { now, changes: yield* Fiber.join(fiber) };
         }),
         TestNavigator.layer({ connection: { effectiveType: "4g", downlink: 10, rtt: 50 } }),
-      ),
-    );
-    const fourG = {
-      type: Option.none(),
-      effectiveType: Option.some("4g"),
-      downlinkMbps: Option.some(10),
-      rttMs: Option.some(50),
-      saveData: false,
-    };
-    expect(result.now).toStrictEqual(Option.some(fourG));
-    expect(result.changes).toStrictEqual([
-      fourG,
-      {
+      );
+      const fourG = {
         type: Option.none(),
-        effectiveType: Option.some("2g"),
-        downlinkMbps: Option.none(),
-        rttMs: Option.none(),
-        saveData: true,
-      },
-    ]);
-  });
+        effectiveType: Option.some("4g"),
+        downlinkMbps: Option.some(10),
+        rttMs: Option.some(50),
+        saveData: false,
+      };
+      expect(result.now).toStrictEqual(Option.some(fourG));
+      expect(result.changes).toStrictEqual([
+        fourG,
+        {
+          type: Option.none(),
+          effectiveType: Option.some("2g"),
+          downlinkMbps: Option.none(),
+          rttMs: Option.none(),
+          saveData: true,
+        },
+      ]);
+    }),
+  );
 
-  it("reads user activation", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("reads user activation", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const navigator = yield* Navigator.Navigator;
           const control = yield* TestNavigator.Control;
@@ -206,28 +209,31 @@ describe("Navigator change streams", () => {
           return yield* navigator.userActivation;
         }),
         TestNavigator.layer({ userActivation: { isActive: false, hasBeenActive: false } }),
-      ),
-    );
-    expect(result).toStrictEqual(Option.some({ isActive: true, hasBeenActive: true }));
-  });
+      );
+      expect(result).toStrictEqual(Option.some({ isActive: true, hasBeenActive: true }));
+    }),
+  );
 });
 
 const reasonFor = (share: "abort" | "deny" | "unsupported") =>
-  Effect.runPromise(
-    Effect.provide(
-      Effect.map(Effect.flip(Navigator.share({ text: "x" })), (error) => [
-        error.operation,
-        error.reason,
-        error.message,
-      ]),
-      TestNavigator.layer({ share: share }),
-    ),
+  Effect.provide(
+    Effect.map(Effect.flip(Navigator.share({ text: "x" })), (error) => [
+      error.operation,
+      error.reason,
+      error.message,
+    ]),
+    TestNavigator.layer({ share: share }),
   );
 
+/** `sendBeacon` given a URL that does not parse. */
+const refuseUrl = () => {
+  throw new TypeError("Invalid URL");
+};
+
 describe("Navigator calls", () => {
-  it("shares, beacons and vibrates, and records each call", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("shares, beacons and vibrates, and records each call", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const navigator = yield* Navigator.Navigator;
           const control = yield* TestNavigator.Control;
@@ -245,74 +251,74 @@ describe("Navigator calls", () => {
           };
         }),
         TestNavigator.layer(),
-      ),
-    );
-    expect(result).toStrictEqual({
-      canShare: true,
-      vibrated: true,
-      shares: [{ text: "hi" }],
-      beacons: [
-        { url: "https://example.com/b", data: Option.some("payload") },
-        { url: "https://example.com/empty", data: Option.none() },
-      ],
-      vibrations: [[100, 50, 100]],
-    });
-  });
+      );
+      expect(result).toStrictEqual({
+        canShare: true,
+        vibrated: true,
+        shares: [{ text: "hi" }],
+        beacons: [
+          { url: "https://example.com/b", data: Option.some("payload") },
+          { url: "https://example.com/empty", data: Option.none() },
+        ],
+        vibrations: [[100, 50, 100]],
+      });
+    }),
+  );
 
-  it("maps share refusals onto reasons", async () => {
-    expect(await reasonFor("abort")).toStrictEqual([
-      "share",
-      "Aborted",
-      "navigator share: Aborted",
-    ]);
-    expect(await reasonFor("deny")).toStrictEqual([
-      "share",
-      "NotAllowed",
-      "navigator share: NotAllowed",
-    ]);
-    expect(await reasonFor("unsupported")).toStrictEqual([
-      "share",
-      "Unsupported",
-      "navigator share: Unsupported",
-    ]);
-  });
+  it.effect("maps share refusals onto reasons", () =>
+    Effect.gen(function* () {
+      expect(yield* reasonFor("abort")).toStrictEqual([
+        "share",
+        "Aborted",
+        "navigator share: Aborted",
+      ]);
+      expect(yield* reasonFor("deny")).toStrictEqual([
+        "share",
+        "NotAllowed",
+        "navigator share: NotAllowed",
+      ]);
+      expect(yield* reasonFor("unsupported")).toStrictEqual([
+        "share",
+        "Unsupported",
+        "navigator share: Unsupported",
+      ]);
+    }),
+  );
 
-  it("falls back to `share`'s presence when `canShare` is missing", async () => {
-    const navigator = Navigator.make({
-      navigator: { share: () => Promise.resolve() },
-    });
-    expect(await Effect.runPromise(navigator.canShare({}))).toBe(true);
-  });
+  it.effect("falls back to `share`'s presence when `canShare` is missing", () =>
+    Effect.gen(function* () {
+      const navigator = Navigator.make({
+        navigator: { share: () => Promise.resolve() },
+      });
+      expect(yield* navigator.canShare({})).toBe(true);
+    }),
+  );
 
-  it("fails a declined or unsupported beacon", async () => {
-    const declined = await Effect.runPromise(
-      Effect.provide(
+  it.effect("fails a declined or unsupported beacon", () =>
+    Effect.gen(function* () {
+      const declined = yield* Effect.provide(
         Effect.flip(Navigator.sendBeacon("https://example.com")),
         TestNavigator.layer({ beacon: "reject" }),
-      ),
-    );
-    expect(declined.reason).toBe("Rejected");
-    const unsupported = await Effect.runPromise(
-      Effect.provide(
+      );
+      expect(declined.reason).toBe("Rejected");
+      const unsupported = yield* Effect.provide(
         Effect.flip(Navigator.sendBeacon("https://example.com")),
         TestNavigator.layer({ beacon: "unsupported" }),
-      ),
-    );
-    expect(unsupported.reason).toBe("Unsupported");
-    const throwing = Navigator.make({
-      navigator: {
-        sendBeacon: () => {
-          throw new TypeError("Invalid URL");
+      );
+      expect(unsupported.reason).toBe("Unsupported");
+      const throwing = Navigator.make({
+        navigator: {
+          sendBeacon: refuseUrl,
         },
-      },
-    });
-    const invalid = await Effect.runPromise(Effect.flip(throwing.sendBeacon("::")));
-    expect(invalid.reason).toBe("InvalidData");
-  });
+      });
+      const invalid = yield* Effect.flip(throwing.sendBeacon("::"));
+      expect(invalid.reason).toBe("InvalidData");
+    }),
+  );
 
-  it("estimates storage and requests persistence", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("estimates storage and requests persistence", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const { storage } = yield* Navigator.Navigator;
           const before = yield* storage.persisted;
@@ -325,63 +331,59 @@ describe("Navigator calls", () => {
           };
         }),
         TestNavigator.layer({ storage: { usage: 2048, quota: 4096 } }),
-      ),
-    );
-    expect(result).toStrictEqual({
-      estimate: { usageBytes: Option.some(2048), quotaBytes: Option.some(4096) },
-      before: false,
-      granted: true,
-      after: true,
-    });
-    const denied = await Effect.runPromise(
-      Effect.provide(
+      );
+      expect(result).toStrictEqual({
+        estimate: { usageBytes: Option.some(2048), quotaBytes: Option.some(4096) },
+        before: false,
+        granted: true,
+        after: true,
+      });
+      const denied = yield* Effect.provide(
         Effect.flatMap(Navigator.Navigator, (navigator) => navigator.storage.persist),
         TestNavigator.layer({ storage: { grantPersistence: false } }),
-      ),
-    );
-    expect(denied).toBe(false);
-  });
+      );
+      expect(denied).toBe(false);
+    }),
+  );
 
-  it("fails storage calls Unsupported without a storage manager, and maps rejections", async () => {
-    const bare = Navigator.make({ navigator: {} });
-    const unsupported = await Effect.runPromise(
-      Effect.all(
+  it.effect("fails storage calls Unsupported without a storage manager, and maps rejections", () =>
+    Effect.gen(function* () {
+      const bare = Navigator.make({ navigator: {} });
+      const unsupported = yield* Effect.all(
         [
           Effect.flip(bare.storage.estimate),
           Effect.flip(bare.storage.persisted),
           Effect.flip(bare.storage.persist),
         ],
         { concurrency: 1 },
-      ),
-    );
-    expect(unsupported.map((error) => [error.operation, error.reason])).toStrictEqual([
-      ["storage.estimate", "Unsupported"],
-      ["storage.persisted", "Unsupported"],
-      ["storage.persist", "Unsupported"],
-    ]);
-    const rejecting = Navigator.make({
-      navigator: {
-        storage: {
-          estimate: () => Promise.resolve({}),
-          persisted: () => Promise.reject(new DOMException("no", "SecurityError")),
-          persist: () => Promise.reject(new DOMException("busy", "InvalidStateError")),
+      );
+      expect(unsupported.map((error) => [error.operation, error.reason])).toStrictEqual([
+        ["storage.estimate", "Unsupported"],
+        ["storage.persisted", "Unsupported"],
+        ["storage.persist", "Unsupported"],
+      ]);
+      const rejecting = Navigator.make({
+        navigator: {
+          storage: {
+            estimate: () => Promise.resolve({}),
+            persisted: () => Promise.reject(new DOMException("no", "SecurityError")),
+            persist: () => Promise.reject(new DOMException("busy", "InvalidStateError")),
+          },
         },
-      },
-    });
-    const outcome = await Effect.runPromise(
-      Effect.all(
+      });
+      const outcome = yield* Effect.all(
         {
           estimate: rejecting.storage.estimate,
           persisted: Effect.map(Effect.flip(rejecting.storage.persisted), (error) => error.reason),
           persist: Effect.map(Effect.flip(rejecting.storage.persist), (error) => error.reason),
         },
         { concurrency: 1 },
-      ),
-    );
-    expect(outcome).toStrictEqual({
-      estimate: { usageBytes: Option.none(), quotaBytes: Option.none() },
-      persisted: "NotAllowed",
-      persist: "InvalidState",
-    });
-  });
+      );
+      expect(outcome).toStrictEqual({
+        estimate: { usageBytes: Option.none(), quotaBytes: Option.none() },
+        persisted: "NotAllowed",
+        persist: "InvalidState",
+      });
+    }),
+  );
 });

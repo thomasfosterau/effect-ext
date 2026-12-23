@@ -69,16 +69,6 @@ const generatorSnapshots = "packages/effect-asyncapi-generator/tests/fixtures/*.
 const webDirs = "{css,encoding,feed,json-feed,langtag,mime,observability,uri-template,wacz,web}";
 const webTests =
   "packages/effect-ext/tests/{atom-feed,css,encoding,feed,har,json-feed,langtag,mime,opml,robots,rss-feed,sitemap,structured-field,uri-template,wacz,warc,web}/**";
-/**
- * The suites of effect-platform-browser's platform services and doubles, which
- * were effect-ext's `Browser` / `BrowserTesting`.
- */
-const browserServices =
-  "{Battery,Broadcast,Browser,BrowserTesting,Fullscreen,IdleDetection,Locks,MediaQuery,Navigator,Notifications,PageVisibility,PermissionStatus,ScreenOrientation,WakeLock}";
-const browserTests = [
-  `packages/effect-platform-browser/tests/${browserServices}.{test,types}.ts`,
-  "packages/effect-platform-browser/tests/testing/**",
-];
 const webModules = [
   "packages/effect-ext/src/{AtomFeed,Css,Encoding,EncodingBig5,EncodingEucKr,EncodingGb18030,EncodingJapanese,Feed,Har,JsonFeed,Langtag,LangtagRegistry,Mime,Negotiate,Net,Observability,Opml,Robots,RssFeed,Sitemap,UriTemplate,Wacz,Warc,Web}.ts",
   `packages/effect-ext/src/${webDirs}/**`,
@@ -185,6 +175,9 @@ export default defineConfig({
         {
           additionalTestBlockFunctions: [
             "it.effect",
+            "it.effect.each",
+            "it.effect.prop",
+            "effect",
             "it.live",
             "it.scoped",
             "it.flakyTest",
@@ -277,6 +270,8 @@ export default defineConfig({
           "packages/effect-ai-cloudflare/tests/openai-moderation-url.test.ts",
           "packages/effect-ai-cloudflare/tests/workers-ai.test.ts",
           "packages/effect-ai-cloudflare/tests/workers-ai-{models,run}.test.ts",
+
+          "packages/effect-ext/tests/{har/har,sitemap/cache-purge,warc/warc,web/net-resolved,web/observability,web/site-base}.test.ts",
         ],
         rules: {
           "effecttsgo/strict-effect-provide": "off",
@@ -832,7 +827,7 @@ export default defineConfig({
         },
       },
       // The service worker's cache, strategy and notification suites came
-      // from effect-ext's web suites and, like them, run each program with
+      // from effect-ext's web suites and still run each program with
       // `Effect.runPromise` rather than `@effect/vitest`'s `it.effect`.
       {
         files: ["packages/effect-platform-service-worker/tests/{Fetch,Notifications}.test.ts"],
@@ -901,15 +896,6 @@ export default defineConfig({
         rules: {
           "effect/use-filesystem-service": "off",
           "effect/avoid-sync-fs": "off",
-        },
-      },
-      // The web suites run each program with `Effect.runPromise` / `runSync`
-      // rather than `@effect/vitest`'s `it.effect` and `layer(...)`.
-      {
-        files: [webTests, ...browserTests],
-        rules: {
-          "effect/effect-run-in-body": "off",
-          "effecttsgo/strict-effect-provide": "off",
         },
       },
       // ---- effect-ext's numeric modules ----

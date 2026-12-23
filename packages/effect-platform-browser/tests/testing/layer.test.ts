@@ -3,7 +3,7 @@
  * under Node, where most APIs are missing) and `BrowserTesting`'s `layer`.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Clipboard from "@effect/platform-browser/Clipboard";
 import * as Geolocation from "@effect/platform-browser/Geolocation";
 import * as Permissions from "@effect/platform-browser/Permissions";
@@ -60,53 +60,55 @@ const everyService = Effect.all(
 );
 
 describe("browser layer", () => {
-  it("builds every live service, degrading where the runtime lacks the API", async () => {
-    const [
-      broadcast,
-      locks,
-      ,
-      ,
-      notifications,
-      ,
-      wakeLock,
-      ,
-      ,
-      ,
-      battery,
-      idle,
-      fullscreen,
-      orientation,
-    ] = await Effect.runPromise(Effect.provide(everyService, Browser.layer));
-    expect({
-      broadcast: broadcast.supported,
-      locks: locks.supported,
-      notifications: notifications.supported,
-      wakeLock: wakeLock.supported,
-      battery: battery.supported,
-      idle: idle.supported,
-      fullscreen: fullscreen.supported,
-      orientation: orientation.supported,
-    }).toStrictEqual({
-      broadcast: true,
-      // Node 24 ships `navigator.locks`; no Node has a wake lock.
-      locks: globalThis.navigator?.locks !== undefined,
-      // No Node has `Notification`.
-      notifications: false,
-      wakeLock: false,
-      // No Node has `navigator.getBattery` or `IdleDetector`.
-      battery: false,
-      idle: false,
-      // Node has neither a `document` nor a `screen`.
-      fullscreen: false,
-      orientation: false,
-    });
-  });
+  it.effect("builds every live service, degrading where the runtime lacks the API", () =>
+    Effect.gen(function* () {
+      const [
+        broadcast,
+        locks,
+        ,
+        ,
+        notifications,
+        ,
+        wakeLock,
+        ,
+        ,
+        ,
+        battery,
+        idle,
+        fullscreen,
+        orientation,
+      ] = yield* Effect.provide(everyService, Browser.layer);
+      expect({
+        broadcast: broadcast.supported,
+        locks: locks.supported,
+        notifications: notifications.supported,
+        wakeLock: wakeLock.supported,
+        battery: battery.supported,
+        idle: idle.supported,
+        fullscreen: fullscreen.supported,
+        orientation: orientation.supported,
+      }).toStrictEqual({
+        broadcast: true,
+        // Node 24 ships `navigator.locks`; no Node has a wake lock.
+        locks: globalThis.navigator?.locks !== undefined,
+        // No Node has `Notification`.
+        notifications: false,
+        wakeLock: false,
+        // No Node has `navigator.getBattery` or `IdleDetector`.
+        battery: false,
+        idle: false,
+        // Node has neither a `document` nor a `screen`.
+        fullscreen: false,
+        orientation: false,
+      });
+    }),
+  );
 });
 
 describe("testing layer", () => {
-  it("provides every service and every Control", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("provides every service and every Control", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const [
             ,
@@ -153,16 +155,16 @@ describe("testing layer", () => {
           };
         }),
         testLayer,
-      ),
-    );
-    expect(result).toStrictEqual({
-      locks: true,
-      notifications: true,
-      wakeLock: true,
-      battery: true,
-      idle: true,
-      fullscreen: true,
-      orientation: true,
-    });
-  });
+      );
+      expect(result).toStrictEqual({
+        locks: true,
+        notifications: true,
+        wakeLock: true,
+        battery: true,
+        idle: true,
+        fullscreen: true,
+        orientation: true,
+      });
+    }),
+  );
 });

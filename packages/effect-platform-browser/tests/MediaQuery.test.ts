@@ -3,7 +3,7 @@
  * `TestMediaQuery`.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
@@ -11,9 +11,9 @@ import { MediaQuery } from "@thomasfosterau/effect-platform-browser";
 import { TestMediaQuery, observe } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 
 describe("MediaQuery", () => {
-  it("reads and follows a query", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("reads and follows a query", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const control = yield* TestMediaQuery.Control;
           const seen = yield* observe(MediaQuery.changes("(min-width: 40rem)"), 3);
@@ -27,14 +27,14 @@ describe("MediaQuery", () => {
           };
         }),
         TestMediaQuery.layer(),
-      ),
-    );
-    expect(result).toStrictEqual({ seen: [false, true, false], narrow: true });
-  });
+      );
+      expect(result).toStrictEqual({ seen: [false, true, false], narrow: true });
+    }),
+  );
 
-  it("maps the preference queries", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("maps the preference queries", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.all(
           {
             colorScheme: Stream.runCollect(Stream.take(MediaQuery.colorScheme, 1)),
@@ -49,30 +49,26 @@ describe("MediaQuery", () => {
           "(prefers-reduced-motion: reduce)": true,
           "(prefers-contrast: more)": true,
         }),
-      ),
-    );
-    expect(result).toStrictEqual({
-      colorScheme: ["dark"],
-      reducedMotion: [true],
-      moreContrast: [true],
-      reducedData: [false],
-    });
-    const light = await Effect.runPromise(
-      Effect.provide(
+      );
+      expect(result).toStrictEqual({
+        colorScheme: ["dark"],
+        reducedMotion: [true],
+        moreContrast: [true],
+        reducedData: [false],
+      });
+      const light = yield* Effect.provide(
         Stream.runCollect(Stream.take(MediaQuery.colorScheme, 1)),
         TestMediaQuery.layer(),
-      ),
-    );
-    expect(light).toStrictEqual(["light"]);
-  });
+      );
+      expect(light).toStrictEqual(["light"]);
+    }),
+  );
 
-  it("matches nothing without matchMedia, and under Node's live layer", async () => {
-    const mediaQuery = MediaQuery.make();
-    expect(await Effect.runPromise(Stream.runCollect(mediaQuery.changes("print")))).toStrictEqual([
-      false,
-    ]);
-    expect(
-      await Effect.runPromise(Effect.provide(MediaQuery.matches("all"), MediaQuery.layer)),
-    ).toBe(false);
-  });
+  it.effect("matches nothing without matchMedia, and under Node's live layer", () =>
+    Effect.gen(function* () {
+      const mediaQuery = MediaQuery.make();
+      expect(yield* Stream.runCollect(mediaQuery.changes("print"))).toStrictEqual([false]);
+      expect(yield* Effect.provide(MediaQuery.matches("all"), MediaQuery.layer)).toBe(false);
+    }),
+  );
 });

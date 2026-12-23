@@ -4,7 +4,7 @@
  * `checkRobots` decision over a stub `HttpClient` and the in-memory cache.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -355,15 +355,15 @@ const checker = (cache: RobotsCache) =>
   });
 
 describe("fetchRobots", () => {
-  it("folds 2xx / 4xx / 5xx / transport failure into the cache values", async () => {
-    const cases = [
-      [text("User-agent: *\nDisallow: /x"), "User-agent: *\nDisallow: /x"],
-      [text("gone", 404), ROBOTS_NO_RESTRICTIONS],
-      [text("boom", 503), ROBOTS_UNAVAILABLE_SENTINEL],
-      [() => "transport-error" as const, ROBOTS_UNAVAILABLE_SENTINEL],
-    ] as const;
-    await Effect.runPromise(
-      Effect.forEach(
+  it.effect("folds 2xx / 4xx / 5xx / transport failure into the cache values", () =>
+    Effect.gen(function* () {
+      const cases = [
+        [text("User-agent: *\nDisallow: /x"), "User-agent: *\nDisallow: /x"],
+        [text("gone", 404), ROBOTS_NO_RESTRICTIONS],
+        [text("boom", 503), ROBOTS_UNAVAILABLE_SENTINEL],
+        [() => "transport-error" as const, ROBOTS_UNAVAILABLE_SENTINEL],
+      ] as const;
+      yield* Effect.forEach(
         cases,
         ([answer, expected]) => {
           const site = siteFrom({ "/robots.txt": answer });
@@ -378,17 +378,17 @@ describe("fetchRobots", () => {
           );
         },
         { concurrency: 1, discard: true },
-      ),
-    );
-  });
+      );
+    }),
+  );
 
-  it("reports a failure isRefusal identifies as refused, and any other as unavailable", async () => {
-    const cases = [
-      ["refused", ROBOTS_REFUSED_SENTINEL],
-      ["transport-error", ROBOTS_UNAVAILABLE_SENTINEL],
-    ] as const;
-    await Effect.runPromise(
-      Effect.forEach(
+  it.effect("reports a failure isRefusal identifies as refused, and any other as unavailable", () =>
+    Effect.gen(function* () {
+      const cases = [
+        ["refused", ROBOTS_REFUSED_SENTINEL],
+        ["transport-error", ROBOTS_UNAVAILABLE_SENTINEL],
+      ] as const;
+      yield* Effect.forEach(
         cases,
         ([answer, expected]) =>
           fetchRobots("https://feed.test", { userAgent: "bot/1.0", isRefusal }).pipe(
@@ -399,68 +399,70 @@ describe("fetchRobots", () => {
             Effect.tap((got) => Effect.sync(() => expect(got).toBe(expected))),
           ),
         { concurrency: 1, discard: true },
-      ),
-    );
-  });
+      );
+    }),
+  );
 
-  it("treats a refusal as unavailability without the isRefusal option", async () => {
-    const got = await Effect.runPromise(
-      fetchRobots("https://feed.test", { userAgent: "bot/1.0" }).pipe(
+  it.effect("treats a refusal as unavailability without the isRefusal option", () =>
+    Effect.gen(function* () {
+      const got = yield* fetchRobots("https://feed.test", { userAgent: "bot/1.0" }).pipe(
         Effect.provideService(
           HttpClient.HttpClient,
           siteFrom({ "/robots.txt": () => "refused" }).client,
         ),
-      ),
-    );
-    expect(got).toBe(ROBOTS_UNAVAILABLE_SENTINEL);
-  });
+      );
+      expect(got).toBe(ROBOTS_UNAVAILABLE_SENTINEL);
+    }),
+  );
 
-  it("caps the body at maxBytes and sends the User-Agent", async () => {
-    let userAgent = "";
-    const client = HttpClient.make((request) => {
-      userAgent = request.headers["user-agent"] ?? "";
-      return Effect.succeed(HttpClientResponse.fromWeb(request, new Response("x".repeat(100))));
-    });
-    const got = await Effect.runPromise(
-      fetchRobots("https://feed.test", { userAgent: "bot/1.0", maxBytes: 10 }).pipe(
-        Effect.provideService(HttpClient.HttpClient, client),
-      ),
-    );
-    expect(got).toBe("x".repeat(10));
-    expect(userAgent).toBe("bot/1.0");
-  });
+  it.effect("caps the body at maxBytes and sends the User-Agent", () =>
+    Effect.gen(function* () {
+      let userAgent = "";
+      const client = HttpClient.make((request) => {
+        userAgent = request.headers["user-agent"] ?? "";
+        return Effect.succeed(HttpClientResponse.fromWeb(request, new Response("x".repeat(100))));
+      });
+      const got = yield* fetchRobots("https://feed.test", {
+        userAgent: "bot/1.0",
+        maxBytes: 10,
+      }).pipe(Effect.provideService(HttpClient.HttpClient, client));
+      expect(got).toBe("x".repeat(10));
+      expect(userAgent).toBe("bot/1.0");
+    }),
+  );
 
-  it("stops reading an endless body at the cap", async () => {
-    let pulled = 0;
-    const endless = new ReadableStream<Uint8Array>({
-      pull: (controller) => {
-        pulled += 1;
-        controller.enqueue(new TextEncoder().encode("Disallow: /x\n".repeat(100)));
-      },
-    });
-    const client = HttpClient.make((request) =>
-      Effect.succeed(HttpClientResponse.fromWeb(request, new Response(endless))),
-    );
-    const got = await Effect.runPromise(
-      fetchRobots("https://feed.test", { userAgent: "bot/1.0", maxBytes: 4096 }).pipe(
-        Effect.provideService(HttpClient.HttpClient, client),
-      ),
-    );
-    expect(new TextEncoder().encode(got).byteLength).toBe(4096);
-    expect(pulled).toBeLessThan(10);
-  });
+  it.effect("stops reading an endless body at the cap", () =>
+    Effect.gen(function* () {
+      let pulled = 0;
+      const endless = new ReadableStream<Uint8Array>({
+        pull: (controller) => {
+          pulled += 1;
+          controller.enqueue(new TextEncoder().encode("Disallow: /x\n".repeat(100)));
+        },
+      });
+      const client = HttpClient.make((request) =>
+        Effect.succeed(HttpClientResponse.fromWeb(request, new Response(endless))),
+      );
+      const got = yield* fetchRobots("https://feed.test", {
+        userAgent: "bot/1.0",
+        maxBytes: 4096,
+      }).pipe(Effect.provideService(HttpClient.HttpClient, client));
+      expect(new TextEncoder().encode(got).byteLength).toBe(4096);
+      expect(pulled).toBeLessThan(10);
+    }),
+  );
 
-  it("reads a 2xx with no body as no restrictions", async () => {
-    const client = HttpClient.make((request) =>
-      Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))),
-    );
-    const got = await Effect.runPromise(
-      fetchRobots("https://feed.test", { userAgent: "bot/1.0" }).pipe(
+  it.effect("reads a 2xx with no body as no restrictions", () =>
+    Effect.gen(function* () {
+      const client = HttpClient.make((request) =>
+        Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))),
+      );
+      const got = yield* fetchRobots("https://feed.test", { userAgent: "bot/1.0" }).pipe(
         Effect.provideService(HttpClient.HttpClient, client),
-      ),
-    );
-    expect(got).toBe(ROBOTS_NO_RESTRICTIONS);
-  });
+      );
+      expect(got).toBe(ROBOTS_NO_RESTRICTIONS);
+    }),
+  );
 
   it("isRobotsBody distinguishes a body from the sentinels", () => {
     expect(isRobotsBody("User-agent: *")).toBe(true);
@@ -471,210 +473,225 @@ describe("fetchRobots", () => {
 });
 
 describe("makeRobotsChecker", () => {
-  it("serves the decision from the cache without touching the origin", async () => {
-    const cache = memoryRobotsCache();
-    await Effect.runPromise(
-      cache.put("https://feed.test", `User-agent: ${UA}\nDisallow: /27966/`, 1),
-    );
-    const site = siteFrom({});
-    const decision = await Effect.runPromise(
-      checker(cache)("https://feed.test/27966/Standard/").pipe(
+  it.effect("serves the decision from the cache without touching the origin", () =>
+    Effect.gen(function* () {
+      const cache = memoryRobotsCache();
+      yield* cache.put("https://feed.test", `User-agent: ${UA}\nDisallow: /27966/`, 1);
+      const site = siteFrom({});
+      const decision = yield* checker(cache)("https://feed.test/27966/Standard/").pipe(
         Effect.provideService(HttpClient.HttpClient, site.client),
-      ),
-    );
-    expect(decision).toEqual({ allowed: false, reason: "disallowed by robots.txt rule '/27966/'" });
-    expect(site.requests).toEqual([]);
-  });
+      );
+      expect(decision).toEqual({
+        allowed: false,
+        reason: "disallowed by robots.txt rule '/27966/'",
+      });
+      expect(site.requests).toEqual([]);
+    }),
+  );
 
-  it("treats a 404 as no restrictions and caches that for a day", async () => {
-    const cache = memoryRobotsCache();
-    const site = siteFrom({});
-    const decision = await Effect.runPromise(
-      checker(cache)("https://feed.test/27966/").pipe(
+  it.effect("treats a 404 as no restrictions and caches that for a day", () =>
+    Effect.gen(function* () {
+      const cache = memoryRobotsCache();
+      const site = siteFrom({});
+      const decision = yield* checker(cache)("https://feed.test/27966/").pipe(
         Effect.provideService(HttpClient.HttpClient, site.client),
-      ),
-    );
-    expect(decision).toEqual({ allowed: true, crawlDelaySeconds: Option.none() });
-    expect(site.requests).toEqual(["https://feed.test/robots.txt"]);
-    expect(cache.entries.get("https://feed.test")).toEqual({
-      value: ROBOTS_NO_RESTRICTIONS,
-      ttlSeconds: ROBOTS_CACHE_TTL_SECONDS,
-    });
-  });
+      );
+      expect(decision).toEqual({ allowed: true, crawlDelaySeconds: Option.none() });
+      expect(site.requests).toEqual(["https://feed.test/robots.txt"]);
+      expect(cache.entries.get("https://feed.test")).toEqual({
+        value: ROBOTS_NO_RESTRICTIONS,
+        ttlSeconds: ROBOTS_CACHE_TTL_SECONDS,
+      });
+    }),
+  );
 
-  it("treats a 5xx or a transport failure as disallow-all and caches that for an hour", async () => {
-    await Effect.runPromise(
-      Effect.forEach(
-        [text("boom", 503), () => "transport-error" as const],
-        (answer) => {
-          const cache = memoryRobotsCache();
-          const site = siteFrom({ "/robots.txt": answer });
-          return checker(cache)("https://feed.test/27966/").pipe(
-            Effect.provideService(HttpClient.HttpClient, site.client),
-            Effect.tap((decision) =>
-              Effect.sync(() => {
-                expect(decision).toEqual({ allowed: false, reason: ROBOTS_UNAVAILABLE_REASON });
-                expect(cache.entries.get("https://feed.test")?.ttlSeconds).toBe(
-                  ROBOTS_UNAVAILABLE_TTL_SECONDS,
-                );
-              }),
-            ),
-          );
+  it.effect("treats a 5xx or a transport failure as disallow-all and caches that for an hour", () =>
+    Effect.forEach(
+      [text("boom", 503), () => "transport-error" as const],
+      (answer) => {
+        const cache = memoryRobotsCache();
+        const site = siteFrom({ "/robots.txt": answer });
+        return checker(cache)("https://feed.test/27966/").pipe(
+          Effect.provideService(HttpClient.HttpClient, site.client),
+          Effect.tap((decision) =>
+            Effect.sync(() => {
+              expect(decision).toEqual({ allowed: false, reason: ROBOTS_UNAVAILABLE_REASON });
+              expect(cache.entries.get("https://feed.test")?.ttlSeconds).toBe(
+                ROBOTS_UNAVAILABLE_TTL_SECONDS,
+              );
+            }),
+          ),
+        );
+      },
+      { concurrency: 1, discard: true },
+    ),
+  );
+
+  it.effect("disallows a refused check without caching it, so the next check asks again", () =>
+    Effect.gen(function* () {
+      const cache = memoryRobotsCache();
+      const site = siteFrom({ "/robots.txt": () => "refused" });
+      const checkRobots = makeRobotsChecker({
+        userAgent: "bot/1.0",
+        userAgentToken: UA,
+        cache,
+        isRefusal,
+      });
+      const decisions = yield* Effect.forEach(
+        ["https://feed.test/a", "https://feed.test/b"],
+        checkRobots,
+        {
+          concurrency: 1,
         },
-        { concurrency: 1, discard: true },
-      ),
-    );
-  });
+      ).pipe(Effect.provideService(HttpClient.HttpClient, site.client));
+      expect(decisions).toEqual([
+        { allowed: false, reason: ROBOTS_REFUSED_REASON },
+        { allowed: false, reason: ROBOTS_REFUSED_REASON },
+      ]);
+      expect(cache.entries.size).toBe(0);
+      expect(site.requests).toEqual([
+        "https://feed.test/robots.txt",
+        "https://feed.test/robots.txt",
+      ]);
+    }),
+  );
 
-  it("disallows a refused check without caching it, so the next check asks again", async () => {
-    const cache = memoryRobotsCache();
-    const site = siteFrom({ "/robots.txt": () => "refused" });
-    const checkRobots = makeRobotsChecker({
-      userAgent: "bot/1.0",
-      userAgentToken: UA,
-      cache,
-      isRefusal,
-    });
-    const decisions = await Effect.runPromise(
-      Effect.forEach(["https://feed.test/a", "https://feed.test/b"], checkRobots, {
-        concurrency: 1,
-      }).pipe(Effect.provideService(HttpClient.HttpClient, site.client)),
-    );
-    expect(decisions).toEqual([
-      { allowed: false, reason: ROBOTS_REFUSED_REASON },
-      { allowed: false, reason: ROBOTS_REFUSED_REASON },
-    ]);
-    expect(cache.entries.size).toBe(0);
-    expect(site.requests).toEqual(["https://feed.test/robots.txt", "https://feed.test/robots.txt"]);
-  });
+  it.effect("still caches a 5xx for an hour when isRefusal is given", () =>
+    Effect.gen(function* () {
+      const cache = memoryRobotsCache();
+      const site = siteFrom({ "/robots.txt": text("boom", 503) });
+      const decision = yield* makeRobotsChecker({
+        userAgent: "bot/1.0",
+        userAgentToken: UA,
+        cache,
+        isRefusal,
+      })("https://feed.test/a").pipe(Effect.provideService(HttpClient.HttpClient, site.client));
+      expect(decision).toEqual({ allowed: false, reason: ROBOTS_UNAVAILABLE_REASON });
+      expect(cache.entries.get("https://feed.test")).toEqual({
+        value: ROBOTS_UNAVAILABLE_SENTINEL,
+        ttlSeconds: ROBOTS_UNAVAILABLE_TTL_SECONDS,
+      });
+    }),
+  );
 
-  it("still caches a 5xx for an hour when isRefusal is given", async () => {
-    const cache = memoryRobotsCache();
-    const site = siteFrom({ "/robots.txt": text("boom", 503) });
-    const decision = await Effect.runPromise(
-      makeRobotsChecker({ userAgent: "bot/1.0", userAgentToken: UA, cache, isRefusal })(
-        "https://feed.test/a",
-      ).pipe(Effect.provideService(HttpClient.HttpClient, site.client)),
-    );
-    expect(decision).toEqual({ allowed: false, reason: ROBOTS_UNAVAILABLE_REASON });
-    expect(cache.entries.get("https://feed.test")).toEqual({
-      value: ROBOTS_UNAVAILABLE_SENTINEL,
-      ttlSeconds: ROBOTS_UNAVAILABLE_TTL_SECONDS,
-    });
-  });
+  it.effect(
+    "evaluates a fetched body for the path and reports the crawl delay, then serves the cache",
+    () =>
+      Effect.gen(function* () {
+        const cache = memoryRobotsCache();
+        const site = siteFrom({
+          "/robots.txt": text("User-agent: *\nCrawl-delay: 2\nDisallow: /secret/"),
+        });
+        const check = checker(cache);
+        const allowed = yield* check("https://feed.test/27966/").pipe(
+          Effect.provideService(HttpClient.HttpClient, site.client),
+        );
+        expect(allowed).toEqual({ allowed: true, crawlDelaySeconds: Option.some(2) });
+        const denied = yield* check("https://feed.test/secret/x").pipe(
+          Effect.provideService(HttpClient.HttpClient, site.client),
+        );
+        expect(denied.allowed).toBe(false);
+        expect(site.requests).toEqual(["https://feed.test/robots.txt"]);
+      }),
+  );
 
-  it("evaluates a fetched body for the path and reports the crawl delay, then serves the cache", async () => {
-    const cache = memoryRobotsCache();
-    const site = siteFrom({
-      "/robots.txt": text("User-agent: *\nCrawl-delay: 2\nDisallow: /secret/"),
-    });
-    const check = checker(cache);
-    const allowed = await Effect.runPromise(
-      check("https://feed.test/27966/").pipe(
+  it.effect(
+    "matches the query string by default and the pathname alone with matchQuery: false",
+    () =>
+      Effect.gen(function* () {
+        const body = text("User-agent: *\nDisallow: /search?q=");
+        const withQuery = makeRobotsChecker({ userAgent: "bot", userAgentToken: UA });
+        const pathOnly = makeRobotsChecker({
+          userAgent: "bot",
+          userAgentToken: UA,
+          matchQuery: false,
+        });
+        const site = siteFrom({ "/robots.txt": body });
+        const a = yield* withQuery("https://feed.test/search?q=x").pipe(
+          Effect.provideService(HttpClient.HttpClient, site.client),
+        );
+        const b = yield* pathOnly("https://feed.test/search?q=x").pipe(
+          Effect.provideService(HttpClient.HttpClient, site.client),
+        );
+        expect(a.allowed).toBe(false);
+        expect(b.allowed).toBe(true);
+      }),
+  );
+
+  it.effect("decides an unparseable URL as disallowed rather than dying", () =>
+    Effect.gen(function* () {
+      const site = siteFrom({});
+      const decision = yield* checker(memoryRobotsCache())("not a url").pipe(
         Effect.provideService(HttpClient.HttpClient, site.client),
-      ),
-    );
-    expect(allowed).toEqual({ allowed: true, crawlDelaySeconds: Option.some(2) });
-    const denied = await Effect.runPromise(
-      check("https://feed.test/secret/x").pipe(
-        Effect.provideService(HttpClient.HttpClient, site.client),
-      ),
-    );
-    expect(denied.allowed).toBe(false);
-    expect(site.requests).toEqual(["https://feed.test/robots.txt"]);
-  });
+      );
+      expect(decision).toEqual({ allowed: false, reason: ROBOTS_INVALID_URL_REASON });
+      expect(site.requests).toEqual([]);
+    }),
+  );
 
-  it("matches the query string by default and the pathname alone with matchQuery: false", async () => {
-    const body = text("User-agent: *\nDisallow: /search?q=");
-    const withQuery = makeRobotsChecker({ userAgent: "bot", userAgentToken: UA });
-    const pathOnly = makeRobotsChecker({ userAgent: "bot", userAgentToken: UA, matchQuery: false });
-    const site = siteFrom({ "/robots.txt": body });
-    const a = await Effect.runPromise(
-      withQuery("https://feed.test/search?q=x").pipe(
-        Effect.provideService(HttpClient.HttpClient, site.client),
-      ),
-    );
-    const b = await Effect.runPromise(
-      pathOnly("https://feed.test/search?q=x").pipe(
-        Effect.provideService(HttpClient.HttpClient, site.client),
-      ),
-    );
-    expect(a.allowed).toBe(false);
-    expect(b.allowed).toBe(true);
-  });
-
-  it("decides an unparseable URL as disallowed rather than dying", async () => {
-    const site = siteFrom({});
-    const decision = await Effect.runPromise(
-      checker(memoryRobotsCache())("not a url").pipe(
-        Effect.provideService(HttpClient.HttpClient, site.client),
-      ),
-    );
-    expect(decision).toEqual({ allowed: false, reason: ROBOTS_INVALID_URL_REASON });
-    expect(site.requests).toEqual([]);
-  });
-
-  it("shares one robots.txt fetch among concurrent checks on an origin", async () => {
-    let fetches = 0;
-    const slow = HttpClient.make((request) =>
-      Effect.sync(() => {
-        fetches += 1;
-      }).pipe(
-        Effect.andThen(Effect.sleep("20 millis")),
-        Effect.as(HttpClientResponse.fromWeb(request, new Response("User-agent: *\nDisallow: /x"))),
-      ),
-    );
-    const check = checker(memoryRobotsCache());
-    const decisions = await Effect.runPromise(
-      Effect.forEach(
+  it.live("shares one robots.txt fetch among concurrent checks on an origin", () =>
+    Effect.gen(function* () {
+      let fetches = 0;
+      const slow = HttpClient.make((request) =>
+        Effect.sync(() => {
+          fetches += 1;
+        }).pipe(
+          Effect.andThen(Effect.sleep("20 millis")),
+          Effect.as(
+            HttpClientResponse.fromWeb(request, new Response("User-agent: *\nDisallow: /x")),
+          ),
+        ),
+      );
+      const check = checker(memoryRobotsCache());
+      const decisions = yield* Effect.forEach(
         Arr.makeBy(16, (i) => `https://feed.test/${i % 2 === 0 ? "x" : "y"}/${i}`),
         check,
         { concurrency: "unbounded" },
-      ).pipe(Effect.provideService(HttpClient.HttpClient, slow)),
-    );
-    expect(fetches).toBe(1);
-    expect(decisions.filter((decision) => decision.allowed).length).toBe(8);
-  });
+      ).pipe(Effect.provideService(HttpClient.HttpClient, slow));
+      expect(fetches).toBe(1);
+      expect(decisions.filter((decision) => decision.allowed).length).toBe(8);
+    }),
+  );
 
-  it("keeps the shared load running when the caller that started it is interrupted", async () => {
-    let fetches = 0;
-    const slow = HttpClient.make((request) =>
-      Effect.sync(() => {
-        fetches += 1;
-      }).pipe(
-        Effect.andThen(Effect.sleep("20 millis")),
-        Effect.as(HttpClientResponse.fromWeb(request, new Response("User-agent: *\nAllow: /"))),
-      ),
-    );
-    const check = checker(memoryRobotsCache());
-    const decision = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.live("keeps the shared load running when the caller that started it is interrupted", () =>
+    Effect.gen(function* () {
+      let fetches = 0;
+      const slow = HttpClient.make((request) =>
+        Effect.sync(() => {
+          fetches += 1;
+        }).pipe(
+          Effect.andThen(Effect.sleep("20 millis")),
+          Effect.as(HttpClientResponse.fromWeb(request, new Response("User-agent: *\nAllow: /"))),
+        ),
+      );
+      const check = checker(memoryRobotsCache());
+      const decision = yield* Effect.gen(function* () {
         const first = yield* Effect.forkChild(check("https://feed.test/a"));
         yield* Effect.sleep("5 millis");
         const second = yield* Effect.forkChild(check("https://feed.test/b"));
         yield* Effect.sleep("1 millis");
         yield* Fiber.interrupt(first);
         return yield* Fiber.join(second);
-      }).pipe(Effect.provideService(HttpClient.HttpClient, slow)),
-    );
-    expect(decision).toEqual({ allowed: true, crawlDelaySeconds: Option.none() });
-    expect(fetches).toBe(1);
-  });
+      }).pipe(Effect.provideService(HttpClient.HttpClient, slow));
+      expect(decision).toEqual({ allowed: true, crawlDelaySeconds: Option.none() });
+      expect(fetches).toBe(1);
+    }),
+  );
 
-  it("fetches every time with no cache configured", async () => {
-    const site = siteFrom({ "/robots.txt": text("User-agent: *\nDisallow: /nope") });
-    const check = makeRobotsChecker({ userAgent: "bot", userAgentToken: UA });
-    const decisions = await Effect.runPromise(
-      Effect.forEach(
+  it.effect("fetches every time with no cache configured", () =>
+    Effect.gen(function* () {
+      const site = siteFrom({ "/robots.txt": text("User-agent: *\nDisallow: /nope") });
+      const check = makeRobotsChecker({ userAgent: "bot", userAgentToken: UA });
+      const decisions = yield* Effect.forEach(
         Arr.range(1, 2),
         () =>
           check("https://feed.test/27966/").pipe(
             Effect.provideService(HttpClient.HttpClient, site.client),
           ),
         { concurrency: 1 },
-      ),
-    );
-    expect(decisions.map((decision) => decision.allowed)).toEqual([true, true]);
-    expect(site.requests).toHaveLength(2);
-  });
+      );
+      expect(decisions.map((decision) => decision.allowed)).toEqual([true, true]);
+      expect(site.requests).toHaveLength(2);
+    }),
+  );
 });

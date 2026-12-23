@@ -4,16 +4,16 @@
  * `TestPermissions`.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import { PermissionStatus } from "@thomasfosterau/effect-platform-browser";
 import { TestPermissions, observe } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 
 describe("PermissionStatus", () => {
-  it("reads and follows a permission's state", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("reads and follows a permission's state", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const control = yield* TestPermissions.Control;
           const seen = yield* observe(PermissionStatus.changes("notifications"), 3);
@@ -28,18 +28,18 @@ describe("PermissionStatus", () => {
           };
         }),
         TestPermissions.layer({ geolocation: "granted" }),
-      ),
-    );
-    expect(result).toStrictEqual({
-      seen: ["prompt", "granted", "denied"],
-      camera: "denied",
-      geolocation: "granted",
-    });
-  });
+      );
+      expect(result).toStrictEqual({
+        seen: ["prompt", "granted", "denied"],
+        camera: "denied",
+        geolocation: "granted",
+      });
+    }),
+  );
 
-  it("waits for a grant, through a denial", async () => {
-    const log = await Effect.runPromise(
-      Effect.provide(
+  it.effect("waits for a grant, through a denial", () =>
+    Effect.gen(function* () {
+      const log = yield* Effect.provide(
         Effect.gen(function* () {
           const control = yield* TestPermissions.Control;
           const entries: Array<string> = [];
@@ -56,19 +56,19 @@ describe("PermissionStatus", () => {
           return entries;
         }),
         TestPermissions.layer(),
-      ),
-    );
-    expect(log).toStrictEqual(["denied", "granted"]);
-  });
+      );
+      expect(log).toStrictEqual(["denied", "granted"]);
+    }),
+  );
 
-  it("fails with the query's PermissionsError for an unknown permission", async () => {
-    const error = await Effect.runPromise(
-      Effect.provide(
+  it.effect("fails with the query's PermissionsError for an unknown permission", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.provide(
         Effect.flip(PermissionStatus.state("midi")),
         TestPermissions.layer({}, ["midi"]),
-      ),
-    );
-    expect(error._tag).toBe("PermissionsError");
-    expect(error.reason._tag).toBe("TypeError");
-  });
+      );
+      expect(error._tag).toBe("PermissionsError");
+      expect(error.reason._tag).toBe("TypeError");
+    }),
+  );
 });

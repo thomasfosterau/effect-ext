@@ -10,7 +10,7 @@
  * dependency, no client graph to mock out.
  */
 
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";
 import * as References from "effect/References";
@@ -53,120 +53,125 @@ const tracer = spanTracer([
 ]);
 
 describe("spanTracer", () => {
-  it("logs a structured span line for a tracked span name on success", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  it.effect("logs a structured span line for a tracked span name on success", () =>
+    Effect.gen(function* () {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
-    await Effect.succeed("ok").pipe(
-      Effect.withSpan("operations.search"),
-      Effect.provideService(Tracer.Tracer, tracer),
-      Effect.runPromise,
-    );
-
-    expect(log).toHaveBeenCalledTimes(1);
-    const line = decodeLine(log.mock.calls[0]?.[0]);
-    expect(line).toMatchObject({ event: "span", name: "operations.search", ok: true });
-    expect(line.durationMs).toBeTypeOf("number");
-    expect(line.durationMs).toBeGreaterThanOrEqual(0);
-    expect(line.traceId).toBeTypeOf("string");
-    expect(line.spanId).toBeTypeOf("string");
-
-    log.mockRestore();
-  });
-
-  it("does not log a span whose name isn't in the tracked allow-list", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await Effect.succeed("ok").pipe(
-      Effect.withSpan("some.untracked.span"),
-      Effect.provideService(Tracer.Tracer, tracer),
-      Effect.runPromise,
-    );
-
-    expect(log).not.toHaveBeenCalled();
-
-    log.mockRestore();
-  });
-
-  it("takes the allow-list as its parameter: another tracer, another set", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    const other = spanTracer(["some.untracked.span"]);
-
-    await Effect.succeed("ok").pipe(
-      Effect.withSpan("some.untracked.span"),
-      Effect.provideService(Tracer.Tracer, other),
-      Effect.runPromise,
-    );
-    await Effect.succeed("ok").pipe(
-      Effect.withSpan("operations.search"),
-      Effect.provideService(Tracer.Tracer, other),
-      Effect.runPromise,
-    );
-
-    expect(log).toHaveBeenCalledTimes(1);
-    expect(decodeLine(log.mock.calls[0]?.[0])).toMatchObject({ name: "some.untracked.span" });
-
-    log.mockRestore();
-  });
-
-  it("logs ok: false when a tracked span's effect fails", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await Effect.runPromiseExit(
-      Effect.fail("boom").pipe(
+      yield* Effect.succeed("ok").pipe(
         Effect.withSpan("operations.search"),
         Effect.provideService(Tracer.Tracer, tracer),
-      ),
-    );
+      );
 
-    expect(log).toHaveBeenCalledTimes(1);
-    const line = decodeLine(log.mock.calls[0]?.[0]);
-    expect(line).toMatchObject({ event: "span", name: "operations.search", ok: false });
+      expect(log).toHaveBeenCalledTimes(1);
+      const line = decodeLine(log.mock.calls[0]?.[0]);
+      expect(line).toMatchObject({ event: "span", name: "operations.search", ok: true });
+      expect(line.durationMs).toBeTypeOf("number");
+      expect(line.durationMs).toBeGreaterThanOrEqual(0);
+      expect(line.traceId).toBeTypeOf("string");
+      expect(line.spanId).toBeTypeOf("string");
 
-    log.mockRestore();
-  });
+      log.mockRestore();
+    }),
+  );
 
-  it("propagates the parent's traceId to a tracked child span", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  it.effect("does not log a span whose name isn't in the tracked allow-list", () =>
+    Effect.gen(function* () {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
-    await Effect.succeed("child").pipe(
-      Effect.withSpan("operations.search.db"),
-      Effect.andThen((value) => Effect.succeed(value)),
-      Effect.withSpan("operations.search"),
-      Effect.provideService(Tracer.Tracer, tracer),
-      Effect.runPromise,
-    );
+      yield* Effect.succeed("ok").pipe(
+        Effect.withSpan("some.untracked.span"),
+        Effect.provideService(Tracer.Tracer, tracer),
+      );
 
-    expect(log).toHaveBeenCalledTimes(2);
-    const lines = log.mock.calls.map((call) => decodeLine(call[0]));
-    const child = lines.find((line) => line.name === "operations.search.db");
-    const parent = lines.find((line) => line.name === "operations.search");
-    expect(child?.traceId).toBeDefined();
-    expect(child?.traceId).toBe(parent?.traceId);
-    expect(child?.spanId).not.toBe(parent?.spanId);
+      expect(log).not.toHaveBeenCalled();
 
-    log.mockRestore();
-  });
+      log.mockRestore();
+    }),
+  );
 
-  it("gives independent top-level tracked spans distinct traceIds", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  it.effect("takes the allow-list as its parameter: another tracer, another set", () =>
+    Effect.gen(function* () {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const other = spanTracer(["some.untracked.span"]);
 
-    await Effect.succeed("a").pipe(
-      Effect.withSpan("operations.search"),
-      Effect.provideService(Tracer.Tracer, tracer),
-      Effect.runPromise,
-    );
-    await Effect.succeed("b").pipe(
-      Effect.withSpan("operations.hydrateSearchResults"),
-      Effect.provideService(Tracer.Tracer, tracer),
-      Effect.runPromise,
-    );
+      yield* Effect.succeed("ok").pipe(
+        Effect.withSpan("some.untracked.span"),
+        Effect.provideService(Tracer.Tracer, other),
+      );
+      yield* Effect.succeed("ok").pipe(
+        Effect.withSpan("operations.search"),
+        Effect.provideService(Tracer.Tracer, other),
+      );
 
-    expect(log).toHaveBeenCalledTimes(2);
-    const [first, second] = log.mock.calls.map((call) => decodeLine(call[0]));
-    expect(first?.traceId).not.toBe(second?.traceId);
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(decodeLine(log.mock.calls[0]?.[0])).toMatchObject({ name: "some.untracked.span" });
 
-    log.mockRestore();
-  });
+      log.mockRestore();
+    }),
+  );
+
+  it.effect("logs ok: false when a tracked span's effect fails", () =>
+    Effect.gen(function* () {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      yield* Effect.exit(
+        Effect.fail("boom").pipe(
+          Effect.withSpan("operations.search"),
+          Effect.provideService(Tracer.Tracer, tracer),
+        ),
+      );
+
+      expect(log).toHaveBeenCalledTimes(1);
+      const line = decodeLine(log.mock.calls[0]?.[0]);
+      expect(line).toMatchObject({ event: "span", name: "operations.search", ok: false });
+
+      log.mockRestore();
+    }),
+  );
+
+  it.effect("propagates the parent's traceId to a tracked child span", () =>
+    Effect.gen(function* () {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      yield* Effect.succeed("child").pipe(
+        Effect.withSpan("operations.search.db"),
+        Effect.andThen((value) => Effect.succeed(value)),
+        Effect.withSpan("operations.search"),
+        Effect.provideService(Tracer.Tracer, tracer),
+      );
+
+      expect(log).toHaveBeenCalledTimes(2);
+      const lines = log.mock.calls.map((call) => decodeLine(call[0]));
+      const child = lines.find((line) => line.name === "operations.search.db");
+      const parent = lines.find((line) => line.name === "operations.search");
+      expect(child?.traceId).toBeDefined();
+      expect(child?.traceId).toBe(parent?.traceId);
+      expect(child?.spanId).not.toBe(parent?.spanId);
+
+      log.mockRestore();
+    }),
+  );
+
+  it.effect("gives independent top-level tracked spans distinct traceIds", () =>
+    Effect.gen(function* () {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      yield* Effect.succeed("a").pipe(
+        Effect.withSpan("operations.search"),
+        Effect.provideService(Tracer.Tracer, tracer),
+      );
+      yield* Effect.succeed("b").pipe(
+        Effect.withSpan("operations.hydrateSearchResults"),
+        Effect.provideService(Tracer.Tracer, tracer),
+      );
+
+      expect(log).toHaveBeenCalledTimes(2);
+      const [first, second] = log.mock.calls.map((call) => decodeLine(call[0]));
+      expect(first?.traceId).not.toBe(second?.traceId);
+
+      log.mockRestore();
+    }),
+  );
 });
 
 describe("logStructured", () => {
@@ -183,17 +188,18 @@ describe("logStructured", () => {
     log.mockRestore();
   });
 
-  it("logs unconditionally, whatever the ambient minimum log level", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  it.effect("logs unconditionally, whatever the ambient minimum log level", () =>
+    Effect.gen(function* () {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
-    await Effect.sync(() => logStructured({ event: "x" })).pipe(
-      Effect.provideService(References.MinimumLogLevel, "Fatal"),
-      Effect.runPromise,
-    );
+      yield* Effect.sync(() => logStructured({ event: "x" })).pipe(
+        Effect.provideService(References.MinimumLogLevel, "Fatal"),
+      );
 
-    expect(log).toHaveBeenCalledTimes(1);
-    log.mockRestore();
-  });
+      expect(log).toHaveBeenCalledTimes(1);
+      log.mockRestore();
+    }),
+  );
 });
 
 describe("logAuthOutcome / deriveAuthOutcome", () => {
@@ -232,30 +238,36 @@ const record = <A, E>(effect: Effect.Effect<A, E>) => {
       annotations: { ...fiber.getRef(References.CurrentLogAnnotations) },
     });
   });
-  return Effect.runPromise(effect.pipe(Effect.provide(Logger.layer([logger])))).then(() => lines);
+  return effect.pipe(Effect.provide(Logger.layer([logger])), Effect.as(lines));
 };
 
 describe("the event trio", () => {
-  it("carries the event name as both message and annotation, with the fields as annotations", async () => {
-    const lines = await record(logEvent("feed.consume", { cycleId: "c1", outcome: "ok" }));
-    expect(lines).toHaveLength(1);
-    expect(lines[0]?.level).toBe("Info");
-    expect(lines[0]?.message).toStrictEqual(["feed.consume"]);
-    expect(lines[0]?.annotations).toStrictEqual({
-      event: "feed.consume",
-      cycleId: "c1",
-      outcome: "ok",
-    });
-  });
+  it.effect(
+    "carries the event name as both message and annotation, with the fields as annotations",
+    () =>
+      Effect.gen(function* () {
+        const lines = yield* record(logEvent("feed.consume", { cycleId: "c1", outcome: "ok" }));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]?.level).toBe("Info");
+        expect(lines[0]?.message).toStrictEqual(["feed.consume"]);
+        expect(lines[0]?.annotations).toStrictEqual({
+          event: "feed.consume",
+          cycleId: "c1",
+          outcome: "ok",
+        });
+      }),
+  );
 
-  it("uses the warning and error levels for the degraded and failed variants", async () => {
-    const [warning] = await record(logWarningEvent("queue.dropped"));
-    const [error] = await record(logErrorEvent("crawl.failed", { error: "boom" }));
-    expect(warning?.level).toBe("Warn");
-    expect(warning?.annotations).toStrictEqual({ event: "queue.dropped" });
-    expect(error?.level).toBe("Error");
-    expect(error?.annotations).toStrictEqual({ event: "crawl.failed", error: "boom" });
-  });
+  it.effect("uses the warning and error levels for the degraded and failed variants", () =>
+    Effect.gen(function* () {
+      const [warning] = yield* record(logWarningEvent("queue.dropped"));
+      const [error] = yield* record(logErrorEvent("crawl.failed", { error: "boom" }));
+      expect(warning?.level).toBe("Warn");
+      expect(warning?.annotations).toStrictEqual({ event: "queue.dropped" });
+      expect(error?.level).toBe("Error");
+      expect(error?.annotations).toStrictEqual({ event: "crawl.failed", error: "boom" });
+    }),
+  );
 });
 
 describe("describeError", () => {

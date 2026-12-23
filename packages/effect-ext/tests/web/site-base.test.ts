@@ -2,7 +2,7 @@
  * The canonical site base: the normalising check, and the total config read
  * that falls back to the application's own origin.
  */
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -18,22 +18,21 @@ const FALLBACK = "https://example.com";
 const linkBase = siteBase({ key: "PUBLIC_SITE_URL", fallback: FALLBACK });
 
 /** Runs `linkBase` under `provider`, recording each log line's level and annotations. */
-const read = async (provider: ConfigProvider.ConfigProvider, effect = linkBase) => {
-  const lines: Array<{ level: string; annotations: Annotations }> = [];
-  const logger = Logger.make(({ logLevel, fiber }) => {
-    lines.push({
-      level: logLevel,
-      annotations: { ...fiber.getRef(References.CurrentLogAnnotations) },
+const read = (provider: ConfigProvider.ConfigProvider, effect = linkBase) =>
+  Effect.gen(function* () {
+    const lines: Array<{ level: string; annotations: Annotations }> = [];
+    const logger = Logger.make(({ logLevel, fiber }) => {
+      lines.push({
+        level: logLevel,
+        annotations: { ...fiber.getRef(References.CurrentLogAnnotations) },
+      });
     });
-  });
-  const value = await Effect.runPromise(
-    effect.pipe(
+    const value = yield* effect.pipe(
       Effect.provideService(ConfigProvider.ConfigProvider, provider),
       Effect.provide(Logger.layer([logger])),
-    ),
-  );
-  return { value, lines };
-};
+    );
+    return { value, lines };
+  });
 
 describe("normalizeSiteBase", () => {
   it("accepts an absolute http(s) origin and returns it without a trailing slash", () => {
@@ -64,52 +63,62 @@ describe("normalizeSiteBase", () => {
 });
 
 describe("siteBase", () => {
-  it("reads and normalises the configured base, logging nothing", async () => {
-    const { value, lines } = await read(
-      ConfigProvider.fromUnknown({ PUBLIC_SITE_URL: "https://www.example.com/" }),
-    );
-    expect(value).toBe("https://www.example.com");
-    expect(lines).toStrictEqual([]);
-  });
+  it.effect("reads and normalises the configured base, logging nothing", () =>
+    Effect.gen(function* () {
+      const { value, lines } = yield* read(
+        ConfigProvider.fromUnknown({ PUBLIC_SITE_URL: "https://www.example.com/" }),
+      );
+      expect(value).toBe("https://www.example.com");
+      expect(lines).toStrictEqual([]);
+    }),
+  );
 
-  it("falls back when the key is absent", async () => {
-    const { value, lines } = await read(ConfigProvider.fromUnknown({}));
-    expect(value).toBe(FALLBACK);
-    expect(lines).toStrictEqual([]);
-  });
+  it.effect("falls back when the key is absent", () =>
+    Effect.gen(function* () {
+      const { value, lines } = yield* read(ConfigProvider.fromUnknown({}));
+      expect(value).toBe(FALLBACK);
+      expect(lines).toStrictEqual([]);
+    }),
+  );
 
-  it("falls back when the provider fails, keeping the error channel never", async () => {
-    const failing = ConfigProvider.make(() =>
-      Effect.fail(new ConfigProvider.SourceError({ message: "store unreachable" })),
-    );
-    expect((await read(failing)).value).toBe(FALLBACK);
-  });
+  it.effect("falls back when the provider fails, keeping the error channel never", () =>
+    Effect.gen(function* () {
+      const failing = ConfigProvider.make(() =>
+        Effect.fail(new ConfigProvider.SourceError({ message: "store unreachable" })),
+      );
+      expect((yield* read(failing)).value).toBe(FALLBACK);
+    }),
+  );
 
-  it("falls back on an invalid value after one site-base.invalid warning", async () => {
-    const { value, lines } = await read(
-      ConfigProvider.fromUnknown({ PUBLIC_SITE_URL: "https://preview.example.workers.dev/app" }),
-    );
-    expect(value).toBe(FALLBACK);
-    expect(lines).toStrictEqual([
-      {
-        level: "Warn",
-        annotations: {
-          event: "site-base.invalid",
-          key: "PUBLIC_SITE_URL",
-          value: "https://preview.example.workers.dev/app",
+  it.effect("falls back on an invalid value after one site-base.invalid warning", () =>
+    Effect.gen(function* () {
+      const { value, lines } = yield* read(
+        ConfigProvider.fromUnknown({ PUBLIC_SITE_URL: "https://preview.example.workers.dev/app" }),
+      );
+      expect(value).toBe(FALLBACK);
+      expect(lines).toStrictEqual([
+        {
+          level: "Warn",
+          annotations: {
+            event: "site-base.invalid",
+            key: "PUBLIC_SITE_URL",
+            value: "https://preview.example.workers.dev/app",
+          },
         },
-      },
-    ]);
-  });
+      ]);
+    }),
+  );
 
-  it("normalises the fallback, and uses a fallback that is no origin as given", async () => {
-    const empty = ConfigProvider.fromUnknown({});
-    expect(
-      (await read(empty, siteBase({ key: "PUBLIC_SITE_URL", fallback: "https://example.com/" })))
-        .value,
-    ).toBe(FALLBACK);
-    expect(
-      (await read(empty, siteBase({ key: "PUBLIC_SITE_URL", fallback: "not a url" }))).value,
-    ).toBe("not a url");
-  });
+  it.effect("normalises the fallback, and uses a fallback that is no origin as given", () =>
+    Effect.gen(function* () {
+      const empty = ConfigProvider.fromUnknown({});
+      expect(
+        (yield* read(empty, siteBase({ key: "PUBLIC_SITE_URL", fallback: "https://example.com/" })))
+          .value,
+      ).toBe(FALLBACK);
+      expect(
+        (yield* read(empty, siteBase({ key: "PUBLIC_SITE_URL", fallback: "not a url" }))).value,
+      ).toBe("not a url");
+    }),
+  );
 });

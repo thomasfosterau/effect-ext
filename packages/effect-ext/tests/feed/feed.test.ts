@@ -3,30 +3,29 @@
  * extensions, URL resolution (`xml:base` included), lenient dates and the
  * diagnostics, and the errors.
  */
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { detect, type Feed, parse, parseDate } from "@thomasfosterau/effect-ext/Feed";
+import { detect, parse, parseDate } from "@thomasfosterau/effect-ext/Feed";
 
 /** The value, failing the test when it is missing. */
 const some = <A>(value?: A): A => value ?? expect.unreachable("missing value");
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
-const read = (content: string, base = "https://example.com/feed"): Feed =>
-  Effect.runSync(parse(content, { base }));
+const read = (content: string, base = "https://example.com/feed") => parse(content, { base });
 
 const iso = (date: Option.Option<DateTime.Utc>) =>
   Option.getOrNull(Option.map(date, DateTime.formatIso));
 
 const failure = (content: string, mimeType?: string) => {
-  const exit = Effect.runSyncExit(parse(content, mimeType === undefined ? {} : { mimeType }));
-  return Exit.isFailure(exit)
-    ? Option.getOrNull(Option.map(Exit.findErrorOption(exit), (e) => e.reason))
-    : null;
+  const parsed = parse(content, mimeType === undefined ? {} : { mimeType });
+  return Effect.map(Effect.exit(parsed), (exit) =>
+    Option.getOrNull(Option.map(Exit.findErrorOption(exit), (e) => e.reason)),
+  );
 };
 
 const RSS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -73,103 +72,116 @@ const RSS = `<?xml version="1.0" encoding="UTF-8"?>
 </rss>`;
 
 describe("RSS 2.0", () => {
-  const feed = read(RSS);
-  const [first, second, third] = feed.entries;
+  it.effect("reads the channel", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(RSS);
+      expect(feed.format).toBe("rss");
+      expect(Option.getOrNull(feed.version)).toBe("2.0");
+      expect(Option.getOrNull(feed.title)).toBe("Example Cast");
+      expect(Option.getOrNull(feed.description)).toEqual({
+        type: "html",
+        value: "<p>All about examples</p>",
+        src: Option.none(),
+      });
+      expect(Option.getOrNull(feed.url)).toBe("https://example.com/");
+      expect(Option.getOrNull(feed.feedUrl)).toBe("https://example.com/feed");
+      expect(feed.links.map((link) => link.rel)).toEqual(["alternate", "self"]);
+      expect(Option.getOrNull(feed.language)).toBe("en-au");
+      expect(iso(feed.updated)).toBe("2025-11-30T22:30:00.000Z");
+      expect(Option.getOrNull(feed.image)).toBe("https://example.com/logo.png");
+      expect(feed.categories).toEqual(["Tech", "Technology", "Podcasting"]);
+      expect(feed.authors).toEqual([
+        {
+          name: Option.some("Ed Itor"),
+          email: Option.some("editor@example.com"),
+          url: Option.none(),
+        },
+      ]);
+    }),
+  );
 
-  it("reads the channel", () => {
-    expect(feed.format).toBe("rss");
-    expect(Option.getOrNull(feed.version)).toBe("2.0");
-    expect(Option.getOrNull(feed.title)).toBe("Example Cast");
-    expect(Option.getOrNull(feed.description)).toEqual({
-      type: "html",
-      value: "<p>All about examples</p>",
-      src: Option.none(),
-    });
-    expect(Option.getOrNull(feed.url)).toBe("https://example.com/");
-    expect(Option.getOrNull(feed.feedUrl)).toBe("https://example.com/feed");
-    expect(feed.links.map((link) => link.rel)).toEqual(["alternate", "self"]);
-    expect(Option.getOrNull(feed.language)).toBe("en-au");
-    expect(iso(feed.updated)).toBe("2025-11-30T22:30:00.000Z");
-    expect(Option.getOrNull(feed.image)).toBe("https://example.com/logo.png");
-    expect(feed.categories).toEqual(["Tech", "Technology", "Podcasting"]);
-    expect(feed.authors).toEqual([
-      {
-        name: Option.some("Ed Itor"),
-        email: Option.some("editor@example.com"),
-        url: Option.none(),
-      },
-    ]);
-  });
+  it.effect("reads an item with its extensions", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(RSS);
+      const [first] = feed.entries;
+      expect(Option.getOrNull(some(first).id)).toBe("ep-1");
+      expect(Option.getOrNull(some(first).url)).toBe("https://example.com/episodes/1");
+      expect(Option.getOrNull(Option.map(some(first).summary, (s) => s.value))).toBe("Short");
+      expect(Option.getOrNull(some(first).content)).toEqual({
+        type: "html",
+        value: "<p>Long <b>notes</b></p>",
+        src: Option.none(),
+      });
+      expect(some(first).authors).toEqual([
+        {
+          name: Option.some("Grace Hopper"),
+          email: Option.some("grace@example.com"),
+          url: Option.none(),
+        },
+        { name: Option.some("Ada"), email: Option.none(), url: Option.none() },
+      ]);
+      expect(iso(some(first).published)).toBe("2025-12-02T15:00:00.000Z");
+      expect(some(first).enclosures).toEqual([
+        {
+          url: "https://example.com/audio/1.mp3",
+          type: Option.some("audio/mpeg"),
+          length: Option.some(12345),
+        },
+        {
+          url: "https://example.com/video/1.mp4",
+          type: Option.some("video/mp4"),
+          length: Option.some(99),
+        },
+      ]);
+      expect(Option.getOrNull(some(first).duration)).toBe(3723);
+      expect(Option.getOrNull(some(first).image)).toBe("https://example.com/art/1.jpg");
+    }),
+  );
 
-  it("reads an item with its extensions", () => {
-    expect(Option.getOrNull(some(first).id)).toBe("ep-1");
-    expect(Option.getOrNull(some(first).url)).toBe("https://example.com/episodes/1");
-    expect(Option.getOrNull(Option.map(some(first).summary, (s) => s.value))).toBe("Short");
-    expect(Option.getOrNull(some(first).content)).toEqual({
-      type: "html",
-      value: "<p>Long <b>notes</b></p>",
-      src: Option.none(),
-    });
-    expect(some(first).authors).toEqual([
-      {
-        name: Option.some("Grace Hopper"),
-        email: Option.some("grace@example.com"),
-        url: Option.none(),
-      },
-      { name: Option.some("Ada"), email: Option.none(), url: Option.none() },
-    ]);
-    expect(iso(some(first).published)).toBe("2025-12-02T15:00:00.000Z");
-    expect(some(first).enclosures).toEqual([
-      {
-        url: "https://example.com/audio/1.mp3",
-        type: Option.some("audio/mpeg"),
-        length: Option.some(12345),
-      },
-      {
-        url: "https://example.com/video/1.mp4",
-        type: Option.some("video/mp4"),
-        length: Option.some(99),
-      },
-    ]);
-    expect(Option.getOrNull(some(first).duration)).toBe(3723);
-    expect(Option.getOrNull(some(first).image)).toBe("https://example.com/art/1.jpg");
-  });
+  it.effect("falls back to a permalink guid, and reports what it drops", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(RSS);
+      const [, second, third] = feed.entries;
+      expect(Option.getOrNull(some(second).url)).toBe("https://example.com/permalink/2");
+      expect(Option.getOrNull(some(second).id)).toBe("https://example.com/permalink/2");
+      expect(Option.isNone(some(second).title)).toBe(true);
+      expect(Option.isNone(some(second).published)).toBe(true);
+      expect(Option.getOrNull(some(second).duration)).toBe(95);
+      expect(Option.getOrNull(some(second).image)).toBe("https://example.com/thumb/2.jpg");
+      expect(some(second).authors).toEqual([
+        { name: Option.none(), email: Option.some("someone@example.com"), url: Option.none() },
+      ]);
+      expect(Option.getOrNull(some(third).id)).toBe("https://example.com/three");
+      expect(feed.diagnostics).toEqual([
+        { path: "/rss/channel/item[2]/enclosure", message: "no url; dropped" },
+        { path: "/rss/channel/item[2]/pubDate", message: 'unreadable date "yesterday"; dropped' },
+        { path: "/rss/channel/item[3]", message: "neither a title nor a description" },
+      ]);
+    }),
+  );
 
-  it("falls back to a permalink guid, and reports what it drops", () => {
-    expect(Option.getOrNull(some(second).url)).toBe("https://example.com/permalink/2");
-    expect(Option.getOrNull(some(second).id)).toBe("https://example.com/permalink/2");
-    expect(Option.isNone(some(second).title)).toBe(true);
-    expect(Option.isNone(some(second).published)).toBe(true);
-    expect(Option.getOrNull(some(second).duration)).toBe(95);
-    expect(Option.getOrNull(some(second).image)).toBe("https://example.com/thumb/2.jpg");
-    expect(some(second).authors).toEqual([
-      { name: Option.none(), email: Option.some("someone@example.com"), url: Option.none() },
-    ]);
-    expect(Option.getOrNull(some(third).id)).toBe("https://example.com/three");
-    expect(feed.diagnostics).toEqual([
-      { path: "/rss/channel/item[2]/enclosure", message: "no url; dropped" },
-      { path: "/rss/channel/item[2]/pubDate", message: 'unreadable date "yesterday"; dropped' },
-      { path: "/rss/channel/item[3]", message: "neither a title nor a description" },
-    ]);
-  });
-
-  it("reads RSS 0.91 with items beside the channel", () => {
-    const old = read(
-      `<!DOCTYPE rss SYSTEM "http://my.netscape.com/publish/formats/rss-0.91.dtd">
+  it.effect("reads RSS 0.91 with items beside the channel", () =>
+    Effect.gen(function* () {
+      const old = yield* read(
+        `<!DOCTYPE rss SYSTEM "http://my.netscape.com/publish/formats/rss-0.91.dtd">
        <rss version="0.91"><channel><title>Old</title></channel><item><title>Loose</title></item></rss>`,
-    );
-    expect(Option.getOrNull(old.version)).toBe("0.91");
-    expect(old.entries.map((entry) => Option.getOrNull(entry.title))).toEqual(["Loose"]);
-  });
+      );
+      expect(Option.getOrNull(old.version)).toBe("0.91");
+      expect(old.entries.map((entry) => Option.getOrNull(entry.title))).toEqual(["Loose"]);
+    }),
+  );
 
-  it("refuses an RSS document with no channel", () => {
-    expect(failure("<rss/>")).toBe("UnknownFormat");
-  });
+  it.effect("refuses an RSS document with no channel", () =>
+    Effect.gen(function* () {
+      expect(yield* failure("<rss/>")).toBe("UnknownFormat");
+    }),
+  );
 });
 
 describe("RSS 1.0 and 0.90", () => {
-  it("reads RSS 1.0 (RDF)", () => {
-    const feed = read(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  it.effect("reads RSS 1.0 (RDF)", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
       xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
       <channel rdf:about="https://example.com/rss">
         <title>RDF</title><link>https://example.com/</link><description>Plain</description>
@@ -183,42 +195,47 @@ describe("RSS 1.0 and 0.90", () => {
       </item>
       <item><title>B</title><dc:date>not a date</dc:date></item>
     </rdf:RDF>`);
-    expect(feed.format).toBe("rdf");
-    expect(Option.getOrNull(feed.version)).toBe("1.0");
-    expect(Option.getOrNull(feed.url)).toBe("https://example.com/");
-    expect(Option.getOrNull(Option.map(feed.description, (d) => d.type))).toBe("text");
-    expect(Option.getOrNull(feed.language)).toBe("en");
-    expect(iso(feed.updated)).toBe("2024-01-02T00:00:00.000Z");
-    expect(Option.getOrNull(feed.image)).toBe("https://example.com/i.png");
-    expect(feed.categories).toEqual(["History"]);
-    expect(feed.authors.map((a) => Option.getOrNull(a.name))).toEqual(["Ada"]);
-    const [a, b] = feed.entries;
-    expect(Option.getOrNull(some(a).id)).toBe("https://example.com/a");
-    expect(Option.getOrNull(some(a).url)).toBe("https://example.com/a");
-    expect(iso(some(a).published)).toBe("2024-01-02T02:04:05.000Z");
-    expect(some(a).categories).toEqual(["B"]);
-    expect(Option.isNone(some(b).id)).toBe(true);
-    expect(feed.diagnostics).toEqual([
-      { path: "/RDF/item[2]/dc:date", message: 'unreadable date "not a date"; dropped' },
-    ]);
-  });
+      expect(feed.format).toBe("rdf");
+      expect(Option.getOrNull(feed.version)).toBe("1.0");
+      expect(Option.getOrNull(feed.url)).toBe("https://example.com/");
+      expect(Option.getOrNull(Option.map(feed.description, (d) => d.type))).toBe("text");
+      expect(Option.getOrNull(feed.language)).toBe("en");
+      expect(iso(feed.updated)).toBe("2024-01-02T00:00:00.000Z");
+      expect(Option.getOrNull(feed.image)).toBe("https://example.com/i.png");
+      expect(feed.categories).toEqual(["History"]);
+      expect(feed.authors.map((a) => Option.getOrNull(a.name))).toEqual(["Ada"]);
+      const [a, b] = feed.entries;
+      expect(Option.getOrNull(some(a).id)).toBe("https://example.com/a");
+      expect(Option.getOrNull(some(a).url)).toBe("https://example.com/a");
+      expect(iso(some(a).published)).toBe("2024-01-02T02:04:05.000Z");
+      expect(some(a).categories).toEqual(["B"]);
+      expect(Option.isNone(some(b).id)).toBe(true);
+      expect(feed.diagnostics).toEqual([
+        { path: "/RDF/item[2]/dc:date", message: 'unreadable date "not a date"; dropped' },
+      ]);
+    }),
+  );
 
-  it("reads RSS 0.90", () => {
-    const feed = read(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  it.effect("reads RSS 0.90", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
       xmlns="http://my.netscape.com/rdf/simple/0.9/">
       <channel><title>Ninety</title></channel><item><title>One</title><link>/one</link></item>
     </rdf:RDF>`);
-    expect(Option.getOrNull(feed.version)).toBe("0.90");
-    expect(feed.entries.map((entry) => Option.getOrNull(entry.url))).toEqual([
-      "https://example.com/one",
-    ]);
-  });
+      expect(Option.getOrNull(feed.version)).toBe("0.90");
+      expect(feed.entries.map((entry) => Option.getOrNull(entry.url))).toEqual([
+        "https://example.com/one",
+      ]);
+    }),
+  );
 
-  it("refuses RDF with no RSS channel", () => {
-    expect(failure('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>')).toBe(
-      "UnknownFormat",
-    );
-  });
+  it.effect("refuses RDF with no RSS channel", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* failure('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>'),
+      ).toBe("UnknownFormat");
+    }),
+  );
 });
 
 const ATOM = `<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.org/blog/" xml:lang="en">
@@ -255,147 +272,165 @@ const ATOM = `<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://exampl
 </feed>`;
 
 describe("Atom", () => {
-  const feed = read(ATOM);
-  const [first, second, third, fourth] = feed.entries;
+  it.effect("reads the feed, resolving against xml:base", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(ATOM);
+      expect(feed.format).toBe("atom");
+      expect(Option.getOrNull(feed.title)).toBe("A <b>bold</b> feed");
+      expect(Option.getOrNull(Option.map(feed.description, (d) => d.type))).toBe("text");
+      expect(Option.getOrNull(feed.url)).toBe("https://example.org/blog/");
+      expect(Option.getOrNull(feed.feedUrl)).toBe("https://example.org/blog/atom.xml");
+      expect(Option.getOrNull(feed.language)).toBe("en");
+      expect(iso(feed.updated)).toBe("2005-07-31T12:29:29.000Z");
+      expect(Option.getOrNull(feed.image)).toBe("https://example.org/blog/logo.png");
+      expect(feed.categories).toEqual(["Technology"]);
+      expect(feed.authors).toEqual([
+        {
+          name: Option.some("Mark"),
+          email: Option.some("m@example.org"),
+          url: Option.some("https://example.org/mark"),
+        },
+      ]);
+    }),
+  );
 
-  it("reads the feed, resolving against xml:base", () => {
-    expect(feed.format).toBe("atom");
-    expect(Option.getOrNull(feed.title)).toBe("A <b>bold</b> feed");
-    expect(Option.getOrNull(Option.map(feed.description, (d) => d.type))).toBe("text");
-    expect(Option.getOrNull(feed.url)).toBe("https://example.org/blog/");
-    expect(Option.getOrNull(feed.feedUrl)).toBe("https://example.org/blog/atom.xml");
-    expect(Option.getOrNull(feed.language)).toBe("en");
-    expect(iso(feed.updated)).toBe("2005-07-31T12:29:29.000Z");
-    expect(Option.getOrNull(feed.image)).toBe("https://example.org/blog/logo.png");
-    expect(feed.categories).toEqual(["Technology"]);
-    expect(feed.authors).toEqual([
-      {
-        name: Option.some("Mark"),
-        email: Option.some("m@example.org"),
-        url: Option.some("https://example.org/mark"),
-      },
-    ]);
-  });
+  it.effect("reads an entry: xhtml constructs, nested xml:base, enclosures", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(ATOM);
+      const [first] = feed.entries;
+      expect(Option.getOrNull(some(first).title)).toBe("An <em>xhtml</em> title");
+      expect(Option.getOrNull(some(first).url)).toBe("https://example.org/blog/posts/one");
+      expect(some(first).enclosures).toEqual([
+        {
+          url: "https://example.org/blog/posts/one.mp3",
+          type: Option.some("audio/mpeg"),
+          length: Option.some(1337),
+        },
+      ]);
+      expect(iso(some(first).published)).toBe("2003-12-13T12:29:29.000Z");
+      expect(Option.getOrNull(some(first).content)?.type).toBe("xhtml");
+      expect(Option.getOrNull(some(first).content)?.value).toContain("<p>Hello");
+      expect(some(first).categories).toEqual(["news"]);
+      expect(some(first).authors.map((a) => Option.getOrNull(a.name))).toEqual(["Mark"]);
+    }),
+  );
 
-  it("reads an entry: xhtml constructs, nested xml:base, enclosures", () => {
-    expect(Option.getOrNull(some(first).title)).toBe("An <em>xhtml</em> title");
-    expect(Option.getOrNull(some(first).url)).toBe("https://example.org/blog/posts/one");
-    expect(some(first).enclosures).toEqual([
-      {
-        url: "https://example.org/blog/posts/one.mp3",
-        type: Option.some("audio/mpeg"),
-        length: Option.some(1337),
-      },
-    ]);
-    expect(iso(some(first).published)).toBe("2003-12-13T12:29:29.000Z");
-    expect(Option.getOrNull(some(first).content)?.type).toBe("xhtml");
-    expect(Option.getOrNull(some(first).content)?.value).toContain("<p>Hello");
-    expect(some(first).categories).toEqual(["news"]);
-    expect(some(first).authors.map((a) => Option.getOrNull(a.name))).toEqual(["Mark"]);
-  });
+  it.effect("keeps out-of-line and other-type content, and its own authors", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(ATOM);
+      const [, second, third, fourth] = feed.entries;
+      expect(Option.getOrNull(some(second).content)).toEqual({
+        type: "text/html",
+        value: "",
+        src: Option.some("https://example.org/blog/two.html"),
+      });
+      expect(some(second).authors.map((a) => Option.getOrNull(a.name))).toEqual(["Guest"]);
+      expect(Option.getOrNull(some(third).content)?.value).toContain("<svg");
+      expect(Option.getOrNull(some(fourth).content)?.value).toBe("AAEC");
+      expect(feed.diagnostics).toEqual([
+        { path: "/feed/entry[3]/id", message: "missing" },
+        { path: "/feed/entry[3]/title", message: "missing" },
+        { path: "/feed/entry[3]/updated", message: 'unreadable date "whenever"; dropped' },
+        { path: "/feed/entry[4]/id", message: "missing" },
+        { path: "/feed/entry[4]/title", message: "missing" },
+      ]);
+    }),
+  );
 
-  it("keeps out-of-line and other-type content, and its own authors", () => {
-    expect(Option.getOrNull(some(second).content)).toEqual({
-      type: "text/html",
-      value: "",
-      src: Option.some("https://example.org/blog/two.html"),
-    });
-    expect(some(second).authors.map((a) => Option.getOrNull(a.name))).toEqual(["Guest"]);
-    expect(Option.getOrNull(some(third).content)?.value).toContain("<svg");
-    expect(Option.getOrNull(some(fourth).content)?.value).toBe("AAEC");
-    expect(feed.diagnostics).toEqual([
-      { path: "/feed/entry[3]/id", message: "missing" },
-      { path: "/feed/entry[3]/title", message: "missing" },
-      { path: "/feed/entry[3]/updated", message: 'unreadable date "whenever"; dropped' },
-      { path: "/feed/entry[4]/id", message: "missing" },
-      { path: "/feed/entry[4]/title", message: "missing" },
-    ]);
-  });
-
-  it("refuses an Atom-named root in another namespace", () => {
-    expect(failure("<feed/>")).toBe("UnknownFormat");
-  });
+  it.effect("refuses an Atom-named root in another namespace", () =>
+    Effect.gen(function* () {
+      expect(yield* failure("<feed/>")).toBe("UnknownFormat");
+    }),
+  );
 });
 
 describe("JSON Feed", () => {
-  it("normalises the JSON Feed shape", () => {
-    const feed = read(
-      toJson({
-        version: "https://jsonfeed.org/version/1",
-        title: "JSON",
-        home_page_url: "https://example.net/",
-        feed_url: "https://example.net/feed.json",
-        next_url: "page2.json",
-        description: "About",
-        icon: "icon.png",
-        language: "en",
-        author: { name: "Ada", url: "/ada" },
-        items: [
-          {
-            id: 1,
-            url: "/one",
-            external_url: "https://elsewhere.test/",
-            title: "One",
-            content_html: "<p>One</p>",
-            summary: "First",
-            image: "/one.png",
-            date_published: "2020-01-02T03:04:05Z",
-            date_modified: "garbage",
-            tags: ["a", "a", "b"],
-            attachments: [{ url: "/one.mp3", mime_type: "audio/mpeg", size_in_bytes: 10 }],
-          },
-          { id: "2", content_text: "Two", authors: [{ name: "Grace" }] },
-        ],
-      }),
-    );
-    expect(feed.format).toBe("json");
-    expect(Option.getOrNull(feed.version)).toBe("https://jsonfeed.org/version/1");
-    expect(feed.links.map((link) => [link.rel, link.href])).toEqual([
-      ["alternate", "https://example.net/"],
-      ["self", "https://example.net/feed.json"],
-      ["next", "https://example.net/page2.json"],
-    ]);
-    expect(Option.getOrNull(feed.image)).toBe("https://example.net/icon.png");
-    const [one, two] = feed.entries;
-    expect(Option.getOrNull(some(one).id)).toBe("1");
-    expect(some(one).links.map((link) => link.rel)).toEqual(["alternate", "related"]);
-    expect(Option.getOrNull(some(one).content)?.type).toBe("html");
-    expect(some(one).categories).toEqual(["a", "b"]);
-    expect(some(one).enclosures).toEqual([
-      {
-        url: "https://example.net/one.mp3",
-        type: Option.some("audio/mpeg"),
-        length: Option.some(10),
-      },
-    ]);
-    expect(some(one).authors.map((a) => Option.getOrNull(a.url))).toEqual([
-      "https://example.net/ada",
-    ]);
-    expect(Option.getOrNull(some(two).content)?.type).toBe("text");
-    expect(some(two).authors.map((a) => Option.getOrNull(a.name))).toEqual(["Grace"]);
-    expect(feed.diagnostics.map((d) => d.path)).toEqual([
-      "$.items[0].id",
-      "$.items[0].date_modified",
-    ]);
-  });
+  it.effect("normalises the JSON Feed shape", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(
+        toJson({
+          version: "https://jsonfeed.org/version/1",
+          title: "JSON",
+          home_page_url: "https://example.net/",
+          feed_url: "https://example.net/feed.json",
+          next_url: "page2.json",
+          description: "About",
+          icon: "icon.png",
+          language: "en",
+          author: { name: "Ada", url: "/ada" },
+          items: [
+            {
+              id: 1,
+              url: "/one",
+              external_url: "https://elsewhere.test/",
+              title: "One",
+              content_html: "<p>One</p>",
+              summary: "First",
+              image: "/one.png",
+              date_published: "2020-01-02T03:04:05Z",
+              date_modified: "garbage",
+              tags: ["a", "a", "b"],
+              attachments: [{ url: "/one.mp3", mime_type: "audio/mpeg", size_in_bytes: 10 }],
+            },
+            { id: "2", content_text: "Two", authors: [{ name: "Grace" }] },
+          ],
+        }),
+      );
+      expect(feed.format).toBe("json");
+      expect(Option.getOrNull(feed.version)).toBe("https://jsonfeed.org/version/1");
+      expect(feed.links.map((link) => [link.rel, link.href])).toEqual([
+        ["alternate", "https://example.net/"],
+        ["self", "https://example.net/feed.json"],
+        ["next", "https://example.net/page2.json"],
+      ]);
+      expect(Option.getOrNull(feed.image)).toBe("https://example.net/icon.png");
+      const [one, two] = feed.entries;
+      expect(Option.getOrNull(some(one).id)).toBe("1");
+      expect(some(one).links.map((link) => link.rel)).toEqual(["alternate", "related"]);
+      expect(Option.getOrNull(some(one).content)?.type).toBe("html");
+      expect(some(one).categories).toEqual(["a", "b"]);
+      expect(some(one).enclosures).toEqual([
+        {
+          url: "https://example.net/one.mp3",
+          type: Option.some("audio/mpeg"),
+          length: Option.some(10),
+        },
+      ]);
+      expect(some(one).authors.map((a) => Option.getOrNull(a.url))).toEqual([
+        "https://example.net/ada",
+      ]);
+      expect(Option.getOrNull(some(two).content)?.type).toBe("text");
+      expect(some(two).authors.map((a) => Option.getOrNull(a.name))).toEqual(["Grace"]);
+      expect(feed.diagnostics.map((d) => d.path)).toEqual([
+        "$.items[0].id",
+        "$.items[0].date_modified",
+      ]);
+    }),
+  );
 
-  it("fails on JSON that is not a JSON Feed, or not JSON", () => {
-    expect(failure('{"title":"no version"}')).toBe("InvalidJson");
-    expect(failure("{not json")).toBe("InvalidJson");
-  });
+  it.effect("fails on JSON that is not a JSON Feed, or not JSON", () =>
+    Effect.gen(function* () {
+      expect(yield* failure('{"title":"no version"}')).toBe("InvalidJson");
+      expect(yield* failure("{not json")).toBe("InvalidJson");
+    }),
+  );
 });
 
 describe("parse errors", () => {
-  it("fails on what is not a feed", () => {
-    expect(failure("<html><body/></html>")).toBe("UnknownFormat");
-    expect(failure("plain text")).toBe("UnknownFormat");
-    expect(failure("<rss><channel>", "application/rss+xml")).toBe("InvalidXml");
-    expect(failure("", "application/atom+xml")).toBe("InvalidXml");
-  });
+  it.effect("fails on what is not a feed", () =>
+    Effect.gen(function* () {
+      expect(yield* failure("<html><body/></html>")).toBe("UnknownFormat");
+      expect(yield* failure("plain text")).toBe("UnknownFormat");
+      expect(yield* failure("<rss><channel>", "application/rss+xml")).toBe("InvalidXml");
+      expect(yield* failure("", "application/atom+xml")).toBe("InvalidXml");
+    }),
+  );
 
-  it("refuses a root detect matched but the parser does not know", () => {
-    expect(failure('<x:feed xmlns:x="urn:other"/>')).toBe("UnknownFormat");
-  });
+  it.effect("refuses a root detect matched but the parser does not know", () =>
+    Effect.gen(function* () {
+      expect(yield* failure('<x:feed xmlns:x="urn:other"/>')).toBe("UnknownFormat");
+    }),
+  );
 });
 
 describe("detect", () => {
@@ -467,29 +502,34 @@ describe("parseDate", () => {
 });
 
 describe("fallbacks", () => {
-  it("reads dc:subject, an Atom icon, a media thumbnail and a bare xhtml construct", () => {
-    const rss = read(`<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>
+  it.effect("reads dc:subject, an Atom icon, a media thumbnail and a bare xhtml construct", () =>
+    Effect.gen(function* () {
+      const rss =
+        yield* read(`<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>
       <title>T</title><item><title>I</title><dc:subject>topic</dc:subject></item></channel></rss>`);
-    expect(rss.entries[0]?.categories).toEqual(["topic"]);
+      expect(rss.entries[0]?.categories).toEqual(["topic"]);
 
-    const atom =
-      read(`<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+      const atom =
+        yield* read(`<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
       <title>F</title><icon>/icon.png</icon>
       <entry><id>e</id><title type="xhtml">plain</title>
         <media:thumbnail url="/thumb.png"/></entry></feed>`);
-    expect(Option.getOrNull(atom.image)).toBe("https://example.com/icon.png");
-    expect(Option.getOrNull(atom.entries[0]?.image ?? Option.none())).toBe(
-      "https://example.com/thumb.png",
-    );
-    expect(Option.getOrNull(atom.entries[0]?.title ?? Option.none())).toBe("plain");
-  });
+      expect(Option.getOrNull(atom.image)).toBe("https://example.com/icon.png");
+      expect(Option.getOrNull(atom.entries[0]?.image ?? Option.none())).toBe(
+        "https://example.com/thumb.png",
+      );
+      expect(Option.getOrNull(atom.entries[0]?.title ?? Option.none())).toBe("plain");
+    }),
+  );
 
-  it("takes a JSON Feed favicon when it has no icon", () => {
-    const feed = read(
-      `{"version":"https://jsonfeed.org/version/1.1","title":"J","favicon":"https://example.com/f.ico","items":[]}`,
-    );
-    expect(Option.getOrNull(feed.image)).toBe("https://example.com/f.ico");
-  });
+  it.effect("takes a JSON Feed favicon when it has no icon", () =>
+    Effect.gen(function* () {
+      const feed = yield* read(
+        `{"version":"https://jsonfeed.org/version/1.1","title":"J","favicon":"https://example.com/f.ico","items":[]}`,
+      );
+      expect(Option.getOrNull(feed.image)).toBe("https://example.com/f.ico");
+    }),
+  );
 
   it("reads an hour-only numeric offset", () => {
     expect(iso(parseDate("2002-09-07T09:42:31+05"))).toBe("2002-09-07T04:42:31.000Z");
