@@ -16,14 +16,31 @@ const reasonFor = (value: string) =>
     Effect.map(({ reason }) => reason),
   );
 
+/**
+ * Whether the browser answers payment requests at all. Playwright's headless
+ * Chromium has the constructor, but nothing behind it: every call is rejected
+ * for want of a "PaymentRequest service".
+ */
+const answers =
+  "PaymentRequest" in globalThis &&
+  (await new PaymentRequest(methods, costing("9.00")).canMakePayment().then(
+    () => true,
+    () => false,
+  ));
+
 describe.runIf("PaymentRequest" in globalThis)("Payments", () => {
-  it.live("reads a method nobody handles, and refuses what it can't show", () =>
+  it.live("is supported, and refuses a negative total", () =>
     Effect.gen(function* () {
-      expect({
-        supported: (yield* Payments.Payments).supported,
-        can: yield* Payments.canMakePayment(methods, costing("9.00")),
-        negative: yield* reasonFor("-9.00"),
-      }).toStrictEqual({ supported: true, can: false, negative: "InvalidRequest" });
+      expect((yield* Payments.Payments).supported).toBe(true);
+      expect(yield* reasonFor("-9.00")).toBe("InvalidRequest");
+    }).pipe(Effect.provide(Payments.layer)),
+  );
+});
+
+describe.runIf(answers)("Payments in a browser that answers", () => {
+  it.live("reads a method nobody handles, and refuses to show it", () =>
+    Effect.gen(function* () {
+      expect(yield* Payments.canMakePayment(methods, costing("9.00"))).toBe(false);
       // With no gesture and no handler, either may be found out first.
       expect(["NotAllowed", "Unsupported"]).toContain(yield* reasonFor("9.00"));
     }).pipe(Effect.provide(Payments.layer)),
