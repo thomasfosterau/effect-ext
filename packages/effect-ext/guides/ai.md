@@ -53,7 +53,7 @@ A result that fails validation fails the call with an `AiError` whose reason is 
 | `SpeechModel` | none (`TranscriptionModel` is the reverse) | `effect-ai-elevenlabs` |
 | `ImageModel` | none (`LanguageModel` file parts are input only) | none yet |
 | `VoiceConversionModel` | none | `effect-ai-elevenlabs` |
-| `Speaker`, `Dictation` | `TranscriptionModel` (`Dictation` streams its `SegmentUpdate`s) | `effect-platform-browser` (`LiveSpeech`) |
+| `Speaker`, `Dictation` | `TranscriptionModel` (`Dictation` streams its `SegmentUpdate`s) | `effect-platform-browser` (`LiveSpeech`); for audio the application captures, `transcribeLive` over `effect-ai-elevenlabs` (`layerRealtime`) |
 
 Were they to merge upstream, each module would become `effect/ai/<Module>`, the sibling of `EmbeddingModel`.
 

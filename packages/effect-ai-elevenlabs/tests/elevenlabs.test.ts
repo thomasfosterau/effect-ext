@@ -487,7 +487,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
       );
 
       const form = yield* readBody(() => firstRequest(calls).formData());
-      expect(form.get("model_id")).toBe("scribe_v1");
+      expect(form.get("model_id")).toBe("scribe_v3");
       const file = form.get("file");
       assert.instanceOf(file, Blob);
       expect(file.type).toBe("audio/mpeg");
@@ -580,7 +580,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
     }),
   );
 
-  t.effect("fails transcribeLive, which Scribe does not offer", () =>
+  t.effect("fails transcribeLive, which needs layerRealtime", () =>
     Effect.gen(function* () {
       const error = yield* expectFailureInstanceOf(
         Stream.runDrain(
@@ -892,7 +892,7 @@ describe("ElevenLabs telemetry", () => {
 
         expect(genAIAttributes(spans, "speech_to_text")).toMatchObject({
           "gen_ai.provider.name": "elevenlabs",
-          "gen_ai.request.model": "scribe_v1",
+          "gen_ai.request.model": "scribe_v3",
         });
       }),
     );

@@ -5,7 +5,9 @@
  * `effect/ai` `TranscriptionModel.SegmentUpdate`s, the updates
  * `TranscriptionModel.transcribeLive` emits for audio the caller supplies. A
  * browser's own recogniser, which hears the microphone itself, implements it.
- * Failures are `AiError` values.
+ * For audio the application captures, use `transcribeLive` with a live
+ * provider instead, such as `ElevenLabsTranscriptionModel.layerRealtime`
+ * (`@thomasfosterau/effect-ai-elevenlabs`). Failures are `AiError` values.
  *
  * @since 0.5.0
  */
