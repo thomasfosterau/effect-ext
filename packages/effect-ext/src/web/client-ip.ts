@@ -32,11 +32,7 @@ import * as Str from "effect/String";
  * @since 0.1.0
  * @category resolvers
  */
-export const resolveClientIp = (getClientAddress: () => string): Option.Option<string> => {
-  // oxlint-disable-next-line effect/avoid-try-catch -- plain framework glue, outside any Effect runtime: the resolver throws when the platform cannot determine an address, and SEC-SSRF-005 requires forwarding no IP in that case rather than falling back to the spoofable `x-forwarded-for`.
-  try {
-    return Option.filter(Option.some(getClientAddress()), Str.isNonEmpty);
-  } catch {
-    return Option.none();
-  }
-};
+export const resolveClientIp = (getClientAddress: () => string): Option.Option<string> =>
+  // A resolver throws when the platform cannot determine an address. That is
+  // no address (SEC-SSRF-005), never a fallback to the spoofable `x-forwarded-for`.
+  Option.filter(Option.liftThrowable(getClientAddress)(), Str.isNonEmpty);
