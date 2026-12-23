@@ -29,3 +29,9 @@ export * as WorkerScope from "./WorkerScope.ts";
  * @since 0.15.0
  */
 export * as Caches from "./Caches.ts";
+
+
+/**
+ * @since 0.15.0
+ */
+export * as Sensors from "./Sensors.ts";

@@ -65,6 +65,15 @@
  *   would.
  * - `TestMediaCapabilities` — scripted answers, for `MediaCapabilities` (from
  *   `effect-platform-worker-shared`).
+
+ * - `TestGamepads` — pads a `Control` plugs in, presses and moves.
+ * - `TestPointerLock` — a pointer a `Control` moves, refuses and takes back as
+ *   the user's Esc does.
+ * - `TestKeyboard` — a keyboard layout, and the keys taken from the system.
+ * - `TestMotion` — a phone a `Control` tilts and shakes, asking permission
+ *   first if told to.
+ * - `TestSensors` — readings a `Control` gives, for `Sensors` (from
+ *   `effect-platform-worker-shared`).
  * - `TestPageLifecycle` — a page a `Control` hides, freezes and restores
  *   from the back/forward cache.
  * - `TestStorageEvents` — another tab, whose writes to storage a `Control`
@@ -122,3 +131,9 @@ export * as TestMediaCapabilities from "./testing/media-capabilities.ts";
 export * as TestMediaSession from "./testing/media-session.ts";
 export * as TestPictureInPicture from "./testing/picture-in-picture.ts";
 export * as TestWebAudio from "./testing/web-audio.ts";
+
+export * as TestGamepads from "./testing/gamepads.ts";
+export * as TestKeyboard from "./testing/keyboard.ts";
+export * as TestMotion from "./testing/motion.ts";
+export * as TestPointerLock from "./testing/pointer-lock.ts";
+export * as TestSensors from "./testing/sensors.ts";

@@ -18,6 +18,7 @@ export default packageConfig({
     Serial: "src/Serial.ts",
     Usb: "src/Usb.ts",
     Hid: "src/Hid.ts",
+    Sensors: "src/Sensors.ts",
     WorkerScope: "src/WorkerScope.ts",
     WorkerRuntime: "src/WorkerRuntime.ts",
     WorkerMessaging: "src/WorkerMessaging.ts",

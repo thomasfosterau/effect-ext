@@ -42,6 +42,7 @@
     "./Serial": "./src/Serial.ts",
     "./Usb": "./src/Usb.ts",
     "./Hid": "./src/Hid.ts",
+    "./Sensors": "./src/Sensors.ts",
     "./WorkerScope": "./src/WorkerScope.ts",
     "./WorkerRuntime": "./src/WorkerRuntime.ts",
     "./WorkerMessaging": "./src/WorkerMessaging.ts",
@@ -88,6 +89,10 @@
       "./Hid": {
         "types": "./dist/Hid.d.ts",
         "import": "./dist/Hid.js"
+      },
+      "./Sensors": {
+        "types": "./dist/Sensors.d.ts",
+        "import": "./dist/Sensors.js"
       },
       "./WorkerScope": {
         "types": "./dist/WorkerScope.d.ts",

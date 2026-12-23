@@ -8,6 +8,7 @@
  * not (reading a missing one off `globalThis` is `undefined`, never a
  * throw), so each read is an `Option`, `None` where the global is missing.
  */
+import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
@@ -30,6 +31,9 @@ import type {
   MediaStreamLike,
 } from "../MediaDevices.ts";
 import type { MediaSessionEnvironment, MediaSessionLike } from "../MediaSession.ts";
+import type { GamepadsEnvironment } from "../Gamepads.ts";
+import type { KeyboardLike } from "../Keyboard.ts";
+import type { MotionEnvironment } from "../Motion.ts";
 import type { IdleDetectorLike } from "../IdleDetection.ts";
 import type { InstallEventLike, LaunchQueueLike, RelatedAppLike } from "../InstalledApp.ts";
 import type { NavigationLike } from "../Navigation.ts";
@@ -455,3 +459,64 @@ export const mediaStreamSource = (
   // SAFETY: the stream came from this agent's own `getUserMedia` or
   // `getDisplayMedia`, so it is the platform's `MediaStream`.
   context.createMediaStreamSource(stream as MediaStream);
+
+
+/** `navigator.getGamepads`, bound to `navigator`, and the window its events fire on, where the context has both. */
+export const ambientGamepads = (): Option.Option<GamepadsEnvironment> =>
+  Option.map(
+    Option.all([
+      Option.flatMap(ambientNavigator(), (navigator) => {
+        const gamepads: { readonly getGamepads?: GamepadsEnvironment["getGamepads"] } & Pick<
+          Navigator,
+          "onLine"
+        > = navigator;
+        return Option.map(
+          Option.fromUndefinedOr(gamepads.getGamepads),
+          (get) => () => get.call(navigator),
+        );
+      }),
+      ambientEventTarget(),
+    ]),
+    ([getGamepads, window]) => ({ getGamepads, window }),
+  );
+
+/** `navigator.keyboard`, where the agent has it (Chromium, in a window). */
+export const ambientKeyboard = (): Option.Option<KeyboardLike> =>
+  Option.flatMap(ambientNavigator(), (navigator) => {
+    // The DOM lib has no `keyboard`; `onLine` as for `ambientRelatedApps`.
+    const withKeyboard: { readonly keyboard?: KeyboardLike } & Pick<Navigator, "onLine"> =
+      navigator;
+    return Option.fromUndefinedOr(withKeyboard.keyboard);
+  });
+
+/** A device event's constructor, with the permission prompt iOS puts on it. */
+interface DeviceEventStatics {
+  readonly prototype: Event;
+  readonly requestPermission?: () => Promise<string>;
+}
+
+/** The window and its orientation and motion events, where the agent has either. */
+export const ambientMotion = (): Option.Option<MotionEnvironment> => {
+  const orientation = Option.fromUndefinedOr<DeviceEventStatics>(globalThis.DeviceOrientationEvent);
+  const motion = Option.fromUndefinedOr<DeviceEventStatics>(globalThis.DeviceMotionEvent);
+  const statics = Arr.getSomes([orientation, motion]);
+  return Option.map(
+    Option.filter(ambientEventTarget(), () => Arr.isReadonlyArrayNonEmpty(statics)),
+    (window) => ({
+      window,
+      supported: {
+        orientation: Option.isSome(orientation),
+        absolute: "ondeviceorientationabsolute" in globalThis,
+        motion: Option.isSome(motion),
+      },
+      permissions: Arr.getSomes(
+        Arr.map(statics, (constructor) =>
+          Option.map(
+            Option.fromUndefinedOr(constructor.requestPermission),
+            (ask) => () => ask.call(constructor),
+          ),
+        ),
+      ),
+    }),
+  );
+};

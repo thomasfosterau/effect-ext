@@ -55,13 +55,16 @@
     "./Fullscreen": "./src/Fullscreen.ts",
     "./HtmlDocument": "./src/HtmlDocument.ts",
     "./HtmlElement": "./src/HtmlElement.ts",
+    "./Gamepads": "./src/Gamepads.ts",
     "./IdleDetection": "./src/IdleDetection.ts",
     "./InstalledApp": "./src/InstalledApp.ts",
     "./LiveSpeech": "./src/LiveSpeech.ts",
+    "./Keyboard": "./src/Keyboard.ts",
     "./Locks": "./src/Locks.ts",
     "./MediaDevices": "./src/MediaDevices.ts",
     "./MediaSession": "./src/MediaSession.ts",
     "./MediaQuery": "./src/MediaQuery.ts",
+    "./Motion": "./src/Motion.ts",
     "./Navigation": "./src/Navigation.ts",
     "./Navigator": "./src/Navigator.ts",
     "./Notifications": "./src/Notifications.ts",
@@ -71,6 +74,7 @@
     "./PictureInPicture": "./src/PictureInPicture.ts",
     "./Popover": "./src/Popover.ts",
     "./PushManager": "./src/PushManager.ts",
+    "./PointerLock": "./src/PointerLock.ts",
     "./ScreenOrientation": "./src/ScreenOrientation.ts",
     "./ServiceWorkerContainer": "./src/ServiceWorkerContainer.ts",
     "./ShadowDom": "./src/ShadowDom.ts",
@@ -172,6 +176,10 @@
         "types": "./dist/HtmlElement.d.ts",
         "import": "./dist/HtmlElement.js"
       },
+      "./Gamepads": {
+        "types": "./dist/Gamepads.d.ts",
+        "import": "./dist/Gamepads.js"
+      },
       "./IdleDetection": {
         "types": "./dist/IdleDetection.d.ts",
         "import": "./dist/IdleDetection.js"
@@ -183,6 +191,10 @@
       "./LiveSpeech": {
         "types": "./dist/LiveSpeech.d.ts",
         "import": "./dist/LiveSpeech.js"
+      },
+      "./Keyboard": {
+        "types": "./dist/Keyboard.d.ts",
+        "import": "./dist/Keyboard.js"
       },
       "./Locks": {
         "types": "./dist/Locks.d.ts",
@@ -199,6 +211,10 @@
       "./MediaQuery": {
         "types": "./dist/MediaQuery.d.ts",
         "import": "./dist/MediaQuery.js"
+      },
+      "./Motion": {
+        "types": "./dist/Motion.d.ts",
+        "import": "./dist/Motion.js"
       },
       "./Navigation": {
         "types": "./dist/Navigation.d.ts",
@@ -235,6 +251,10 @@
       "./PushManager": {
         "types": "./dist/PushManager.d.ts",
         "import": "./dist/PushManager.js"
+      },
+      "./PointerLock": {
+        "types": "./dist/PointerLock.d.ts",
+        "import": "./dist/PointerLock.js"
       },
       "./ScreenOrientation": {
         "types": "./dist/ScreenOrientation.d.ts",
