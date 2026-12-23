@@ -129,24 +129,19 @@ const isOpener = (token: Token): token is Opener =>
 
 /** The frame an opening token starts. */
 const frameFor = (token: Opener): Frame => {
-  switch (token._tag) {
-    case "OpenSquare":
-    case "OpenParen":
-    case "OpenCurly": {
-      const open = token._tag;
-      return {
-        closer: closer[open],
-        value: [],
-        build: (value) => ({ _tag: "Block", associated: associated[open], value }),
-      };
-    }
-    case "Function":
-      return {
-        closer: "CloseParen",
-        value: [],
-        build: (value) => ({ _tag: "Func", name: token.value, value }),
-      };
+  if (token._tag === "Function") {
+    return {
+      closer: "CloseParen",
+      value: [],
+      build: (value) => ({ _tag: "Func", name: token.value, value }),
+    };
   }
+  const open = token._tag;
+  return {
+    closer: closer[open],
+    value: [],
+    build: (value) => ({ _tag: "Block", associated: associated[open], value }),
+  };
 };
 
 /**

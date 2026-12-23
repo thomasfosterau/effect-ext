@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 import * as P from "effect/Predicate";
+import * as Struct from "effect/Struct";
 import { Serialize, Syntax, type Token } from "@thomasfosterau/effect-ext/Css";
 
 type ComponentValue = Token.ComponentValue;
@@ -33,10 +34,13 @@ const terminated = (values: ReadonlyArray<ComponentValue>): ReadonlyArray<Compon
     })
     .map((value): ComponentValue => {
       if (P.isTagged(value, "String") || P.isTagged(value, "Url")) {
-        return { ...value, unterminated: false };
+        return Struct.assign(value, { unterminated: false });
       }
-      if (P.isTagged(value, "Func") || P.isTagged(value, "Block")) {
-        return { ...value, value: terminated(value.value) };
+      if (P.isTagged(value, "Func")) {
+        return Struct.assign(value, { value: terminated(value.value) });
+      }
+      if (P.isTagged(value, "Block")) {
+        return Struct.assign(value, { value: terminated(value.value) });
       }
       return value;
     });

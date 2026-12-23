@@ -97,7 +97,9 @@ describe("LanguageTag schemas", () => {
     const decoded = Schema.decodeSync(LanguageTag.LanguageTagFromString)("pt-br");
     expect(decoded).toBe("pt-BR");
     expect(Schema.encodeSync(LanguageTag.LanguageTagFromString)(decoded)).toBe("pt-BR");
-    expect(() => Schema.decodeSync(LanguageTag.LanguageTagFromString)("pt_BR")).toThrow();
+    expect(Schema.decodeOption(LanguageTag.LanguageTagFromString)("pt_BR")).toStrictEqual(
+      Option.none(),
+    );
   });
 
   it("accepts only canonical-case tags as LanguageTag", () => {

@@ -20,6 +20,7 @@
  */
 import * as Arr from "effect/Array";
 import type * as Headers from "effect/http/Headers";
+import * as HashSet from "effect/HashSet";
 import * as R from "effect/Record";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -179,7 +180,7 @@ const first = (parameters: ReadonlyArray<Parameter>, name: string): Option.Optio
     ([, value]) => value,
   );
 
-const SINGLE = ["rel", "anchor", "type", "media", "title", "title*", "hreflang"];
+const SINGLE = HashSet.make("rel", "anchor", "type", "media", "title", "title*", "hreflang");
 
 const linkOf = (target: string, rawParameters: string, base?: string | URL): Link => {
   const parameters = Arr.map(
@@ -198,7 +199,7 @@ const linkOf = (target: string, rawParameters: string, base?: string | URL): Lin
       Arr.filter(parameters, ([name]) => name === "hreflang"),
       ([, value]) => value,
     ),
-    params: Arr.filter(parameters, ([name]) => !SINGLE.includes(name)),
+    params: Arr.filter(parameters, ([name]) => !HashSet.has(SINGLE, name)),
   };
 };
 

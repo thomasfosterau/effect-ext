@@ -8,6 +8,7 @@
  * @since 0.1.0
  */
 /* oxlint-disable effect/avoid-direct-tag-checks, effect/prefer-match-over-switch -- CSS Syntax 3 §9 serialises token by token: one token-type dispatch per token, as the tokenizer and parser do (see syntax.ts). */
+import * as HashSet from "effect/HashSet";
 import * as P from "effect/Predicate";
 import * as Str from "effect/String";
 import type { AtRule, Declaration, QualifiedRule, SyntaxError } from "./syntax.ts";
@@ -130,10 +131,10 @@ const urlCodePoint = (codePoint: number): string => {
   if (codePoint === 0) return "\uFFFD";
   if (isControl(codePoint) || codePoint === 0x20) return escapeCodePoint(codePoint);
   const char = String.fromCodePoint(codePoint);
-  return URL_SPECIAL.includes(char) ? `\\${char}` : char;
+  return HashSet.has(URL_SPECIAL, char) ? `\\${char}` : char;
 };
 
-const URL_SPECIAL: ReadonlyArray<string> = ['"', "'", "(", ")", "\\"];
+const URL_SPECIAL: HashSet.HashSet<string> = HashSet.make('"', "'", "(", ")", "\\");
 
 /** A dimension's unit, its `e` escaped where it would read as an exponent. */
 const unit = (value: string): string => {
@@ -164,43 +165,24 @@ type Punctuation = Exclude<
   | "Block"
 >;
 
-const punctuationText = (tag: Punctuation): string => {
-  switch (tag) {
-    case "BadString":
-      return '"\n';
-    case "BadUrl":
-      return "url(()";
-    case "Whitespace":
-      return " ";
-    case "CDO":
-      return "<!--";
-    case "CDC":
-      return "-->";
-    case "Colon":
-      return ":";
-    case "Semicolon":
-      return ";";
-    case "Comma":
-      return ",";
-    case "IncludeMatch":
-      return "~=";
-    case "DashMatch":
-      return "|=";
-    case "PrefixMatch":
-      return "^=";
-    case "SuffixMatch":
-      return "$=";
-    case "SubstringMatch":
-      return "*=";
-    case "Column":
-      return "||";
-    case "CloseSquare":
-      return "]";
-    case "CloseParen":
-      return ")";
-    case "CloseCurly":
-      return "}";
-  }
+const PUNCTUATION: Readonly<Record<Punctuation, string>> = {
+  BadString: '"\n',
+  BadUrl: "url(()",
+  Whitespace: " ",
+  CDO: "<!--",
+  CDC: "-->",
+  Colon: ":",
+  Semicolon: ";",
+  Comma: ",",
+  IncludeMatch: "~=",
+  DashMatch: "|=",
+  PrefixMatch: "^=",
+  SuffixMatch: "$=",
+  SubstringMatch: "*=",
+  Column: "||",
+  CloseSquare: "]",
+  CloseParen: ")",
+  CloseCurly: "}",
 };
 
 /** One component value's text, without the comment rule between neighbours. */
@@ -233,7 +215,7 @@ const valueText = (value: ComponentValue): string => {
     case "Block":
       return `${value.associated}${componentValues(value.value)}${CLOSING[value.associated]}`;
     default:
-      return punctuationText(value._tag);
+      return PUNCTUATION[value._tag];
   }
 };
 
@@ -295,17 +277,28 @@ const IDENT_LIKE: ReadonlyArray<Edge> = ["ident", "function", "url"];
 const NUMERIC: ReadonlyArray<Edge> = ["number", "percentage", "dimension"];
 
 /** What may not follow each token without a comment between (CSS Syntax 3 §9, the table). */
-const AFTER_IDENT: ReadonlyArray<Edge> = [...IDENT_LIKE, "delim:-", ...NUMERIC, "cdc", "("];
-const AFTER_KEYWORD: ReadonlyArray<Edge> = [...IDENT_LIKE, "delim:-", ...NUMERIC, "cdc"];
+const AFTER_IDENT = HashSet.make<ReadonlyArray<Edge>>(
+  ...IDENT_LIKE,
+  "delim:-",
+  ...NUMERIC,
+  "cdc",
+  "(",
+);
+const AFTER_KEYWORD = HashSet.make<ReadonlyArray<Edge>>(
+  ...IDENT_LIKE,
+  "delim:-",
+  ...NUMERIC,
+  "cdc",
+);
 
 const needsComment = (previous: Edge, next: Edge): boolean => {
   switch (previous) {
     case "ident":
-      return AFTER_IDENT.includes(next);
+      return HashSet.has(AFTER_IDENT, next);
     case "at-keyword":
     case "hash":
     case "dimension":
-      return AFTER_KEYWORD.includes(next);
+      return HashSet.has(AFTER_KEYWORD, next);
     case "delim:#":
     case "delim:-":
       return [...IDENT_LIKE, ...NUMERIC, "delim:-"].includes(next);

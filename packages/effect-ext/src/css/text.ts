@@ -6,6 +6,7 @@
  * @since 0.1.0
  */
 import * as Arr from "effect/Array";
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as Color from "./color.ts";
 import * as Length from "./length.ts";
@@ -76,7 +77,7 @@ export type VerticalAlign =
   | { readonly _tag: "Keyword"; readonly keyword: string }
   | { readonly _tag: "Length"; readonly length: Length.Length };
 
-const VERTICAL_ALIGN: ReadonlyArray<string> = [
+const VERTICAL_ALIGN: HashSet.HashSet<string> = HashSet.make(
   "baseline",
   "sub",
   "super",
@@ -85,7 +86,7 @@ const VERTICAL_ALIGN: ReadonlyArray<string> = [
   "middle",
   "top",
   "bottom",
-];
+);
 
 /**
  * Parses `vertical-align`: `baseline`, `sub`, `super`, `text-top`,
@@ -105,7 +106,7 @@ export const parseVerticalAlign = (input: string | Values): Option.Option<Vertic
   Option.flatMap(single(input), (only) =>
     Option.orElse(
       Option.map(
-        Option.filter(keyword(only), (name) => VERTICAL_ALIGN.includes(name)),
+        Option.filter(keyword(only), (name) => HashSet.has(VERTICAL_ALIGN, name)),
         (name): VerticalAlign => ({ _tag: "Keyword", keyword: name }),
       ),
       () => Option.map(Length.parse(only), (length): VerticalAlign => ({ _tag: "Length", length })),

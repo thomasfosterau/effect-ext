@@ -70,21 +70,14 @@ const webDirs = "{css,encoding,feed,json-feed,langtag,mime,observability,uri-tem
 const webTests =
   "packages/effect-ext/tests/{atom-feed,css,encoding,feed,har,json-feed,langtag,mime,opml,robots,rss-feed,sitemap,structured-field,uri-template,wacz,warc,web}/**";
 /**
- * effect-platform-browser's platform services and doubles, which were
- * effect-ext's `Browser` / `BrowserTesting` and keep those modules' web
- * allowances until they are paid down; and their suites.
+ * The suites of effect-platform-browser's platform services and doubles, which
+ * were effect-ext's `Browser` / `BrowserTesting`.
  */
 const browserServices =
   "{Battery,Broadcast,Browser,BrowserTesting,Fullscreen,IdleDetection,Locks,MediaQuery,Navigator,Notifications,PageVisibility,PermissionStatus,ScreenOrientation,WakeLock}";
 const browserTests = [
   `packages/effect-platform-browser/tests/${browserServices}.{test,types}.ts`,
   "packages/effect-platform-browser/tests/testing/**",
-];
-const browserModules = [
-  `packages/effect-platform-browser/src/${browserServices}.ts`,
-  "packages/effect-platform-browser/src/testing/**",
-  "packages/effect-platform-browser/src/internal/{dom,globals}.ts",
-  ...browserTests,
 ];
 const webModules = [
   "packages/effect-ext/src/{AtomFeed,Css,Encoding,EncodingBig5,EncodingEucKr,EncodingGb18030,EncodingJapanese,Feed,Har,JsonFeed,Langtag,LangtagRegistry,Mime,Negotiate,Net,Observability,Opml,Robots,RssFeed,Sitemap,UriTemplate,Wacz,Warc,Web}.ts",
@@ -93,7 +86,6 @@ const webModules = [
   "packages/effect-ext/src/internal/http-exchange.ts",
   "packages/effect-ext/src/internal/xml.ts",
   webTests,
-  ...browserModules,
 ];
 
 /** Every package name, for the root aggregates. */
@@ -711,30 +703,25 @@ export default defineConfig({
         ],
         rules: { "effect/prefer-option-over-null": "off" },
       },
-      // ---- effect-ext's web modules: allowances still to pay down ----
+      // ---- effect-ext's web modules ----
       {
         files: webModules,
         rules: {
           // The `effect/http*` modules are marked unstable throughout
           // Effect 4; the feeds, sitemap and request policies are built on them.
           "effecttsgo/unstable-api-usage": "off",
-          // Immutable updates in `map`; the fix is mutation.
-          "oxc/no-map-spread": "off",
-          // `BroadcastChannel.postMessage` takes no `targetOrigin`.
-          "unicorn/require-post-message-target-origin": "off",
-          // The in-memory Web Locks double mirrors the platform's promise
-          // plumbing: its `then` callbacks return nothing on purpose.
-          "promise/always-return": "off",
-          "promise/no-callback-in-promise": "off",
-          // A thrown decode error's text is Effect's rendering, not a contract.
-          "vitest/require-to-throw-message": "off",
-          // Misreads an exhaustive `switch` over a union as a missing return.
-          "typescript/consistent-return": "off",
-          // Off, not warn: its autofix (run by the pre-commit `vp check
-          // --fix`) swaps in a native `Set` but leaves the `ReadonlyArray`
-          // annotation, which then fails to type-check.
-          "unicorn/prefer-set-has": "off",
         },
+      },
+      {
+        // `BroadcastChannel.postMessage` takes no `targetOrigin`.
+        files: ["packages/effect-platform-browser/src/Broadcast.ts"],
+        rules: { "unicorn/require-post-message-target-origin": "off" },
+      },
+      {
+        // The in-memory Web Locks double mirrors the platform's promise
+        // plumbing: its `then` callbacks return nothing on purpose.
+        files: ["packages/effect-platform-browser/src/testing/locks.ts"],
+        rules: { "promise/always-return": "off", "promise/no-callback-in-promise": "off" },
       },
       // The worker platform packages' boundary with `postMessage` and the
       // worker globals: a message, an event and a received value are

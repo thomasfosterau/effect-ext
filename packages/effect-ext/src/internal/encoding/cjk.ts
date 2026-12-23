@@ -435,22 +435,16 @@ const iso2022JpDecoder = (jis0208: CjkIndexData): ByteHandler => {
       },
     });
   };
-  return (byte) => {
-    switch (state) {
-      case "ascii":
-      case "roman":
-      case "katakana":
-        return single(byte, ISO_2022_JP_SINGLE[state]);
-      case "leading":
-        return leading(byte);
-      case "trailing":
-        return trailing(byte);
-      case "escape-start":
-        return escapeStart(byte);
-      case "escape":
-        return escape(byte);
-    }
+  const handlers: Readonly<Record<Iso2022JpState, ByteHandler>> = {
+    ascii: (byte) => single(byte, ISO_2022_JP_SINGLE.ascii),
+    roman: (byte) => single(byte, ISO_2022_JP_SINGLE.roman),
+    katakana: (byte) => single(byte, ISO_2022_JP_SINGLE.katakana),
+    leading,
+    trailing,
+    "escape-start": escapeStart,
+    escape,
   };
+  return (byte) => handlers[state](byte);
 };
 
 /** The byte handler for a CJK encoding, when its tables are provided. */

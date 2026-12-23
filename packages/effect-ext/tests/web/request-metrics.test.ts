@@ -140,9 +140,9 @@ describe("withRequestMetrics", () => {
       withRequestMetrics(
         () =>
           Arr.reduce(Arr.range(1, queries), Promise.resolve(), (previous) =>
-            previous.then(async () => {
+            previous.then(() => {
               client.select();
-              await tick();
+              return tick();
             }),
           ),
         (metrics) => settled.push(metrics),

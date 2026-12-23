@@ -7,6 +7,7 @@
  * expression it concerns; matching itself never fails, it only misses.
  */
 import * as Arr from "effect/Array";
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
@@ -170,8 +171,8 @@ const isQuery = (part: Part): part is Expression =>
 
 // ---- refusals ----
 
-const EXPLODABLE: ReadonlyArray<Operator> = ["/", ".", "?", "&"];
-const NAMED: ReadonlyArray<Operator> = [";", "?", "&"];
+const EXPLODABLE = HashSet.make<ReadonlyArray<Operator>>("/", ".", "?", "&");
+const NAMED = HashSet.make<ReadonlyArray<Operator>>(";", "?", "&");
 
 /** The refusal for one expression on its own, if any. */
 const refuseExpression = (expression: Expression): Option.Option<Refusal> => {
@@ -181,12 +182,12 @@ const refuseExpression = (expression: Expression): Option.Option<Refusal> => {
   }
   if (
     Arr.some(expression.variables, (spec) => spec.explode) &&
-    !EXPLODABLE.includes(expression.operator)
+    !HashSet.has(EXPLODABLE, expression.operator)
   ) {
     return refuse(`explode under "${expression.operator}" cannot tell a list from a record`);
   }
   if (
-    !NAMED.includes(expression.operator) &&
+    !HashSet.has(NAMED, expression.operator) &&
     Arr.isReadonlyArrayNonEmpty(expression.variables.slice(1))
   ) {
     return refuse("several unnamed variables: an undefined one would shift the rest");

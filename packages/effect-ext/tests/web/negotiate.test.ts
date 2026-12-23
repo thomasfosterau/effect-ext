@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 import * as Arr from "effect/Array";
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import type { MimeType } from "@thomasfosterau/effect-ext/Mime";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -72,14 +73,14 @@ const isMarkdownPath = makeMarkdownPathMatcher([
   "consumption-log",
 ]);
 
-const EXTENSIONS = ["atomic"];
+const EXTENSIONS = HashSet.make("atomic");
 
 /** The JSON:API-like fixture: `ext` (every URI declared) and `profile` parameters only. */
 const acceptsJsonApiParameters = (mediaType: MimeType.MimeType): boolean =>
   mediaType.parameters.every(
     ([name, value]) =>
       name === "profile" ||
-      (name === "ext" && value.split(" ").every((uri) => EXTENSIONS.includes(uri))),
+      (name === "ext" && value.split(" ").every((uri) => HashSet.has(EXTENSIONS, uri))),
   );
 
 const markdown: Representation = { mediaType: MARKDOWN_MEDIA_TYPE, servesPath: isMarkdownPath };
