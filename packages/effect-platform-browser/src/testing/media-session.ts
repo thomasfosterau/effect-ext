@@ -104,7 +104,7 @@ export const make = (options?: Options): Fixture => {
       if (handler === null) MutableHashMap.remove(handlers, action);
       else MutableHashMap.set(handlers, action, handler);
     },
-    setPositionState: (position) => {
+    setPositionState: (position = {}) => {
       const refused = position.duration === Infinity && options?.liveStreams === false;
       if (refused || !isValidPosition(position)) throw new TypeError("not a position");
       positions.push(position);

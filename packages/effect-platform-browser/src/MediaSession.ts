@@ -15,6 +15,7 @@ import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Eq from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
@@ -73,7 +74,7 @@ export interface MediaSessionLike<Shown = unknown> {
   metadata: Shown | null;
   playbackState: MediaSessionPlaybackState;
   setActionHandler(action: string, handler: ((details: ActionDetailsLike) => void) | null): void;
-  setPositionState(state: MediaPositionState): void;
+  setPositionState(state?: MediaPositionState): void;
 }
 
 /**
@@ -287,12 +288,13 @@ const over = <M>({ session, metadata }: MediaSessionEnvironment<M>): MediaSessio
       }),
     setPosition: (position) => {
       const state = positionState(position);
+      const clear = attempt(() => session.setPositionState());
+      // Safari takes no empty state.
+      if (Eq.equals(state, {})) return clear;
       const set = attempt(() => session.setPositionState(state));
       // Firefox and Safari take no infinite duration: a live stream shows no
       // position there.
-      return state.duration === Infinity
-        ? set.pipe(Effect.catch(() => attempt(() => session.setPositionState({}))))
-        : set;
+      return state.duration === Infinity ? set.pipe(Effect.catch(() => clear)) : set;
     },
   });
 };
