@@ -3,8 +3,8 @@
  * held, and how it is moving.
  *
  * Safari on iOS fires nothing until {@link requestPermission} has been called
- * from a user gesture and granted; other browsers don't ask, and it answers
- * `"granted"` there. A desktop browser has the events but usually no sensor:
+ * from a user gesture and granted, and recent Chromium has the same prompt.
+ * A browser without one is not asked, and the answer there is `"granted"`. A desktop browser has the events but usually no sensor:
  * the streams then stay silent, or give one reading of `None`s.
  *
  * @since 0.15.0
@@ -335,7 +335,7 @@ export const layer: Layer.Layer<Motion> = Layer.sync(Motion, () =>
 );
 
 /**
- * Asks to read the sensors, where the agent requires it (iOS): call it from a
+ * Asks to read the sensors, where the agent requires it (iOS, recent Chromium): call it from a
  * click handler. `"granted"` without a prompt where it does not.
  *
  * @example

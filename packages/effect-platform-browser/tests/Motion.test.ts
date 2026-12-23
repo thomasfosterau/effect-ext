@@ -32,7 +32,13 @@ describe("Motion.requestPermission", () => {
   );
 });
 
-describe("Motion.requestPermission, refused", () => {
+describe("Motion.requestPermission, asked of no one or refused", () => {
+  it.effect("is granted where the agent has no prompt", () =>
+    Effect.gen(function* () {
+      expect(yield* Motion.requestPermission).toBe("granted");
+    }).pipe(Effect.provide(TestMotion.layer())),
+  );
+
   it.effect("is an answer, not a failure", () =>
     Effect.gen(function* () {
       expect(yield* Motion.requestPermission).toBe("denied");
