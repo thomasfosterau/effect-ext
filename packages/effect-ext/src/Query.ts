@@ -1,6 +1,6 @@
 /**
  * LINQ-style queries as **data**: a {@link Filter} is a small expression tree
- * (comparisons, membership, text matching, `and` / `or` / `not`, and
+ * (comparisons, membership, text matching, date relations, `and` / `or` / `not`, and
  * {@link Exists} over a named relationship), a {@link Query} adds sorting and
  * a window, and both are plain JSON-shaped values.
  *
@@ -42,6 +42,7 @@ import * as Order from "effect/Order";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
+import * as Edtf from "./Edtf.ts";
 import * as Paths from "./internal/query/paths.ts";
 
 // ---------------------------------------------------------------------------
@@ -113,6 +114,23 @@ export interface Text {
 }
 
 /**
+ * How an {@link Edtf} date or period field stands to `value`, a date or a
+ * period whatever the field holds, on every reading of both (`certainly`) or
+ * on some reading (`possibly`). Evaluated as `Edtf.relates`; a backend
+ * compares the stored `Edtf.extent`s.
+ *
+ * @since 0.15.0
+ * @category models
+ */
+export interface Relate {
+  readonly _tag: "Relate";
+  readonly field: string;
+  readonly relation: Edtf.Relation;
+  readonly certainty: Edtf.Certainty;
+  readonly value: unknown;
+}
+
+/**
  * Matches when the field holds a value: `Some` for an `Option` field,
  * anything but `undefined` otherwise (SQL's `IS NOT NULL`).
  *
@@ -179,7 +197,7 @@ export interface Not {
  * @since 0.5.0
  * @category models
  */
-export type Expr = All | Compare | In | Text | Present | Exists | And | Or | Not;
+export type Expr = All | Compare | In | Text | Relate | Present | Exists | And | Or | Not;
 
 declare const FilterTarget: unique symbol;
 
@@ -359,6 +377,22 @@ export interface Fields<A> {
   readonly isSome: (field: OptionPaths<A>) => Filter<A>;
   readonly isNone: (field: OptionPaths<A>) => Filter<A>;
   readonly contains: (field: PathsOf<A, string>, value: string) => Filter<A>;
+  /**
+   * How an {@link Edtf} date or period field stands to `value`:
+   * `relates("valid", "overlaps", "possibly", period)`.
+   */
+  readonly relates: (
+    field: PathsOf<A, Edtf.DateOrPeriod>,
+    relation: Edtf.Relation,
+    certainty: Edtf.Certainty,
+    value: Edtf.DateOrPeriod,
+  ) => Filter<A>;
+  /** The period in the field contains `date`: `relates(field, "contains", certainty, date)`. */
+  readonly asAt: (
+    field: PathsOf<A, Edtf.Period>,
+    date: Edtf.Date,
+    certainty: Edtf.Certainty,
+  ) => Filter<A>;
   readonly startsWith: (field: PathsOf<A, string>, value: string) => Filter<A>;
   readonly endsWith: (field: PathsOf<A, string>, value: string) => Filter<A>;
   readonly exists: <K extends RelationKeys<A>>(
@@ -380,6 +414,13 @@ export type Unwrapped<V> = V extends Option.Option<infer X> ? X : V;
 const compare =
   (op: CompareOp) =>
   (field: string, value: unknown): Compare => ({ _tag: "Compare", field, op, value });
+
+const relates = (
+  field: string,
+  relation: Edtf.Relation,
+  certainty: Edtf.Certainty,
+  value: Edtf.DateOrPeriod,
+): Relate => ({ _tag: "Relate", field, relation, certainty, value });
 
 const text =
   (op: TextOp) =>
@@ -432,6 +473,8 @@ export const fields = <A>(): Fields<A> => ({
   contains: text("contains"),
   startsWith: text("startsWith"),
   endsWith: text("endsWith"),
+  relates,
+  asAt: (field, date, certainty) => relates(field, "contains", certainty, date),
   isSome: (field) => ({ _tag: "Present", field }),
   isNone: (field) => ({ _tag: "Not", filter: { _tag: "Present", field } }),
   exists: (relationship, filter) => ({ _tag: "Exists", relationship, filter }),
@@ -813,6 +856,15 @@ const textMatches = (node: Text, actual: unknown): boolean =>
       ),
   });
 
+const isDateOrPeriod = Schema.is(Edtf.DateOrPeriod);
+
+const relateMatches = (node: Relate, actual: unknown): boolean =>
+  Option.exists(
+    Option.filter(unwrap(actual), isDateOrPeriod),
+    (inner) =>
+      isDateOrPeriod(node.value) && Edtf.relates(inner, node.relation, node.certainty, node.value),
+  );
+
 const evaluate = (expr: Expr, record: unknown, resolve: Resolver): boolean =>
   Match.valueTags(expr, {
     All: () => true,
@@ -824,6 +876,7 @@ const evaluate = (expr: Expr, record: unknown, resolve: Resolver): boolean =>
       }),
     Present: (node) => Option.isSome(unwrap(readPath(record, node.field))),
     Text: (node) => textMatches(node, readPath(record, node.field)),
+    Relate: (node) => relateMatches(node, readPath(record, node.field)),
     Exists: (node) =>
       It.some(resolve(node.relationship, record), (related) =>
         evaluate(node.filter, related, resolve),
@@ -958,6 +1011,8 @@ export const run: {
 
 const CompareOps = Schema.Literals(["eq", "ne", "lt", "lte", "gt", "gte"]);
 const TextOps = Schema.Literals(["contains", "startsWith", "endsWith"]);
+const Relations = Schema.Literals(["before", "after", "overlaps", "contains", "during", "equals"]);
+const Certainties = Schema.Literals(["certainly", "possibly"]);
 const Direction = Schema.Literals(["asc", "desc"]);
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
@@ -1027,6 +1082,12 @@ const filterCodec = (
       Schema.TaggedStruct("Compare", { field: fieldName, op: CompareOps, value }),
       Schema.TaggedStruct("In", { field: fieldName, values: Schema.Array(value) }),
       Schema.TaggedStruct("Text", { field: fieldName, op: TextOps, value: Schema.String }),
+      Schema.TaggedStruct("Relate", {
+        field: fieldName,
+        relation: Relations,
+        certainty: Certainties,
+        value: Edtf.DateOrPeriod,
+      }),
       Schema.TaggedStruct("Present", { field: fieldName }),
     ];
   });

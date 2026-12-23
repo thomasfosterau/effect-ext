@@ -20,7 +20,9 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import { Query } from "@thomasfosterau/effect-ext";
+import * as fc from "fast-check";
+import { Edtf, Query } from "@thomasfosterau/effect-ext";
+import { certainty, nearbyText, relatesByReadings, relation } from "./time/edtf-readings.ts";
 
 const Person = Schema.Struct({
   name: Schema.String,
@@ -522,6 +524,10 @@ describe("a backend walks the same tree", () => {
         params.push(node.value);
         return `${node.field} LIKE ?`;
       },
+      Relate: (node) => {
+        params.push(node.value);
+        return `${node.certainty}_${node.relation}(${node.field}, ?)`;
+      },
       Present: (node) => `${node.field} IS NOT NULL`,
       Exists: (node) =>
         `EXISTS (SELECT 1 FROM ${node.relationship} WHERE ${toSql(node.filter, params)})`,
@@ -545,5 +551,68 @@ describe("a backend walks the same tree", () => {
     expect(toSql(c.exists("notes", n.contains("text", "cat")), params)).toBe(
       "EXISTS (SELECT 1 FROM notes WHERE text LIKE ?)",
     );
+  });
+});
+
+describe("date relations", () => {
+  const Term = Schema.Struct({ valid: Schema.Option(Edtf.DateOrPeriod) });
+  type Term = typeof Term.Type;
+  const t = Query.fields<Term>();
+  const dateOrPeriod = Schema.decodeOption(Edtf.DateOrPeriod);
+  // Some of the generated periods end before they start: those read as `None`.
+  const term = nearbyText.map((text): Term => ({ valid: dateOrPeriod(text) }));
+  const operand = term
+    .map(({ valid }) => valid)
+    .filter(Option.isSome)
+    .map((some) => some.value);
+
+  it("selects the records a reading-by-reading reference selects", () => {
+    fc.assert(
+      fc.property(
+        fc.array(term, { maxLength: 4 }),
+        relation,
+        certainty,
+        operand,
+        (terms, r, mode, value) => {
+          const query = pipe(Query.make<Term>(), Query.where(t.relates("valid", r, mode, value)));
+          expect(Query.run(query, terms)).toStrictEqual(
+            Arr.filter(terms, ({ valid }) =>
+              Option.exists(valid, (actual) => relatesByReadings(actual, r, mode, value)),
+            ),
+          );
+        },
+      ),
+    );
+  });
+
+  it("matches nothing over a field, or against a value, that is not a date or a period", () => {
+    const valid = Schema.decodeSync(Edtf.Period)("1985/1990");
+    const relate = {
+      _tag: "Relate",
+      field: "valid",
+      relation: "overlaps",
+      certainty: "possibly",
+    } as const;
+    expect(Query.toPredicate({ ...relate, value: valid })({ valid: "1985/1990" })).toBe(false);
+    expect(Query.toPredicate({ ...relate, value: "1985/1990" })({ valid })).toBe(false);
+  });
+
+  it("travels as JSON, the value as its EDTF string", () => {
+    const codec = Query.FilterFor(Term);
+    const filter = t.relates(
+      "valid",
+      "overlaps",
+      "possibly",
+      Schema.decodeSync(Edtf.Date)("1985-06~"),
+    );
+    const wire = Schema.encodeSync(codec)(filter);
+    expect(wire).toStrictEqual({
+      _tag: "Relate",
+      field: "valid",
+      relation: "overlaps",
+      certainty: "possibly",
+      value: "1985-06~",
+    });
+    expect(Schema.decodeSync(codec)(wire)).toStrictEqual(filter);
   });
 });

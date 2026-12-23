@@ -32,8 +32,10 @@ import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Edtf from "./Edtf.ts";
 import * as OData from "./internal/query/odata.ts";
 import * as Paths from "./internal/query/paths.ts";
+import { isRelateOp, RELATE_OPS, relateOp, type RelateOp } from "./internal/query/relate.ts";
 import * as Query from "./Query.ts";
 
 // ---------------------------------------------------------------------------
@@ -127,7 +129,7 @@ const setWindow = (params: URLSearchParams, parsed: Parsed, offset: string, limi
  * @since 0.5.0
  * @category models
  */
-export type BracketOperator = Query.CompareOp | Query.TextOp | "in" | "present";
+export type BracketOperator = Query.CompareOp | Query.TextOp | RelateOp | "in" | "present";
 
 /**
  * Options for {@link brackets}; every member has the default shown.
@@ -160,6 +162,7 @@ const BRACKET_OPERATORS: ReadonlyArray<BracketOperator> = [
   "contains",
   "startsWith",
   "endsWith",
+  ...R.keys(RELATE_OPS),
   "in",
   "present",
 ];
@@ -189,14 +192,17 @@ const bracketLeaf = (
       (op): Result.Result<Query.Expr, QueryParamsError> =>
         Result.succeed({ _tag: "Text", field, op, value }),
     ),
+    Match.when(isRelateOp, (op): Result.Result<Query.Expr, QueryParamsError> =>
+      Result.succeed({ _tag: "Relate", field, ...RELATE_OPS[op], value }),
+    ),
     Match.orElse((op): Result.Result<Query.Expr, QueryParamsError> =>
       Result.succeed({ _tag: "Compare", field, op, value }),
     ),
   );
 
-const LEAVES = ["Compare", "In", "Text", "Present"] as const;
+const LEAVES = ["Compare", "In", "Text", "Relate", "Present"] as const;
 
-type Leaf = Query.Compare | Query.In | Query.Text | Query.Present;
+type Leaf = Query.Compare | Query.In | Query.Text | Query.Relate | Query.Present;
 
 const isLeaf = (expr: Query.Expr): expr is Leaf => Arr.contains(LEAVES, expr._tag);
 
@@ -230,7 +236,9 @@ const sortKeys = (
 /**
  * The JSON:API-style bracket dialect: `filter[name]=Ada` (equality),
  * `filter[age][gte]=18`, `filter[name][in]=Ada,Bo`,
- * `filter[nickname][present]=false`, `filter[address.city]=Hobart`,
+ * `filter[nickname][present]=false`,
+ * `filter[valid][certainlyContains]=1985-06` (a certainty and a relation of
+ * `Edtf`), `filter[address.city]=Hobart`,
  * `sort=-age,name`, `page[offset]` and `page[limit]`. Repeated filter
  * parameters are `and`ed; parameters outside the query's are ignored. A
  * relationship is a path segment (`filter[pets.kind]=cat`), so an `Exists`
@@ -319,6 +327,9 @@ export const brackets = (options: BracketsOptions = {}): Dialect => {
       Match.tag("Text", (node) =>
         Result.succeed([leafKey(node.field, node.op), node.value] as const),
       ),
+      Match.tag("Relate", (node) =>
+        Result.succeed([leafKey(node.field, relateOp(node)), String(node.value)] as const),
+      ),
       Match.tag("Present", (node) =>
         Result.succeed([leafKey(node.field, "present"), "true"] as const),
       ),
@@ -395,7 +406,9 @@ export interface ODataOptions {
 /**
  * The OData dialect, over a subset of OData 4.01's system query options:
  * `$filter` with `eq` `ne` `lt` `le` `gt` `ge`, `in (…)`, `and` `or` `not`,
- * parentheses, `contains` / `startswith` / `endswith`, `eq null` /
+ * parentheses, `contains` / `startswith` / `endswith`, the date relations
+ * `certainlyContains(valid, '1985-06')` and the like (an extension: OData has
+ * none), `eq null` /
  * `ne null` for absence, paths (`address/city`), and the lambdas
  * `rel/any()`, `rel/any(x: x/kind eq 'cat')` and `rel/all(x: …)` over a
  * relationship (`all` reads as no related record failing); `$orderby=age
@@ -598,6 +611,9 @@ type Convert = (
   value: unknown,
 ) => Effect.Effect<unknown, QueryParamsError>;
 
+// A relation compares with a date or a period, whichever of them its field holds.
+const relateValue = Schema.toCodecStringTree(Query.valueSchema(Edtf.DateOrPeriod));
+
 /** Renames a leaf's field and converts its values. */
 const mapLeaf = (
   node: Leaf,
@@ -618,6 +634,13 @@ const mapLeaf = (
         Effect.forEach(leaf.values, (each) => value(codec, leaf.field, each), { concurrency: 1 }),
         (values): Query.Expr => ({ ...leaf, field: name, values }),
       ),
+    ),
+    Match.tag("Relate", (leaf) =>
+      Effect.map(value(relateValue, leaf.field, leaf.value), (converted): Query.Expr => ({
+        ...leaf,
+        field: name,
+        value: converted,
+      })),
     ),
     Match.orElse((leaf) => Effect.succeed<Query.Expr>({ ...leaf, field: name })),
   );
@@ -659,6 +682,7 @@ const mapTree = (
     Compare: (node) => leaf(scope, node),
     In: (node) => leaf(scope, node),
     Text: (node) => leaf(scope, node),
+    Relate: (node) => leaf(scope, node),
     Present: (node) => leaf(scope, node),
     Exists: (node) =>
       Effect.flatMap(relatedScope(scope, node.relationship, "filter"), (related) =>

@@ -16,7 +16,7 @@ import { pipe } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { Query, QueryParams } from "@thomasfosterau/effect-ext";
+import { Edtf, Query, QueryParams } from "@thomasfosterau/effect-ext";
 
 const Person = Schema.Struct({
   name: Schema.String,
@@ -564,6 +564,52 @@ describe("paths and relationships", () => {
         ...both,
         ...odataOnly,
       ]);
+    }),
+  );
+});
+
+describe("date relations", () => {
+  const Office = Schema.Struct({ holder: Schema.String, valid: Schema.Option(Edtf.Period) });
+  const o = Query.fields<typeof Office.Type>();
+  const date = Schema.decodeSync(Edtf.Date);
+  const since1980 = Schema.decodeSync(Edtf.Period)("1980/..");
+  const read = (dialect: QueryParams.Dialect, search: string | Record<string, string>) =>
+    QueryParams.decode(Office, dialect, options)(new URLSearchParams(search));
+
+  it.effect("reads a certainty and a relation as one operator, over a date or a period", () =>
+    Effect.gen(function* () {
+      const asAt = o.asAt("valid", date("1985-06"), "certainly");
+      const during = o.relates("valid", "during", "possibly", since1980);
+      expect(
+        (yield* read(
+          QueryParams.brackets(),
+          "filter[valid][certainlyContains]=1985-06&filter[valid][possiblyDuring]=1980/..",
+        )).filter,
+      ).toStrictEqual(Query.and(asAt, during));
+      expect(
+        (yield* read(QueryParams.odata(), {
+          $filter: "certainlyContains(valid, 1985-06) or not possiblyDuring(valid, '1980/..')",
+        })).filter,
+      ).toStrictEqual(Query.or(asAt, Query.not(during)));
+      expect(
+        (yield* read(
+          QueryParams.brackets({ operators: { certainlyContains: "asAt" } }),
+          "filter[valid][asAt]=1985-06",
+        )).filter,
+      ).toStrictEqual(asAt);
+    }),
+  );
+
+  it.effect("rejects a value that is not a date or a period", () =>
+    Effect.gen(function* () {
+      const set = yield* Effect.flip(
+        read(QueryParams.brackets(), "filter[valid][possiblyOverlaps]=[1985,1986]"),
+      );
+      expect(set.message).toContain("expected a date or an interval");
+      const missing = yield* Effect.flip(
+        read(QueryParams.odata(), { $filter: "possiblyOverlaps(valid, null)" }),
+      );
+      expect(missing.message).toBe("possiblyOverlaps needs a string, not null");
     }),
   );
 });

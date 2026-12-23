@@ -175,7 +175,7 @@ All eight need `@thomasfosterau/effect-parse`. Guide: [time](https://github.com/
 
 | Subpath | What it is |
 | --- | --- |
-| `Edtf` | Extended Date/Time Format (ISO 8601-2, levels 0 to 2): uncertain, approximate and unspecified dates, intervals and sets, with their day bounds, a sort order and the conversion to and from a date with a precision (Wikibase's). |
+| `Edtf` | Extended Date/Time Format (ISO 8601-2, levels 0 to 2): uncertain, approximate and unspecified dates, intervals and sets, with their day bounds, a sort order, relations that hold certainly or possibly (`before`, `overlaps`, `contains`, …) and the conversion to and from a date with a precision (Wikibase's). |
 
 ### AI service abstractions
 

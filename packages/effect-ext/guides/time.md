@@ -152,8 +152,17 @@ Edtf.format(value); // "2004-06~", exactly as written
 const { lower, upper } = Edtf.bounds(value); // days from 1970-01-01: June 2003 to June 2005
 ```
 
-A parse failure is an `EdtfError` with the input, the character offset and a reason. `Edtf.Date`, `Edtf.Period` and `Edtf.Value` are `Schema`s from the string.
+A `Query` asks the same of a field, in memory or from a URL (`filter[valid][certainlyContains]=1985-06-01`):
+
+```ts
+const Office = Schema.Struct({ holder: Schema.String, valid: Edtf.Period });
+const o = Query.fields<typeof Office.Type>();
+const heldThen = o.asAt("valid", Result.getOrThrow(Edtf.parseDate("1985-06-01")), "certainly");
+```
+
+A parse failure is an `EdtfError` with the input, the character offset and a reason. `Edtf.Date`, `Edtf.Period`, `Edtf.DateOrPeriod` and `Edtf.Value` are `Schema`s from the string.
 
 - **Bounds** are inclusive day numbers from 1970-01-01 in the proleptic Gregorian calendar, so a value can be stored as two integers and searched with a range index. A qualified component widens the range by one of its coarsest qualified unit on each side; an open or unknown end is `None`.
 - **Order** sorts by lower bound, then upper bound, then the printed string, and agrees with `Equivalence`. `sortKey` gives the two bounds as 64-bit integers, unbounded ends as their extremes.
+- **Relations.** `relates(a, relation, certainty, b)` tells whether a date or period is `before`, `after`, `overlaps`, `contains`, `during` or `equals` another, `certainly` (on every reading of both) or `possibly` (on some reading). A period starts on some day of its start and ends on some day of its end, so `1985/1990` only possibly contains `1985-06-01`; a date is a period from itself to itself, so `1985` is certainly during `1985-01-01/1985-12-31` and only possibly during `1985/1985`. An open end sets no limit; past an unknown end everything is possible and nothing certain. `asAt(period, date, certainty)` is `contains`. `extent` gives the four day numbers this compares, for a database to store.
 - **Precision.** `fromDated` and `toDated` convert to and from a year, month and day with a Wikibase precision (0, a billion years, to 11, a day) and calendar. Decades, centuries and millennia become unspecified digits (`201X`, `19XX`, `1XXX`), which group centuries by digits (1900 to 1999) where Wikibase counts them from 1901; deep time becomes significant digits (`Y-13800000000S3`). A Julian date converts to the Gregorian one only at day precision; coarser Julian values keep their year.
