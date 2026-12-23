@@ -44,6 +44,7 @@
     "./BrowserTesting": "./src/BrowserTesting.ts",
     "./Credentials": "./src/Credentials.ts",
     "./CustomElements": "./src/CustomElements.ts",
+    "./DataTransfer": "./src/DataTransfer.ts",
     "./Dialog": "./src/Dialog.ts",
     "./Document": "./src/Document.ts",
     "./DomEvents": "./src/DomEvents.ts",
@@ -131,6 +132,10 @@
       "./CustomElements": {
         "types": "./dist/CustomElements.d.ts",
         "import": "./dist/CustomElements.js"
+      },
+      "./DataTransfer": {
+        "types": "./dist/DataTransfer.d.ts",
+        "import": "./dist/DataTransfer.js"
       },
       "./Dialog": {
         "types": "./dist/Dialog.d.ts",

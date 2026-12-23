@@ -23,6 +23,7 @@ export default packageConfig({
     BrowserTesting: "src/BrowserTesting.ts",
     Credentials: "src/Credentials.ts",
     CustomElements: "src/CustomElements.ts",
+    DataTransfer: "src/DataTransfer.ts",
     Document: "src/Document.ts",
     Element: "src/Element.ts",
     HtmlDocument: "src/HtmlDocument.ts",
