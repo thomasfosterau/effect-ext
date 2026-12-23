@@ -48,6 +48,8 @@ import type { StorageEventsEnvironment } from "../StorageEvents.ts";
 import type { HighlightsLike } from "../TextSelection.ts";
 import type { WebAudioEnvironment } from "../WebAudio.ts";
 
+import type { ViewTransitionsEnvironment } from "../ViewTransitions.ts";
+
 /** `globalThis.navigator`, where the context has one. */
 export const ambientNavigator = (): Option.Option<Navigator> =>
   Option.fromUndefinedOr(globalThis.navigator);
@@ -526,3 +528,7 @@ export const ambientClipboardItem = (): Option.Option<{ supports(type: string): 
     Option.fromUndefinedOr<typeof globalThis.ClipboardItem>(globalThis.ClipboardItem),
     (item) => P.hasProperty(item, "supports"),
   );
+
+/** The document and its window, for view transitions. */
+export const ambientViewTransitions = (): Option.Option<ViewTransitionsEnvironment> =>
+  Option.map(ambientDocument(), (document) => ({ document, window: globalThis }));

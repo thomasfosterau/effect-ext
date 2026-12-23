@@ -41,13 +41,14 @@ import * as PointerLock from "./PointerLock.ts";
 import * as ScreenOrientation from "./ScreenOrientation.ts";
 import * as SpeechRecognition from "./SpeechRecognition.ts";
 import * as SpeechSynthesis from "./SpeechSynthesis.ts";
+import * as ViewTransitions from "./ViewTransitions.ts";
 import * as WakeLock from "./WakeLock.ts";
 import * as WebAudio from "./WebAudio.ts";
 
 /**
  * Every live service this package defines (`AudioOutput`, `Battery`, `Bluetooth`, `Broadcast`,
  * `Credentials`, `CustomElements`, `Document` and `HtmlDocument`, `DomObservers`, `FilePicker`, `Frames`, `Fullscreen`, `Gamepads`, `IdleDetection`, `InstalledApp`, `Keyboard`, `Locks`, `MediaDevices`, `MediaQuery`, `Motion`, `MediaSession`, `Navigation`, `Navigator`,
- * `Notifications`, `PageLifecycle`, `PageVisibility`, `PictureInPicture`, `PointerLock`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `WakeLock`, `WebAudio`) and the
+ * `Notifications`, `PageLifecycle`, `PageVisibility`, `PictureInPicture`, `PointerLock`, `ScreenOrientation`, `SpeechRecognition`, `SpeechSynthesis`, `ViewTransitions`, `WakeLock`, `WebAudio`) and the
  * `@effect/platform-browser` `Clipboard`, `Geolocation` and `Permissions`
  * services, over the ambient globals. Each degrades where its API is
  * missing, so the layer builds in any context — but provide only the
@@ -102,6 +103,7 @@ export const layer: Layer.Layer<
   | ScreenOrientation.ScreenOrientation
   | SpeechRecognition.SpeechRecognition
   | SpeechSynthesis.SpeechSynthesis
+  | ViewTransitions.ViewTransitions
   | WakeLock.WakeLock
   | WebAudio.WebAudio
   | Clipboard.Clipboard
@@ -140,6 +142,7 @@ export const layer: Layer.Layer<
   ScreenOrientation.layer,
   SpeechRecognition.layer,
   SpeechSynthesis.layer,
+  ViewTransitions.layer,
   WakeLock.layer,
   WebAudio.layer,
   Clipboard.layer,
