@@ -216,12 +216,16 @@ export const approximate = (
 ): Option.Option<Rational.Rational> =>
   Option.map(Rational.fromNumber(x), (r) => limitDenominator(r, maxDenominator));
 
+/** The largest exponent, either way, that {@link parse} reads: past IEEE 754 decimal128's 6144. */
+const MAX_EXPONENT = 10_000;
+
 const DECIMAL = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/u;
 
 /**
  * Parses a fraction (`"-3/4"`) or a decimal with an optional exponent
  * (`"1.5e-3"`) exactly, ignoring surrounding whitespace. Effect's
- * `Rational.fromString` reads only the fraction form.
+ * `Rational.fromString` reads only the fraction form. An exponent beyond
+ * ±10,000 is refused, since the exact value would have that many digits.
  *
  * @example
  * ```ts
@@ -251,8 +255,9 @@ export const parse = (input: string): Option.Option<Rational.Rational> => {
   const [, sign, intPart = "", fracPart = "", expPart] = m;
   if (Str.isEmpty(intPart) && Str.isEmpty(fracPart)) return Option.none();
   const digits = BigInt(`${intPart}${fracPart}` || "0") * (sign === "-" ? -1n : 1n);
-  const exp = (expPart === undefined ? 0 : Number(expPart)) - fracPart.length;
-  if (!Number.isSafeInteger(exp)) return Option.none();
+  const exponent = expPart === undefined ? 0 : Number(expPart);
+  if (Math.abs(exponent) > MAX_EXPONENT) return Option.none();
+  const exp = exponent - fracPart.length;
   return Option.some(
     exp >= 0
       ? Rational.fromBigInt(digits * 10n ** BigInt(exp))

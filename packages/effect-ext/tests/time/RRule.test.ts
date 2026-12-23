@@ -150,6 +150,11 @@ describe("RRule.parser", () => {
 });
 
 describe("RRule.parse", () => {
+  it("refuses a count or interval past the safe integers", () => {
+    expect(parseSync("FREQ=DAILY;INTERVAL=9007199254740991").interval).toBe(9007199254740991);
+    expect(failure("FREQ=DAILY;INTERVAL=9007199254740993")).toContain("interval (1 or more)");
+  });
+
   it.effect("fails with a ParseError", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(RRule.parse("FREQ=DAILY;COUNT=x"));

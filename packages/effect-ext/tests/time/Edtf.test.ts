@@ -158,6 +158,15 @@ describe("Edtf.parse and Edtf.format", () => {
   });
 });
 
+describe("Edtf.parse on a huge exponent", () => {
+  it.each(["Y1E16", "Y-17E777777777", "Y1E0440404040440404", "[Y0E999999999S1]"])(
+    "refuses %s without computing the year",
+    (input) => {
+      expect(Result.isFailure(Edtf.parse(input))).toBe(true);
+    },
+  );
+});
+
 describe("Edtf.bounds", () => {
   it.each<[string, readonly [End, End]]>([
     ["1985-04-12", [day(1985, 4, 12), day(1985, 4, 12)]],
