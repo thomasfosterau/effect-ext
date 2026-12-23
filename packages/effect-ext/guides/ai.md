@@ -49,13 +49,13 @@ A result that fails validation fails the call with an `AiError` whose reason is 
 
 | effect-ext tag | Nearest `effect/ai` module | Providers here |
 | --- | --- | --- |
-| `RerankerModel` | `EmbeddingModel` (same shape; upstream has no reranker) | `effect-ai-cohere`, `effect-ai-voyage`, `effect-ai-cloudflare` (`Cohere`) |
+| `RerankerModel` | `EmbeddingModel` (same shape; upstream has no reranker) | `effect-ai-cohere`, `effect-ai-voyage`, `effect-ai-cloudflare` (`Cohere`, `WorkersAiRun`) |
 | `ClassifierModel` | `DecisionModel` (`fromDecisionModel` adapts it) | `effect-ai-cohere`; any `LanguageModel` or `DecisionModel` through the adapters |
 | `DocumentParseModel` | none (`LanguageModel` file parts are input only) | `effect-ai-mistral` (PDF, office documents, images; by page), `effect-ai-cloudflare` (`WorkersAiDocumentParseModel`: PDF, office documents, HTML, images; as one page), `effect-ai-cohere` (images) |
 | `ModerationModel` | none | `effect-ai-cloudflare` (`OpenAiModeration`); any `LanguageModel` through `fromLanguageModel` |
 | `MultimodalEmbeddingModel` | `EmbeddingModel` (same shape; upstream embeds strings only) | `effect-ai-cohere` (text and images), `effect-ai-voyage` (text, images and video) |
-| `SpeechModel` | none (`TranscriptionModel` is the reverse) | `effect-ai-elevenlabs` |
-| `ImageModel` | none (`LanguageModel` file parts are input only) | none yet |
+| `SpeechModel` | none (`TranscriptionModel` is the reverse) | `effect-ai-elevenlabs`, `effect-ai-cloudflare` (`WorkersAiRun`) |
+| `ImageModel` | none (`LanguageModel` file parts are input only) | `effect-ai-cloudflare` (`WorkersAiRun`) |
 | `VoiceConversionModel` | none | `effect-ai-elevenlabs` |
 | `Speaker`, `Dictation` | `TranscriptionModel` (`Dictation` streams its `SegmentUpdate`s) | `effect-platform-browser` (`LiveSpeech`) |
 

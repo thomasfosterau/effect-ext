@@ -31,9 +31,7 @@ const WireOptions = Schema.Struct({
   "cf-aig-cache-key": Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\x20-\x7e]+$/))),
   "cf-aig-collect-log": Schema.optionalKey(Schema.Boolean),
   "cf-aig-request-timeout": Schema.optionalKey(wholeNumber),
-  "cf-aig-max-attempts": Schema.optionalKey(
-    wholeNumber.check(Schema.isBetween({ minimum: 1, maximum: 5 })),
-  ),
+  "cf-aig-max-attempts": Schema.optionalKey(Schema.Literals([1, 2, 3, 4, 5])),
   "cf-aig-retry-delay": Schema.optionalKey(wholeNumber.check(Schema.isLessThanOrEqualTo(60_000))),
   "cf-aig-backoff": Schema.optionalKey(Schema.Literals(["constant", "linear", "exponential"])),
   "cf-aig-metadata": Schema.optionalKey(
@@ -50,7 +48,8 @@ const WireOptions = Schema.Struct({
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
-type Control = (typeof WireOptions.Type)[keyof typeof WireOptions.Type];
+type WireOptions = typeof WireOptions.Type;
+type Control = WireOptions[keyof WireOptions];
 
 /** A header carries bytes, so metadata outside ASCII is sent as JSON escapes. */
 const encodeValue = (value: Control): string =>
@@ -75,16 +74,13 @@ const inUnit = (
     ),
   );
 
-/**
- * The `cf-aig-*` headers for the controls in force: the calling fiber's over
- * `defaults`. Fails with the reason when the gateway could not take one.
- */
-export const requestHeaders = (
-  defaults: GatewayRequestOptions = {},
-): Effect.Effect<Record<string, string>, Schema.SchemaError> =>
+/** The controls in force, the calling fiber's over `defaults`, checked against the gateway's limits. */
+const controlsInForce = (
+  defaults: GatewayRequestOptions,
+): Effect.Effect<WireOptions, Schema.SchemaError> =>
   Effect.gen(function* () {
     const options = { ...defaults, ...(yield* GatewayOptions) };
-    const wire: Readonly<Record<string, Control>> = yield* Schema.decodeEffect(WireOptions)(
+    return yield* Schema.decodeUnknownEffect(WireOptions)(
       fields({
         "cf-aig-skip-cache": options.skipCache,
         "cf-aig-cache-ttl": inUnit(Option.fromUndefinedOr(options.cacheTtl), Duration.toSeconds),
@@ -101,7 +97,62 @@ export const requestHeaders = (
         "cf-aig-no-wholesale": options.noWholesale,
       }),
     );
-    return R.map(wire, encodeValue);
+  });
+
+/**
+ * The `cf-aig-*` headers for the controls in force: the calling fiber's over
+ * `defaults`. Fails with the reason when the gateway could not take one.
+ */
+export const requestHeaders = (
+  defaults: GatewayRequestOptions = {},
+): Effect.Effect<Record<string, string>, Schema.SchemaError> =>
+  Effect.map(controlsInForce(defaults), (wire: Readonly<Record<string, Control>>) =>
+    R.map(wire, encodeValue),
+  );
+
+/** The controls as `env.AI.run`'s `gateway` option spells them. */
+export interface RunGatewayOptions {
+  readonly id: string;
+  readonly skipCache?: boolean;
+  readonly cacheTtl?: number;
+  readonly cacheKey?: string;
+  readonly collectLog?: boolean;
+  readonly metadata?: Record<string, string | number | boolean>;
+  readonly requestTimeoutMs?: number;
+  readonly retries?: {
+    readonly maxAttempts?: 1 | 2 | 3 | 4 | 5;
+    readonly retryDelayMs?: number;
+    readonly backoff?: "constant" | "linear" | "exponential";
+  };
+}
+
+/**
+ * {@link requestHeaders} for `env.AI.run`, which takes the controls as an
+ * option of its own. It has none for `noWholesale`: Workers AI uses no
+ * provider key.
+ */
+export const runGatewayOptions = (
+  id: string,
+  defaults: GatewayRequestOptions = {},
+): Effect.Effect<RunGatewayOptions, Schema.SchemaError> =>
+  Effect.map(controlsInForce(defaults), (wire) => {
+    const retries = {
+      maxAttempts: wire["cf-aig-max-attempts"],
+      retryDelayMs: wire["cf-aig-retry-delay"],
+      backoff: wire["cf-aig-backoff"],
+    };
+    return {
+      id,
+      ...fields({
+        skipCache: wire["cf-aig-skip-cache"],
+        cacheTtl: wire["cf-aig-cache-ttl"],
+        cacheKey: wire["cf-aig-cache-key"],
+        collectLog: wire["cf-aig-collect-log"],
+        metadata: wire["cf-aig-metadata"],
+        requestTimeoutMs: wire["cf-aig-request-timeout"],
+        retries: R.some(retries, P.isNotUndefined) ? fields(retries) : undefined,
+      }),
+    };
   });
 
 /** Reports a response's log ids to the current span and to any collector. */
@@ -161,13 +212,18 @@ export const embeddingBatchKey = (context: Context.Context<never>) => [
   Context.get(context, LogCollector),
 ];
 
-const toMetadata = (logs: ReadonlyArray<GatewayLog>): Response.ProviderMetadata => ({
-  cloudflare: {
-    gateway: Arr.map(logs, (log) =>
-      R.getSomes({ logId: log.logId, requestId: log.requestId, step: log.step }),
-    ),
-  },
-});
+/** Log ids as a response's `metadata`: empty when no gateway answered. */
+export const toMetadata = (logs: ReadonlyArray<GatewayLog>): Response.ProviderMetadata =>
+  Arr.match(logs, {
+    onEmpty: () => ({}),
+    onNonEmpty: (some) => ({
+      cloudflare: {
+        gateway: Arr.map(some, (log) =>
+          R.getSomes({ logId: log.logId, requestId: log.requestId, step: log.step }),
+        ),
+      },
+    }),
+  });
 
 /**
  * Adds the logs of the requests `self` made to its response's metadata, as

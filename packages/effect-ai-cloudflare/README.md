@@ -1,14 +1,14 @@
 # @thomasfosterau/effect-ai-cloudflare
 
-Cloudflare AI for [Effect](https://effect.website), built on the official [`@effect/ai-cloudflare`](https://www.npmjs.com/package/@effect/ai-cloudflare): its Workers AI decision models, plus Anthropic, Cohere and OpenAI moderation routed through a **Cloudflare AI Gateway** by Worker binding or public HTTPS endpoint. Provider keys are BYOK, configured on the gateway and never in application code. Formerly `@thomasfosterau/effect-ai-gateway` (deprecated; every export kept its name).
+Cloudflare AI for [Effect](https://effect.website), built on the official [`@effect/ai-cloudflare`](https://www.npmjs.com/package/@effect/ai-cloudflare): its Workers AI decision models, Workers AI language, embedding, reranking, transcription, speech and image models, plus Anthropic, Cohere and OpenAI moderation routed through a **Cloudflare AI Gateway** by Worker binding or public HTTPS endpoint. Provider keys are BYOK, configured on the gateway and never in application code. Formerly `@thomasfosterau/effect-ai-gateway` (deprecated; every export kept its name).
 
 ## Install
 
 ```sh
-pnpm add @thomasfosterau/effect-ai-cloudflare @thomasfosterau/effect-ext @thomasfosterau/effect-ai-cohere effect @effect/ai-cloudflare @effect/ai-anthropic
+pnpm add @thomasfosterau/effect-ai-cloudflare @thomasfosterau/effect-ext @thomasfosterau/effect-ai-cohere effect @effect/ai-cloudflare @effect/ai-anthropic @effect/ai-openai-compat
 ```
 
-`effect` and `@effect/ai-cloudflare` (`^4.0.6`, the first `@effect/ai-cloudflare` with AI Gateway routing) and `@effect/ai-anthropic` (`^4.0.0`) are peer dependencies: `effect` must be a single copy across your app. A Worker's `env.AI`, typed by `@cloudflare/workers-types` `>=4.20250312.0`, is assignable to its binding type; the package doesn't depend on workers-types. `@thomasfosterau/effect-ext` and `@thomasfosterau/effect-ai-cohere` are dependencies; add `@thomasfosterau/effect-ext` yourself to import the `RerankerModel` / `ModerationModel` tags.
+`effect`, `@effect/ai-cloudflare`, `@effect/ai-anthropic` and `@effect/ai-openai-compat` (all `^4.2.0`) are peer dependencies: `effect` must be a single copy across your app. A Worker's `env.AI`, typed by `@cloudflare/workers-types` `>=4.20250312.0`, is assignable to its binding type; the package doesn't depend on workers-types. `@thomasfosterau/effect-ext` and `@thomasfosterau/effect-ai-cohere` are dependencies; add `@thomasfosterau/effect-ext` yourself to import the `RerankerModel` / `ModerationModel` tags.
 
 ## Worker binding example
 
@@ -52,6 +52,57 @@ const program = RerankerModel.rerank({
 ```
 
 Use `…LayerUrl` instead when the `GatewayUrlConfig` value is already explicit. Every `…LayerUrlConfig` also accepts no `gateway` option and then defaults to `Url.gatewayUrlConfig`: `CF_ACCOUNT_ID`, `CF_AIG_GATEWAY_ID` and `CF_AIG_TOKEN`, all required. Workers AI additionally defaults its API token to `CF_API_TOKEN`; its `apiToken` and `apiUrl` configs can be replaced just like `gateway`.
+
+## Workers AI example
+
+`WorkersAiRun.layer` runs models through `env.AI`. This Worker embeds a query, then reranks what it finds, with both models in one layer:
+
+```ts
+import { Effect, Layer } from "effect";
+import { EmbeddingModel } from "effect/ai";
+import { RerankerModel } from "@thomasfosterau/effect-ext";
+import { WorkersAiRun } from "@thomasfosterau/effect-ai-cloudflare";
+
+interface Env {
+  readonly AI: Ai;
+}
+declare const search: (vector: ReadonlyArray<number>) => Effect.Effect<ReadonlyArray<string>>;
+
+const models = Layer.mergeAll(
+  WorkersAiRun.embeddingLayer({ model: "@cf/baai/bge-m3" }),
+  WorkersAiRun.rerankerLayer(),
+);
+
+const answer = Effect.fn(function* (query: string) {
+  const embeddings = yield* EmbeddingModel.EmbeddingModel;
+  const { vector } = yield* embeddings.embed(query);
+  const documents = yield* search(vector);
+  const { results } = yield* RerankerModel.rerank({ query, documents, topN: 3 });
+  return results.map(({ index }) => documents[index]);
+});
+
+export default {
+  fetch: (request, env) =>
+    answer(new URL(request.url).searchParams.get("q") ?? "").pipe(
+      Effect.map((found) => Response.json(found)),
+      Effect.provide(Layer.provide(models, WorkersAiRun.layer({ ai: env.AI }))),
+      Effect.runPromise,
+    ),
+} satisfies ExportedHandler<Env>;
+```
+
+Outside a Worker, `WorkersAiRun.layerUrl({ accountId, apiToken })` runs the same models over REST. Either takes a `gatewayId` to go through an AI Gateway.
+
+| Service | Constructor | Models |
+| --- | --- | --- |
+| `LanguageModel` | `WorkersAi.languageModelLayer` (REST) | Any text generation model, such as `@cf/openai/gpt-oss-120b` or `@cf/meta/llama-3.3-70b-instruct-fp8-fast` |
+| `EmbeddingModel` | `WorkersAi.embeddingLayer` (REST, reports tokens used), `WorkersAiRun.embeddingLayer` | Any text embedding model, such as `@cf/baai/bge-m3` or `@cf/qwen/qwen3-embedding-0.6b` |
+| `RerankerModel` | `WorkersAiRun.rerankerLayer` | `@cf/baai/bge-reranker-base` |
+| `TranscriptionModel` | `WorkersAiRun.transcriptionLayer` | `@cf/openai/whisper-large-v3-turbo` |
+| `SpeechModel` | `WorkersAiRun.speechLayer` | `@cf/deepgram/aura-1` (default), `@cf/deepgram/aura-2-en`, `@cf/deepgram/aura-2-es` |
+| `ImageModel` | `WorkersAiRun.imageLayer` | `@cf/black-forest-labs/flux-1-schnell` (default), the Stable Diffusion models, `@cf/leonardo/lucid-origin`, `@cf/leonardo/phoenix-1.0`; not `flux-2`, which takes a form |
+
+Each `model` option lists the ids it knows and accepts any other. An `AiError` carries Workers AI's own error code in its reason's `metadata`.
 
 ## Document parsing example
 
@@ -123,11 +174,14 @@ Each module is a namespace on the root (`import { Cohere } from "@thomasfosterau
 | `OpenAiModeration` | `makeModel`, `modelLayer` | `modelLayerUrl`, `modelLayerUrlConfig` |
 | `WorkersAi` client | REST only: `makeCloudflareClient`, `cloudflareClientLayer` | `cloudflareClientLayerConfig` |
 | `WorkersAi` decisions | REST only: `makeDecisionModel`, `decisionModelLayer` | `decisionModelLayerConfig` |
+| `WorkersAi` language model | REST only: `makeLanguageModel`, `languageModelLayer` (the gateway is optional) | `languageModelLayerConfig` |
+| `WorkersAi` embeddings | REST only: `makeEmbeddingModel`, `embeddingLayer` (the gateway is optional) | `embeddingLayerConfig` |
+| `WorkersAiRun` | `layer` (the gateway is optional) | `layerUrl`, `layerUrlConfig` (Cloudflare's REST API, the gateway is optional) |
 | `WorkersAiDocumentParseModel` | `make`, `layer` (no gateway) | `layerUrl`, `layerUrlConfig` (Cloudflare's REST API, no gateway) |
 
 `make…` constructors return an effect containing the service. `…Layer` constructors provide that service through a Worker binding; `…LayerUrl` takes an explicit gateway value; `…LayerUrlConfig` loads it through `Config`.
 
-**Every HTTP-backed constructor requires an `HttpClient` from its caller.** Provide `FetchHttpClient.layer`, or provide your own client layer to add tracing, retries, rate limiting or test doubles; none is installed internally. Moderation's raw Worker `AI.run()` binding transport and document parsing's `env.AI.toMarkdown` are the exceptions and have no HTTP requirement. Provider-call failures are `AiError`s naming the module and method; config layers can also fail construction with `ConfigError`.
+**Every HTTP-backed constructor requires an `HttpClient` from its caller.** Provide `FetchHttpClient.layer`, or provide your own client layer to add tracing, retries, rate limiting or test doubles; none is installed internally. `WorkersAiRun.layer`, moderation's raw Worker `AI.run()` binding transport and document parsing's `env.AI.toMarkdown` are the exceptions and have no HTTP requirement. Provider-call failures are `AiError`s naming the module and method; config layers can also fail construction with `ConfigError`.
 
 | Shared module | What it contains |
 | --- | --- |

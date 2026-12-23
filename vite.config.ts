@@ -284,6 +284,7 @@ export default defineConfig({
           "packages/effect-ai-cloudflare/tests/openai-moderation.test.ts",
           "packages/effect-ai-cloudflare/tests/openai-moderation-url.test.ts",
           "packages/effect-ai-cloudflare/tests/workers-ai.test.ts",
+          "packages/effect-ai-cloudflare/tests/workers-ai-{models,run}.test.ts",
         ],
         rules: {
           "effecttsgo/strict-effect-provide": "off",
