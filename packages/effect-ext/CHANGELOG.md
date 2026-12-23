@@ -1,5 +1,18 @@
 # @thomasfosterau/effect-ext
 
+## 0.14.1
+
+### Patch Changes
+
+- [#423](https://github.com/thomasfosterau/effect-ext/pull/423) [`3cbce35`](https://github.com/thomasfosterau/effect-ext/commit/3cbce356ae22532dab197b9ff1f9fb3875e25915) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Feed.detect` and `Feed.parse` find the root element in time linear in the body's length. A body of comments or processing instructions with no root element took exponential time: 26 empty comments blocked the thread for seconds. A comment and a processing instruction now end at their first terminator, as XML requires, one DOCTYPE is read, and a `]` inside a literal, comment or instruction of its internal subset no longer ends the subset.
+
+- [#425](https://github.com/thomasfosterau/effect-ext/pull/425) [`080b3ec`](https://github.com/thomasfosterau/effect-ext/commit/080b3ec5dd242631e0b3a90f07d5927f00c0eb97) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Fix parser bugs found by fuzzing:
+  
+  - `Edtf.parse` refuses a year with an exponent above 15 (`Y-17E777777777`) at once, instead of hanging or throwing while computing it. Such a year is always out of range.
+  - `RationalExt.parse` returns `Option.none()` for an exponent beyond ±10,000 instead of hanging or throwing.
+  - `RRule.parser` refuses a `COUNT` or `INTERVAL` past `Number.MAX_SAFE_INTEGER`, which was read inexactly and could not be formatted.
+  - `MimeType.parse` takes linear time on long runs of white space.
+
 ## 0.14.0
 
 ### Minor Changes

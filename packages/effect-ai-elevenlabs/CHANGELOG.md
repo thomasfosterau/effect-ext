@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-ai-elevenlabs
 
+## 0.14.1
+
+### Patch Changes
+
+- Updated dependencies [[`3cbce35`](https://github.com/thomasfosterau/effect-ext/commit/3cbce356ae22532dab197b9ff1f9fb3875e25915), [`080b3ec`](https://github.com/thomasfosterau/effect-ext/commit/080b3ec5dd242631e0b3a90f07d5927f00c0eb97)]:
+  - @thomasfosterau/effect-ext@0.14.1
+
 ## 0.14.0
 
 ### Patch Changes
