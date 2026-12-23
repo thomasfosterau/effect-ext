@@ -39,4 +39,5 @@
 
 export * as VoyageClient from "./VoyageClient";
 export * as VoyageEmbeddingModel from "./VoyageEmbeddingModel";
+export * as VoyageMultimodalEmbeddingModel from "./VoyageMultimodalEmbeddingModel";
 export * as VoyageRerankerModel from "./VoyageRerankerModel";

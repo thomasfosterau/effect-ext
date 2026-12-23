@@ -281,11 +281,17 @@ export type ChatStreamEvent = typeof ChatStreamEvent.Type;
 
 // ── Embed ─────────────────────────────────────────────────────────────
 
-/** The `/v2/embed` request body. */
+/** One part of a multimodal embed input. An image's URL is a `data:` URL. */
+export type EmbedContent =
+  | { readonly type: "text"; readonly text: string }
+  | { readonly type: "image_url"; readonly image_url: { readonly url: string } };
+
+/** The `/v2/embed` request body, which has either `texts` or `inputs`. */
 export interface EmbedRequest {
   readonly model: string;
   readonly input_type: string;
-  readonly texts: ReadonlyArray<string>;
+  readonly texts?: ReadonlyArray<string>;
+  readonly inputs?: ReadonlyArray<{ readonly content: ReadonlyArray<EmbedContent> }>;
   readonly output_dimension?: number;
   readonly embedding_types: ReadonlyArray<string>;
 }
@@ -303,7 +309,13 @@ export const EmbedResponse = Schema.Struct({
     Schema.NullOr(
       Schema.Struct({
         billed_units: Schema.optional(
-          Schema.NullOr(Schema.Struct({ input_tokens: Schema.optional(Schema.Finite) })),
+          Schema.NullOr(
+            Schema.Struct({
+              input_tokens: Schema.optional(Schema.Finite),
+              images: Schema.optional(Schema.NullOr(Schema.Finite)),
+              image_tokens: Schema.optional(Schema.NullOr(Schema.Finite)),
+            }),
+          ),
         ),
       }),
     ),

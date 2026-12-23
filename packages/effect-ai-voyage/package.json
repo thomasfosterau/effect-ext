@@ -33,6 +33,7 @@
     ".": "./src/index.ts",
     "./VoyageClient": "./src/VoyageClient.ts",
     "./VoyageEmbeddingModel": "./src/VoyageEmbeddingModel.ts",
+    "./VoyageMultimodalEmbeddingModel": "./src/VoyageMultimodalEmbeddingModel.ts",
     "./VoyageRerankerModel": "./src/VoyageRerankerModel.ts"
   },
   "publishConfig": {
@@ -51,6 +52,10 @@
       "./VoyageEmbeddingModel": {
         "types": "./dist/VoyageEmbeddingModel.d.ts",
         "import": "./dist/VoyageEmbeddingModel.js"
+      },
+      "./VoyageMultimodalEmbeddingModel": {
+        "types": "./dist/VoyageMultimodalEmbeddingModel.d.ts",
+        "import": "./dist/VoyageMultimodalEmbeddingModel.js"
       },
       "./VoyageRerankerModel": {
         "types": "./dist/VoyageRerankerModel.d.ts",

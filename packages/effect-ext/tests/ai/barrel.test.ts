@@ -21,6 +21,7 @@ const EXTENSION_ONLY = [
   "SpeechModel",
   "ImageModel",
   "ModerationModel",
+  "MultimodalEmbeddingModel",
   "VoiceConversionModel",
   "Speaker",
   "Dictation",

@@ -21,6 +21,7 @@ import * as Rfc9557 from "@thomasfosterau/effect-ext/Rfc9557";
 import * as Robots from "@thomasfosterau/effect-ext/Robots";
 import * as RRule from "@thomasfosterau/effect-ext/RRule";
 import { LinkHeader, UriTemplate } from "@thomasfosterau/effect-ext/UriTemplate";
+import { imagePixels } from "../src/internal/image-size.ts";
 import { mutate } from "./mutate.ts";
 
 /** Inputs per parser; set `FUZZ_RUNS` for a longer run. */
@@ -119,6 +120,14 @@ const ROBOTS: Samples = [
   "User-agent: a*\nDisallow: /x*y$\nAllow: /%7ez\nCrawl-delay: 1.5\n# c\nSitemap: http://x\n\nuser-agent:*\ndisallow:",
 ];
 
+/** Image headers, a byte a character: PNG, JPEG (an APP0 segment, then the frame), GIF and lossy WebP. */
+const IMAGES: Samples = [
+  "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x02\0\0\0\x03",
+  "\xff\xd8\xff\xe0\0\x04\0\0\xff\xc0\0\x11\x08\0\x03\0\x02\0\0",
+  "GIF89a\x02\0\x03\0",
+  "RIFF\0\0\0\0WEBPVP8 \0\0\0\0\0\0\0\x9d\x01\x2a\x02\0\x03\0",
+];
+
 describe("mutated input", () => {
   it.effect("feeds", () => fuzz(FEEDS, (text) => Effect.as(Feed.parse(text), true)));
   it.effect("OPML", () => fuzz(OUTLINES, (text) => Effect.as(Opml.parse(text), true)));
@@ -151,6 +160,12 @@ describe("mutated input", () => {
   it.effect("URI templates", () => fuzz(TEMPLATES, returns(UriTemplate.parse)));
   it.effect("Accept-Language", () =>
     fuzz(["en-AU,en;q=0.9,*;q=0.1", "fr;q=1.000"], returns(AcceptLanguage.parse)),
+  );
+  it.effect("image headers", () =>
+    fuzz(
+      IMAGES,
+      returns((text) => imagePixels(Uint8Array.from(text, (byte) => byte.charCodeAt(0)))),
+    ),
   );
   it.effect("robots.txt", () =>
     fuzz(

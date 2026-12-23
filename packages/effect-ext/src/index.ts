@@ -13,7 +13,7 @@
  * RFC 9557, ISO 8601 durations, POSIX TZ, cron, RFC 5545 `RRULE`, IANA
  * zone names, TZif), and the provider-neutral AI service abstractions
  * `effect/ai` lacks (`RerankerModel`, `ClassifierModel`, `SpeechModel`,
- * `DocumentParseModel`, `ImageModel`, `ModerationModel`,
+ * `DocumentParseModel`, `ImageModel`, `ModerationModel`, `MultimodalEmbeddingModel`,
  * `VoiceConversionModel`, `Speaker`, `Dictation`). The LLM evaluation toolkit is its own barrel,
  * `@thomasfosterau/effect-ext/evals`, and not re-exported here. Each module
  * is also its own entry point
@@ -324,6 +324,13 @@ export * as Mime from "./Mime.ts";
  * @since 0.1.0
  */
 export * as ModerationModel from "./ModerationModel.ts";
+
+/**
+ * The provider-neutral service for embedding text, images and video together.
+ *
+ * @since 0.15.0
+ */
+export * as MultimodalEmbeddingModel from "./MultimodalEmbeddingModel.ts";
 
 /**
  * Content negotiation: the verdict over the representations a server can produce.

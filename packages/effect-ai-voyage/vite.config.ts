@@ -15,6 +15,7 @@ export default packageConfig({
     index: "src/index.ts",
     VoyageClient: "src/VoyageClient.ts",
     VoyageEmbeddingModel: "src/VoyageEmbeddingModel.ts",
+    VoyageMultimodalEmbeddingModel: "src/VoyageMultimodalEmbeddingModel.ts",
     VoyageRerankerModel: "src/VoyageRerankerModel.ts",
   },
 });

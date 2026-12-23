@@ -104,7 +104,7 @@ export interface Service {
     AiError.AiError
   >;
 
-  /** Requests text embeddings from `/v2/embed`. */
+  /** Requests embeddings of text, or of text and images, from `/v2/embed`. */
   readonly embed: (
     request: Wire.EmbedRequest,
   ) => Effect.Effect<Wire.EmbedResponse, AiError.AiError>;

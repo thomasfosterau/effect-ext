@@ -50,7 +50,7 @@ const coverageFloors = {
 
 /** effect-ext's AI abstractions; the same list as `aiModules` in its vite.config.ts. */
 const aiModuleFiles =
-  "packages/effect-ext/src/{AiProvider,ClassifierModel,Dictation,DocumentParseModel,ImageModel,ModerationModel,RerankerModel,Speaker,SpeechModel,VoiceConversionModel}.ts";
+  "packages/effect-ext/src/{AiProvider,ClassifierModel,Dictation,DocumentParseModel,ImageModel,ModerationModel,MultimodalEmbeddingModel,RerankerModel,Speaker,SpeechModel,VoiceConversionModel}.ts";
 
 /** The AI providers, and effect-ext's AI abstractions, evals toolkit and their tests. */
 const aiPackages = [
@@ -655,7 +655,7 @@ export default defineConfig({
         // so the AI model tags and the providers that fill them match it and
         // combine with upstream models without conversion.
         files: [
-          "packages/effect-ext/src/{Classifier,DocumentParse,Image,Moderation,Reranker,Speech,VoiceConversion}Model.ts",
+          "packages/effect-ext/src/{Classifier,DocumentParse,Image,Moderation,MultimodalEmbedding,Reranker,Speech,VoiceConversion}Model.ts",
           "packages/effect-ai-cloudflare/src/OpenAiModeration.ts",
         ],
         rules: { "effect/prefer-option-over-null": "off" },

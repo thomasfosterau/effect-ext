@@ -285,6 +285,10 @@
       "types": "./dist/ModerationModel.d.ts",
       "default": "./dist/ModerationModel.js"
     },
+    "./MultimodalEmbeddingModel": {
+      "types": "./dist/MultimodalEmbeddingModel.d.ts",
+      "default": "./dist/MultimodalEmbeddingModel.js"
+    },
     "./Negotiate": {
       "types": "./dist/Negotiate.d.ts",
       "default": "./dist/Negotiate.js"

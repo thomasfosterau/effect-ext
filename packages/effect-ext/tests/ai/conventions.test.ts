@@ -18,6 +18,7 @@ import {
   DocumentParseModel,
   ImageModel,
   ModerationModel,
+  MultimodalEmbeddingModel,
   RerankerModel,
   SpeechModel,
   VoiceConversionModel,
@@ -69,6 +70,12 @@ const documentParse = DocumentParseModel.make({
     }),
 });
 
+const multimodal = MultimodalEmbeddingModel.make({
+  accepts: {},
+  embed: () =>
+    Effect.succeed({ results: [[0.1, 0.2]], usage: { inputTokens: undefined }, metadata }),
+});
+
 const speech = SpeechModel.make({
   generate: () =>
     Effect.succeed({
@@ -114,6 +121,7 @@ describe("AI tag conventions", () => {
       expect(ClassifierModel.isClassifierModel(yield* classifier)).toBe(true);
       expect(ModerationModel.isModerationModel(yield* moderation)).toBe(true);
       expect(DocumentParseModel.isDocumentParseModel(yield* documentParse)).toBe(true);
+      expect(MultimodalEmbeddingModel.isMultimodalEmbeddingModel(yield* multimodal)).toBe(true);
       expect(SpeechModel.isSpeechModel(yield* speech)).toBe(true);
       expect(ImageModel.isImageModel(yield* image)).toBe(true);
       expect(VoiceConversionModel.isVoiceConversionModel(yield* voiceConversion)).toBe(true);
@@ -148,6 +156,14 @@ describe("AI tag conventions", () => {
           document: { data: new Uint8Array([1]), mediaType: "text/plain" },
         }).pipe(Effect.provideServiceEffect(DocumentParseModel.DocumentParseModel, documentParse)),
       );
+      const embedded = yield* run(
+        MultimodalEmbeddingModel.embed({ inputs: [[MultimodalEmbeddingModel.text("a")]] }).pipe(
+          Effect.provideServiceEffect(
+            MultimodalEmbeddingModel.MultimodalEmbeddingModel,
+            multimodal,
+          ),
+        ),
+      );
       const spoken = yield* run(
         SpeechModel.generate({ text: "hello" }).pipe(
           Effect.provideServiceEffect(SpeechModel.SpeechModel, speech),
@@ -173,6 +189,7 @@ describe("AI tag conventions", () => {
       expect(classified.metadata).toEqual(metadata);
       expect(moderated.metadata).toEqual(metadata);
       expect(parsed.metadata).toEqual(metadata);
+      expect(embedded.metadata).toEqual(metadata);
       expect(spoken.metadata).toEqual(metadata);
       expect(drawn.metadata).toEqual(metadata);
       expect(converted.metadata).toEqual(metadata);
@@ -182,6 +199,7 @@ describe("AI tag conventions", () => {
       expect(operationName(spans, "ClassifierModel.classify")).toBe("classify");
       expect(operationName(spans, "ModerationModel.moderate")).toBe("moderation");
       expect(operationName(spans, "DocumentParseModel.parse")).toBe("document_parsing");
+      expect(operationName(spans, "MultimodalEmbeddingModel.embed")).toBe("embeddings");
       expect(operationName(spans, "SpeechModel.generate")).toBe("text_to_speech");
       expect(operationName(spans, "SpeechModel.stream")).toBe("text_to_speech");
       expect(operationName(spans, "ImageModel.generate")).toBe("image_generation");

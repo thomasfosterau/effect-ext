@@ -49,10 +49,7 @@ import type * as HttpClientError from "effect/http/HttpClientError";
  * @example
  * ```ts
  * import * as assert from "node:assert";
- * import * as Arr from "effect/Array";
-import * as Clock from "effect/Clock";
-import type * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
+ * import * as Effect from "effect/Effect";
  * import * as Redacted from "effect/Redacted";
  * import * as Headers from "effect/http/Headers";
  * import { redactHeaders } from "@thomasfosterau/effect-ext/AiProvider";
@@ -199,10 +196,7 @@ export interface ErrorMappers {
  * @example
  * ```ts
  * import * as assert from "node:assert";
- * import * as Arr from "effect/Array";
-import * as Clock from "effect/Clock";
-import type * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
+ * import * as Effect from "effect/Effect";
  * import * as Exit from "effect/Exit";
  * import * as HttpClientError from "effect/http/HttpClientError";
  * import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -329,6 +323,62 @@ export const optionalField = <K extends string, V>(
     onNone: () => ({}),
     onSome: (present) => R.singleton(key, present),
   });
+
+/**
+ * Splits `items` into consecutive batches a provider's per-request limits
+ * allow: at most `maxItems`, whose weights total at most `maxWeight`, and which
+ * all have the same `group` when that is given. An item over `maxWeight` by
+ * itself goes alone.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import { batchByWeight } from "@thomasfosterau/effect-ext/AiProvider";
+ *
+ * assert.deepStrictEqual(
+ *   batchByWeight(["aa", "b", "cccc"], { maxItems: 10, maxWeight: 3, weight: (text) => text.length }),
+ *   [["aa", "b"], ["cccc"]],
+ * );
+ * ```
+ *
+ * @category payloads
+ *
+ * @since 0.15.0
+ */
+export const batchByWeight = <A>(
+  items: ReadonlyArray<A>,
+  options: {
+    readonly maxItems: number;
+    readonly maxWeight: number;
+    readonly weight: (item: A) => number;
+    readonly group?: (item: A) => string;
+  },
+): ReadonlyArray<ReadonlyArray<A>> => {
+  const groupOf = options.group ?? (() => "");
+  const batches = Arr.reduce(
+    items,
+    Arr.empty<{ readonly items: Array<A>; readonly group: string; weight: number }>(),
+    (acc, item) => {
+      const weight = options.weight(item);
+      const group = groupOf(item);
+      const open = Option.filter(
+        Arr.last(acc),
+        (last) =>
+          last.group === group &&
+          last.items.length < options.maxItems &&
+          last.weight + weight <= options.maxWeight,
+      );
+      if (Option.isSome(open)) {
+        open.value.items.push(item);
+        open.value.weight += weight;
+      } else {
+        acc.push({ items: [item], group, weight });
+      }
+      return acc;
+    },
+  );
+  return Arr.map(batches, (batch) => batch.items);
+};
 
 /**
  * The URL an OpenAI-style `image_url` part sends for an image file part: a
