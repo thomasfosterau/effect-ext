@@ -19,11 +19,13 @@ import {
   Browser,
   Credentials,
   DomObservers,
+  EyeDropper,
   FilePicker,
   Frames,
   Gamepads,
   InstalledApp,
   Keyboard,
+  LocalFonts,
   MediaDevices,
   MediaQuery,
   MediaSession,
@@ -34,6 +36,7 @@ import {
   Payments,
   PictureInPicture,
   ScreenOrientation,
+  Screens,
   SpeechRecognition,
   SpeechSynthesis,
   WakeLock,
@@ -260,6 +263,22 @@ class FakePaymentRequest {
   }
 }
 
+class FakeEyeDropper {
+  open() {
+    return Promise.resolve({ sRGBHex: "#ff8800" });
+  }
+}
+/** The window's own functions, recording whether each was called on the window. */
+const windowCalls: Array<unknown> = [];
+function queryLocalFonts(this: unknown) {
+  windowCalls.push(this === globalThis);
+  return Promise.resolve([]);
+}
+function getScreenDetails(this: unknown) {
+  windowCalls.push(this === globalThis);
+  return Promise.resolve(Object.assign(new EventTarget(), { screens: [], currentScreen: {} }));
+}
+
 const queries: Array<{ readonly self: unknown; readonly query: string }> = [];
 function matchMedia(this: unknown, query: string) {
   queries.push({ self: this, query });
@@ -272,7 +291,11 @@ installGlobals({
     permission: "granted",
     requestPermission: () => Promise.resolve("granted"),
   }),
+  EyeDropper: FakeEyeDropper,
+  queryLocalFonts,
+  getScreenDetails,
   screen: {
+    isExtended: true,
     orientation: Object.assign(new EventTarget(), {
       type: "portrait-primary",
       angle: 0,
@@ -473,6 +496,24 @@ describe("Browser.layer over a page's globals", () => {
       const details = { total: { label: "Total", amount: { currency: "AUD", value: "9.00" } } };
       expect(yield* Payments.canMakePayment(methods, details)).toBe(true);
       expect(paymentRequests).toStrictEqual([[methods, details, undefined]]);
+    }).pipe(Effect.provide(Browser.layer)),
+  );
+
+  it.effect("reaches the window's eyedropper, screens and fonts", () =>
+    Effect.gen(function* () {
+      expect({
+        color: yield* EyeDropper.pick,
+        fonts: yield* LocalFonts.query(),
+        extended: yield* Screens.isExtended,
+        screens: Option.map(yield* Stream.runHead(Screens.details), ({ screens }) => screens),
+        windowCalls,
+      }).toStrictEqual({
+        color: Option.some("#ff8800"),
+        fonts: [],
+        extended: true,
+        screens: Option.some([]),
+        windowCalls: [true, true],
+      });
     }).pipe(Effect.provide(Browser.layer)),
   );
 

@@ -13,6 +13,7 @@ export default packageConfig({
   coverageFloor,
   browserTests: true,
   entry: {
+    EyeDropper: "src/EyeDropper.ts",
     index: "src/index.ts",
     Animations: "src/Animations.ts",
     AppTabs: "src/AppTabs.ts",
@@ -34,8 +35,10 @@ export default packageConfig({
     DomObservers: "src/DomObservers.ts",
     Dialog: "src/Dialog.ts",
     Payments: "src/Payments.ts",
+    LocalFonts: "src/LocalFonts.ts",
     PictureInPicture: "src/PictureInPicture.ts",
     Popover: "src/Popover.ts",
+    Screens: "src/Screens.ts",
     ShadowDom: "src/ShadowDom.ts",
     Fullscreen: "src/Fullscreen.ts",
     Gamepads: "src/Gamepads.ts",

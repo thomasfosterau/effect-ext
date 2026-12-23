@@ -23,8 +23,10 @@ import type {
   PasswordData,
   WebAuthnLike,
 } from "../Credentials.ts";
+import type { EyeDropperLike } from "../EyeDropper.ts";
 import type { FilePickerLike } from "../FilePicker.ts";
 import type { AnimationFramesLike, IdleCallbacksLike } from "../Frames.ts";
+import type { QueryLocalFontsLike } from "../LocalFonts.ts";
 import type {
   MediaDevicesLike,
   MediaRecorderFactoryLike,
@@ -43,6 +45,7 @@ import type {
   PictureInPictureEnvironment,
 } from "../PictureInPicture.ts";
 import type { MakePaymentRequest } from "../Payments.ts";
+import type { ScreenDetailsLike, ScreensEnvironment } from "../Screens.ts";
 import type { RecognitionLike, SpeechRecognitionFactoryLike } from "../SpeechRecognition.ts";
 import type { SpeechSynthesisLike, UtteranceLike } from "../SpeechSynthesis.ts";
 import type { StorageEventsEnvironment } from "../StorageEvents.ts";
@@ -549,4 +552,38 @@ export const ambientTrustedTypes = (): Option.Option<TrustedTypesLike> => {
   const scope: { readonly trustedTypes?: TrustedTypesLike } & Pick<typeof globalThis, "navigator"> =
     globalThis;
   return Option.fromUndefinedOr(scope.trustedTypes);
+};
+
+/** `globalThis.EyeDropper`, where the agent has one (Chromium, on a desktop). */
+export const ambientEyeDropper = (): Option.Option<EyeDropperLike> => {
+  const scope: { readonly EyeDropper?: EyeDropperLike } & Pick<typeof globalThis, "navigator"> =
+    globalThis;
+  return Option.fromUndefinedOr(scope.EyeDropper);
+};
+
+/** `queryLocalFonts`, bound to the window, where the agent has it (Chromium, on a desktop). */
+export const ambientLocalFonts = (): Option.Option<QueryLocalFontsLike> => {
+  const scope: { readonly queryLocalFonts?: QueryLocalFontsLike } & Pick<
+    typeof globalThis,
+    "navigator"
+  > = globalThis;
+  return Option.map(Option.fromUndefinedOr(scope.queryLocalFonts), (queryLocalFonts) =>
+    queryLocalFonts.bind(globalThis),
+  );
+};
+
+/**
+ * `getScreenDetails`, bound to the window, and `screen.isExtended`, where the
+ * agent has the first (Chromium, on a desktop).
+ */
+export const ambientScreens = (): Option.Option<ScreensEnvironment> => {
+  const scope: { readonly getScreenDetails?: () => Promise<ScreenDetailsLike> } & Pick<
+    typeof globalThis,
+    "navigator"
+  > = globalThis;
+  return Option.map(Option.fromUndefinedOr(scope.getScreenDetails), (getScreenDetails) => ({
+    getScreenDetails: getScreenDetails.bind(globalThis),
+    isExtended: () =>
+      P.hasProperty(globalThis.screen, "isExtended") && globalThis.screen.isExtended === true,
+  }));
 };
