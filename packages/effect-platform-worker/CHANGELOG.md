@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-platform-worker
 
+## 0.15.0
+
+### Patch Changes
+
+- Updated dependencies [[`08ad444`](https://github.com/thomasfosterau/effect-ext/commit/08ad44403ca835f26543b5094fed98d3e893c714), [`fd4f107`](https://github.com/thomasfosterau/effect-ext/commit/fd4f1070169039b02a14454f29caf90781017de0), [`16508cd`](https://github.com/thomasfosterau/effect-ext/commit/16508cd7ddae54c41ee4fd1a6d642e9a876b19b2), [`f663685`](https://github.com/thomasfosterau/effect-ext/commit/f6636859fa3e75daa18db4ca2e8051ce180f8c52), [`3b9d594`](https://github.com/thomasfosterau/effect-ext/commit/3b9d594f7851c8271528abcc8ebc0b5b1bdf1c4d), [`72da31a`](https://github.com/thomasfosterau/effect-ext/commit/72da31a36515a0c7d236809e99d821b8b7fc1e05), [`c5fd080`](https://github.com/thomasfosterau/effect-ext/commit/c5fd08042a4cd9a69136cabbbd07a08d33cf4645), [`0382b5c`](https://github.com/thomasfosterau/effect-ext/commit/0382b5cbf3b6bda4b84cdf390279c5cb4cef7776)]:
+  - @thomasfosterau/effect-platform-worker-shared@0.15.0
+
 ## 0.14.1
 
 ### Patch Changes

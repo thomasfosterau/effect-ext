@@ -1,5 +1,20 @@
 # @thomasfosterau/effect-ai-elevenlabs
 
+## 0.15.0
+
+### Minor Changes
+
+- [#434](https://github.com/thomasfosterau/effect-ext/pull/434) [`162c2a0`](https://github.com/thomasfosterau/effect-ext/commit/162c2a006a65120158c035ee84585b1e927a98b5) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `ElevenLabsTranscriptionModel.layerRealtime` (and `makeRealtime`) transcribes live audio through `TranscriptionModel.transcribeLive`, over Scribe's realtime WebSocket (`scribe_v3_live` by default, or `scribe_v2_realtime`). It needs a `Socket.WebSocketConstructor` that can send headers, such as `NodeSocket.layerWebSocketConstructor`; the API key is never put in the URL.
+  
+  `ElevenLabsTranscriptionModel.layer` now defaults to `scribe_v3` instead of `scribe_v1`, which ElevenLabs has deprecated. Pass `modelId: "scribe_v1"` to keep the old model. `Model` also lists `scribe_v2` and `scribe_v2_medical`.
+  
+  `ElevenLabsClient.Service` gains a `speechToTextRealtime` method, which a hand-written double must now provide.
+
+### Patch Changes
+
+- Updated dependencies [[`4022306`](https://github.com/thomasfosterau/effect-ext/commit/4022306edd42692fc786874583a587888eeb5a57), [`e303198`](https://github.com/thomasfosterau/effect-ext/commit/e30319881e54c08e35d5f5638e661755e6a2af62), [`162c2a0`](https://github.com/thomasfosterau/effect-ext/commit/162c2a006a65120158c035ee84585b1e927a98b5), [`3687518`](https://github.com/thomasfosterau/effect-ext/commit/3687518576d51163d3e7782f7add14021d8537c9), [`e5fc08b`](https://github.com/thomasfosterau/effect-ext/commit/e5fc08b4f6d434b709fd38c19f7d23ba9dc3b480), [`3f50577`](https://github.com/thomasfosterau/effect-ext/commit/3f50577e8506dbf349daab6a6e90cb9c2eb0fa0d), [`4e7ed3a`](https://github.com/thomasfosterau/effect-ext/commit/4e7ed3a64749565dabf242d8e3af713c834735e1), [`db8ccbc`](https://github.com/thomasfosterau/effect-ext/commit/db8ccbc99d07dab213c1a461bd16274007be155a), [`6e1e028`](https://github.com/thomasfosterau/effect-ext/commit/6e1e02841da4ac0567d67de434d097a8d85b1e4a)]:
+  - @thomasfosterau/effect-ext@0.15.0
+
 ## 0.14.1
 
 ### Patch Changes

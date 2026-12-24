@@ -1,5 +1,34 @@
 # @thomasfosterau/effect-ai-cohere
 
+## 0.15.0
+
+### Minor Changes
+
+- [#435](https://github.com/thomasfosterau/effect-ext/pull/435) [`7f7724d`](https://github.com/thomasfosterau/effect-ext/commit/7f7724d717ac98e21ba58e5d27af6e5dee6618c7) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Set AI Gateway request controls and read its log ids. `Gateway.withGatewayOptions` applies caching, logging, timeout, retry, metadata and billing controls to the gateway calls inside it, over the `requestOptions` every constructor now takes. `cf-aig-log-id`, `cf-aig-request-id` and `cf-aig-step` are on the current span, in a reranker's and a moderation's `metadata.cloudflare.gateway`, and returned beside any other call's result by `Gateway.withGatewayLogs`.
+  
+  `Binding.gatewayRun` takes `extraHeaders` for the gateway, and `Binding.GatewayRunOptions.extraHeaders` is no longer `never`.
+  
+  `CohereEmbeddingModel` takes `batchKey`, `EmbeddingModel.make`'s own option, so that concurrent `embed` calls with different per-call settings are not batched together.
+
+- [#438](https://github.com/thomasfosterau/effect-ext/pull/438) [`4022306`](https://github.com/thomasfosterau/effect-ext/commit/4022306edd42692fc786874583a587888eeb5a57) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DocumentParseModel`, for turning a PDF, office document or image into Markdown.
+  
+  - `DocumentParseModel.parse({ document, pages, includeImages })` gives the document's pages as Markdown. A media type, size, URL, page selection or image request the provider does not support fails with an `AiError` before any request.
+  - `MistralDocumentParseModel` implements it over `/v1/ocr`, with page selection and page images. `MistralClient` gains `createOcr`.
+  - `WorkersAiDocumentParseModel` implements it over `env.AI.toMarkdown` or Cloudflare's REST API. A document is one page.
+  - `CohereDocumentParseModel` implements it over `/v2/parse`, for images. `CohereClient` gains `parse`.
+
+- [#437](https://github.com/thomasfosterau/effect-ext/pull/437) [`4e7ed3a`](https://github.com/thomasfosterau/effect-ext/commit/4e7ed3a64749565dabf242d8e3af713c834735e1) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `MultimodalEmbeddingModel`, for embedding text, images and video into one vector space.
+  
+  - `MultimodalEmbeddingModel.embed({ inputs, inputType })` gives one vector per input. An input is an array of parts made with `text`, `image` and `video`. A media type, file size, pixel count or URL the provider does not take fails with an `AiError` before any request.
+  - `VoyageMultimodalEmbeddingModel` implements it over `/v1/multimodalembeddings`, and `VoyageClient` gains `createMultimodalEmbeddings`.
+  - `CohereMultimodalEmbeddingModel` implements it over `/v2/embed`, for text and images.
+  - `AiProvider.batchByWeight` splits items into batches within a provider's per-request limits.
+
+### Patch Changes
+
+- Updated dependencies [[`4022306`](https://github.com/thomasfosterau/effect-ext/commit/4022306edd42692fc786874583a587888eeb5a57), [`e303198`](https://github.com/thomasfosterau/effect-ext/commit/e30319881e54c08e35d5f5638e661755e6a2af62), [`162c2a0`](https://github.com/thomasfosterau/effect-ext/commit/162c2a006a65120158c035ee84585b1e927a98b5), [`3687518`](https://github.com/thomasfosterau/effect-ext/commit/3687518576d51163d3e7782f7add14021d8537c9), [`e5fc08b`](https://github.com/thomasfosterau/effect-ext/commit/e5fc08b4f6d434b709fd38c19f7d23ba9dc3b480), [`3f50577`](https://github.com/thomasfosterau/effect-ext/commit/3f50577e8506dbf349daab6a6e90cb9c2eb0fa0d), [`4e7ed3a`](https://github.com/thomasfosterau/effect-ext/commit/4e7ed3a64749565dabf242d8e3af713c834735e1), [`db8ccbc`](https://github.com/thomasfosterau/effect-ext/commit/db8ccbc99d07dab213c1a461bd16274007be155a), [`6e1e028`](https://github.com/thomasfosterau/effect-ext/commit/6e1e02841da4ac0567d67de434d097a8d85b1e4a)]:
+  - @thomasfosterau/effect-ext@0.15.0
+
 ## 0.14.1
 
 ### Patch Changes

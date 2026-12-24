@@ -1,5 +1,105 @@
 # @thomasfosterau/effect-platform-browser
 
+## 0.15.0
+
+### Minor Changes
+
+- [#445](https://github.com/thomasfosterau/effect-ext/pull/445) [`91695a8`](https://github.com/thomasfosterau/effect-ext/commit/91695a88ca5244c7aeb84c2aae9b2a5217a4249b) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Animations` and `ViewTransitions`, and view transitions between routes in `Navigation.intercept`.
+  
+  - `Animations.animate` runs a Web Animation to its end and cancels it when interrupted. With `commit: true` the final style stays inline. `Animations.play` keeps an animation for a scope, and `Animations.settled` waits for whatever is already animating.
+  - `ViewTransitions.withViewTransition` runs an effect as a view transition's update, or plainly where the browser has none. Interrupting it skips the animation. `Browser.layer` provides the service.
+  - `Navigation.intercept` takes `viewTransition`, which runs each handler's effect inside a transition of the types it returns. A `Destination` now also has `from` and `direction` (`"forward"`, `"back"` or `"none"`).
+
+- [#453](https://github.com/thomasfosterau/effect-ext/pull/453) [`da489ff`](https://github.com/thomasfosterau/effect-ext/commit/da489ff994d53160c6c6d016ce686ed1b692c779) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add background sync registration, background fetch, static routes and share targets.
+  
+  - `ServiceWorkerContainer`: `registerSync`, `registerPeriodicSync`, `unregisterPeriodicSync` and `syncTags` (Chromium). `ContainerError` gains the reason `NotAllowed`.
+  - `BackgroundFetch` (browser): start a download that outlives the page, follow its progress and stop it (Chromium).
+  - `BackgroundFetch` (service worker): handlers for a download that succeeded, failed, was stopped or was clicked.
+  - `Fetch.staticRoutes`: routes the browser follows without starting the worker.
+  - `Fetch.shareTarget`: a route that decodes what another app shares, then redirects to a page.
+
+- [#446](https://github.com/thomasfosterau/effect-ext/pull/446) [`fd4f107`](https://github.com/thomasfosterau/effect-ext/commit/fd4f1070169039b02a14454f29caf90781017de0) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Canvas` to `effect-platform-worker-shared` and `CanvasElement` to `effect-platform-browser`.
+  
+  - `Canvas.context2d` and `Canvas.webgl2` give a context, or a `CanvasError` that says why there is none, on an element or an `OffscreenCanvas`. `contextLoss`, `untilLost` and `retryOnLost` handle a lost context.
+  - `Canvas.bitmap` and `Canvas.transferToBitmap` give an `ImageBitmap` that is closed with its scope. `Canvas.toBlob` and `Canvas.imageData` read a canvas.
+  - `CanvasElement.transferToWorker` hands an element's drawing to a worker. `CanvasElement.fitToDevicePixels` keeps an element sharp as its size and the screen's pixel ratio change.
+  - `CanvasTesting` (also `TestCanvas` in `BrowserTesting`) is a double that records what is drawn.
+
+- [#443](https://github.com/thomasfosterau/effect-ext/pull/443) [`16508cd`](https://github.com/thomasfosterau/effect-ext/commit/16508cd7ddae54c41ee4fd1a6d642e9a876b19b2) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Compression`, `Blobs` and `DataTransfer`.
+  
+  - `Compression.compress` and `Compression.decompress` run a byte stream through the platform's gzip, deflate or raw deflate, in a window or a worker. A `CompressionError` says whether the format is unsupported or the bytes are corrupt or truncated, and `Compression.supported` tests a format.
+  - `Blobs.objectUrl` makes an object URL that is revoked when its scope closes. `Blobs.stream` reads a blob's bytes, and `Blobs.fromStream` collects a byte stream into a `Blob`.
+  - `DataTransfer.dragSource` makes an element draggable for a scope and fills each drag. `DataTransfer.pastes` and `DataTransfer.copies` read and answer clipboard events, and `DataTransfer.clipboardSupports` tests a clipboard type.
+
+- [#456](https://github.com/thomasfosterau/effect-ext/pull/456) [`9e3e4ee`](https://github.com/thomasfosterau/effect-ext/commit/9e3e4eef612b9238349912d5757aff903ad94998) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add three services over Chromium's desktop APIs, each with a double in `BrowserTesting`.
+  
+  - `EyeDropper`: a colour from anywhere on the screen, `None` when the user presses Esc.
+  - `Screens`: every screen and the one the window is on, now and as they change. `Fullscreen.enter` and `withFullscreen` take one as `{ screen }`.
+  - `LocalFonts`: the installed fonts, each file read only when asked for.
+
+- [#432](https://github.com/thomasfosterau/effect-ext/pull/432) [`ff4f801`](https://github.com/thomasfosterau/effect-ext/commit/ff4f801a8dee4d7615ca839e66017188c41644ab) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Dialog`, `Popover` and `ShadowDom`, form-associated and shadow-rooted custom elements, and font loading.
+  
+  - `Dialog.modal` shows a `<dialog>` modally and answers its `returnValue`, or `None` when it is cancelled; interrupting it closes the dialog. `Dialog.show` holds one open for a scope, and `Dialog.cancels` streams its `cancel` events.
+  - `Popover.open` shows a popover for a scope and hides it afterwards only if it opened it and it is still showing. `Popover.toggles` streams `toggle` events, and `Popover.whileOpen` runs an effect while a popover shows.
+  - `ShadowDom.attach`, `stylesheet`, `resolveStyles` and `adopt` attach shadow roots and adopt constructed stylesheets.
+  - `CustomElements.define` takes `shadow`, `formAssociated`, `formReset`, `formStateRestore` and `formDisabled`. Each lifecycle effect also gets the element's `Parts`: its `ElementInternals` and its shadow root.
+  - `Document.fontsReady`, `loadFont` and `addFont` cover the Font Loading API. `addFont` removes the face when its scope closes.
+
+- [#450](https://github.com/thomasfosterau/effect-ext/pull/450) [`f663685`](https://github.com/thomasfosterau/effect-ext/commit/f6636859fa3e75daa18db4ca2e8051ce180f8c52) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add input devices and sensors.
+  
+  - `Gamepads`: connected pads, their buttons and sticks at each animation frame, and rumble that stops when interrupted.
+  - `PointerLock`: raw mouse movement for the lifetime of a scope.
+  - `Keyboard`: keys taken from the system while fullscreen, and the user's layout (Chromium).
+  - `Motion`: device orientation and motion, with the permission some browsers ask for.
+  - `Sensors` (worker-shared): accelerometer, gyroscope and orientation sensors as streams (Chromium).
+  - `BrowserTesting`: `TestGamepads`, `TestPointerLock`, `TestKeyboard`, `TestMotion` and `TestSensors`.
+
+- [#449](https://github.com/thomasfosterau/effect-ext/pull/449) [`3b9d594`](https://github.com/thomasfosterau/effect-ext/commit/3b9d594f7851c8271528abcc8ebc0b5b1bdf1c4d) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add media services.
+  
+  - `WebAudio`: scoped audio contexts, `resume` that says when a user gesture is missing, `decode`, `worklet`, `render`, `levels` per animation frame, and `layerAudioOutput` to play `AudioOutput` clips (and `LiveSpeech.speakerFromModel`) through a graph.
+  - `MediaSession`: lock-screen and headset controls as a stream, with scoped metadata.
+  - `PictureInPicture`: a floating video or window for as long as a scope is open.
+  - `MediaCapabilities`, in worker-shared: how well the agent plays or records a codec.
+  
+  `BrowserTesting` has a double for each, and `Browser.layer` provides the three window services.
+
+- [#455](https://github.com/thomasfosterau/effect-ext/pull/455) [`a95ba08`](https://github.com/thomasfosterau/effect-ext/commit/a95ba084840dc5e4f92bccce43d02c7a2a9016e7) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Nfc` (Web NFC: scan tags as a stream, write to them, lock them) and `ContactPicker` (`navigator.contacts`), both Chromium on Android only, with the `TestNfc` and `TestContactPicker` doubles.
+
+- [#444](https://github.com/thomasfosterau/effect-ext/pull/444) [`72da31a`](https://github.com/thomasfosterau/effect-ext/commit/72da31a36515a0c7d236809e99d821b8b7fc1e05) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `PageLifecycle`, `StorageEvents` and `StorageBuckets`.
+  
+  - `PageLifecycle` follows a page into and out of the back/forward cache, and through Chromium's freeze and resume. `onHide` starts a flush inside the event, and `refreshOnRestore` runs an effect again when a page is restored. `Browser.layer` provides it, and `TestPageLifecycle` is its double.
+  - `StorageEvents.changes` streams what other tabs write to `localStorage` or `sessionStorage`, and `StorageEvents.keyValueStoreChanges` decodes one key with a schema. `TestStorageEvents` is its double.
+  - `StorageBuckets.open` opens a named bucket with its own IndexedDB, caches and file system. Where the browser has no buckets it answers with the origin's default storage.
+
+- [#457](https://github.com/thomasfosterau/effect-ext/pull/457) [`085be4f`](https://github.com/thomasfosterau/effect-ext/commit/085be4f477222b9f05e232f6b6669c92b1d38b0f) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Payments`, the Payment Request API as one effect that owns the browser's payment sheet: it opens it, runs your `settle` to charge the payment (or ask for a retry), and closes it however it ends. `BrowserTesting` gains `TestPayments`, which pays as the user would.
+
+- [#452](https://github.com/thomasfosterau/effect-ext/pull/452) [`c5fd080`](https://github.com/thomasfosterau/effect-ext/commit/c5fd08042a4cd9a69136cabbbd07a08d33cf4645) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add browser reports, compute pressure and Trusted Types.
+  
+  - `Reporting` (worker-shared): policy violations, deprecations and interventions as a stream, and `layerLogger` to send them to Effect's logger.
+  - `ComputePressure` (worker-shared): how hard the CPU is working, as a stream (Chromium).
+  - `TrustedTypes`: policies by name for pages that require Trusted Types, giving plain strings where the browser lacks them.
+  - `BrowserTesting`: `TestReporting`, `TestComputePressure` and `TestTrustedTypes`.
+
+- [#454](https://github.com/thomasfosterau/effect-ext/pull/454) [`0382b5c`](https://github.com/thomasfosterau/effect-ext/commit/0382b5cbf3b6bda4b84cdf390279c5cb4cef7776) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add WebRTC and WebTransport.
+  
+  - `Rtc` (browser): peer connections that close with their scope, `perfectNegotiation` over any signalling, and data channels as `effect/socket` `Socket`s, which `SocketApi` speaks over.
+  - `WebTransport` (worker-shared): a session with an HTTP/3 server, its streams as `Stream`s and `Sink`s, and datagrams.
+  - `BrowserTesting` gains `TestRtc`, two or more peers in one process, and `TestWebTransport`, an in-memory server.
+
+- [#447](https://github.com/thomasfosterau/effect-ext/pull/447) [`25f9ff4`](https://github.com/thomasfosterau/effect-ext/commit/25f9ff4204e7786a79ec6914bfe674475c5d936f) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Windows`: popups, iframes, and messages between them that check who is speaking.
+  
+  - `Windows.popup` and `Windows.frame` open a window or an iframe that closes with its scope. `Windows.closed` waits for the user to close a popup.
+  - `Windows.endpoint` is a schema-typed conversation with another window. It takes messages only from that window and only on an accepted origin. Sending to `"*"` needs `allowAnyOrigin: true`.
+  - `Windows.connect` and `Windows.accept` hand over a `MessagePort` after a checked handshake, whichever page is ready first.
+  - `Windows.storageAccess` wraps the Storage Access API.
+  - `TestWindows` in `BrowserTesting` plays both windows. `Browser.layer` provides the service.
+
+### Patch Changes
+
+- Updated dependencies [[`08ad444`](https://github.com/thomasfosterau/effect-ext/commit/08ad44403ca835f26543b5094fed98d3e893c714), [`fd4f107`](https://github.com/thomasfosterau/effect-ext/commit/fd4f1070169039b02a14454f29caf90781017de0), [`16508cd`](https://github.com/thomasfosterau/effect-ext/commit/16508cd7ddae54c41ee4fd1a6d642e9a876b19b2), [`4022306`](https://github.com/thomasfosterau/effect-ext/commit/4022306edd42692fc786874583a587888eeb5a57), [`e303198`](https://github.com/thomasfosterau/effect-ext/commit/e30319881e54c08e35d5f5638e661755e6a2af62), [`162c2a0`](https://github.com/thomasfosterau/effect-ext/commit/162c2a006a65120158c035ee84585b1e927a98b5), [`3687518`](https://github.com/thomasfosterau/effect-ext/commit/3687518576d51163d3e7782f7add14021d8537c9), [`f663685`](https://github.com/thomasfosterau/effect-ext/commit/f6636859fa3e75daa18db4ca2e8051ce180f8c52), [`e5fc08b`](https://github.com/thomasfosterau/effect-ext/commit/e5fc08b4f6d434b709fd38c19f7d23ba9dc3b480), [`3b9d594`](https://github.com/thomasfosterau/effect-ext/commit/3b9d594f7851c8271528abcc8ebc0b5b1bdf1c4d), [`3f50577`](https://github.com/thomasfosterau/effect-ext/commit/3f50577e8506dbf349daab6a6e90cb9c2eb0fa0d), [`4e7ed3a`](https://github.com/thomasfosterau/effect-ext/commit/4e7ed3a64749565dabf242d8e3af713c834735e1), [`72da31a`](https://github.com/thomasfosterau/effect-ext/commit/72da31a36515a0c7d236809e99d821b8b7fc1e05), [`c5fd080`](https://github.com/thomasfosterau/effect-ext/commit/c5fd08042a4cd9a69136cabbbd07a08d33cf4645), [`0382b5c`](https://github.com/thomasfosterau/effect-ext/commit/0382b5cbf3b6bda4b84cdf390279c5cb4cef7776), [`db8ccbc`](https://github.com/thomasfosterau/effect-ext/commit/db8ccbc99d07dab213c1a461bd16274007be155a), [`6e1e028`](https://github.com/thomasfosterau/effect-ext/commit/6e1e02841da4ac0567d67de434d097a8d85b1e4a)]:
+  - @thomasfosterau/effect-platform-worker-shared@0.15.0
+  - @thomasfosterau/effect-ext@0.15.0
+
 ## 0.14.1
 
 ### Patch Changes
