@@ -123,6 +123,7 @@ Guide: [text-formats](https://github.com/thomasfosterau/effect-ext/blob/trunk/pa
 | `Encoding` | The WHATWG Encoding Standard: labels, BOM sniffing, fatal decoding and encoding. |
 | `EncodingJapanese`, `EncodingGb18030`, `EncodingBig5`, `EncodingEucKr` | The opt-in CJK indexes for `Encoding`. |
 | `Mime` | MIME types, MIME sniffing and `data:` URLs. |
+| `GeoJson` | GeoJSON (RFC 7946) schemas: every geometry, `Feature` and `FeatureCollection`. |
 | `TextAnchor` | Web Annotation selectors, and describing and re-anchoring a passage of plain text with fuzzy quote matching. |
 
 ### Numeric

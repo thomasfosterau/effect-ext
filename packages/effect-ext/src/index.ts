@@ -193,6 +193,13 @@ export * as FixedInt from "./FixedInt.ts";
 export * as Float from "./Float.ts";
 
 /**
+ * GeoJSON (RFC 7946) schemas: geometries, features and feature collections.
+ *
+ * @since 0.16.0
+ */
+export * as GeoJson from "./GeoJson.ts";
+
+/**
  * HTTP Archive (HAR 1.2) documents: read, recorded from `HttpClient` and `HttpServer` exchanges, and replayed.
  *
  * @since 0.5.0

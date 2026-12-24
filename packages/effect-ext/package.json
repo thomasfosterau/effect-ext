@@ -205,6 +205,10 @@
       "types": "./dist/Float.d.ts",
       "default": "./dist/Float.js"
     },
+    "./GeoJson": {
+      "types": "./dist/GeoJson.d.ts",
+      "default": "./dist/GeoJson.js"
+    },
     "./I8": {
       "types": "./dist/I8.d.ts",
       "default": "./dist/I8.js"

@@ -364,3 +364,31 @@ DataUrl.process("data:,Hello%2C%20World").pipe(
 ### `DataUrl`
 
 `process(url)` is Fetch's `data:` URL processor: `Option<{ mimeType, body: Uint8Array }>`, percent-decoding the body or forgiving-base64-decoding it under `;base64`, with `text/plain;charset=US-ASCII` for a missing or malformed type. `forgivingBase64Decode` is exported on its own.
+
+## GeoJson
+
+A schema for each object of [RFC 7946](https://www.rfc-editor.org/rfc/rfc7946), for reading map data you didn't write or a geometry kept in a JSON column.
+
+```ts
+import * as Schema from "effect/Schema";
+import { GeoJson } from "@thomasfosterau/effect-ext";
+
+const place = Schema.decodeUnknownSync(GeoJson.Feature)({
+  type: "Feature",
+  geometry: { type: "Point", coordinates: [144.96, -37.81] },
+  properties: { name: "Melbourne" },
+});
+
+GeoJson.Point.make({ coordinates: [144.96, -37.81] }); // { type: "Point", coordinates: [144.96, -37.81] }
+```
+
+| Export | What it is |
+| --- | --- |
+| `Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`, `MultiPolygon`, `GeometryCollection` | One schema per geometry. A line needs two positions; a ring needs four, with the last equal to the first. |
+| `Geometry` | Any of them, with `Geometry.match` and `Geometry.cases` by `type`. |
+| `Feature`, `FeatureCollection` | A geometry (or `null`) with its `properties`, and a list of them. |
+| `GeoJson` | Any GeoJSON document. |
+| `Position`, `LinearRing`, `BoundingBox` | The parts, for a schema of your own: one that accepts unclosed rings, say. |
+| `MEDIA_TYPE` | `application/geo+json`. |
+
+Decoding checks structure only. A ring wound the wrong way and a longitude past 180° are accepted as written, and members the RFC doesn't define are dropped.

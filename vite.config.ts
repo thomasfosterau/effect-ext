@@ -1118,12 +1118,12 @@ export default defineConfig({
           "effect/casting-awareness": "off",
         },
       },
-      // The Web Annotation selectors are recursive (`refinedBy`), so their
-      // types are interfaces of the schemas' names, written before the
+      // The Web Annotation selectors (`refinedBy`) and GeoJSON's geometry
+      // collections are recursive, so their types are interfaces of the schemas' names, written before the
       // schemas; the rule only recognises a `typeof X.Type` alias, which a
       // recursive schema cannot derive.
       {
-        files: ["packages/effect-ext/src/TextAnchor.ts"],
+        files: ["packages/effect-ext/src/{GeoJson,TextAnchor}.ts"],
         rules: {
           "effect/require-schema-type-alias": "off",
         },
