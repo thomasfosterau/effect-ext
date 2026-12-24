@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-ai-cloudflare",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Cloudflare AI for Effect: @effect/ai-cloudflare's Workers AI decision models and client, Workers AI language, embedding, reranking, transcription, speech and image models, plus Anthropic, Cohere and OpenAI moderation through the gateway's Worker binding or public HTTPS endpoint, BYOK.",
   "keywords": [
     "ai",

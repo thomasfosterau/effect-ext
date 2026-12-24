@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-ext
 
+## 0.16.0
+
+### Minor Changes
+
+- [#461](https://github.com/thomasfosterau/effect-ext/pull/461) [`5ff84d8`](https://github.com/thomasfosterau/effect-ext/commit/5ff84d8e1de98a9d7d9d88060742663294d7a8fa) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `/GeoJson`: GeoJSON (RFC 7946) schemas for every geometry, `Feature` and `FeatureCollection`, and the parts they are built from (`Position`, `LinearRing`, `BoundingBox`).
+
 ## 0.15.0
 
 ### Minor Changes
