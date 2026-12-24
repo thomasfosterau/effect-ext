@@ -107,6 +107,7 @@ export default distExportsPackageConfig({
     "F32",
     "FixedInt",
     "Float",
+    "GeoJson",
     "Har",
     "I8",
     "I16",
