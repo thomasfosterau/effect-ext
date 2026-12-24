@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-platform-worker",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Effect platform utilities for dedicated and shared web workers.",
   "keywords": [
     "effect",
