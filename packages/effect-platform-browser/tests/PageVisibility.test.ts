@@ -3,7 +3,7 @@
  * `BrowserTesting`'s `TestPageVisibility`.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
@@ -15,9 +15,9 @@ import {
 } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 
 describe("PageVisibility", () => {
-  it("reads and follows the visibility state", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("reads and follows the visibility state", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const control = yield* TestPageVisibility.Control;
           const seen = yield* observe(PageVisibility.changes, 3);
@@ -27,24 +27,22 @@ describe("PageVisibility", () => {
           return { seen: yield* Fiber.join(seen), now: yield* PageVisibility.state };
         }),
         TestPageVisibility.layer(),
-      ),
-    );
-    expect(result).toStrictEqual({ seen: ["visible", "hidden", "visible"], now: "visible" });
-  });
+      );
+      expect(result).toStrictEqual({ seen: ["visible", "hidden", "visible"], now: "visible" });
+    }),
+  );
 
-  it("is always visible without a document, and under Node's live layer", async () => {
-    const visibility = PageVisibility.make();
-    expect(await Effect.runPromise(Stream.runCollect(visibility.changes))).toStrictEqual([
-      "visible",
-    ]);
-    expect(
-      await Effect.runPromise(Effect.provide(PageVisibility.state, PageVisibility.layer)),
-    ).toBe("visible");
-  });
+  it.effect("is always visible without a document, and under Node's live layer", () =>
+    Effect.gen(function* () {
+      const visibility = PageVisibility.make();
+      expect(yield* Stream.runCollect(visibility.changes)).toStrictEqual(["visible"]);
+      expect(yield* Effect.provide(PageVisibility.state, PageVisibility.layer)).toBe("visible");
+    }),
+  );
 
-  it("waits for visibility with awaitVisible", async () => {
-    const log = await Effect.runPromise(
-      Effect.provide(
+  it.effect("waits for visibility with awaitVisible", () =>
+    Effect.gen(function* () {
+      const log = yield* Effect.provide(
         Effect.gen(function* () {
           const control = yield* TestPageVisibility.Control;
           const entries: Array<string> = [];
@@ -60,14 +58,14 @@ describe("PageVisibility", () => {
           return entries;
         }),
         TestPageVisibility.layer("hidden"),
-      ),
-    );
-    expect(log).toStrictEqual(["hidden", "visible"]);
-  });
+      );
+      expect(log).toStrictEqual(["hidden", "visible"]);
+    }),
+  );
 
-  it("runs work only while visible, restarting it on each return", async () => {
-    const log = await Effect.runPromise(
-      Effect.provide(
+  it.effect("runs work only while visible, restarting it on each return", () =>
+    Effect.gen(function* () {
+      const log = yield* Effect.provide(
         Effect.gen(function* () {
           const control = yield* TestPageVisibility.Control;
           const events = yield* Queue.unbounded<string>();
@@ -86,18 +84,18 @@ describe("PageVisibility", () => {
           return entries;
         }),
         TestPageVisibility.layer(),
-      ),
-    );
-    expect(log).toStrictEqual(["start", "stop", "start", "stop"]);
-  });
+      );
+      expect(log).toStrictEqual(["start", "stop", "start", "stop"]);
+    }),
+  );
 
-  it("fails whileVisible when the work fails", async () => {
-    const error = await Effect.runPromise(
-      Effect.provide(
+  it.effect("fails whileVisible when the work fails", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.provide(
         Effect.flip(PageVisibility.whileVisible(Effect.fail("boom"))),
         TestPageVisibility.layer(),
-      ),
-    );
-    expect(error).toBe("boom");
-  });
+      );
+      expect(error).toBe("boom");
+    }),
+  );
 });

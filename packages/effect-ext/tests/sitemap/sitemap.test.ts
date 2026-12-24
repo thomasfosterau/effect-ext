@@ -3,7 +3,7 @@
  * stream form, the index, and `lastmodOf`.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -88,15 +88,15 @@ describe("renderSitemap", () => {
     );
   });
 
-  it("escapes query separators without changing URL encoding", async () => {
-    const entries = [{ path: "/people?q=Jane%20Doe&lang=en", lastmod: "2026-03-04" }];
-    const loc = `<loc>${BASE}/people?q=Jane%20Doe&amp;lang=en</loc>`;
-    expect(renderSitemap(BASE, entries)).toContain(loc);
-    const chunks = await Effect.runPromise(
-      Stream.runCollect(sitemapStream(BASE, Stream.fromIterable(entries))),
-    );
-    expect(chunks.join("")).toContain(loc);
-  });
+  it.effect("escapes query separators without changing URL encoding", () =>
+    Effect.gen(function* () {
+      const entries = [{ path: "/people?q=Jane%20Doe&lang=en", lastmod: "2026-03-04" }];
+      const loc = `<loc>${BASE}/people?q=Jane%20Doe&amp;lang=en</loc>`;
+      expect(renderSitemap(BASE, entries)).toContain(loc);
+      const chunks = yield* Stream.runCollect(sitemapStream(BASE, Stream.fromIterable(entries)));
+      expect(chunks.join("")).toContain(loc);
+    }),
+  );
 
   it("renders an empty urlset for no entries", () => {
     expect(renderSitemap(BASE, [])).toBe(`${URLSET_OPEN}${URLSET_CLOSE}`);
@@ -104,19 +104,19 @@ describe("renderSitemap", () => {
 });
 
 describe("sitemapStream / sitemapResponse", () => {
-  it("streams the same document, one string per chunk of entries", async () => {
-    const entries = [...STATIC_PAGES, { path: "/people/abc", lastmod: "2026-03-04" }];
-    const whole = await Effect.runPromise(
-      Stream.runCollect(sitemapStream(BASE, Stream.fromIterable(entries))),
-    );
-    expect(whole).toHaveLength(3);
-    expect(whole.join("")).toBe(renderSitemap(BASE, entries));
-    const rechunked = await Effect.runPromise(
-      Stream.runCollect(sitemapStream(BASE, Stream.rechunk(Stream.fromIterable(entries), 1))),
-    );
-    expect(rechunked).toHaveLength(entries.length + 2);
-    expect(rechunked.join("")).toBe(renderSitemap(BASE, entries));
-  });
+  it.effect("streams the same document, one string per chunk of entries", () =>
+    Effect.gen(function* () {
+      const entries = [...STATIC_PAGES, { path: "/people/abc", lastmod: "2026-03-04" }];
+      const whole = yield* Stream.runCollect(sitemapStream(BASE, Stream.fromIterable(entries)));
+      expect(whole).toHaveLength(3);
+      expect(whole.join("")).toBe(renderSitemap(BASE, entries));
+      const rechunked = yield* Stream.runCollect(
+        sitemapStream(BASE, Stream.rechunk(Stream.fromIterable(entries), 1)),
+      );
+      expect(rechunked).toHaveLength(entries.length + 2);
+      expect(rechunked.join("")).toBe(renderSitemap(BASE, entries));
+    }),
+  );
 
   it("answers with application/xml, the low-churn cache policy and the cache tag", async () => {
     const response = sitemapResponse(BASE, Stream.fromIterable(STATIC_PAGES), {

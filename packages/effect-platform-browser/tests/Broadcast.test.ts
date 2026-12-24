@@ -3,7 +3,7 @@
  * in-memory `TestBroadcast` hub.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -14,46 +14,53 @@ import { TestBroadcast } from "@thomasfosterau/effect-platform-browser/BrowserTe
 
 const Ping = Schema.Struct({ type: Schema.Literal("ping"), at: Schema.Finite });
 
-describe("Broadcast.channel", () => {
-  it("delivers a published value to every other channel of the same name, never to itself", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
-        Effect.scoped(
-          Effect.gen(function* () {
-            const tabA = yield* Broadcast.channel("sync", Ping);
-            const tabB = yield* Broadcast.channel("sync", Ping);
-            const other = yield* Broadcast.channel("other", Ping);
-            const control = yield* TestBroadcast.Control;
-            const ownInbox = yield* tabA.subscribe;
-            const otherInbox = yield* other.subscribe;
-            const inbox = yield* tabB.subscribe;
-            yield* tabA.publish({ type: "ping", at: 1 });
-            // B's delivery is the last a post schedules; A and `other` have
-            // had theirs by the time it arrives.
-            const received = yield* Stream.runHead(inbox);
-            const own = yield* Stream.runCollect(Stream.take(ownInbox, 1)).pipe(
-              Effect.timeoutOption("5 millis"),
-            );
-            const elsewhere = yield* Stream.runCollect(Stream.take(otherInbox, 1)).pipe(
-              Effect.timeoutOption("5 millis"),
-            );
-            return { received, own, elsewhere, posted: yield* control.posted };
-          }),
-        ),
-        TestBroadcast.layer,
-      ),
-    );
-    expect(result).toStrictEqual({
-      received: Option.some({ type: "ping", at: 1 }),
-      own: Option.none(),
-      elsewhere: Option.none(),
-      posted: [{ channel: "sync", message: { type: "ping", at: 1 } }],
-    });
-  });
+/** A `BroadcastChannel` factory that throws, as an opaque origin's does. */
+const refuseToOpen = () => {
+  throw new DOMException("no", "UnknownError");
+};
 
-  it("drops messages that do not decode, and keeps listening", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+describe("Broadcast.channel", () => {
+  it.live(
+    "delivers a published value to every other channel of the same name, never to itself",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* Effect.provide(
+          Effect.scoped(
+            Effect.gen(function* () {
+              const tabA = yield* Broadcast.channel("sync", Ping);
+              const tabB = yield* Broadcast.channel("sync", Ping);
+              const other = yield* Broadcast.channel("other", Ping);
+              const control = yield* TestBroadcast.Control;
+              const ownInbox = yield* tabA.subscribe;
+              const otherInbox = yield* other.subscribe;
+              const inbox = yield* tabB.subscribe;
+              yield* tabA.publish({ type: "ping", at: 1 });
+              // B's delivery is the last a post schedules; A and `other` have
+              // had theirs by the time it arrives.
+              const received = yield* Stream.runHead(inbox);
+              const own = yield* Stream.runCollect(Stream.take(ownInbox, 1)).pipe(
+                Effect.timeoutOption("5 millis"),
+              );
+              const elsewhere = yield* Stream.runCollect(Stream.take(otherInbox, 1)).pipe(
+                Effect.timeoutOption("5 millis"),
+              );
+              return { received, own, elsewhere, posted: yield* control.posted };
+            }),
+          ),
+          TestBroadcast.layer,
+        );
+        expect(result).toStrictEqual({
+          received: Option.some({ type: "ping", at: 1 }),
+          own: Option.none(),
+          elsewhere: Option.none(),
+          posted: [{ channel: "sync", message: { type: "ping", at: 1 } }],
+        });
+      }),
+  );
+
+  it.effect("drops messages that do not decode, and keeps listening", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.scoped(
           Effect.gen(function* () {
             const channel = yield* Broadcast.channel("sync", Ping);
@@ -65,14 +72,14 @@ describe("Broadcast.channel", () => {
           }),
         ),
         TestBroadcast.layer,
-      ),
-    );
-    expect(result).toStrictEqual([{ type: "ping", at: 2 }]);
-  });
+      );
+      expect(result).toStrictEqual([{ type: "ping", at: 2 }]);
+    }),
+  );
 
-  it("listens from the moment `messages` runs", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.live("listens from the moment `messages` runs", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.scoped(
           Effect.gen(function* () {
             const channel = yield* Broadcast.channel("sync", Ping);
@@ -89,15 +96,15 @@ describe("Broadcast.channel", () => {
           }),
         ),
         TestBroadcast.layer,
-      ),
-    );
-    expect(result).toStrictEqual(Option.some({ type: "ping", at: 3 }));
-  });
+      );
+      expect(result).toStrictEqual(Option.some({ type: "ping", at: 3 }));
+    }),
+  );
 
-  it("encodes through the schema before posting", async () => {
-    const Counted = Schema.Struct({ count: Schema.FiniteFromString });
-    const posted = await Effect.runPromise(
-      Effect.provide(
+  it.effect("encodes through the schema before posting", () =>
+    Effect.gen(function* () {
+      const Counted = Schema.Struct({ count: Schema.FiniteFromString });
+      const posted = yield* Effect.provide(
         Effect.scoped(
           Effect.gen(function* () {
             const channel = yield* Broadcast.channel("count", Counted);
@@ -106,17 +113,17 @@ describe("Broadcast.channel", () => {
           }),
         ),
         TestBroadcast.layer,
-      ),
-    );
-    expect(posted).toStrictEqual([{ channel: "count", message: { count: "5" } }]);
-  });
+      );
+      expect(posted).toStrictEqual([{ channel: "count", message: { count: "5" } }]);
+    }),
+  );
 });
 
 describe("Broadcast.open", () => {
-  it("fails DataClone for an uncloneable message and Closed after its scope", async () => {
-    const { broadcast } = TestBroadcast.make();
-    const result = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.effect("fails DataClone for an uncloneable message and Closed after its scope", () =>
+    Effect.gen(function* () {
+      const { broadcast } = TestBroadcast.make();
+      const result = yield* Effect.gen(function* () {
         const channel = yield* Effect.scoped(
           Effect.gen(function* () {
             const raw = yield* broadcast.open("raw");
@@ -126,62 +133,62 @@ describe("Broadcast.open", () => {
         );
         const closed = yield* Effect.flip(channel.raw.post("late"));
         return { clone: channel.clone, closed };
-      }),
-    );
-    expect(result.clone).toMatchObject({
-      _tag: "BroadcastError",
-      channel: "raw",
-      reason: "DataClone",
-      message: "channel 'raw': DataClone",
-    });
-    expect(result.closed.reason).toBe("Closed");
-  });
+      });
+      expect(result.clone).toMatchObject({
+        _tag: "BroadcastError",
+        channel: "raw",
+        reason: "DataClone",
+        message: "channel 'raw': DataClone",
+      });
+      expect(result.closed.reason).toBe("Closed");
+    }),
+  );
 
-  it("passes undecoded values through the raw channel", async () => {
-    const { broadcast, control } = TestBroadcast.make();
-    const seen = await Effect.runPromise(
-      Effect.scoped(
+  it.effect("passes undecoded values through the raw channel", () =>
+    Effect.gen(function* () {
+      const { broadcast, control } = TestBroadcast.make();
+      const seen = yield* Effect.scoped(
         Effect.gen(function* () {
           const raw = yield* broadcast.open("raw");
           const inbox = yield* raw.subscribe;
           yield* control.deliver("raw", { anything: [1, 2] });
           return yield* Stream.runCollect(Stream.take(inbox, 1));
         }),
-      ),
-    );
-    expect(seen).toStrictEqual([{ anything: [1, 2] }]);
-  });
+      );
+      expect(seen).toStrictEqual([{ anything: [1, 2] }]);
+    }),
+  );
 
-  it("reads a message event without data as undefined", async () => {
-    const channel = Object.assign(new EventTarget(), { postMessage: () => {}, close: () => {} });
-    const seen = await Effect.runPromise(
-      Effect.scoped(
+  it.effect("reads a message event without data as undefined", () =>
+    Effect.gen(function* () {
+      const channel = Object.assign(new EventTarget(), { postMessage: () => {}, close: () => {} });
+      const seen = yield* Effect.scoped(
         Effect.gen(function* () {
           const raw = yield* Broadcast.make(() => channel).open("bare");
           const inbox = yield* raw.subscribe;
           channel.dispatchEvent(new Event("message"));
           return yield* Stream.runCollect(Stream.take(inbox, 1));
         }),
-      ),
-    );
-    expect(seen).toStrictEqual([undefined]);
-  });
+      );
+      expect(seen).toStrictEqual([undefined]);
+    }),
+  );
 
-  it("is unsupported without BroadcastChannel, and maps a throwing factory", async () => {
-    const unsupported = Broadcast.make();
-    expect(unsupported.supported).toBe(false);
-    const missing = await Effect.runPromise(Effect.flip(Effect.scoped(unsupported.open("x"))));
-    expect(missing.reason).toBe("Unsupported");
-    const throwing = Broadcast.make(() => {
-      throw new DOMException("no", "UnknownError");
-    });
-    const failed = await Effect.runPromise(Effect.flip(Effect.scoped(throwing.open("x"))));
-    expect(failed.reason).toBe("Failed");
-  });
+  it.effect("is unsupported without BroadcastChannel, and maps a throwing factory", () =>
+    Effect.gen(function* () {
+      const unsupported = Broadcast.make();
+      expect(unsupported.supported).toBe(false);
+      const missing = yield* Effect.flip(Effect.scoped(unsupported.open("x")));
+      expect(missing.reason).toBe("Unsupported");
+      const throwing = Broadcast.make(refuseToOpen);
+      const failed = yield* Effect.flip(Effect.scoped(throwing.open("x")));
+      expect(failed.reason).toBe("Failed");
+    }),
+  );
 
-  it("builds the live layer over Node's BroadcastChannel", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("builds the live layer over Node's BroadcastChannel", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
         Effect.scoped(
           Effect.gen(function* () {
             const broadcast = yield* Broadcast.Broadcast;
@@ -191,23 +198,23 @@ describe("Broadcast.open", () => {
           }),
         ),
         Broadcast.layer,
-      ),
-    );
-    expect(result).toBe(true);
-  });
+      );
+      expect(result).toBe(true);
+    }),
+  );
 });
 
 describe("Broadcast stream lifetime", () => {
-  it("ends a subscription's stream when the channel's scope closes", async () => {
-    const { broadcast } = TestBroadcast.make();
-    const collected = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.live("ends a subscription's stream when the channel's scope closes", () =>
+    Effect.gen(function* () {
+      const { broadcast } = TestBroadcast.make();
+      const collected = yield* Effect.gen(function* () {
         const inbox = yield* Effect.scoped(
           Effect.flatMap(broadcast.open("ending"), (raw) => raw.subscribe),
         );
         return yield* Stream.runCollect(inbox).pipe(Effect.timeoutOption("1 second"));
-      }),
-    );
-    expect(collected).toStrictEqual(Option.some([]));
-  });
+      });
+      expect(collected).toStrictEqual(Option.some([]));
+    }),
+  );
 });

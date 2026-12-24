@@ -3,7 +3,7 @@
  * the lenient repairs and drops with their diagnostics, the errors, and a
  * round trip through the builder.
  */
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { flow } from "effect/Function";
 import * as Exit from "effect/Exit";
@@ -194,22 +194,26 @@ describe("decodeJsonFeed", () => {
 });
 
 describe("parseJsonFeed", () => {
-  it("parses feed.json text", async () => {
-    const { feed } = await Effect.runPromise(
-      parseJsonFeed('{"version":"https://jsonfeed.org/version/1.1","title":"T","items":[]}'),
-    );
-    expect(feed.title).toBe("T");
-  });
+  it.effect("parses feed.json text", () =>
+    Effect.gen(function* () {
+      const { feed } = yield* parseJsonFeed(
+        '{"version":"https://jsonfeed.org/version/1.1","title":"T","items":[]}',
+      );
+      expect(feed.title).toBe("T");
+    }),
+  );
 
-  it("fails with InvalidJson on text that is not JSON", () => {
-    const exit = Effect.runSyncExit(parseJsonFeed("{nope"));
-    expect(Exit.isFailure(exit)).toBe(true);
-    const error = Exit.findErrorOption(exit);
-    expect(Option.map(error, (failure) => failure instanceof JsonFeedParseError)).toStrictEqual(
-      Option.some(true),
-    );
-    expect(Option.map(error, (failure) => failure.reason)).toStrictEqual(
-      Option.some("InvalidJson"),
-    );
-  });
+  it.effect("fails with InvalidJson on text that is not JSON", () =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(parseJsonFeed("{nope"));
+      expect(Exit.isFailure(exit)).toBe(true);
+      const error = Exit.findErrorOption(exit);
+      expect(Option.map(error, (failure) => failure instanceof JsonFeedParseError)).toStrictEqual(
+        Option.some(true),
+      );
+      expect(Option.map(error, (failure) => failure.reason)).toStrictEqual(
+        Option.some("InvalidJson"),
+      );
+    }),
+  );
 });

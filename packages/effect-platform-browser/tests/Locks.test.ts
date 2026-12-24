@@ -5,7 +5,7 @@
  * algorithm (FIFO, shared/exclusive, `ifAvailable`, `steal`, `signal`).
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -28,10 +28,10 @@ const until = (locks: Locks.Locks["Service"], done: (snapshot: Locks.LockSnapsho
   );
 
 describe("Locks.acquire", () => {
-  it("holds the lock for the scope's lifetime", async () => {
-    const locks = Locks.make(TestLocks.makeLockManager());
-    const result = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.effect("holds the lock for the scope's lifetime", () =>
+    Effect.gen(function* () {
+      const locks = Locks.make(TestLocks.makeLockManager());
+      const result = yield* Effect.gen(function* () {
         const during = yield* Effect.scoped(
           Effect.gen(function* () {
             const held = yield* locks.acquire("doc");
@@ -41,20 +41,20 @@ describe("Locks.acquire", () => {
         );
         const after = yield* locks.query;
         return { during, after };
-      }),
-    );
-    expect(result.during.held).toStrictEqual([
-      { name: "doc", mode: "exclusive", clientId: Option.some("client-1") },
-    ]);
-    expect(result.after).toStrictEqual({ held: [], pending: [] });
-  });
+      });
+      expect(result.during.held).toStrictEqual([
+        { name: "doc", mode: "exclusive", clientId: Option.some("client-1") },
+      ]);
+      expect(result.after).toStrictEqual({ held: [], pending: [] });
+    }),
+  );
 
-  it("serialises exclusive holders in request order", async () => {
-    const origin = TestLocks.makeLockManager();
-    const tabA = Locks.make(origin);
-    const tabB = Locks.make(origin.forClient("tab-b"));
-    const order = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.live("serialises exclusive holders in request order", () =>
+    Effect.gen(function* () {
+      const origin = TestLocks.makeLockManager();
+      const tabA = Locks.make(origin);
+      const tabB = Locks.make(origin.forClient("tab-b"));
+      const order = yield* Effect.gen(function* () {
         const log: Array<string> = [];
         const releaseA = yield* Deferred.make<void>();
         const a = yield* Effect.forkChild(
@@ -86,15 +86,15 @@ describe("Locks.acquire", () => {
         yield* Fiber.join(a);
         yield* Fiber.join(b);
         return log;
-      }),
-    );
-    expect(order).toStrictEqual(["a:start", "release", "a:end", "b:start"]);
-  });
+      });
+      expect(order).toStrictEqual(["a:start", "release", "a:end", "b:start"]);
+    }),
+  );
 
-  it("lets shared holders hold together, and queues an exclusive one behind them FIFO", async () => {
-    const locks = Locks.make(TestLocks.makeLockManager());
-    const snapshot = await Effect.runPromise(
-      Effect.scoped(
+  it.live("lets shared holders hold together, and queues an exclusive one behind them FIFO", () =>
+    Effect.gen(function* () {
+      const locks = Locks.make(TestLocks.makeLockManager());
+      const snapshot = yield* Effect.scoped(
         Effect.gen(function* () {
           yield* locks.acquire("cache", { mode: "shared" });
           yield* locks.acquire("cache", { mode: "shared" });
@@ -105,16 +105,16 @@ describe("Locks.acquire", () => {
           yield* until(locks, (state) => state.pending.length === 2);
           return yield* locks.query;
         }),
-      ),
-    );
-    expect(snapshot.held.map((lock) => lock.mode)).toStrictEqual(["shared", "shared"]);
-    expect(snapshot.pending.map((lock) => lock.mode)).toStrictEqual(["exclusive", "shared"]);
-  });
+      );
+      expect(snapshot.held.map((lock) => lock.mode)).toStrictEqual(["shared", "shared"]);
+      expect(snapshot.pending.map((lock) => lock.mode)).toStrictEqual(["exclusive", "shared"]);
+    }),
+  );
 
-  it("withdraws a queued request when the waiting fiber is interrupted", async () => {
-    const locks = Locks.make(TestLocks.makeLockManager());
-    const after = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.live("withdraws a queued request when the waiting fiber is interrupted", () =>
+    Effect.gen(function* () {
+      const locks = Locks.make(TestLocks.makeLockManager());
+      const after = yield* Effect.gen(function* () {
         const holder = yield* Effect.forkChild(
           Effect.scoped(Effect.andThen(locks.acquire("q"), Effect.never)),
         );
@@ -129,145 +129,155 @@ describe("Locks.acquire", () => {
         // The scope's finalizer waits for the release to be reported.
         yield* Fiber.interrupt(holder);
         return { pending, final: yield* locks.query };
-      }),
-    );
-    expect(after.pending).toStrictEqual([]);
-    expect(after.final).toStrictEqual({ held: [], pending: [] });
-  });
+      });
+      expect(after.pending).toStrictEqual([]);
+      expect(after.final).toStrictEqual({ held: [], pending: [] });
+    }),
+  );
 
-  it("fails InvalidRequest for a reserved name or a shared steal", async () => {
-    const locks = Locks.make(TestLocks.makeLockManager());
-    const reserved = await Effect.runPromise(
-      Effect.flip(Effect.scoped(locks.acquire("-reserved"))),
-    );
-    expect(reserved).toMatchObject({
-      _tag: "LockError",
-      reason: "InvalidRequest",
-      lock: Option.some("-reserved"),
-      message: "lock '-reserved': InvalidRequest",
-    });
-    const sharedSteal = await Effect.runPromise(
-      Effect.flip(Effect.scoped(locks.acquire("x", { mode: "shared", steal: true }))),
-    );
-    expect(sharedSteal.reason).toBe("InvalidRequest");
-  });
+  it.effect("fails InvalidRequest for a reserved name or a shared steal", () =>
+    Effect.gen(function* () {
+      const locks = Locks.make(TestLocks.makeLockManager());
+      const reserved = yield* Effect.flip(Effect.scoped(locks.acquire("-reserved")));
+      expect(reserved).toMatchObject({
+        _tag: "LockError",
+        reason: "InvalidRequest",
+        lock: Option.some("-reserved"),
+        message: "lock '-reserved': InvalidRequest",
+      });
+      const sharedSteal = yield* Effect.flip(
+        Effect.scoped(locks.acquire("x", { mode: "shared", steal: true })),
+      );
+      expect(sharedSteal.reason).toBe("InvalidRequest");
+    }),
+  );
 });
 
 describe("Locks.tryAcquire / withLockIfAvailable", () => {
-  it("takes a free lock and declines a held one without queueing", async () => {
-    const origin = TestLocks.makeLockManager();
-    const tabA = Locks.make(origin);
-    const tabB = Locks.make(origin.forClient("tab-b"));
-    const result = await Effect.runPromise(
-      Effect.scoped(
+  it.effect("takes a free lock and declines a held one without queueing", () =>
+    Effect.gen(function* () {
+      const origin = TestLocks.makeLockManager();
+      const tabA = Locks.make(origin);
+      const tabB = Locks.make(origin.forClient("tab-b"));
+      const result = yield* Effect.scoped(
         Effect.gen(function* () {
           const first = yield* tabA.tryAcquire("leader");
           const second = yield* tabB.tryAcquire("leader");
           const shared = yield* tabB.tryAcquire("other", { mode: "shared" });
           return { first, second, shared, snapshot: yield* tabA.query };
         }),
-      ),
-    );
-    expect(Option.isSome(result.first)).toBe(true);
-    expect(Option.isNone(result.second)).toBe(true);
-    expect(Option.map(result.shared, (lock) => lock.mode)).toStrictEqual(Option.some("shared"));
-    expect(result.snapshot.pending).toStrictEqual([]);
-  });
-
-  it("runs the effect only when the lock is free", async () => {
-    const program = Effect.fn("program")(function* () {
-      const free = yield* Effect.succeed("ran").pipe(Locks.withLockIfAvailable("job"));
-      const busy = yield* Effect.succeed("ran").pipe(
-        Locks.withLockIfAvailable("job"),
-        Locks.withLock("job"),
       );
-      return { free, busy };
-    });
-    const result = await Effect.runPromise(Effect.provide(program(), TestLocks.layer()));
-    expect(result).toStrictEqual({ free: Option.some("ran"), busy: Option.none() });
-  });
+      expect(Option.isSome(result.first)).toBe(true);
+      expect(Option.isNone(result.second)).toBe(true);
+      expect(Option.map(result.shared, (lock) => lock.mode)).toStrictEqual(Option.some("shared"));
+      expect(result.snapshot.pending).toStrictEqual([]);
+    }),
+  );
+
+  it.effect("runs the effect only when the lock is free", () =>
+    Effect.gen(function* () {
+      const program = Effect.fn("program")(function* () {
+        const free = yield* Effect.succeed("ran").pipe(Locks.withLockIfAvailable("job"));
+        const busy = yield* Effect.succeed("ran").pipe(
+          Locks.withLockIfAvailable("job"),
+          Locks.withLock("job"),
+        );
+        return { free, busy };
+      });
+      const result = yield* Effect.provide(program(), TestLocks.layer());
+      expect(result).toStrictEqual({ free: Option.some("ran"), busy: Option.none() });
+    }),
+  );
 });
 
 describe("Locks.withLock", () => {
-  it("releases the lock when the guarded effect fails", async () => {
-    const program = Effect.fn("program")(function* () {
-      const failed = yield* Effect.flip(Effect.fail("boom").pipe(Locks.withLock("w")));
-      return { failed, snapshot: yield* Locks.query };
-    });
-    const result = await Effect.runPromise(Effect.provide(program(), TestLocks.layer()));
-    expect(result).toStrictEqual({ failed: "boom", snapshot: { held: [], pending: [] } });
-  });
+  it.effect("releases the lock when the guarded effect fails", () =>
+    Effect.gen(function* () {
+      const program = Effect.fn("program")(function* () {
+        const failed = yield* Effect.flip(Effect.fail("boom").pipe(Locks.withLock("w")));
+        return { failed, snapshot: yield* Locks.query };
+      });
+      const result = yield* Effect.provide(program(), TestLocks.layer());
+      expect(result).toStrictEqual({ failed: "boom", snapshot: { held: [], pending: [] } });
+    }),
+  );
 
-  it("supports the data-first form", async () => {
-    const result = await Effect.runPromise(
-      Effect.provide(Locks.withLock(Effect.succeed(1), "d", { mode: "shared" }), TestLocks.layer()),
-    );
-    expect(result).toBe(1);
-    const maybe = await Effect.runPromise(
-      Effect.provide(Locks.withLockIfAvailable(Effect.succeed(2), "d"), TestLocks.layer()),
-    );
-    expect(maybe).toStrictEqual(Option.some(2));
-  });
+  it.effect("supports the data-first form", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.provide(
+        Locks.withLock(Effect.succeed(1), "d", { mode: "shared" }),
+        TestLocks.layer(),
+      );
+      expect(result).toBe(1);
+      const maybe = yield* Effect.provide(
+        Locks.withLockIfAvailable(Effect.succeed(2), "d"),
+        TestLocks.layer(),
+      );
+      expect(maybe).toStrictEqual(Option.some(2));
+    }),
+  );
 
-  it("interrupts the guarded effect and fails Stolen when another context steals the lock", async () => {
-    const origin = TestLocks.makeLockManager();
-    const thief = Locks.make(origin.forClient("thief"));
-    const result = await Effect.runPromise(
+  it.live(
+    "interrupts the guarded effect and fails Stolen when another context steals the lock",
+    () =>
       Effect.gen(function* () {
-        const interrupted = yield* Deferred.make<void>();
-        const victim = yield* Effect.forkChild(
-          Effect.never.pipe(
-            Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined)),
-            Locks.withLock("session"),
-            Effect.provide(TestLocks.layer(origin)),
-          ),
-        );
-        yield* until(thief, (snapshot) => snapshot.held.length === 1);
-        const holder = yield* Effect.scoped(
-          Effect.gen(function* () {
-            yield* thief.acquire("session", { steal: true });
-            return (yield* thief.query).held;
-          }),
-        );
-        const error = yield* Effect.flip(Fiber.join(victim));
-        yield* Deferred.await(interrupted);
-        return { holder, error };
+        const origin = TestLocks.makeLockManager();
+        const thief = Locks.make(origin.forClient("thief"));
+        const result = yield* Effect.gen(function* () {
+          const interrupted = yield* Deferred.make<void>();
+          const victim = yield* Effect.forkChild(
+            Effect.never.pipe(
+              Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined)),
+              Locks.withLock("session"),
+              Effect.provide(TestLocks.layer(origin)),
+            ),
+          );
+          yield* until(thief, (snapshot) => snapshot.held.length === 1);
+          const holder = yield* Effect.scoped(
+            Effect.gen(function* () {
+              yield* thief.acquire("session", { steal: true });
+              return (yield* thief.query).held;
+            }),
+          );
+          const error = yield* Effect.flip(Fiber.join(victim));
+          yield* Deferred.await(interrupted);
+          return { holder, error };
+        });
+        expect(result.holder).toStrictEqual([
+          { name: "session", mode: "exclusive", clientId: Option.some("thief") },
+        ]);
+        expect(result.error).toMatchObject({ _tag: "LockError", reason: "Stolen" });
       }),
-    );
-    expect(result.holder).toStrictEqual([
-      { name: "session", mode: "exclusive", clientId: Option.some("thief") },
-    ]);
-    expect(result.error).toMatchObject({ _tag: "LockError", reason: "Stolen" });
-  });
+  );
 });
 
 describe("Locks without a lock manager", () => {
-  it("reports unsupported and fails every operation Unsupported", async () => {
-    const locks = Locks.make();
-    expect(locks.supported).toBe(false);
-    const errors = await Effect.runPromise(
-      Effect.all(
+  it.effect("reports unsupported and fails every operation Unsupported", () =>
+    Effect.gen(function* () {
+      const locks = Locks.make();
+      expect(locks.supported).toBe(false);
+      const errors = yield* Effect.all(
         [
           Effect.flip(Effect.scoped(locks.acquire("a"))),
           Effect.flip(Effect.scoped(locks.tryAcquire("a"))),
           Effect.flip(locks.query),
         ],
         { concurrency: 1 },
-      ),
-    );
-    expect(errors.map((error) => [error.reason, error.lock])).toStrictEqual([
-      ["Unsupported", Option.some("a")],
-      ["Unsupported", Option.some("a")],
-      ["Unsupported", Option.none()],
-    ]);
-    expect(errors[2]?.message).toBe("lock query failed: Unsupported");
-  });
+      );
+      expect(errors.map((error) => [error.reason, error.lock])).toStrictEqual([
+        ["Unsupported", Option.some("a")],
+        ["Unsupported", Option.some("a")],
+        ["Unsupported", Option.none()],
+      ]);
+      expect(errors[2]?.message).toBe("lock query failed: Unsupported");
+    }),
+  );
 
-  it("builds the live layer whether or not the runtime has navigator.locks", async () => {
-    // Node 24 ships a native `navigator.locks`; Node 22 has none.
-    const native = globalThis.navigator?.locks !== undefined;
-    const result = await Effect.runPromise(
-      Effect.provide(
+  it.effect("builds the live layer whether or not the runtime has navigator.locks", () =>
+    Effect.gen(function* () {
+      // Node 24 ships a native `navigator.locks`; Node 22 has none.
+      const native = globalThis.navigator?.locks !== undefined;
+      const result = yield* Effect.provide(
         Effect.gen(function* () {
           const locks = yield* Locks.Locks;
           const ran = locks.supported
@@ -276,11 +286,11 @@ describe("Locks without a lock manager", () => {
           return { supported: locks.supported, ran };
         }),
         Locks.layer,
-      ),
-    );
-    // Where the runtime has the API, the adapter runs over the real implementation.
-    expect(result).toStrictEqual({ supported: native, ran: native ? "ran" : "skipped" });
-  });
+      );
+      // Where the runtime has the API, the adapter runs over the real implementation.
+      expect(result).toStrictEqual({ supported: native, ran: native ? "ran" : "skipped" });
+    }),
+  );
 });
 
 const rejecting = (cause: unknown): Locks.LockManagerLike => ({
@@ -289,9 +299,9 @@ const rejecting = (cause: unknown): Locks.LockManagerLike => ({
 });
 
 describe("Locks rejection mapping", () => {
-  it("maps the browser's DOMException names onto reasons", async () => {
-    const reasons = await Effect.runPromise(
-      Effect.forEach(
+  it.effect("maps the browser's DOMException names onto reasons", () =>
+    Effect.gen(function* () {
+      const reasons = yield* Effect.forEach(
         [
           new DOMException("opaque origin", "SecurityError"),
           new DOMException("inactive document", "InvalidStateError"),
@@ -300,49 +310,55 @@ describe("Locks rejection mapping", () => {
         (cause) =>
           Effect.map(Effect.flip(Locks.make(rejecting(cause)).query), (error) => error.reason),
         { concurrency: 1 },
-      ),
-    );
-    expect(reasons).toStrictEqual(["NotAllowed", "InvalidState", "Failed"]);
-    const acquireError = await Effect.runPromise(
-      Effect.flip(Effect.scoped(Locks.make(rejecting("odd")).acquire("x"))),
-    );
-    expect(acquireError).toMatchObject({ reason: "Failed", cause: "odd" });
-  });
+      );
+      expect(reasons).toStrictEqual(["NotAllowed", "InvalidState", "Failed"]);
+      const acquireError = yield* Effect.flip(
+        Effect.scoped(Locks.make(rejecting("odd")).acquire("x")),
+      );
+      expect(acquireError).toMatchObject({ reason: "Failed", cause: "odd" });
+    }),
+  );
 
-  it("fills a sparse snapshot's missing fields", async () => {
-    const sparse: Locks.LockManagerLike = {
-      request: () => Promise.resolve(),
-      query: () => Promise.resolve({ held: [{}] }),
-    };
-    const snapshot = await Effect.runPromise(Locks.make(sparse).query);
-    expect(snapshot).toStrictEqual({
-      held: [{ name: "", mode: "exclusive", clientId: Option.none() }],
-      pending: [],
-    });
-  });
+  it.effect("fills a sparse snapshot's missing fields", () =>
+    Effect.gen(function* () {
+      const sparse: Locks.LockManagerLike = {
+        request: () => Promise.resolve(),
+        query: () => Promise.resolve({ held: [{}] }),
+      };
+      const snapshot = yield* Locks.make(sparse).query;
+      expect(snapshot).toStrictEqual({
+        held: [{ name: "", mode: "exclusive", clientId: Option.none() }],
+        pending: [],
+      });
+    }),
+  );
 });
 
 describe("Locks over a manager that misbehaves", () => {
-  it("fills a snapshot with no held locks", async () => {
-    const sparse: Locks.LockManagerLike = {
-      request: () => Promise.resolve(),
-      query: () => Promise.resolve({ pending: [{ name: "q", mode: "shared", clientId: "c" }] }),
-    };
-    const snapshot = await Effect.runPromise(Locks.make(sparse).query);
-    expect(snapshot).toStrictEqual({
-      held: [],
-      pending: [{ name: "q", mode: "shared", clientId: Option.some("c") }],
-    });
-  });
+  it.effect("fills a snapshot with no held locks", () =>
+    Effect.gen(function* () {
+      const sparse: Locks.LockManagerLike = {
+        request: () => Promise.resolve(),
+        query: () => Promise.resolve({ pending: [{ name: "q", mode: "shared", clientId: "c" }] }),
+      };
+      const snapshot = yield* Locks.make(sparse).query;
+      expect(snapshot).toStrictEqual({
+        held: [],
+        pending: [{ name: "q", mode: "shared", clientId: Option.some("c") }],
+      });
+    }),
+  );
 
-  it("dies when a queued request is called back with no lock", async () => {
-    const empty: Locks.LockManagerLike = {
-      request: (_name, _options, callback) => Promise.resolve(callback(null)),
-      query: () => Promise.resolve({}),
-    };
-    const exit = await Effect.runPromiseExit(Effect.scoped(Locks.make(empty).acquire("x")));
-    expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
-  });
+  it.effect("dies when a queued request is called back with no lock", () =>
+    Effect.gen(function* () {
+      const empty: Locks.LockManagerLike = {
+        request: (_name, _options, callback) => Promise.resolve(callback(null)),
+        query: () => Promise.resolve({}),
+      };
+      const exit = yield* Effect.exit(Effect.scoped(Locks.make(empty).acquire("x")));
+      expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
+    }),
+  );
 });
 
 /** How a fresh manager answers a request with `options`: granted, or the rejection's name. */
@@ -416,11 +432,11 @@ const manual = () => {
 };
 
 describe("Locks grant races", () => {
-  it("releases at once a lock granted after the acquiring fiber was interrupted", async () => {
-    const { manager, grantNext, outcomes } = manual();
-    const locks = Locks.make(manager);
-    const result = await Effect.runPromise(
-      Effect.scoped(
+  it.live("releases at once a lock granted after the acquiring fiber was interrupted", () =>
+    Effect.gen(function* () {
+      const { manager, grantNext, outcomes } = manual();
+      const locks = Locks.make(manager);
+      const result = yield* Effect.scoped(
         Effect.gen(function* () {
           // The acquire times out inside a scope that stays open.
           const timedOut = yield* Effect.timeoutOption(locks.acquire("x"), "1 millis");
@@ -428,20 +444,24 @@ describe("Locks grant races", () => {
           grantNext();
           return { timedOut, held: outcomes[0] };
         }),
-      ),
-    );
-    expect(Option.isNone(result.timedOut)).toBe(true);
-    // An already-settled promise, not a pending one: the lock was handed straight back.
-    expect(result.held).toBeDefined();
-    expect(await Promise.race([result.held, Promise.resolve("pending")])).toBeUndefined();
-  });
+      );
+      expect(Option.isNone(result.timedOut)).toBe(true);
+      // An already-settled promise, not a pending one: the lock was handed straight back.
+      expect(result.held).toBeDefined();
+      const settled = yield* Effect.tryPromise({
+        try: () => Promise.race([result.held, Promise.resolve("pending")]),
+        catch: () => "rejected" as const,
+      });
+      expect(settled).toBeUndefined();
+    }),
+  );
 
-  it("waits, on closing, for a cancelled request to settle", async () => {
-    const { manager, grantNext } = manual();
-    const locks = Locks.make(manager);
-    const log: Array<string> = [];
-    await Effect.runPromise(
-      Effect.gen(function* () {
+  it.live("waits, on closing, for a cancelled request to settle", () =>
+    Effect.gen(function* () {
+      const { manager, grantNext } = manual();
+      const locks = Locks.make(manager);
+      const log: Array<string> = [];
+      yield* Effect.gen(function* () {
         const closing = yield* Effect.forkChild(
           Effect.scoped(Effect.timeoutOption(locks.acquire("x"), "1 millis")).pipe(
             Effect.andThen(Effect.sync(() => log.push("scope closed"))),
@@ -451,8 +471,8 @@ describe("Locks grant races", () => {
         log.push("granted");
         grantNext();
         yield* Fiber.join(closing);
-      }),
-    );
-    expect(log).toStrictEqual(["granted", "scope closed"]);
-  });
+      });
+      expect(log).toStrictEqual(["granted", "scope closed"]);
+    }),
+  );
 });

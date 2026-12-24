@@ -6,7 +6,7 @@
  * `followRedirects`) it wraps.
  */
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -348,15 +348,15 @@ describe("checkUrl (the Result form)", () => {
     expect(reasonOf("https://example.com/")).toBe("allowed");
   });
 
-  it("is a tagged error a caller can catch by tag", async () => {
-    const tag = await Effect.runPromise(
-      Effect.fromResult(checkUrl("http://localhost/")).pipe(
+  it.effect("is a tagged error a caller can catch by tag", () =>
+    Effect.gen(function* () {
+      const tag = yield* Effect.fromResult(checkUrl("http://localhost/")).pipe(
         Effect.as("allowed"),
         Effect.catchTag("UnsafeUrl", (error) => Effect.succeed(error._tag)),
-      ),
-    );
-    expect(tag).toBe("UnsafeUrl");
-  });
+      );
+      expect(tag).toBe("UnsafeUrl");
+    }),
+  );
 });
 
 /**
@@ -692,9 +692,9 @@ const stub =
     Promise.resolve(impl(urlOf(input)));
 
 describe("followRedirects (the Effect form)", () => {
-  it("fails with UnsafeUrl on a blocked hop and RedirectRejected on a broken chain", async () => {
-    const blocked = await Effect.runPromise(
-      Effect.flip(
+  it.effect("fails with UnsafeUrl on a blocked hop and RedirectRejected on a broken chain", () =>
+    Effect.gen(function* () {
+      const blocked = yield* Effect.flip(
         followRedirects(
           "https://example.com/",
           {},
@@ -704,94 +704,98 @@ describe("followRedirects (the Effect form)", () => {
             ),
           },
         ),
-      ),
-    );
-    expect(blocked._tag).toBe("UnsafeUrl");
+      );
+      expect(blocked._tag).toBe("UnsafeUrl");
 
-    const looping = await Effect.runPromise(
-      Effect.flip(
+      const looping = yield* Effect.flip(
         followRedirects(
           "https://example.com/",
           {},
           { maxHops: 1, fetch: stub(() => redirectTo("https://example.com/again")) },
         ),
-      ),
-    );
-    expect(looping._tag).toBe("RedirectRejected");
-    expect(P.isTagged(looping, "RedirectRejected") && looping.reason).toBe("too-many-hops");
-  });
+      );
+      expect(looping._tag).toBe("RedirectRejected");
+      expect(P.isTagged(looping, "RedirectRejected") && looping.reason).toBe("too-many-hops");
+    }),
+  );
 
-  it("refuses a plain-HTTP initial URL when httpsOnly is set, without calling fetch", async () => {
-    const refused = await Effect.runPromise(
-      Effect.flip(
+  it.effect("refuses a plain-HTTP initial URL when httpsOnly is set, without calling fetch", () =>
+    Effect.gen(function* () {
+      const refused = yield* Effect.flip(
         followRedirects("http://example.com/", {}, { httpsOnly: true, fetch: unreached }),
-      ),
-    );
-    expect(refused).toMatchObject({
-      _tag: "UnsafeUrl",
-      url: "http://example.com/",
-      reason: "scheme",
-      message: "unsupported scheme 'http:'",
-    });
-  });
+      );
+      expect(refused).toMatchObject({
+        _tag: "UnsafeUrl",
+        url: "http://example.com/",
+        reason: "scheme",
+        message: "unsupported scheme 'http:'",
+      });
+    }),
+  );
 
-  it("fails with FetchFailed carrying the cause when fetch rejects", async () => {
-    const cause = new TypeError("socket hang up");
-    const failed = await Effect.runPromise(
-      Effect.flip(
+  it.effect("fails with FetchFailed carrying the cause when fetch rejects", () =>
+    Effect.gen(function* () {
+      const cause = new TypeError("socket hang up");
+      const failed = yield* Effect.flip(
         followRedirects("https://example.com/", {}, { fetch: () => Promise.reject(cause) }),
-      ),
-    );
-    expect(failed._tag).toBe("FetchFailed");
-    expect(P.isTagged(failed, "FetchFailed") && failed.cause).toBe(cause);
-  });
-
-  it("sends every hop with redirect: manual and the caller's signal in force", async () => {
-    const seen: Array<Option.Option<RequestInit>> = [];
-    const controller = new AbortController();
-    const { finalUrl } = await Effect.runPromise(
-      followRedirects(
-        "https://example.com/",
-        { signal: controller.signal, headers: { "user-agent": "test" } },
-        {
-          fetch: (input, init) => {
-            seen.push(Option.fromUndefinedOr(init));
-            return Promise.resolve(
-              urlOf(input) === "https://example.com/" ? redirectTo("/final") : new Response("ok"),
-            );
-          },
-        },
-      ),
-    );
-    expect(finalUrl).toBe("https://example.com/final");
-    expect(seen).toHaveLength(2);
-    controller.abort();
-    Arr.forEach(seen, (init) => {
-      expect(Option.map(init, (value) => value.redirect)).toEqual(Option.some("manual"));
-      expect(Option.map(init, (value) => new Headers(value.headers).get("user-agent"))).toEqual(
-        Option.some("test"),
       );
-      expect(Option.flatMap(init, (value) => Option.fromNullishOr(value.signal?.aborted))).toEqual(
-        Option.some(true),
-      );
-    });
-  });
+      expect(failed._tag).toBe("FetchFailed");
+      expect(P.isTagged(failed, "FetchFailed") && failed.cause).toBe(cause);
+    }),
+  );
 
-  it("aborts the request in flight when the effect is interrupted", async () => {
-    const signals: Array<AbortSignal> = [];
-    const hanging: typeof fetch = (_input, init) => {
-      if (P.isNotNullish(init?.signal)) signals.push(init.signal);
-      return new Promise<Response>(() => {});
-    };
-    const outcome = await Effect.runPromise(
-      followRedirects("https://example.com/", {}, { fetch: hanging }).pipe(
+  it.effect("sends every hop with redirect: manual and the caller's signal in force", () =>
+    Effect.gen(function* () {
+      const seen: Array<Option.Option<RequestInit>> = [];
+      const { finalUrl } = yield* Effect.abortSignal.pipe(
+        Effect.flatMap((signal) =>
+          followRedirects(
+            "https://example.com/",
+            { signal, headers: { "user-agent": "test" } },
+            {
+              fetch: (input, init) => {
+                seen.push(Option.fromUndefinedOr(init));
+                return Promise.resolve(
+                  urlOf(input) === "https://example.com/"
+                    ? redirectTo("/final")
+                    : new Response("ok"),
+                );
+              },
+            },
+          ),
+        ),
+        Effect.scoped,
+      );
+      expect(finalUrl).toBe("https://example.com/final");
+      expect(seen).toHaveLength(2);
+      // Closing the scope aborted the signal, so each hop that carried it reads aborted.
+      Arr.forEach(seen, (init) => {
+        expect(Option.map(init, (value) => value.redirect)).toEqual(Option.some("manual"));
+        expect(Option.map(init, (value) => new Headers(value.headers).get("user-agent"))).toEqual(
+          Option.some("test"),
+        );
+        expect(
+          Option.flatMap(init, (value) => Option.fromNullishOr(value.signal?.aborted)),
+        ).toEqual(Option.some(true));
+      });
+    }),
+  );
+
+  it.live("aborts the request in flight when the effect is interrupted", () =>
+    Effect.gen(function* () {
+      const signals: Array<AbortSignal> = [];
+      const hanging: typeof fetch = (_input, init) => {
+        if (P.isNotNullish(init?.signal)) signals.push(init.signal);
+        return new Promise<Response>(() => {});
+      };
+      const outcome = yield* followRedirects("https://example.com/", {}, { fetch: hanging }).pipe(
         Effect.timeoutOption("10 millis"),
-      ),
-    );
-    expect(Option.isNone(outcome)).toBe(true);
-    expect(signals).toHaveLength(1);
-    expect(signals[0]?.aborted).toBe(true);
-  });
+      );
+      expect(Option.isNone(outcome)).toBe(true);
+      expect(signals).toHaveLength(1);
+      expect(signals[0]?.aborted).toBe(true);
+    }),
+  );
 });
 
 describe("followRedirects — what each hop carries", () => {
@@ -823,9 +827,10 @@ describe("followRedirects — what each hop carries", () => {
       });
       return Promise.resolve(redirects[index] ?? new Response("ok"));
     };
-    return Effect.runPromise(
+    return Effect.map(
       Effect.result(followRedirects("https://api.example.com/start", init, { ...options, fetch })),
-    ).then((result) => ({ result, sent }));
+      (result) => ({ result, sent }),
+    );
   };
 
   const credentials = {
@@ -838,97 +843,111 @@ describe("followRedirects — what each hop carries", () => {
     accept: "application/json",
   };
 
-  it("keeps credentials on a same-origin hop", async () => {
-    const { sent } = await follow({ headers: credentials }, [redirectTo("/next")]);
-    expect(sent[1]?.headers.get("authorization")).toBe("Bearer secret");
-    expect(sent[1]?.headers.get("cookie")).toBe("session=1");
-    expect(sent[1]?.headers.get("signature")).toBe("sig1=:c2lnbmF0dXJl:");
-    expect(sent[1]?.headers.get("signature-input")).toBe('sig1=("@authority");created=1');
-  });
+  it.effect("keeps credentials on a same-origin hop", () =>
+    Effect.gen(function* () {
+      const { sent } = yield* follow({ headers: credentials }, [redirectTo("/next")]);
+      expect(sent[1]?.headers.get("authorization")).toBe("Bearer secret");
+      expect(sent[1]?.headers.get("cookie")).toBe("session=1");
+      expect(sent[1]?.headers.get("signature")).toBe("sig1=:c2lnbmF0dXJl:");
+      expect(sent[1]?.headers.get("signature-input")).toBe('sig1=("@authority");created=1');
+    }),
+  );
 
-  it("drops credentials, and the caller's sensitive headers, on a cross-origin hop", async () => {
-    const { sent } = await follow(
-      { headers: credentials },
-      [redirectTo("https://other.example/")],
-      {
-        sensitiveHeaders: ["X-API-Key"],
-      },
-    );
-    expect(sent[1]?.url).toBe("https://other.example/");
-    expect(sent[1]?.headers.has("authorization")).toBe(false);
-    expect(sent[1]?.headers.has("cookie")).toBe(false);
-    expect(sent[1]?.headers.has("x-api-key")).toBe(false);
-    expect(sent[1]?.headers.has("baggage")).toBe(false);
-    expect(sent[1]?.headers.has("signature")).toBe(false);
-    expect(sent[1]?.headers.has("signature-input")).toBe(false);
-    expect(sent[1]?.headers.get("accept")).toBe("application/json");
-  });
-
-  it("refuses an HTTPS-to-HTTP downgrade before requesting it when httpsOnly is set", async () => {
-    const refused = await follow({}, [redirectTo("http://api.example.com/insecure")], {
-      httpsOnly: true,
-    });
-    expect(refused.sent).toHaveLength(1);
-    expect(Result.getFailure(refused.result)).toEqual(
-      Option.some(
-        expect.objectContaining({
-          _tag: "UnsafeUrl",
-          url: "http://api.example.com/insecure",
-          reason: "scheme",
-          message: "unsupported scheme 'http:'",
-        }),
-      ),
-    );
-  });
-
-  it("does not restore credentials when a later hop returns to the first origin", async () => {
-    const { sent } = await follow({ headers: credentials }, [
-      redirectTo("https://other.example/"),
-      redirectTo("https://api.example.com/back"),
-    ]);
-    expect(sent[2]?.headers.has("authorization")).toBe(false);
-  });
-
-  it("turns a 303, and a 302 of a POST, into a bodiless GET", async () => {
-    const post = {
-      method: "POST",
-      body: "{}",
-      headers: { "content-type": "application/json", authorization: "Bearer secret" },
-    };
-    const outcomes = await Promise.all(
-      Arr.map([302, 303], (status) =>
-        follow(post, [redirectTo("https://other.example/done", status)]),
-      ),
-    );
-    Arr.forEach(outcomes, ({ sent, result }) => {
-      expect(Result.isSuccess(result)).toBe(true);
-      expect(sent[1]).toMatchObject({ method: "GET", body: false });
-      expect(sent[1]?.headers.has("content-type")).toBe(false);
+  it.effect("drops credentials, and the caller's sensitive headers, on a cross-origin hop", () =>
+    Effect.gen(function* () {
+      const { sent } = yield* follow(
+        { headers: credentials },
+        [redirectTo("https://other.example/")],
+        {
+          sensitiveHeaders: ["X-API-Key"],
+        },
+      );
+      expect(sent[1]?.url).toBe("https://other.example/");
       expect(sent[1]?.headers.has("authorization")).toBe(false);
-    });
-  });
+      expect(sent[1]?.headers.has("cookie")).toBe(false);
+      expect(sent[1]?.headers.has("x-api-key")).toBe(false);
+      expect(sent[1]?.headers.has("baggage")).toBe(false);
+      expect(sent[1]?.headers.has("signature")).toBe(false);
+      expect(sent[1]?.headers.has("signature-input")).toBe(false);
+      expect(sent[1]?.headers.get("accept")).toBe("application/json");
+    }),
+  );
 
-  it("keeps the method and body on a same-origin 307", async () => {
-    const { sent } = await follow({ method: "PUT", body: "x" }, [redirectTo("/moved", 307)]);
-    expect(sent[1]).toMatchObject({ method: "PUT", body: true });
-  });
+  it.effect("refuses an HTTPS-to-HTTP downgrade before requesting it when httpsOnly is set", () =>
+    Effect.gen(function* () {
+      const refused = yield* follow({}, [redirectTo("http://api.example.com/insecure")], {
+        httpsOnly: true,
+      });
+      expect(refused.sent).toHaveLength(1);
+      expect(Result.getFailure(refused.result)).toEqual(
+        Option.some(
+          expect.objectContaining({
+            _tag: "UnsafeUrl",
+            url: "http://api.example.com/insecure",
+            reason: "scheme",
+            message: "unsupported scheme 'http:'",
+          }),
+        ),
+      );
+    }),
+  );
 
-  it("refuses to replay a body to another origin unless allowed", async () => {
-    const refused = await follow({ method: "POST", body: "x" }, [
-      redirectTo("https://other.example/", 307),
-    ]);
-    expect(refused.sent).toHaveLength(1);
-    expect(Result.getFailure(refused.result)).toEqual(
-      Option.some(
-        expect.objectContaining({ _tag: "RedirectRejected", reason: "cross-origin-body" }),
-      ),
-    );
+  it.effect("does not restore credentials when a later hop returns to the first origin", () =>
+    Effect.gen(function* () {
+      const { sent } = yield* follow({ headers: credentials }, [
+        redirectTo("https://other.example/"),
+        redirectTo("https://api.example.com/back"),
+      ]);
+      expect(sent[2]?.headers.has("authorization")).toBe(false);
+    }),
+  );
 
-    const allowed = await follow(
-      { method: "POST", body: "x" },
-      [redirectTo("https://other.example/", 308)],
-      { allowCrossOriginBody: true },
-    );
-    expect(allowed.sent[1]).toMatchObject({ method: "POST", body: true });
-  });
+  it.effect("turns a 303, and a 302 of a POST, into a bodiless GET", () =>
+    Effect.gen(function* () {
+      const post = {
+        method: "POST",
+        body: "{}",
+        headers: { "content-type": "application/json", authorization: "Bearer secret" },
+      };
+      const outcomes = yield* Effect.forEach(
+        [302, 303],
+        (status) => follow(post, [redirectTo("https://other.example/done", status)]),
+        { concurrency: 1 },
+      );
+      Arr.forEach(outcomes, ({ sent, result }) => {
+        expect(Result.isSuccess(result)).toBe(true);
+        expect(sent[1]).toMatchObject({ method: "GET", body: false });
+        expect(sent[1]?.headers.has("content-type")).toBe(false);
+        expect(sent[1]?.headers.has("authorization")).toBe(false);
+      });
+    }),
+  );
+
+  it.effect("keeps the method and body on a same-origin 307", () =>
+    Effect.gen(function* () {
+      const { sent } = yield* follow({ method: "PUT", body: "x" }, [redirectTo("/moved", 307)]);
+      expect(sent[1]).toMatchObject({ method: "PUT", body: true });
+    }),
+  );
+
+  it.effect("refuses to replay a body to another origin unless allowed", () =>
+    Effect.gen(function* () {
+      const refused = yield* follow({ method: "POST", body: "x" }, [
+        redirectTo("https://other.example/", 307),
+      ]);
+      expect(refused.sent).toHaveLength(1);
+      expect(Result.getFailure(refused.result)).toEqual(
+        Option.some(
+          expect.objectContaining({ _tag: "RedirectRejected", reason: "cross-origin-body" }),
+        ),
+      );
+
+      const allowed = yield* follow(
+        { method: "POST", body: "x" },
+        [redirectTo("https://other.example/", 308)],
+        { allowCrossOriginBody: true },
+      );
+      expect(allowed.sent[1]).toMatchObject({ method: "POST", body: true });
+    }),
+  );
 });
