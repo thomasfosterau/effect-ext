@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-platform-browser
 
+## 0.17.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @thomasfosterau/effect-ext@0.17.0
+  - @thomasfosterau/effect-platform-worker-shared@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes

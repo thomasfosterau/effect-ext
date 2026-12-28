@@ -1,5 +1,16 @@
 # @thomasfosterau/effect-platform-service-worker
 
+## 0.17.0
+
+### Minor Changes
+
+- [#463](https://github.com/thomasfosterau/effect-ext/pull/463) [`745443c`](https://github.com/thomasfosterau/effect-ext/commit/745443c90cca4384fa054b6f41255ac03c127eeb) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `ServiceWorkerRunner.onConnect`, a handler for `ServiceWorker.make` that serves the runner through a `ServiceWorker`: registered synchronously, it buffers a page's connect message until the runner started from the same `WorkerRunnerPlatform` runs, so a page that connects as the worker's first event is served. `Events.onMessage` now ignores `ServiceWorkerRunner.CONNECT` instead of logging it as dropped.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @thomasfosterau/effect-platform-worker-shared@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes
