@@ -23,6 +23,7 @@
  *
  * @since 0.1.0
  */
+import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -31,6 +32,7 @@ import * as Fiber from "effect/Fiber";
 import { constVoid } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
+import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Queue from "effect/Queue";
@@ -135,10 +137,10 @@ interface PendingConnection {
  */
 interface ConnectState {
   readonly pending: Array<PendingConnection>;
-  readonly connected: Set<RunnerPortLike>;
-  connect:
-    | ((port: RunnerPortLike, waitUntil: (promise: Promise<unknown>) => void) => void)
-    | undefined;
+  readonly connected: MutableHashSet.MutableHashSet<RunnerPortLike>;
+  connect: Option.Option<
+    (port: RunnerPortLike, waitUntil: (promise: Promise<unknown>) => void) => void
+  >;
 }
 
 const connectStates = new WeakMap<WorkerRunner.WorkerRunnerPlatform["Service"], ConnectState>();
@@ -178,7 +180,11 @@ const connectStates = new WeakMap<WorkerRunner.WorkerRunnerPlatform["Service"], 
  * @category constructors
  */
 export const make = (self: RunnerScopeLike): WorkerRunner.WorkerRunnerPlatform["Service"] => {
-  const state: ConnectState = { pending: [], connected: new Set(), connect: undefined };
+  const state: ConnectState = {
+    pending: [],
+    connected: MutableHashSet.empty(),
+    connect: Option.none(),
+  };
   const platform: WorkerRunner.WorkerRunnerPlatform["Service"] = {
     start: <O = unknown, I = unknown>() =>
       Effect.map(Queue.make<number>(), (disconnects): WorkerRunner.WorkerRunner<O, I> => {
@@ -217,8 +223,8 @@ export const make = (self: RunnerScopeLike): WorkerRunner.WorkerRunnerPlatform["
               ): void => {
                 // The runner's own listener and `onConnect` both see a connect
                 // event; the port connects once.
-                if (state.connected.has(port)) return;
-                state.connected.add(port);
+                if (MutableHashSet.has(state.connected, port)) return;
+                MutableHashSet.add(state.connected, port);
                 const portScope = Scope.forkUnsafe(scope);
                 const portId = nextPortId++;
                 const track = Fiber.runIn(portScope);
@@ -227,7 +233,7 @@ export const make = (self: RunnerScopeLike): WorkerRunner.WorkerRunnerPlatform["
                 // runs once per page.
                 const disconnect = (): void => {
                   MutableHashMap.remove(ports, portId);
-                  state.connected.delete(port);
+                  MutableHashSet.remove(state.connected, port);
                   Queue.offerUnsafe(disconnects, portId);
                   runFork(Scope.close(portScope, Exit.void));
                 };
@@ -269,10 +275,9 @@ export const make = (self: RunnerScopeLike): WorkerRunner.WorkerRunnerPlatform["
               };
 
               // Take over the connections buffered before this run started.
-              state.connect = connect;
-              for (const buffered of state.pending.splice(0)) {
-                connect(buffered.port, buffered.waitUntil);
-              }
+              state.connect = Option.some(connect);
+              const buffered = state.pending.splice(0);
+              Arr.forEach(buffered, (one) => connect(one.port, one.waitUntil));
 
               const onConnect = (event: unknown): void => {
                 Option.map(connection(event), ({ port, waitUntil }) => connect(port, waitUntil));
@@ -396,9 +401,13 @@ export const onConnect: Handler<WorkerRunner.WorkerRunnerPlatform> = {
         Effect.flatMap(WorkerRunner.WorkerRunnerPlatform, (platform) =>
           Effect.sync(() => {
             const state = connectStates.get(platform);
-            if (state === undefined || state.connected.has(port)) return;
-            if (state.connect !== undefined) state.connect(port, waitUntil);
-            else state.pending.push({ port, waitUntil });
+            if (state === undefined || MutableHashSet.has(state.connected, port)) return;
+            Option.match(state.connect, {
+              onNone: () => {
+                state.pending.push({ port, waitUntil });
+              },
+              onSome: (connect) => connect(port, waitUntil),
+            });
           }),
         ).pipe(
           Effect.tapCause((cause) => Effect.logError("service-worker: message failed", cause)),
