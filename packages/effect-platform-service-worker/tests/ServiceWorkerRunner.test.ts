@@ -331,10 +331,10 @@ describe("onConnect", () => {
   it.effect("ignores a connect for a platform that did not come from `make`", () =>
     Effect.gen(function* () {
       const self = new EventTarget();
-      const foreign = {
-        start: () =>
+      const foreign: WorkerRunner.WorkerRunnerPlatform["Service"] = {
+        start: <O = unknown, I = unknown>() =>
           Effect.fail(new WorkerError({ reason: new WorkerSpawnError({ message: "stub" }) })),
-      } as unknown as WorkerRunner.WorkerRunnerPlatform["Service"];
+      };
       listen(
         self,
         makeWorker(onConnect),
