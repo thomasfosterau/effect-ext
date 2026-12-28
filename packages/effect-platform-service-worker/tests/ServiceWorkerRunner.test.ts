@@ -7,6 +7,7 @@ import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as WorkerRunner from "effect/workers/WorkerRunner";
+import { WorkerError, WorkerSpawnError } from "effect/workers/WorkerError";
 import { onMessage } from "@thomasfosterau/effect-platform-service-worker/Events";
 import {
   listen,
@@ -283,6 +284,80 @@ describe("onConnect", () => {
       first.port.close();
       second.port.close();
       third.port.close();
+    }),
+  );
+
+  it.live("buffers a connect until the runner starts, whenever that is", () =>
+    Effect.gen(function* () {
+      const self = new EventTarget();
+      const pending: Array<Promise<unknown>> = [];
+      const platform = make(self);
+      // No layer starts the runner: the connect is buffered, and the test
+      // starts the runner itself afterwards.
+      listen(
+        self,
+        makeWorker(onConnect),
+        Layer.succeed(WorkerRunner.WorkerRunnerPlatform, platform),
+      );
+      const tab = page();
+      const connected = connectEvent(tab.workerEnd);
+      self.dispatchEvent(
+        Object.assign(connected.event, {
+          waitUntil: (promise: Promise<unknown>) => {
+            pending.push(promise);
+          },
+        }),
+      );
+      // The handler's effect ran and buffered the connection: the page is not
+      // connected yet.
+      yield* Effect.tryPromise({ try: () => Promise.all(pending), catch: String });
+      yield* settle;
+      expect(tab.received).toEqual([]);
+      const runner = yield* platform.start<string, string>();
+      const fiber = yield* Effect.forkChild(
+        runner.run((portId, request) => runner.send(portId, `${portId}:${request.toUpperCase()}`)),
+      );
+      yield* until(() => hasReceived(tab, 1));
+      expect(tab.received).toEqual([[0]]);
+      tab.port.postMessage([0, "late"], []);
+      yield* until(() => hasReceived(tab, 2));
+      expect(tab.received).toEqual([[0], [1, "0:LATE"]]);
+      tab.port.postMessage([1], []);
+      yield* Fiber.interrupt(fiber);
+      tab.port.close();
+    }),
+  );
+
+  it.effect("ignores a connect for a platform that did not come from `make`", () =>
+    Effect.gen(function* () {
+      const self = new EventTarget();
+      const foreign = {
+        start: () =>
+          Effect.fail(new WorkerError({ reason: new WorkerSpawnError({ message: "stub" }) })),
+      } as unknown as WorkerRunner.WorkerRunnerPlatform["Service"];
+      listen(
+        self,
+        makeWorker(onConnect),
+        Layer.succeed(WorkerRunner.WorkerRunnerPlatform, foreign),
+      );
+      const pending: Array<Promise<unknown>> = [];
+      const tab = page();
+      self.dispatchEvent(
+        Object.assign(connectEvent(tab.workerEnd).event, {
+          waitUntil: (promise: Promise<unknown>) => {
+            pending.push(promise);
+          },
+        }),
+      );
+      // The handler runs to completion without a connection state.
+      expect(
+        (yield* Effect.tryPromise({ try: () => Promise.allSettled(pending), catch: String })).map(
+          (o) => o.status,
+        ),
+      ).toEqual(["fulfilled"]);
+      yield* settle;
+      expect(tab.received).toEqual([]);
+      tab.port.close();
     }),
   );
 });

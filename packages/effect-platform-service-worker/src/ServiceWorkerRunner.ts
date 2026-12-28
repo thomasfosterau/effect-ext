@@ -409,8 +409,6 @@ export const onConnect: Handler<WorkerRunner.WorkerRunnerPlatform> = {
               onSome: (connect) => connect(port, waitUntil),
             });
           }),
-        ).pipe(
-          Effect.tapCause((cause) => Effect.logError("service-worker: message failed", cause)),
         ),
       ),
     );
