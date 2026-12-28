@@ -1,13 +1,22 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
 import * as WorkerRunner from "effect/workers/WorkerRunner";
+import { onMessage } from "@thomasfosterau/effect-platform-service-worker/Events";
+import {
+  listen,
+  make as makeWorker,
+} from "@thomasfosterau/effect-platform-service-worker/ServiceWorker";
 import {
   CONNECT,
   layer,
   make,
+  onConnect,
 } from "@thomasfosterau/effect-platform-service-worker/ServiceWorkerRunner";
 
 const settle = Effect.repeat(Effect.yieldNow, { times: 20 });
@@ -147,6 +156,133 @@ describe("ServiceWorkerRunner", () => {
         Effect.provide(Effect.service(WorkerRunner.WorkerRunnerPlatform), layer),
       );
       expect(error.reason._tag).toBe("WorkerSpawnError");
+    }),
+  );
+});
+
+/** A schema for the worker's own messages, so a connect is distinguishable. */
+const SkipWaiting = Schema.Struct({ type: Schema.Literal("SKIP_WAITING") });
+
+/**
+ * A worker served through `ServiceWorker.listen`: `onConnect` plus an
+ * `onMessage`, over the platform of `self` and a layer that starts the
+ * runner (echoing each request uppercased, prefixed with its port id). A
+ * new one stands for a new start of the worker.
+ */
+const servingRunner = () => {
+  const self = new EventTarget();
+  const pending: Array<Promise<unknown>> = [];
+  const logs: Array<string> = [];
+  const handled: Array<string> = [];
+  const logger = Logger.make(({ message }) => {
+    logs.push(String(message));
+  });
+  const platform = make(self);
+  const startRunner = Layer.effectDiscard(
+    Effect.gen(function* () {
+      const runner = yield* platform.start<string, string>();
+      yield* Effect.forkScoped(
+        runner.run((portId, request) => runner.send(portId, `${portId}:${request.toUpperCase()}`)),
+      );
+    }),
+  );
+  listen(
+    self,
+    makeWorker(
+      onConnect,
+      onMessage(SkipWaiting, (message) => Effect.sync(() => handled.push(message.type))),
+    ),
+    Layer.provideMerge(
+      Layer.merge(Layer.succeed(WorkerRunner.WorkerRunnerPlatform, platform), startRunner),
+      Logger.layer([logger]),
+    ),
+  );
+  return {
+    self,
+    pending,
+    logs,
+    handled,
+    /** Dispatches `event`, collecting its `waitUntil` promises in `extended` and `pending`. */
+    dispatch: (event: Event, extended: Array<Promise<unknown>> = []): void => {
+      self.dispatchEvent(
+        Object.assign(event, {
+          waitUntil: (promise: Promise<unknown>) => {
+            pending.push(promise);
+            extended.push(promise);
+          },
+        }),
+      );
+    },
+    settled: Effect.tryPromise({ try: () => Promise.allSettled(pending), catch: String }),
+  };
+};
+
+describe("onConnect", () => {
+  it.live("serves a page that connects as the worker's first event, with no dropped warning", () =>
+    Effect.gen(function* () {
+      const worker = servingRunner();
+      const tab = page();
+      // The worker's first event is the page connecting: the layer is built
+      // inside it, after the runner could have added its own listener.
+      const connected = connectEvent(tab.workerEnd);
+      worker.dispatch(connected.event, connected.extended);
+      yield* until(() => hasReceived(tab, 1));
+      expect(tab.received).toEqual([[0]]);
+      tab.port.postMessage([0, "hello"], []);
+      yield* until(() => hasReceived(tab, 2));
+      expect(tab.received).toEqual([[0], [1, "0:HELLO"]]);
+      // The worker's own messages still reach `onMessage`; only the garbage
+      // one is dropped, not the connect.
+      worker.dispatch(Object.assign(new Event("message"), { data: { type: "SKIP_WAITING" } }));
+      worker.dispatch(Object.assign(new Event("message"), { data: "not a message" }));
+      yield* until(
+        () =>
+          worker.handled.includes("SKIP_WAITING") &&
+          worker.logs.filter((log) => log.includes("message dropped")).length === 1,
+      );
+      expect(worker.handled).toEqual(["SKIP_WAITING"]);
+      // The connect event is held open until the page disconnects: the last
+      // `waitUntil` promise it collected is the one the runner registered.
+      let released = false;
+      void connected.extended.at(-1)?.then(() => (released = true));
+      yield* settle;
+      expect(released).toBe(false);
+      tab.port.postMessage([1], []);
+      yield* until(() => released);
+      yield* worker.settled;
+      tab.port.close();
+    }),
+  );
+
+  it.live("buffers pages that connect before the runner starts, and serves one connect once", () =>
+    Effect.gen(function* () {
+      const worker = servingRunner();
+      const first = page();
+      const second = page();
+      worker.dispatch(connectEvent(first.workerEnd).event);
+      worker.dispatch(connectEvent(second.workerEnd).event);
+      yield* until(() => hasReceived(first, 1) && hasReceived(second, 1));
+      first.port.postMessage([0, "a"], []);
+      second.port.postMessage([0, "b"], []);
+      yield* until(() => hasReceived(first, 2) && hasReceived(second, 2));
+      expect(first.received).toEqual([[0], [1, "0:A"]]);
+      expect(second.received).toEqual([[0], [1, "1:B"]]);
+      // A page connecting after the runner started is served exactly once,
+      // though both the handler and the runner's own listener see the event.
+      const third = page();
+      worker.dispatch(connectEvent(third.workerEnd).event);
+      yield* until(() => hasReceived(third, 1));
+      third.port.postMessage([0, "c"], []);
+      yield* until(() => hasReceived(third, 2));
+      expect(third.received).toEqual([[0], [1, "2:C"]]);
+      // Disconnect every page, so the connect events settle.
+      first.port.postMessage([1], []);
+      second.port.postMessage([1], []);
+      third.port.postMessage([1], []);
+      yield* worker.settled;
+      first.port.close();
+      second.port.close();
+      third.port.close();
     }),
   );
 });

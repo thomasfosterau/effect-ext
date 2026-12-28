@@ -4,7 +4,7 @@ Service workers, from the inside: only APIs a `ServiceWorkerGlobalScope` exposes
 
 ## Boundary
 
-Peer: `effect`. Dependency: `@thomasfosterau/effect-platform-worker-shared` (`.fallowrc.json` zone `service-worker`, allowed into `worker-shared` only). `Fetch` and `Lifecycle` import worker-shared's `Caches` (`src/Caches.ts` re-exports it until 0.16.0); every module with a handler shares `internal/events.ts` (the `Handler` type, the `EventLifetime` reference and the `waitUntil` plumbing), which imports no public module. `ServiceWorker` registers handlers and knows no event by name. `ServiceWorkerRunner` imports `effect/workers` only; it never imports `@effect/platform-browser`, whose runner module assigns `self.onconnect` at import.
+Peer: `effect`. Dependency: `@thomasfosterau/effect-platform-worker-shared` (`.fallowrc.json` zone `service-worker`, allowed into `worker-shared` only). `Fetch` and `Lifecycle` import worker-shared's `Caches` (`src/Caches.ts` re-exports it until 0.16.0); every module with a handler shares `internal/events.ts` (the `Handler` type, the `EventLifetime` reference and the `waitUntil` plumbing), which imports no public module. `ServiceWorker` registers handlers and knows no event by name. `ServiceWorkerRunner` imports `effect/workers` and the shared `internal/events.ts` only; it never imports `@effect/platform-browser`, whose runner module assigns `self.onconnect` at import.
 
 ## Invariants
 
@@ -18,6 +18,7 @@ Peer: `effect`. Dependency: `@thomasfosterau/effect-platform-worker-shared` (`.f
 - **A received payload is untrusted.** `onMessage`, `onPush` and the notification handlers decode with the caller's schema and drop, with a warning log, what cannot be read or does not decode.
 - **A tag with no handler settles at once** (`onSync`, `onPeriodicSync`), logged at `Warning`: it is not retried, while a failed handler rejects `waitUntil` so the browser retries the sync.
 - **The runner serves until it is interrupted.** A page's close or `messageerror` ends only that page's requests and releases the `waitUntil` that kept the worker alive for it; pages that connect later are served by the same run.
+- **`onConnect` buffers connects until the runner starts.** Passed to `ServiceWorker.make`, it registers synchronously and holds a page that connects as the worker's first event until the runner started from the same platform runs; a connect is served once, though both the handler and the runner's own listener see the event. `Events.onMessage` ignores `CONNECT` rather than dropping it.
 - **Rejections map onto reasons by `DOMException` name** (`effect-platform-worker-shared`'s `PlatformAdapter.reasonOf`, a table per module), read structurally; anything unmapped is `Failed` with the `cause` kept.
 - **The `*Like` interfaces keep the platform's `T | null` / `T | undefined`** where the DOM spells it so (`openWindow`, `navigate`, `Clients.get`, `Cache.match`), so the real objects stay assignable; every reading past the adapter is an `Option`.
 - **Messages go through `WorkerMessaging`**: `postTo` and `broadcast` are its `sender`, never a second encoder.
