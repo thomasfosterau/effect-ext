@@ -85,7 +85,7 @@ Use `migrate` for work that has to finish before the new version serves anything
 | `BackgroundFetch` | Handlers for a download the page started with `effect-platform-browser`'s `BackgroundFetch` (Chromium): `onBackgroundFetchSuccess`, `onBackgroundFetchFail`, `onBackgroundFetchAbort` and `onBackgroundFetchClick`. Each gets the download's `id` and `records` (every request with its response, `None` for one that did not finish); the first two also get `updateUI`, to change what the browser shows. |
 | `CookieSubscriptions` | `subscribe`, `unsubscribe` and `subscriptions` over `self.registration.cookies`, and `onCookieChange`, which hands each `cookiechange` to a handler as a `CookieStore.CookieChange`; `memoryCookieSubscriptions` for tests. |
 | `NavigationPreload` | `enable`, `disable`, `setHeaderValue` and `state` over `self.registration.navigationPreload`; `Fetch.withNavigationPreload` answers a navigation with the preload. |
-| `ServiceWorkerRunner` | A `WorkerRunnerPlatform` (`make`, `layer`) whose clients are pages, each on its own `MessagePort`, for `RpcServer.layerProtocolWorkerRunner`. |
+| `ServiceWorkerRunner` | A `WorkerRunnerPlatform` (`make`, `layer`) whose clients are pages, each on its own `MessagePort`, for `RpcServer.layerProtocolWorkerRunner`; and `onConnect`, the handler that serves it through a `ServiceWorker`. |
 | `Notifications` | `showNotification` / `getNotifications` through `self.registration`, failing with `ShowNotificationError`; `onNotificationClick` / `onNotificationClose` decode `notification.data` first. |
 | `Clients` | `self.clients`: `get`, `matchAll`, `windows`, `claim`, `openWindow`, `focus`, `navigate`, `focusOrOpen`, and schema-typed `postTo` / `broadcast`. |
 
@@ -105,7 +105,14 @@ registration.active?.postMessage(
 const WorkerLayer = BrowserWorker.layer(() => port1);
 ```
 
-Run the server beside `ServiceWorker.run`, not in the layer you give it: that layer is built at the first event, too late for the runner to hear a page connect.
+Serve the runner through `ServiceWorkerRunner.onConnect`, a handler in the worker given to `ServiceWorker.run`: it registers synchronously and buffers a page that connects as the worker's first event until the runner starts, so the layer may start the runner (beside `ServiceWorkerRunner.layer`, `RpcServer.layerProtocolWorkerRunner` works unchanged):
+
+```ts
+ServiceWorker.run(
+  ServiceWorker.make(ServiceWorkerRunner.onConnect /* … */),
+  Layer.mergeAll(ServiceWorkerRunner.layer, RpcServer.layerProtocolWorkerRunner(Api)),
+);
+```
 
 A port message is no event to the worker, so the runner holds the `message` event that connected the page open until the page disconnects. Browsers cap how long one event may run (about five minutes in Chrome); after that the worker may stop, so a long-lived page should reconnect.
 

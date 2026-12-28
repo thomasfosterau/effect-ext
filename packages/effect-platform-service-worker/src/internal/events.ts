@@ -133,7 +133,7 @@ export class UnreadablePayload extends Schema.TaggedError<
  * An {@link extendableHandler} that reads a payload with `read` and
  * decodes it with `schema` first: a payload that cannot be read or does
  * not decode is logged at `Warning` as `dropped` and the handler is
- * skipped.
+ * skipped. An event `ignore` accepts is left alone, with no log.
  */
 export const decodedHandler = <
   S extends Schema.Constraint,
@@ -146,15 +146,18 @@ export const decodedHandler = <
   read: (event: Event) => Effect.Effect<unknown, UnreadablePayload>,
   dropped: string,
   handle: (decoded: S["Type"], event: Event) => Effect.Effect<unknown, E, R>,
+  ignore?: (event: Event) => boolean,
 ): Handler<R | S["DecodingServices"]> => {
   const decode = Schema.decodeUnknownEffect(schema);
   return extendableHandler(type, (event: Event) =>
-    Effect.flatMap(read(event), decode).pipe(
-      Effect.matchEffect({
-        onFailure: (error) => Effect.logWarning(dropped, error),
-        onSuccess: (decoded) => handle(decoded, event),
-      }),
-    ),
+    ignore !== undefined && ignore(event)
+      ? Effect.void
+      : Effect.flatMap(read(event), decode).pipe(
+          Effect.matchEffect({
+            onFailure: (error) => Effect.logWarning(dropped, error),
+            onSuccess: (decoded) => handle(decoded, event),
+          }),
+        ),
   );
 };
 

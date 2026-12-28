@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 import * as internal from "./internal/events.ts";
 import type { Handler } from "./internal/events.ts";
+import { CONNECT } from "./ServiceWorkerRunner.ts";
 
 /**
  * The part of an `ExtendableEvent` (`install`, `activate`, and the base of
@@ -104,7 +105,9 @@ export const onEvent: <Event extends ExtendableEventLike, E, R>(
  * Handles a `message`, decoding `event.data` with `schema` first: a
  * client's `postMessage` arrives as `unknown`, and this is its boundary. A
  * message that fails to decode is logged at `Warning` and dropped; a
- * decoded one runs `handle` inside `waitUntil`.
+ * decoded one runs `handle` inside `waitUntil`. The connect message of
+ * `ServiceWorkerRunner` (`CONNECT`) is ignored, not dropped:
+ * `ServiceWorkerRunner.onConnect` serves it.
  *
  * A page can message a worker that is still waiting to activate, so a
  * message is never held for a `Lifecycle.migrate`.
@@ -152,6 +155,7 @@ export const onMessage = <
     (event: Event) => Effect.succeed(event.data),
     "service-worker: message dropped",
     handle,
+    (event: Event) => event.data === CONNECT,
   );
 
 /**
