@@ -332,7 +332,7 @@ describe("onConnect", () => {
     Effect.gen(function* () {
       const self = new EventTarget();
       const foreign: WorkerRunner.WorkerRunnerPlatform["Service"] = {
-        start: <O = unknown, I = unknown>() =>
+        start: () =>
           Effect.fail(new WorkerError({ reason: new WorkerSpawnError({ message: "stub" }) })),
       };
       listen(
