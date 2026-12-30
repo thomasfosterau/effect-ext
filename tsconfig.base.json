@@ -42,6 +42,13 @@
         // but a "warning" still fails the patched tsc by default — this flag
         // is what actually makes warnings non-blocking in the check tasks.
         "ignoreEffectWarningsInTscExitCode": true,
+        // The AsyncAPI generator prints through `effect/Codegen`, reading
+        // schemas through `effect/SchemaRepresentation`; `Wacz` is a zip file.
+        "allowedExperimentalApis": [
+          "effect/Codegen",
+          "effect/SchemaRepresentation",
+          "effect/encoding/Zip"
+        ],
         // Suggestions stay in the editor; printed by every `check` task they
         // filled thousands of CI log lines and buried real failures.
         "includeSuggestionsInTsc": false,
