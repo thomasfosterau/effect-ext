@@ -240,7 +240,10 @@ export const make = (self: RunnerScopeLike): WorkerRunner.WorkerRunnerPlatform["
                 const onMessage = (event: unknown): void => {
                   if (!isPortMessage<I>(event)) return;
                   const data = event.data;
-                  if (data[0] === 1) return disconnect();
+                  if (data[0] === 1) {
+                    disconnect();
+                    return;
+                  }
                   const result = handler(portId, data[1]);
                   if (Effect.isEffect(result)) {
                     const fiber = runFork(result);

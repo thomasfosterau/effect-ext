@@ -21,8 +21,8 @@ export const dialog = Effect.acquireRelease(
 
 /** A close request, as Esc makes one: `requestClose` where there is one. */
 const requestClose = (element: HTMLDialogElement): void => {
-  if ("requestClose" in HTMLDialogElement.prototype) return element.requestClose();
-  if (element.dispatchEvent(new Event("cancel", { cancelable: true }))) element.close();
+  if ("requestClose" in HTMLDialogElement.prototype) element.requestClose();
+  else if (element.dispatchEvent(new Event("cancel", { cancelable: true }))) element.close();
 };
 
 /** Registers the `Dialog` contract cases. */

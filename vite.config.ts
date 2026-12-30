@@ -215,6 +215,12 @@ export default defineConfig({
       "vitest/valid-expect": ["error", { maxArgs: 2 }],
     },
     overrides: [
+      // Every `NdArray` is made by `Impl`, which the interface hides so that
+      // `free` can read its owner.
+      {
+        files: ["packages/effect-ext/src/internal/ndarray/core.ts"],
+        rules: { "typescript/no-unsafe-class-instance-assignment": "off" },
+      },
       {
         files: ["scripts/verify-release-artifact.ts"],
         rules: {

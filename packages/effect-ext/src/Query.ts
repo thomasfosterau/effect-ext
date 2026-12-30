@@ -829,32 +829,25 @@ const ordered = (op: Exclude<CompareOp, "eq" | "ne">, ordering: -1 | 0 | 1): boo
   );
 
 const compareMatches = (node: Compare, actual: unknown): boolean =>
-  Option.match(unwrap(actual), {
-    onNone: () => false,
-    onSome: (inner) =>
-      Match.value(node.op).pipe(
-        Match.when("eq", () => Eq.equals(inner, node.value)),
-        Match.when("ne", () => !Eq.equals(inner, node.value)),
-        Match.orElse((op) =>
-          Option.match(compareValues(inner, node.value), {
-            onNone: () => false,
-            onSome: (ordering) => ordered(op, ordering),
-          }),
-        ),
+  Option.exists(unwrap(actual), (inner) =>
+    Match.value(node.op).pipe(
+      Match.when("eq", () => Eq.equals(inner, node.value)),
+      Match.when("ne", () => !Eq.equals(inner, node.value)),
+      Match.orElse((op) =>
+        Option.exists(compareValues(inner, node.value), (ordering) => ordered(op, ordering)),
       ),
-  });
+    ),
+  );
 
 const textMatches = (node: Text, actual: unknown): boolean =>
-  Option.match(Option.filter(unwrap(actual), P.isString), {
-    onNone: () => false,
-    onSome: (inner) =>
-      Match.value(node.op).pipe(
-        Match.when("contains", () => inner.includes(node.value)),
-        Match.when("startsWith", () => inner.startsWith(node.value)),
-        Match.when("endsWith", () => inner.endsWith(node.value)),
-        Match.exhaustive,
-      ),
-  });
+  Option.exists(Option.filter(unwrap(actual), P.isString), (inner) =>
+    Match.value(node.op).pipe(
+      Match.when("contains", () => inner.includes(node.value)),
+      Match.when("startsWith", () => inner.startsWith(node.value)),
+      Match.when("endsWith", () => inner.endsWith(node.value)),
+      Match.exhaustive,
+    ),
+  );
 
 const isDateOrPeriod = Schema.is(Edtf.DateOrPeriod);
 
@@ -870,10 +863,9 @@ const evaluate = (expr: Expr, record: unknown, resolve: Resolver): boolean =>
     All: () => true,
     Compare: (node) => compareMatches(node, readPath(record, node.field)),
     In: (node) =>
-      Option.match(unwrap(readPath(record, node.field)), {
-        onNone: () => false,
-        onSome: (inner) => Arr.some(node.values, (value) => Eq.equals(inner, value)),
-      }),
+      Option.exists(unwrap(readPath(record, node.field)), (inner) =>
+        Arr.some(node.values, (value) => Eq.equals(inner, value)),
+      ),
     Present: (node) => Option.isSome(unwrap(readPath(record, node.field))),
     Text: (node) => textMatches(node, readPath(record, node.field)),
     Relate: (node) => relateMatches(node, readPath(record, node.field)),

@@ -135,20 +135,17 @@ export const makeEncoder = (options: {
         codePoints(text).some(([codePoint, at]) => {
           const step = handler.encode(codePoint);
           bytes.push(...step.bytes);
-          return Option.match(step.error, {
-            onNone: () => false,
-            onSome: (unmappable) => {
-              if (options.mode === "fatal") {
-                failure = Option.some({
-                  encoding: options.encoding,
-                  offset: start + at,
-                  codePoint: unmappable,
-                });
-                return true;
-              }
-              bytes.push(...htmlReference(unmappable));
-              return false;
-            },
+          return Option.exists(step.error, (unmappable) => {
+            if (options.mode === "fatal") {
+              failure = Option.some({
+                encoding: options.encoding,
+                offset: start + at,
+                codePoint: unmappable,
+              });
+              return true;
+            }
+            bytes.push(...htmlReference(unmappable));
+            return false;
           });
         });
         return Option.match(failure, {
