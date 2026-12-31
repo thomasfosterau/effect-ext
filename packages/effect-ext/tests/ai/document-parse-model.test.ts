@@ -8,9 +8,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as DocumentParseModel from "@thomasfosterau/effect-ext/DocumentParseModel";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 const everything: DocumentParseModel.Accepts = {
-  mediaTypes: ["application/pdf"],
+  mediaTypes: [MediaType.MediaType.make("application/pdf")],
   acceptsUrls: true,
   selectsPages: true,
   returnsImages: true,
@@ -21,7 +22,7 @@ const page = (index: number) => ({ index, markdown: `Page ${index}`, images: [] 
 
 const pdf: DocumentParseModel.Document = {
   data: new Uint8Array([1, 2]),
-  mediaType: "application/pdf",
+  mediaType: MediaType.MediaType.make("application/pdf"),
 };
 
 /** Parses with a provider that records what it is given and answers `pages`. */
@@ -51,8 +52,10 @@ const REFUSED: ReadonlyArray<
     accepts?: Partial<DocumentParseModel.Accepts>,
   ]
 > = [
-  ["does not accept text/plain", { document: { ...pdf, mediaType: "text/plain" } }],
-  ["does not accept pdf", { document: { ...pdf, mediaType: "pdf" } }],
+  [
+    "does not accept text/plain",
+    { document: { ...pdf, mediaType: MediaType.MediaType.make("text/plain") } },
+  ],
   ["5 bytes, over", { document: { ...pdf, data: new Uint8Array(5) } }],
   ["could not be read", { document: { ...pdf, data: new URL("data:application/pdf") } }],
   ["A file: URL", { document: { ...pdf, data: new URL("file:///a.pdf") } }],
@@ -81,7 +84,11 @@ describe("DocumentParseModel", () => {
 
   it.effect("keeps each image with its page when the pages are sorted", () =>
     Effect.gen(function* () {
-      const figure = { id: "figure.png", data: new Uint8Array([1]), mediaType: "image/png" };
+      const figure = {
+        id: "figure.png",
+        data: new Uint8Array([1]),
+        mediaType: MediaType.MediaType.make("image/png"),
+      };
       const { outcome } = yield* run({ document: pdf, includeImages: true }, {}, [
         { ...page(1), images: [figure] },
         page(0),
@@ -98,7 +105,7 @@ describe("DocumentParseModel", () => {
       const { calls } = yield* run({
         document: {
           data: new URL("data:application/pdf;base64,AQID"),
-          mediaType: "Application/PDF; version=2",
+          mediaType: MediaType.MediaType.make("application/pdf;version=2"),
           name: "a.pdf",
         },
         pages: [2, 0, 2],
@@ -108,7 +115,7 @@ describe("DocumentParseModel", () => {
         {
           document: {
             data: new Uint8Array([1, 2, 3]),
-            mediaType: "application/pdf",
+            mediaType: MediaType.MediaType.make("application/pdf"),
             name: "a.pdf",
           },
           pages: [0, 2],

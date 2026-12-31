@@ -15,7 +15,9 @@ import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { element, escapeXml, optionalElement, XML_DECLARATION } from "./internal/xml.ts";
-import { siteUrl } from "./internal/site-url.ts";
+import type * as Origin from "./Origin.ts";
+import * as UrlPath from "./UrlPath.ts";
+import type * as LanguageTag from "./langtag/language-tag.ts";
 
 // ── Models ─────────────────────────────────────────────────────────────
 
@@ -44,7 +46,7 @@ export interface AtomPerson {
  */
 export interface AtomFeedOptions {
   /** The canonical origin every URL is resolved on, never the request origin. */
-  readonly base: string;
+  readonly base: Origin.Origin;
   readonly title: string;
   /**
    * When the feed last changed in a way its publisher considers
@@ -56,11 +58,11 @@ export interface AtomFeedOptions {
   /** The feed's permanent `<id>`. Defaults to the feed's absolute URL. */
   readonly id?: string;
   /** The page the feed describes, the `rel="alternate"` link. Defaults to `/`. */
-  readonly homePath?: string;
+  readonly homePath?: UrlPath.UrlPath;
   /** The feed's own path, the `rel="self"` link. Defaults to `/atom.xml`. */
-  readonly feedPath?: string;
+  readonly feedPath?: UrlPath.UrlPath;
   /** A language tag (`en-AU`), emitted as `xml:lang` on `<feed>`. */
-  readonly language?: string;
+  readonly language?: LanguageTag.LanguageTag;
   readonly authors?: ReadonlyArray<AtomPerson>;
   readonly rights?: string;
   /** A small square image: a site-root-relative path or an absolute URL. */
@@ -76,7 +78,7 @@ export interface AtomFeedOptions {
  * @category models
  */
 export interface AtomEntry {
-  readonly path: string;
+  readonly path: UrlPath.UrlPath;
   readonly title: string;
   /** When the entry last changed. */
   readonly updated: DateTime.DateTime;
@@ -106,15 +108,15 @@ export interface AtomEntry {
  */
 export const ATOM_CONTENT_TYPE = "application/atom+xml";
 
-const absolute = (base: string, path: string): string => new URL(path, base).toString();
+const absolute = (base: Origin.Origin, path: string): string => new URL(path, base).toString();
 
 const link = (rel: string, href: string, type?: string): string =>
   `<link rel="${rel}"${type === undefined ? "" : ` type="${type}"`} href="${escapeXml(href)}"/>`;
 
-const optionalUrl = (name: string, base: string, path?: string): string =>
+const optionalUrl = (name: string, base: Origin.Origin, path?: string): string =>
   path === undefined ? "" : element(name, absolute(base, path));
 
-const persons = (base: string, people?: ReadonlyArray<AtomPerson>): string =>
+const persons = (base: Origin.Origin, people?: ReadonlyArray<AtomPerson>): string =>
   Arr.map(
     people ?? [],
     (person) =>
@@ -131,9 +133,11 @@ const persons = (base: string, people?: ReadonlyArray<AtomPerson>): string =>
  * ```ts
  * import * as DateTime from "effect/DateTime"
  * import { renderAtomEntry } from "@thomasfosterau/effect-ext/AtomFeed"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
- * renderAtomEntry("https://example.com", {
- *   path: "/posts/1",
+ * renderAtomEntry(Origin.make("https://example.com"), {
+ *   path: UrlPath.make("/posts/1"),
  *   title: "Fish & chips",
  *   updated: DateTime.makeUnsafe("2026-03-04T05:06:07Z"),
  * })
@@ -143,8 +147,8 @@ const persons = (base: string, people?: ReadonlyArray<AtomPerson>): string =>
  * @since 0.1.0
  * @category rendering
  */
-export const renderAtomEntry = (base: string, entry: AtomEntry): string => {
-  const url = siteUrl(base, entry.path);
+export const renderAtomEntry = (base: Origin.Origin, entry: AtomEntry): string => {
+  const url = UrlPath.on(entry.path, base);
   return [
     "<entry>",
     element("id", entry.id ?? url),
@@ -170,11 +174,13 @@ export const renderAtomEntry = (base: string, entry: AtomEntry): string => {
  * ```ts
  * import * as DateTime from "effect/DateTime"
  * import { renderAtom } from "@thomasfosterau/effect-ext/AtomFeed"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
  * const updated = DateTime.makeUnsafe("2026-03-04T00:00:00Z")
  * const xml = renderAtom(
- *   { base: "https://example.com", title: "Example", updated, authors: [{ name: "Ada" }] },
- *   [{ path: "/posts/1", title: "Hello", updated }],
+ *   { base: Origin.make("https://example.com"), title: "Example", updated, authors: [{ name: "Ada" }] },
+ *   [{ path: UrlPath.make("/posts/1"), title: "Hello", updated }],
  * )
  * xml.includes('<link rel="self" type="application/atom+xml" href="https://example.com/atom.xml"/>') // true
  * xml.endsWith("</entry></feed>") // true
@@ -185,7 +191,7 @@ export const renderAtomEntry = (base: string, entry: AtomEntry): string => {
  */
 export const renderAtom = (options: AtomFeedOptions, entries: Iterable<AtomEntry>): string => {
   const { base } = options;
-  const feedUrl = siteUrl(base, options.feedPath ?? "/atom.xml");
+  const feedUrl = UrlPath.on(options.feedPath ?? UrlPath.UrlPath.make("/atom.xml"), base);
   const lang = options.language === undefined ? "" : ` xml:lang="${escapeXml(options.language)}"`;
   return [
     XML_DECLARATION,
@@ -194,7 +200,7 @@ export const renderAtom = (options: AtomFeedOptions, entries: Iterable<AtomEntry
     element("title", options.title),
     optionalElement("subtitle", options.subtitle),
     element("updated", DateTime.formatIso(options.updated)),
-    link("alternate", siteUrl(base, options.homePath ?? "/"), "text/html"),
+    link("alternate", UrlPath.on(options.homePath ?? UrlPath.UrlPath.make("/"), base), "text/html"),
     link("self", feedUrl, ATOM_CONTENT_TYPE),
     persons(base, options.authors),
     optionalElement("rights", options.rights),
@@ -243,9 +249,10 @@ export interface AtomResponseOptions {
  * import * as DateTime from "effect/DateTime"
  * import * as HttpServerResponse from "effect/http/HttpServerResponse"
  * import { atomResponse } from "@thomasfosterau/effect-ext/AtomFeed"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  *
  * const response = atomResponse(
- *   { base: "https://example.com", title: "Example", updated: DateTime.makeUnsafe("2026-03-04T00:00:00Z") },
+ *   { base: Origin.make("https://example.com"), title: "Example", updated: DateTime.makeUnsafe("2026-03-04T00:00:00Z") },
  *   [],
  *   { cacheTag: "feed" },
  * )

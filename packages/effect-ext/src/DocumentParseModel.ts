@@ -26,7 +26,8 @@ import * as Order from "effect/Order";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AiError, Response } from "effect/ai";
-import { DataUrl, MimeType } from "./Mime.ts";
+import { DataUrl } from "./Mime.ts";
+import * as MediaType from "./mime/media-type.ts";
 
 /**
  * Brand carried by every `DocumentParseModel` service built with {@link make}.
@@ -86,7 +87,7 @@ export class ParsedImage extends Schema.Class<ParsedImage, { readonly brand: uni
   id: Schema.String,
   data: Schema.Uint8Array,
   /** IANA media type of the image (e.g. `image/png`). */
-  mediaType: Schema.String,
+  mediaType: MediaType.MediaType,
 }) {}
 
 /**
@@ -133,7 +134,7 @@ export class ParseResponse extends Schema.Class<ParseResponse, { readonly brand:
 export interface Document {
   readonly data: Uint8Array | URL;
   /** The IANA media type, such as `application/pdf`. */
-  readonly mediaType: string;
+  readonly mediaType: MediaType.MediaType;
   /** The file's name, for a provider that uses one. */
   readonly name?: string;
 }
@@ -155,7 +156,7 @@ export interface ParseOptions {
 
 /**
  * Provider input options for parse requests: within what the provider
- * {@link Accepts}, with the media type in lower case and without parameters.
+ * {@link Accepts}, with the media type without parameters.
  * A `URL` is always `http(s)`, and `pages` is sorted without repeats.
  *
  * @category options
@@ -182,7 +183,7 @@ export interface ProviderResponse {
     readonly images: ReadonlyArray<{
       readonly id: string;
       readonly data: Uint8Array;
-      readonly mediaType: string;
+      readonly mediaType: MediaType.MediaType;
     }>;
   }>;
   readonly usage: { readonly pages: number | undefined };
@@ -198,8 +199,8 @@ export interface ProviderResponse {
  * @since 0.15.0
  */
 export interface Accepts {
-  /** Accepted media types, in lower case. */
-  readonly mediaTypes: ReadonlyArray<string>;
+  /** Accepted media types, without parameters. */
+  readonly mediaTypes: ReadonlyArray<MediaType.MediaType>;
   /** Whether the provider fetches `http(s)` URLs itself. */
   readonly acceptsUrls: boolean;
   /** Whether the provider can parse chosen pages only. */
@@ -239,8 +240,9 @@ const checkDocument = (
   accepts: Accepts,
 ): Effect.Effect<Document, AiError.AiError> =>
   Effect.gen(function* () {
-    const mediaType = yield* Option.map(MimeType.parse(document.mediaType), MimeType.essence).pipe(
-      Option.filter((found) => accepts.mediaTypes.includes(found)),
+    const mediaType = yield* Option.liftPredicate(MediaType.essence(document.mediaType), (found) =>
+      accepts.mediaTypes.includes(found),
+    ).pipe(
       Effect.fromOption,
       Effect.mapError(() =>
         invalidInput(`This model does not accept ${document.mediaType} documents`),
@@ -348,11 +350,11 @@ const mapProviderResponse = (
  * ```ts
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
- * import { DocumentParseModel } from "@thomasfosterau/effect-ext";
+ * import { DocumentParseModel, Mime } from "@thomasfosterau/effect-ext";
  *
  * const model = DocumentParseModel.make({
  *   accepts: {
- *     mediaTypes: ["text/plain"],
+ *     mediaTypes: [Mime.MediaType.MediaType.make("text/plain")],
  *     acceptsUrls: false,
  *     selectsPages: false,
  *     returnsImages: false,
@@ -366,7 +368,7 @@ const mapProviderResponse = (
  *
  * const refused = Effect.runSync(
  *   DocumentParseModel.parse({
- *     document: { data: new Uint8Array(), mediaType: "application/pdf" },
+ *     document: { data: new Uint8Array(), mediaType: Mime.MediaType.MediaType.make("application/pdf") },
  *   }).pipe(Effect.provideServiceEffect(DocumentParseModel.DocumentParseModel, model), Effect.flip),
  * );
  * assert.strictEqual(refused.reason._tag, "InvalidUserInputError");
@@ -419,11 +421,11 @@ export const isDocumentParseModel = (u: unknown): u is Service => P.hasProperty(
  *
  * @example
  * ```ts
- * import { DocumentParseModel } from "@thomasfosterau/effect-ext";
+ * import { DocumentParseModel, Mime } from "@thomasfosterau/effect-ext";
  *
  * // Provide a `DocumentParseModel` layer (a provider package's) to run it.
  * const program = DocumentParseModel.parse({
- *   document: { data: new URL("https://example.com/report.pdf"), mediaType: "application/pdf" },
+ *   document: { data: new URL("https://example.com/report.pdf"), mediaType: Mime.MediaType.MediaType.make("application/pdf") },
  *   pages: [0, 1],
  * });
  * ```

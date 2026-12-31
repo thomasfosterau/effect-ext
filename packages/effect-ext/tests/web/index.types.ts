@@ -8,6 +8,7 @@ import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 import type * as Result from "effect/Result";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
 import {
   crossOriginMutationRejection,
   crossOriginMutationRejectionWeb,
@@ -65,13 +66,13 @@ export const misclassified = responseVary(Headers.empty, "html");
 export const rejection: Option.Option<HttpServerResponse.HttpServerResponse> =
   crossOriginMutationRejection(
     HttpServerRequest.fromWeb(new Request("https://example.com/")),
-    "https://example.com",
+    Origin.make("https://example.com"),
   );
 
 // The Fetch form's `reject` returns a Fetch `Response`, not an HttpServerResponse.
 export const misrejected = crossOriginMutationRejectionWeb(
   new Request("https://example.com/"),
-  "https://example.com",
+  Origin.make("https://example.com"),
   // @ts-expect-error -- an HttpServerResponse is not a Fetch Response
   { reject: () => HttpServerResponse.empty() },
 );

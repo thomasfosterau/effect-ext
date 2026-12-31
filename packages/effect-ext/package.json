@@ -521,6 +521,42 @@
       "types": "./dist/UriTemplate.d.ts",
       "default": "./dist/UriTemplate.js"
     },
+    "./EmailAddress": {
+      "types": "./dist/EmailAddress.d.ts",
+      "default": "./dist/EmailAddress.js"
+    },
+    "./EncodedBytes": {
+      "types": "./dist/EncodedBytes.d.ts",
+      "default": "./dist/EncodedBytes.js"
+    },
+    "./Origin": {
+      "types": "./dist/Origin.d.ts",
+      "default": "./dist/Origin.js"
+    },
+    "./PhoneNumber": {
+      "types": "./dist/PhoneNumber.d.ts",
+      "default": "./dist/PhoneNumber.js"
+    },
+    "./UrlPath": {
+      "types": "./dist/UrlPath.d.ts",
+      "default": "./dist/UrlPath.js"
+    },
+    "./Locale": {
+      "types": "./dist/Locale.d.ts",
+      "default": "./dist/Locale.js"
+    },
+    "./Integrity": {
+      "types": "./dist/Integrity.d.ts",
+      "default": "./dist/Integrity.js"
+    },
+    "./HeaderName": {
+      "types": "./dist/HeaderName.d.ts",
+      "default": "./dist/HeaderName.js"
+    },
+    "./EntityTag": {
+      "types": "./dist/EntityTag.d.ts",
+      "default": "./dist/EntityTag.js"
+    },
     "./Url": {
       "types": "./dist/Url.d.ts",
       "default": "./dist/Url.js"

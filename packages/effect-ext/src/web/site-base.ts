@@ -10,6 +10,7 @@
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Origin from "../Origin.ts";
 
 /**
  * Where {@link siteBase} reads the base from, and what it falls back to.
@@ -22,18 +23,10 @@ export interface SiteBaseOptions {
   /** The config key (`PUBLIC_SITE_URL`), read through the ambient `ConfigProvider`. */
   readonly key: string;
   /** The application's own production origin, used when the key is absent, unreadable or invalid. */
-  readonly fallback: string;
+  readonly fallback: Origin.Origin;
 }
 
-const parseUrl = Option.liftThrowable((value: string) => new URL(value));
-
-const isSiteOrigin = (url: URL): boolean =>
-  (url.protocol === "https:" || url.protocol === "http:") &&
-  url.username === "" &&
-  url.password === "" &&
-  url.pathname === "/" &&
-  url.search === "" &&
-  url.hash === "";
+const isHttp = (origin: Origin.Origin): boolean => /^https?:/.test(origin);
 
 /**
  * A configured base as a site origin: an absolute `http(s)` URL with no
@@ -55,20 +48,15 @@ const isSiteOrigin = (url: URL): boolean =>
  * @since 0.2.0
  * @category constructors
  */
-export const normalizeSiteBase = (value: string): Option.Option<string> =>
-  parseUrl(value.trim()).pipe(
-    Option.filter(isSiteOrigin),
-    Option.map((url) => url.origin),
-  );
+export const normalizeSiteBase = (value: string): Option.Option<Origin.Origin> =>
+  Option.filter(Origin.parse(value.trim()), isHttp);
 
 /**
  * The canonical site base, read from `options.key` through the ambient
  * `ConfigProvider` and normalised by {@link normalizeSiteBase}. Total: a
  * missing key or a provider error yields `options.fallback`, and so does an
  * invalid value, after a `site-base.invalid` warning naming the key and the
- * value, so reading the base never widens a caller's error union. The
- * fallback is normalised the same way, and used as given if it is not a
- * site origin.
+ * value, so reading the base never widens a caller's error union.
  *
  * Build it once and yield it wherever an absolute URL is built, so every
  * such URL goes through the one base.
@@ -77,9 +65,10 @@ export const normalizeSiteBase = (value: string): Option.Option<string> =>
  * ```ts
  * import * as ConfigProvider from "effect/ConfigProvider"
  * import * as Effect from "effect/Effect"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  * import { siteBase } from "@thomasfosterau/effect-ext/Web"
  *
- * const linkBase = siteBase({ key: "PUBLIC_SITE_URL", fallback: "https://example.com" })
+ * const linkBase = siteBase({ key: "PUBLIC_SITE_URL", fallback: Origin.make("https://example.com") })
  *
  * const configured = linkBase.pipe(
  *   Effect.provideService(
@@ -98,23 +87,21 @@ export const normalizeSiteBase = (value: string): Option.Option<string> =>
  * @since 0.2.0
  * @category constructors
  */
-export const siteBase = (options: SiteBaseOptions): Effect.Effect<string> => {
-  const fallback = Option.getOrElse(normalizeSiteBase(options.fallback), () => options.fallback);
-  return Config.option(Config.String(options.key)).pipe(
+export const siteBase = (options: SiteBaseOptions): Effect.Effect<Origin.Origin> =>
+  Config.option(Config.String(options.key)).pipe(
     Effect.orElseSucceed(() => Option.none<string>()),
     Effect.flatMap(
       Option.match({
-        onNone: () => Effect.succeed(fallback),
+        onNone: () => Effect.succeed(options.fallback),
         onSome: (value) =>
           Option.match(normalizeSiteBase(value), {
             onNone: () =>
               Effect.logWarning("site-base.invalid").pipe(
                 Effect.annotateLogs({ event: "site-base.invalid", key: options.key, value }),
-                Effect.as(fallback),
+                Effect.as(options.fallback),
               ),
             onSome: Effect.succeed,
           }),
       }),
     ),
   );
-};

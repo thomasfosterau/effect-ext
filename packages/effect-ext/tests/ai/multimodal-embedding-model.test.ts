@@ -12,12 +12,18 @@ import * as Base64 from "effect/encoding/Base64";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as MultimodalEmbeddingModel from "@thomasfosterau/effect-ext/MultimodalEmbeddingModel";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 const { image, text, video } = MultimodalEmbeddingModel;
 
 const limits: MultimodalEmbeddingModel.Accepts = {
   image: {
-    mediaTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
+    mediaTypes: [
+      MediaType.MediaType.make("image/png"),
+      MediaType.MediaType.make("image/jpeg"),
+      MediaType.MediaType.make("image/gif"),
+      MediaType.MediaType.make("image/webp"),
+    ],
     acceptsUrls: true,
     maxBytes: 64,
     maxPixels: 100,
@@ -53,7 +59,7 @@ const run = (
   });
 };
 
-const pixelsOf = (data: Uint8Array, mediaType: string) =>
+const pixelsOf = (data: Uint8Array, mediaType: MediaType.MediaType) =>
   Effect.map(
     run(
       { inputs: [[image(data, mediaType)]] },
@@ -69,39 +75,51 @@ const REFUSED: ReadonlyArray<
   readonly [parts: ReadonlyArray<MultimodalEmbeddingModel.ContentPart>, message: string]
 > = [
   [[], "Input 1 has no parts"],
-  [[video(png(1, 1), "video/mp4")], "does not accept videos"],
-  [[image(png(1, 1), "image/tiff")], "does not accept image/tiff images"],
-  [[image(png(1, 1), "png")], "does not accept png images"],
-  [[image(new Uint8Array(65), "image/png")], "65 bytes, over"],
-  [[image(png(11, 10), "image/png")], "more than this model's 100 pixels"],
-  [[image(new URL("data:image/png"), "image/png")], "could not be read"],
-  [[image(new URL("file:///a.png"), "image/png")], "file: URL"],
+  [[video(png(1, 1), MediaType.MediaType.make("video/mp4"))], "does not accept videos"],
+  [[image(png(1, 1), MediaType.MediaType.make("image/tiff"))], "does not accept image/tiff images"],
+  [[image(new Uint8Array(65), MediaType.MediaType.make("image/png"))], "65 bytes, over"],
+  [
+    [image(png(11, 10), MediaType.MediaType.make("image/png"))],
+    "more than this model's 100 pixels",
+  ],
+  [[image(new URL("data:image/png"), MediaType.MediaType.make("image/png"))], "could not be read"],
+  [[image(new URL("file:///a.png"), MediaType.MediaType.make("image/png"))], "file: URL"],
 ];
 
 /** Headers of 2 by 3 pixel images. */
-const HEADERS: ReadonlyArray<readonly [format: string, mediaType: string, data: Uint8Array]> = [
-  ["PNG", "image/png", png(2, 3)],
-  ["GIF", "image/gif", bytes("GIF89a\x02\0\x03\0")],
+const HEADERS: ReadonlyArray<
+  readonly [format: string, mediaType: MediaType.MediaType, data: Uint8Array]
+> = [
+  ["PNG", MediaType.MediaType.make("image/png"), png(2, 3)],
+  ["GIF", MediaType.MediaType.make("image/gif"), bytes("GIF89a\x02\0\x03\0")],
   [
     "JPEG, past padding and other segments",
-    "image/jpeg",
+    MediaType.MediaType.make("image/jpeg"),
     bytes("\xff\xd8\xff\xe0\0\x04\0\0\xff\xff\xc2\0\x11\x08\0\x03\0\x02\0\0"),
   ],
-  ["lossy WebP", "image/webp", bytes("RIFF\0\0\0\0WEBPVP8 \0\0\0\0\0\0\0\x9d\x01\x2a\x02\0\x03\0")],
+  [
+    "lossy WebP",
+    MediaType.MediaType.make("image/webp"),
+    bytes("RIFF\0\0\0\0WEBPVP8 \0\0\0\0\0\0\0\x9d\x01\x2a\x02\0\x03\0"),
+  ],
   [
     "lossless WebP",
-    "image/webp",
+    MediaType.MediaType.make("image/webp"),
     // 14 bits of width less one, then 14 of height less one.
     bytes("RIFF\0\0\0\0WEBPVP8L\0\0\0\0\x2f\x01\x80\0\0\0\0\0\0\0"),
   ],
-  ["extended WebP", "image/webp", bytes("RIFF\0\0\0\0WEBPVP8X\0\0\0\0\0\0\0\0\x01\0\0\x02\0\0")],
+  [
+    "extended WebP",
+    MediaType.MediaType.make("image/webp"),
+    bytes("RIFF\0\0\0\0WEBPVP8X\0\0\0\0\0\0\0\0\x01\0\0\x02\0\0"),
+  ],
 ];
 
 describe("MultimodalEmbeddingModel", () => {
   it.effect("gives one vector per input, in order, and the usage", () =>
     Effect.gen(function* () {
       const { calls, outcome } = yield* run({
-        inputs: [[text("a")], [text("b"), image(png(2, 3), "image/png")]],
+        inputs: [[text("a")], [text("b"), image(png(2, 3), MediaType.MediaType.make("image/png"))]],
         inputType: "query",
       });
       const response = yield* Effect.fromResult(outcome);
@@ -126,7 +144,9 @@ describe("MultimodalEmbeddingModel", () => {
     Effect.gen(function* () {
       const file = png(2, 3);
       const url = new URL(`data:image/png;base64,${Base64.encode(file)}`);
-      const { calls } = yield* run({ inputs: [[image(url, "IMAGE/PNG; q=1")]] });
+      const { calls } = yield* run({
+        inputs: [[image(url, MediaType.MediaType.make("image/png;q=1"))]],
+      });
 
       expect(calls[0]?.inputs).toEqual([
         [{ _tag: "Image", data: file, mediaType: "image/png", pixels: Option.some(6) }],
@@ -138,8 +158,11 @@ describe("MultimodalEmbeddingModel", () => {
     Effect.gen(function* () {
       const data = new Uint8Array([1, 2, 3]);
       const { calls } = yield* run(
-        { inputs: [[video(data, "Video/MP4")]] },
-        { ...limits, video: { mediaTypes: ["video/mp4"], acceptsUrls: false } },
+        { inputs: [[video(data, MediaType.MediaType.make("video/mp4;codecs=avc1"))]] },
+        {
+          ...limits,
+          video: { mediaTypes: [MediaType.MediaType.make("video/mp4")], acceptsUrls: false },
+        },
       );
 
       expect(calls[0]?.inputs).toEqual([[{ _tag: "Video", data, mediaType: "video/mp4" }]]);
@@ -166,8 +189,12 @@ describe("MultimodalEmbeddingModel", () => {
   it.effect("refuses a URL when the provider fetches none", () =>
     Effect.gen(function* () {
       const { calls, outcome } = yield* run(
-        { inputs: [[image(new URL("https://example.com/a.png"), "image/png")]] },
-        { image: { mediaTypes: ["image/png"], acceptsUrls: false } },
+        {
+          inputs: [
+            [image(new URL("https://example.com/a.png"), MediaType.MediaType.make("image/png"))],
+          ],
+        },
+        { image: { mediaTypes: [MediaType.MediaType.make("image/png")], acceptsUrls: false } },
       );
       const error = yield* Effect.flip(Effect.fromResult(outcome));
 
@@ -198,9 +225,12 @@ describe("MultimodalEmbeddingModel", () => {
 
   it.effect("leaves the pixels of an unreadable image unknown", () =>
     Effect.gen(function* () {
-      expect(yield* pixelsOf(bytes("\xff\xd8\xff\xe0\0\x04\0\0"), "image/jpeg")).toEqual(
-        Option.none(),
-      );
+      expect(
+        yield* pixelsOf(
+          bytes("\xff\xd8\xff\xe0\0\x04\0\0"),
+          MediaType.MediaType.make("image/jpeg"),
+        ),
+      ).toEqual(Option.none());
     }),
   );
 });

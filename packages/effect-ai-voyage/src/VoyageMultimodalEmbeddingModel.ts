@@ -27,6 +27,7 @@ import {
   optionalField,
 } from "@thomasfosterau/effect-ext/AiProvider";
 import * as MultimodalEmbeddingModel from "@thomasfosterau/effect-ext/MultimodalEmbeddingModel";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 import { VoyageClient } from "./VoyageClient";
 import { estimateTokens, inInputOrder, MAX_INPUTS_PER_REQUEST, totalOf } from "./internal/batch";
 import type * as Wire from "./internal/wire";
@@ -86,7 +87,9 @@ const PIXELS_PER_TOKEN = 560;
 
 const acceptsOf = (model: string): MultimodalEmbeddingModel.Accepts => ({
   image: {
-    mediaTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+    mediaTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"].map((type) =>
+      MediaType.MediaType.make(type),
+    ),
     acceptsUrls: true,
     maxBytes: MAX_BYTES,
     maxPixels: MAX_IMAGE_PIXELS,
@@ -94,7 +97,11 @@ const acceptsOf = (model: string): MultimodalEmbeddingModel.Accepts => ({
   ...optionalField(
     "video",
     Option.liftPredicate(
-      { mediaTypes: ["video/mp4"], acceptsUrls: true, maxBytes: MAX_BYTES },
+      {
+        mediaTypes: ["video/mp4"].map((type) => MediaType.MediaType.make(type)),
+        acceptsUrls: true,
+        maxBytes: MAX_BYTES,
+      },
       () => Option.getOrElse(modelInfo(model), () => ({ acceptsVideo: true })).acceptsVideo,
     ),
   ),

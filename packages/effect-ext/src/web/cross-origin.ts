@@ -32,29 +32,35 @@ import * as Headers from "effect/http/Headers";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as ProblemDetails from "effect/http/ProblemDetails";
+import * as Origin from "../Origin.ts";
 import { ensureCacheControl, updateHeaders } from "./headers.ts";
 import { isUnsafeMethod } from "./method.ts";
 import { updateWebHeaders } from "./web.ts";
 
 /**
  * Whether an `Origin` header value must be refused: present, and not
- * `expectedOrigin` (the serving Worker's own origin). Absent passes.
+ * `expectedOrigin` (the serving Worker's own origin). Absent passes. The
+ * header's value stays a string, since a sandboxed page's is `null`.
  *
  * @example
  * ```ts
  * import * as Option from "effect/Option"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  * import { isCrossOrigin } from "@thomasfosterau/effect-ext/Web"
  *
- * isCrossOrigin(Option.some("https://evil.example"), "https://thomasfoster.au") // true
- * isCrossOrigin(Option.some("https://thomasfoster.au"), "https://thomasfoster.au") // false
- * isCrossOrigin(Option.none(), "https://thomasfoster.au") // false
+ * const own = Origin.make("https://thomasfoster.au")
+ * isCrossOrigin(Option.some("https://evil.example"), own) // true
+ * isCrossOrigin(Option.some("https://thomasfoster.au"), own) // false
+ * isCrossOrigin(Option.none(), own) // false
  * ```
  *
  * @since 0.1.0
  * @category predicates
  */
-export const isCrossOrigin = (origin: Option.Option<string>, expectedOrigin: string): boolean =>
-  Option.isSome(origin) && origin.value !== expectedOrigin;
+export const isCrossOrigin = (
+  origin: Option.Option<string>,
+  expectedOrigin: Origin.Origin,
+): boolean => Option.isSome(origin) && origin.value !== expectedOrigin;
 
 /**
  * Whether `request` must be refused as cross-origin: it carries an `Origin`
@@ -73,11 +79,13 @@ export const isCrossOrigin = (origin: Option.Option<string>, expectedOrigin: str
  * @example
  * ```ts
  * import * as HttpServerRequest from "effect/http/HttpServerRequest"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  * import { isCrossOriginRejected } from "@thomasfosterau/effect-ext/Web"
  *
  * const request = new Request("https://thomasfoster.au/uploads", { method: "POST" })
  * request.headers.set("origin", "https://evil.example")
- * isCrossOriginRejected(HttpServerRequest.fromWeb(request), "https://thomasfoster.au") // true
+ * const own = Origin.make("https://thomasfoster.au")
+ * isCrossOriginRejected(HttpServerRequest.fromWeb(request), own) // true
  * ```
  *
  * @since 0.1.0
@@ -85,7 +93,7 @@ export const isCrossOrigin = (origin: Option.Option<string>, expectedOrigin: str
  */
 export const isCrossOriginRejected = (
   request: HttpServerRequest.HttpServerRequest,
-  expectedOrigin: string,
+  expectedOrigin: Origin.Origin,
 ): boolean => isCrossOrigin(Headers.get(request.headers, "origin"), expectedOrigin);
 
 /**
@@ -96,12 +104,13 @@ export const isCrossOriginRejected = (
  *
  * @example
  * ```ts
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  * import { isCrossOriginRejectedWeb } from "@thomasfosterau/effect-ext/Web"
  *
  * const request = new Request("https://thomasfoster.au/uploads", { method: "POST" })
  * request.headers.set("origin", "https://evil.example")
  * isCrossOriginRejectedWeb(request) // true
- * isCrossOriginRejectedWeb(request, "https://evil.example") // false
+ * isCrossOriginRejectedWeb(request, Origin.make("https://evil.example")) // false
  * ```
  *
  * @since 0.2.0
@@ -109,8 +118,18 @@ export const isCrossOriginRejected = (
  */
 export const isCrossOriginRejectedWeb = (
   request: Request,
-  expectedOrigin: string = new URL(request.url).origin,
-): boolean => isCrossOrigin(Option.fromNullishOr(request.headers.get("origin")), expectedOrigin);
+  expectedOrigin?: Origin.Origin,
+): boolean => {
+  const origin = Option.fromNullishOr(request.headers.get("origin"));
+  return Option.match(
+    Option.orElse(Option.fromUndefinedOr(expectedOrigin), () => Origin.of(request.url)),
+    {
+      // The request's own URL has no origin to match, so none does.
+      onNone: () => Option.isSome(origin),
+      onSome: (expected) => isCrossOrigin(origin, expected),
+    },
+  );
+};
 
 /**
  * The RFC 9457 problem the cross-origin mutation guard answers with unless
@@ -165,15 +184,17 @@ const problemResponse = () => ProblemDetails.toResponse(CROSS_ORIGIN_PROBLEM);
  * ```ts
  * import * as Option from "effect/Option"
  * import * as HttpServerRequest from "effect/http/HttpServerRequest"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  * import { crossOriginMutationRejection } from "@thomasfosterau/effect-ext/Web"
  *
  * const request = new Request("https://thomasfoster.au/posts", { method: "POST" })
  * request.headers.set("origin", "https://evil.example")
- * const rejection = crossOriginMutationRejection(HttpServerRequest.fromWeb(request), "https://thomasfoster.au")
+ * const own = Origin.make("https://thomasfoster.au")
+ * const rejection = crossOriginMutationRejection(HttpServerRequest.fromWeb(request), own)
  * Option.map(rejection, (response) => response.status) // Option.some(403)
  *
  * const read = new Request("https://thomasfoster.au/posts")
- * Option.isNone(crossOriginMutationRejection(HttpServerRequest.fromWeb(read), "https://thomasfoster.au")) // true
+ * Option.isNone(crossOriginMutationRejection(HttpServerRequest.fromWeb(read), own)) // true
  * ```
  *
  * @since 0.1.0
@@ -181,7 +202,7 @@ const problemResponse = () => ProblemDetails.toResponse(CROSS_ORIGIN_PROBLEM);
  */
 export const crossOriginMutationRejection = (
   request: HttpServerRequest.HttpServerRequest,
-  expectedOrigin: string,
+  expectedOrigin: Origin.Origin,
   options?: CrossOriginRejectionOptions<HttpServerResponse.HttpServerResponse>,
 ): Option.Option<HttpServerResponse.HttpServerResponse> =>
   isUnsafeMethod(request.method) && isCrossOriginRejected(request, expectedOrigin)
@@ -208,7 +229,7 @@ export const crossOriginMutationRejection = (
  */
 export const crossOriginMutationRejectionWeb = (
   request: Request,
-  expectedOrigin: string = new URL(request.url).origin,
+  expectedOrigin?: Origin.Origin,
   options?: CrossOriginRejectionOptions<Response>,
 ): Option.Option<Response> => {
   if (!isUnsafeMethod(request.method)) return Option.none();

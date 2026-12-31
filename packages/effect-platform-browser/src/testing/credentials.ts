@@ -10,12 +10,15 @@
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import { Base64Url } from "effect/encoding";
 import * as HashSet from "effect/HashSet";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import {
+  type Base64UrlString,
+  decodeBase64Url,
+  encodeBase64Url,
+} from "@thomasfosterau/effect-ext/EncodedBytes";
 import {
   type AcceptedCredentials,
   type Bytes,
@@ -69,9 +72,9 @@ export interface Options {
  * @category models
  */
 export interface Passkey {
-  readonly id: string;
+  readonly id: Base64UrlString;
   readonly rpId: string;
-  readonly userId: string;
+  readonly userId: Base64UrlString;
   readonly name: string;
   readonly displayName: string;
 }
@@ -191,14 +194,7 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
 const listed = (rawId: Bytes, descriptors?: ReadonlyArray<DescriptorLike>) =>
   Arr.some(descriptors ?? [], (descriptor) => sameBytes(descriptor.id, rawId));
 
-/** The platform's parser: throws a `TypeError` on a malformed field, as it does. */
-const decodeBytes = (value: string): Bytes =>
-  Result.match(Base64Url.decode(value), {
-    onFailure: () => {
-      throw new TypeError(`not base64url: ${value}`);
-    },
-    onSuccess: (decoded) => Uint8Array.from(decoded),
-  });
+const decodeBytes = (value: Base64UrlString): Bytes => Uint8Array.from(decodeBase64Url(value));
 
 const decodeDescriptors = (list: ReadonlyArray<DescriptorJson>) =>
   Arr.map(list, (descriptor): DescriptorLike => ({
@@ -238,7 +234,7 @@ const clientData = (type: string, challenge: Bytes, rpId: string) =>
   utf8(
     Schema.encodeSync(ClientDataJson)({
       type,
-      challenge: Base64Url.encode(challenge),
+      challenge: encodeBase64Url(challenge),
       origin: `https://${rpId}`,
     }),
   );
@@ -280,9 +276,9 @@ class FakeContainer implements CredentialsContainerLike {
     }
     const rawId = Uint8Array.of(this.stored.length + 1, 0xca, 0xfe);
     const passkey: Passkey = {
-      id: Base64Url.encode(rawId),
+      id: encodeBase64Url(rawId),
       rpId,
-      userId: Base64Url.encode(publicKey.user.id),
+      userId: encodeBase64Url(publicKey.user.id),
       name: publicKey.user.name,
       displayName: publicKey.user.displayName,
     };
@@ -461,12 +457,15 @@ const CAPABILITIES = {
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Schema from "effect/Schema"
+ * import { Credentials } from "@thomasfosterau/effect-platform-browser"
  * import { TestCredentials } from "@thomasfosterau/effect-platform-browser/BrowserTesting"
  *
  * const { credentials, control } = TestCredentials.make()
+ * const request = Schema.decodeUnknownSync(Credentials.RequestOptionsJson)({ challenge: "Y2hhbGxlbmdl" })
  * const program = Effect.gen(function* () {
  *   yield* control.failNext("NotAllowedError")
- *   return yield* Effect.flip(credentials.authenticate({ challenge: "Y2hhbGxlbmdl" }))
+ *   return yield* Effect.flip(credentials.authenticate(request))
  * })
  * Effect.runPromise(program).then((error) => console.log(error.reason)) // "NotAllowed"
  * ```
@@ -557,16 +556,18 @@ export const make = (options?: Options): Fixture => {
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Schema from "effect/Schema"
  * import { Credentials } from "@thomasfosterau/effect-platform-browser"
  * import { TestCredentials } from "@thomasfosterau/effect-platform-browser/BrowserTesting"
  *
+ * const creation = Schema.decodeUnknownSync(Credentials.CreationOptionsJson)({
+ *   rp: { name: "Example" },
+ *   user: { id: "dXNlci0x", name: "ada@example.com", displayName: "Ada" },
+ *   challenge: "Y2hhbGxlbmdl",
+ *   pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+ * })
  * const program = Effect.gen(function* () {
- *   yield* Credentials.register({
- *     rp: { name: "Example" },
- *     user: { id: "dXNlci0x", name: "ada@example.com", displayName: "Ada" },
- *     challenge: "Y2hhbGxlbmdl",
- *     pubKeyCredParams: [{ type: "public-key", alg: -7 }],
- *   })
+ *   yield* Credentials.register(creation)
  *   const control = yield* TestCredentials.Control
  *   return yield* control.passkeys
  * })

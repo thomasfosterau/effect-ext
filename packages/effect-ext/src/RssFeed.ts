@@ -15,7 +15,9 @@ import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { element, escapeXml, optionalElement, XML_DECLARATION } from "./internal/xml.ts";
-import { siteUrl } from "./internal/site-url.ts";
+import type * as Origin from "./Origin.ts";
+import * as UrlPath from "./UrlPath.ts";
+import type * as LanguageTag from "./langtag/language-tag.ts";
 
 // ── Models ─────────────────────────────────────────────────────────────
 
@@ -27,16 +29,16 @@ import { siteUrl } from "./internal/site-url.ts";
  */
 export interface RssChannel {
   /** The canonical origin every URL is resolved on, never the request origin. */
-  readonly base: string;
+  readonly base: Origin.Origin;
   readonly title: string;
   /** The channel's `<description>`; RSS 2.0 requires one. */
   readonly description: string;
   /** The page the feed describes, the channel `<link>`. Defaults to `/`. */
-  readonly homePath?: string;
+  readonly homePath?: UrlPath.UrlPath;
   /** The feed's own path, emitted as the `atom:link rel="self"`. Defaults to `/rss.xml`. */
-  readonly feedPath?: string;
+  readonly feedPath?: UrlPath.UrlPath;
   /** A language tag (`en-AU`). */
-  readonly language?: string;
+  readonly language?: LanguageTag.LanguageTag;
   readonly copyright?: string;
   /** When the feed's content last changed. A value the caller supplies, never a clock read. */
   readonly lastBuildDate?: DateTime.DateTime;
@@ -53,7 +55,7 @@ export interface RssChannel {
  * @category models
  */
 export type RssItem = {
-  readonly path: string;
+  readonly path: UrlPath.UrlPath;
   /** Full HTML content, emitted escaped as `content:encoded`. */
   readonly content?: string;
   /** The author's email address, optionally followed by `(Name)`, as RSS 2.0 specifies. */
@@ -106,9 +108,11 @@ const guid = (url: string, item: RssItem): string =>
  * ```ts
  * import * as DateTime from "effect/DateTime"
  * import { renderRssItem } from "@thomasfosterau/effect-ext/RssFeed"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
- * renderRssItem("https://example.com", {
- *   path: "/posts/1",
+ * renderRssItem(Origin.make("https://example.com"), {
+ *   path: UrlPath.make("/posts/1"),
  *   title: "Fish & chips",
  *   publishedAt: DateTime.makeUnsafe("2026-03-04T05:06:07Z"),
  * })
@@ -118,8 +122,8 @@ const guid = (url: string, item: RssItem): string =>
  * @since 0.1.0
  * @category rendering
  */
-export const renderRssItem = (base: string, item: RssItem): string => {
-  const url = siteUrl(base, item.path);
+export const renderRssItem = (base: Origin.Origin, item: RssItem): string => {
+  const url = UrlPath.on(item.path, base);
   return [
     "<item>",
     optionalElement("title", item.title),
@@ -144,10 +148,12 @@ export const renderRssItem = (base: string, item: RssItem): string => {
  * @example
  * ```ts
  * import { renderRss } from "@thomasfosterau/effect-ext/RssFeed"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
  * const xml = renderRss(
- *   { base: "https://example.com", title: "Example", description: "Latest changes" },
- *   [{ path: "/posts/1", title: "Hello" }],
+ *   { base: Origin.make("https://example.com"), title: "Example", description: "Latest changes" },
+ *   [{ path: UrlPath.make("/posts/1"), title: "Hello" }],
  * )
  * xml.includes('<atom:link href="https://example.com/rss.xml" rel="self" type="application/rss+xml"/>') // true
  * xml.endsWith("</item></channel></rss>") // true
@@ -157,12 +163,12 @@ export const renderRssItem = (base: string, item: RssItem): string => {
  * @category rendering
  */
 export const renderRss = (channel: RssChannel, items: Iterable<RssItem>): string => {
-  const feedUrl = siteUrl(channel.base, channel.feedPath ?? "/rss.xml");
+  const feedUrl = UrlPath.on(channel.feedPath ?? UrlPath.UrlPath.make("/rss.xml"), channel.base);
   return [
     XML_DECLARATION,
     `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>`,
     element("title", channel.title),
-    element("link", siteUrl(channel.base, channel.homePath ?? "/")),
+    element("link", UrlPath.on(channel.homePath ?? UrlPath.UrlPath.make("/"), channel.base)),
     element("description", channel.description),
     `<atom:link href="${escapeXml(feedUrl)}" rel="self" type="${RSS_CONTENT_TYPE}"/>`,
     optionalElement("language", channel.language),
@@ -211,9 +217,10 @@ export interface RssResponseOptions {
  * ```ts
  * import * as HttpServerResponse from "effect/http/HttpServerResponse"
  * import { rssResponse } from "@thomasfosterau/effect-ext/RssFeed"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  *
  * const response = rssResponse(
- *   { base: "https://example.com", title: "Example", description: "Latest changes" },
+ *   { base: Origin.make("https://example.com"), title: "Example", description: "Latest changes" },
  *   [],
  *   { cacheTag: "feed" },
  * )

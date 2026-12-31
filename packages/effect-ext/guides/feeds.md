@@ -2,6 +2,8 @@
 
 `Sitemap` (sitemaps, the sitemap index, the `feed.json` adapter and the `Cache-Tag` purge), `RssFeed`, `AtomFeed` and `JsonFeed`. They were `@thomasfosterau/effect-sitemap`, `-rss-feed`, `-atom-feed` and `-json-feed`; see "Moving from effect-web" in the [web guide](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/guides/web.md).
 
+In all four, `base` is an [`Origin`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/guides/schema.md#branded-strings), every `path`, `homePath` and `feedPath` a `UrlPath`, and `language` a `LanguageTag` or `Locale`. `UrlPath.make` throws on a path that is not in its canonical, percent-encoded spelling; use `UrlPath.fromSegments("tags", name)` for one built from text that may need encoding.
+
 ## Sitemap
 
 Sitemap, sitemap index and JSON Feed 1.1 builders for Effect web applications (rendered or streamed), the low-churn edge cache policy they share, and the `Cache-Tag` purge-on-mutation seam.
@@ -15,6 +17,8 @@ Invariant ids in doc comments and below (`CANON-001`, `PERF-CACHE-002`, …) nam
 ```ts
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
+import type { Origin } from "@thomasfosterau/effect-ext/Origin";
+import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath";
 import {
   lastmodOf,
   renderSitemap,
@@ -24,14 +28,17 @@ import {
 } from "@thomasfosterau/effect-ext/Sitemap";
 
 // `base` is the canonical origin (the configured production origin); the rows are the application's.
-const STATIC_PAGES: ReadonlyArray<SitemapUrl> = [{ path: "/" }, { path: "/about" }];
+const STATIC_PAGES: ReadonlyArray<SitemapUrl> = [
+  { path: UrlPath.make("/") },
+  { path: UrlPath.make("/about") },
+];
 
 // Whole, for a bounded set:
-const wholeSitemap = (base: string, rows: ReadonlyArray<{ id: string; updatedAt: Date }>) =>
+const wholeSitemap = (base: Origin, rows: ReadonlyArray<{ id: string; updatedAt: Date }>) =>
   renderSitemap(base, [
     ...STATIC_PAGES,
     ...rows.map((row) => ({
-      path: `/people/${row.id}`,
+      path: UrlPath.make(`/people/${row.id}`),
       ...Option.match(lastmodOf(row.updatedAt), {
         onNone: () => ({}),
         onSome: (lastmod) => ({ lastmod }),
@@ -40,7 +47,7 @@ const wholeSitemap = (base: string, rows: ReadonlyArray<{ id: string; updatedAt:
   ]);
 
 // Streamed, one chunk per entry, for a large one (run the enumeration before building the response):
-const streamedSitemap = (base: string, entries: ReadonlyArray<SitemapUrl>) =>
+const streamedSitemap = (base: Origin, entries: ReadonlyArray<SitemapUrl>) =>
   sitemapResponse(base, Stream.fromIterable(entries), { cacheTag: SITEMAP_CACHE_TAG });
 ```
 
@@ -58,6 +65,7 @@ const streamedSitemap = (base: string, entries: ReadonlyArray<SitemapUrl>) =>
 #### JSON Feed 1.1
 
 ```ts
+import type { Origin } from "@thomasfosterau/effect-ext/Origin";
 import {
   buildJsonFeed,
   FEED_CACHE_TAG,
@@ -67,7 +75,7 @@ import {
 } from "@thomasfosterau/effect-ext/Sitemap";
 
 // `rows` are the newest FEED_ITEM_LIMIT changes, newest first.
-const feedResponse = (base: string, rows: ReadonlyArray<FeedEntry>) =>
+const feedResponse = (base: Origin, rows: ReadonlyArray<FeedEntry>) =>
   jsonFeedResponse(
     buildJsonFeed(
       {
@@ -126,17 +134,19 @@ Invariant ids in doc comments and below (`CANON-001`, `PERF-CACHE-002`) name the
 
 ```ts
 import * as DateTime from "effect/DateTime";
+import type { Origin } from "@thomasfosterau/effect-ext/Origin";
+import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath";
 import { rssResponse, type RssItem } from "@thomasfosterau/effect-ext/RssFeed";
 
 // `rows` are the newest changes, newest first, already bounded.
 const feed = (
-  base: string,
+  base: Origin,
   rows: ReadonlyArray<{ id: string; title: string; summary: string; publishedAt: string }>,
 ) =>
   rssResponse(
     { base, title: "Example — Latest changes", description: "The 50 most recent changes." },
     rows.map((row): RssItem => ({
-      path: `/posts/${row.id}`,
+      path: UrlPath.make(`/posts/${row.id}`),
       title: row.title,
       description: row.summary,
       publishedAt: DateTime.makeUnsafe(row.publishedAt),
@@ -166,15 +176,17 @@ Invariant ids in doc comments and below (`CANON-001`, `PERF-CACHE-002`) name the
 
 ```ts
 import * as DateTime from "effect/DateTime";
+import type { Origin } from "@thomasfosterau/effect-ext/Origin";
+import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath";
 import { atomResponse, type AtomEntry } from "@thomasfosterau/effect-ext/AtomFeed";
 
 // `rows` are the newest changes, newest first, already bounded.
 const feed = (
-  base: string,
+  base: Origin,
   rows: ReadonlyArray<{ id: string; title: string; summary: string; updatedAt: string }>,
 ) => {
   const entries = rows.map((row): AtomEntry => ({
-    path: `/posts/${row.id}`,
+    path: UrlPath.make(`/posts/${row.id}`),
     title: row.title,
     summary: row.summary,
     updated: DateTime.makeUnsafe(row.updatedAt),
@@ -215,6 +227,8 @@ Invariant ids in doc comments and below (`CANON-001`, `PERF-CACHE-002`) name the
 
 ```ts
 import * as DateTime from "effect/DateTime";
+import type { Origin } from "@thomasfosterau/effect-ext/Origin";
+import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath";
 import {
   buildJsonFeed,
   jsonFeedResponse,
@@ -223,14 +237,14 @@ import {
 
 // `rows` are the newest changes, newest first, already bounded.
 const feed = (
-  base: string,
+  base: Origin,
   rows: ReadonlyArray<{ id: string; title: string; body: string; updatedAt: string }>,
 ) =>
   jsonFeedResponse(
     buildJsonFeed(
       { base, title: "Example — Latest changes", description: "The 50 most recent changes." },
       rows.map((row): JsonFeedEntry => ({
-        path: `/posts/${row.id}`,
+        path: UrlPath.make(`/posts/${row.id}`),
         title: row.title,
         contentHtml: row.body,
         updatedAt: DateTime.makeUnsafe(row.updatedAt),

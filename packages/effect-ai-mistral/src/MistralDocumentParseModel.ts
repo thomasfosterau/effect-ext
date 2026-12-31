@@ -23,7 +23,7 @@ import {
   optionalField,
 } from "@thomasfosterau/effect-ext/AiProvider";
 import * as DocumentParseModel from "@thomasfosterau/effect-ext/DocumentParseModel";
-import { DataUrl, MimeType } from "@thomasfosterau/effect-ext/Mime";
+import { DataUrl, MediaType } from "@thomasfosterau/effect-ext/Mime";
 import { MistralClient } from "./MistralClient";
 import type * as Wire from "./internal/wire";
 
@@ -92,7 +92,11 @@ const toImage = (image: WireImage) =>
     onSome: (url) =>
       Effect.fromOption(DataUrl.process(url)).pipe(
         Effect.map(({ body, mimeType }) =>
-          Option.some({ id: image.id, data: body, mediaType: MimeType.essence(mimeType) }),
+          Option.some({
+            id: image.id,
+            data: body,
+            mediaType: MediaType.essence(MediaType.fromMimeType(mimeType)),
+          }),
         ),
         Effect.mapError(() =>
           AiError.make({
@@ -119,7 +123,7 @@ export const make = (
     const model = options.model ?? DEFAULT_MODEL;
     return yield* DocumentParseModel.make({
       accepts: {
-        mediaTypes: MEDIA_TYPES,
+        mediaTypes: MEDIA_TYPES.map((type) => MediaType.MediaType.make(type)),
         acceptsUrls: true,
         selectsPages: true,
         returnsImages: true,

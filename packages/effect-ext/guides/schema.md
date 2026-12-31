@@ -1,6 +1,6 @@
 # Schema
 
-URLs whose scheme, host, port, credentials and path are part of their type, the update tri-state reader, Schema issue to RFC 6901 JSON Pointer walk, bounded pagination and id-list codecs, branded UUID ids and slugs, exact literal-union tuples, and AST / decode-probe introspection. No JSON:API, Drizzle or application vocabulary: the prefixes, caps and reserved words an application needs are parameters, never defaults. `OptionalKey` (optional keys under `exactOptionalPropertyTypes`) is here too.
+URLs whose scheme, host, port, credentials and path are part of their type, the update tri-state reader, Schema issue to RFC 6901 JSON Pointer walk, bounded pagination and id-list codecs, branded UUID ids and slugs, exact literal-union tuples, branded strings (email addresses, origins, base64, phone numbers), and AST / decode-probe introspection. No JSON:API, Drizzle or application vocabulary: the prefixes, caps and reserved words an application needs are parameters, never defaults. `OptionalKey` (optional keys under `exactOptionalPropertyTypes`) is here too.
 
 ## TriState
 
@@ -160,6 +160,57 @@ fetchSecure("https://example.com/"); // type error
 Url.resolve(url, "/v2"); // Option.some("https://api.example.com/v2"), keeping the authority's types
 Url.resolve(url, "//evil.test/"); // Option.none()
 ```
+
+## Branded strings
+
+`EmailAddress`, `Origin`, `UrlPath`, `EncodedBytes`, `PhoneNumber`, `Locale`, `Integrity`, `HeaderName` and `Mime`'s `MediaType` stand in for a `string` that has to be one of those things. Each is a string with a brand: assignable wherever a `string` is, serialised as it is, and never made by assigning a plain one.
+
+Every type has one canonical spelling, and the brand says a value is in it, so two values are the same exactly when they are `===`. Each comes as a pair of schemas and a parser:
+
+- `X` checks that a string is already canonical. `X.make("…")` brands a literal, and throws if it is not.
+- `XFromString` decodes any accepted spelling to the canonical one. Use it for a form field, a config value or a payload.
+- `parse(string)` is the same decoder as an `Option`. `EncodedBytes`, which holds three types, has no `parse`.
+
+| Type | Canonical | Also decodes |
+| --- | --- | --- |
+| `EmailAddress.EmailAddress` | `Ada.L@example.com` | an upper-case or internationalised domain, surrounding whitespace |
+| `Origin.Origin` | `https://example.com` | a trailing slash, an upper-case host, a default port |
+| `UrlPath.UrlPath` | `/caf%C3%A9?q=1` | `.` and `..`, characters that need percent-encoding |
+| `EncodedBytes.Base64String` | `+/8=` | missing padding, whitespace |
+| `EncodedBytes.Base64UrlString` | `-_8` | padding, whitespace |
+| `EncodedBytes.HexString` | `fbff` | upper case |
+| `PhoneNumber.PhoneNumber` | `+61491570006` | spaces, dashes, dots, parentheses |
+| `Locale.Locale` | `en-AU`, `ar-EG-u-nu-latn` | any case, retired codes (`iw`) |
+| `Integrity.Integrity` | `sha256-47DEQp…uFU=` | base64url, missing padding, an upper-case algorithm |
+| `HeaderName.HeaderName` | `content-type` | upper case |
+| `Mime.MediaType.MediaType` | `text/html;charset=utf-8` | what a `Content-Type` header may hold |
+
+```ts
+import { Schema } from "effect";
+import { EmailAddress, EncodedBytes, Origin } from "@thomasfosterau/effect-ext";
+
+const SignUp = Schema.Struct({
+  email: EmailAddress.EmailAddressFromString,
+  returnTo: Origin.OriginFromString,
+});
+Schema.decodeUnknownSync(SignUp)({ email: "Ada@Example.com", returnTo: "https://example.com/" });
+// { email: "Ada@example.com", returnTo: "https://example.com" }
+
+EncodedBytes.decodeBase64Url(EncodedBytes.encodeBase64Url(Uint8Array.of(1, 2))); // Uint8Array [1, 2]
+```
+
+- **`EmailAddress`** takes the addresses mail servers do: no quoted local part, address literal, single-label host or non-ASCII local part. `localPart` and `domain` take one apart; `foldCase` is the key to look an account up by, since the local part keeps its case. Only a message shows that an address exists.
+- **`Origin`** refuses a URL with a path, and the opaque origin `null`. `Origin.of(url)` is the origin of any URL, and `Origin.toUrl` the root `Url` to resolve paths on. `Web`'s cross-origin guard and `siteBase`, `Robots` and `Crawl` take and return it.
+- **`UrlPath`** is a path with its query and fragment. It starts with exactly one `/`: `//evil.test` and `/\evil.test` name another host and are refused, so it suits a redirect target from a request. `UrlPath.of(url)` reads one from a URL, `fromSegments("tags", "c/c++")` encodes text into one, and `UrlPath.on(path, origin)` gives the `Url`. `Sitemap` and the feed builders take it.
+- **`EncodedBytes`** decodes without a failure channel, because the check has been made. A last character with stray bits (`AB==`) is refused, so no two strings hold the same bytes. Large strings are fine.
+- **`PhoneNumber`** checks the form, not the numbering plan. It refuses a national number, and a `(0)`, which is not dialled from abroad.
+- **`Locale`** is `Intl.Locale` as a string: `language`, `script`, `region` and `preferences` read it, `withPreferences`, `maximize` and `minimize` change it, `direction` and `weekInfo` look it up, and `Locale.current` is the runtime's own. A `Locale` is a `Langtag` `LanguageTag` too, so it goes wherever one is taken; a private-use or grandfathered tag is a `LanguageTag` only.
+- **`Integrity`** covers SHA-256, SHA-384 and SHA-512, and checks the digest's length. `of` and `verify` need Effect's `Digest`; `verify` compares only the strongest algorithm listed, as browsers do. `parseMetadata` reads an `integrity` attribute and `toCspSource` writes a `script-src` source.
+- **`HeaderName`** is a header's name in lower case, as `effect/http`'s `Headers` keys them. An HTTP/2 pseudo-header (`:path`) is refused.
+
+`Url.HttpUrl` is the `Url` of either HTTP scheme, for a link or an endpoint with no other constraint. An `EntityTag` is not a string but Effect's own `Etag`, `{ _tag: "Strong" | "Weak", value }`: `EntityTagFromString` and `parse` read an `ETag` header, `parseCondition` an `If-Match` or `If-None-Match` one, and `ifMatch` and `ifNoneMatch` say whether the condition holds.
+
+Effect has more: `DomainName`, IP addresses and networks (`effect/net`), `SemVer`, and `DateTime`'s zones. For a language range or a tag `Intl` refuses use `Langtag`, for a time zone `IanaTimeZone`, for a UUID or slug `Ids`, for a whole URL `Url`. A lenient reader (`Feed`, `Opml`, `Har`) keeps plain strings, since it reports what a document says, valid or not; parse the field you need.
 
 ## OptionalKey
 

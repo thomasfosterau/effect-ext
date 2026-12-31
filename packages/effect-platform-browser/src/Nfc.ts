@@ -17,6 +17,8 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import type { LanguageTag } from "@thomasfosterau/effect-ext/Langtag";
+import type { MediaType } from "@thomasfosterau/effect-ext/Mime";
 import { reasonOf } from "./internal/dom.ts";
 import { ambientNdefReader } from "./internal/globals.ts";
 
@@ -57,10 +59,10 @@ export interface NdefReadingEventLike {
  */
 export interface NdefRecordInput {
   readonly recordType: string;
-  readonly mediaType?: string;
+  readonly mediaType?: MediaType.MediaType;
   readonly id?: string;
   readonly encoding?: string;
-  readonly lang?: string;
+  readonly lang?: LanguageTag.LanguageTag;
   readonly data?: string | BufferSource | NdefRecordsInput;
 }
 

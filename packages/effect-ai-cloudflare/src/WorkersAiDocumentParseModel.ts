@@ -39,6 +39,7 @@ import {
   optionalField,
 } from "@thomasfosterau/effect-ext/AiProvider";
 import * as DocumentParseModel from "@thomasfosterau/effect-ext/DocumentParseModel";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 import { fields } from "@thomasfosterau/effect-ext/OptionalKey";
 
 /** How a document is converted. Workers AI's own defaults apply to what is omitted. */
@@ -169,7 +170,7 @@ type Convert = (file: MarkdownFile) => Effect.Effect<ConversionResult, AiError.A
 const makeWith = (convert: Convert): Effect.Effect<DocumentParseModel.Service> =>
   DocumentParseModel.make({
     accepts: {
-      mediaTypes: R.keys(EXTENSIONS),
+      mediaTypes: R.keys(EXTENSIONS).map((type) => MediaType.MediaType.make(type)),
       acceptsUrls: false,
       selectsPages: false,
       returnsImages: false,

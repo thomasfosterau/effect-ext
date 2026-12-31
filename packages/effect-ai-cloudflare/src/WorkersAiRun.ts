@@ -29,7 +29,6 @@ import * as Random from "effect/Random";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
 import {
   AiError,
   EmbeddingModel,
@@ -286,9 +285,12 @@ const withMetadata = <A>(
   Effect.map(collectLogs(self), ([value, logs]) => [value, toMetadata(logs)]);
 
 /** The media type a response declares, without its parameters. */
-const mediaTypeOf = (response: HttpClientResponse.HttpClientResponse): Option.Option<string> =>
-  Option.map(Option.fromUndefinedOr(response.headers["content-type"]), (value) =>
-    Str.toLowerCase(Str.trim(Arr.headNonEmpty(Str.split(value, ";")))),
+const mediaTypeOf = (
+  response: HttpClientResponse.HttpClientResponse,
+): Option.Option<Mime.MediaType.MediaType> =>
+  Option.fromUndefinedOr(response.headers["content-type"]).pipe(
+    Option.flatMap(Mime.MediaType.parse),
+    Option.map(Mime.MediaType.essence),
   );
 
 /** Options for {@link embeddingLayer}. */
@@ -644,7 +646,7 @@ const imageOf = (
   response: HttpClientResponse.HttpClientResponse,
 ): Effect.Effect<ImageModel.ProviderResponse["images"][number], AiError.AiError> =>
   Effect.gen(function* () {
-    const data = Option.contains(mediaTypeOf(response), "application/json")
+    const data = Option.exists(mediaTypeOf(response), (type) => type === "application/json")
       ? yield* Effect.flatMap(jsonAs(Picture, "generate")(response), ({ image }) =>
           decodeBase64("generate", image),
         )

@@ -12,6 +12,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 import type { AiError } from "effect/ai";
+import type * as LanguageTag from "./langtag/language-tag.ts";
 
 /**
  * Caller-facing options for one utterance.
@@ -26,7 +27,7 @@ export interface SayOptions {
   /** Provider voice identifier (provider default when omitted). */
   readonly voice?: string;
   /** BCP 47 language of the text (provider default when omitted). */
-  readonly language?: string;
+  readonly language?: LanguageTag.LanguageTag;
 }
 
 /**
@@ -39,7 +40,7 @@ export interface SayOptions {
 export interface ProviderOptions {
   readonly text: string;
   readonly voice?: string;
-  readonly language?: string;
+  readonly language?: LanguageTag.LanguageTag;
 }
 
 /**

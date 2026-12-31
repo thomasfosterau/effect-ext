@@ -15,6 +15,7 @@ import {
   type Service,
 } from "@thomasfosterau/effect-ext/VoiceConversionModel";
 import { expectFailureInstanceOf } from "./helpers/effect";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 const expectAiError = <A, R>(program: Effect.Effect<A, AiError.AiError, R>) =>
   Effect.map(expectFailureInstanceOf(program, AiError.AiError), (failure) => failure.message);
@@ -52,7 +53,7 @@ describe("VoiceConversionModel", () => {
         const { model, calls: stubCalls } = yield* makeStub({
           respond: () => ({
             audio: new Uint8Array([4, 5]),
-            mediaType: "audio/mpeg",
+            mediaType: MediaType.MediaType.make("audio/mpeg"),
             usage: { durationSeconds: 2 },
           }),
         });
@@ -74,7 +75,7 @@ describe("VoiceConversionModel", () => {
           const { model } = yield* makeStub({
             respond: () => ({
               audio: new Uint8Array([]),
-              mediaType: "audio/mpeg",
+              mediaType: MediaType.MediaType.make("audio/mpeg"),
               usage: { durationSeconds: undefined },
             }),
           });

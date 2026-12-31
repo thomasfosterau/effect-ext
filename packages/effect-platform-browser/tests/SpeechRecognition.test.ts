@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { SpeechRecognition } from "@thomasfosterau/effect-platform-browser";
 import { TestSpeechRecognition } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
+import { Locale } from "@thomasfosterau/effect-ext/Locale";
 
 const control = Effect.service(TestSpeechRecognition.Control);
 
@@ -117,9 +118,9 @@ describe("TestSpeechRecognition", () => {
     Effect.gen(function* () {
       const c = yield* control;
       yield* c.say(["search", "search for cafes"]);
-      expect(yield* SpeechRecognition.once({ lang: "en-AU", processLocally: true })).toEqual(
-        Option.some("search for cafes"),
-      );
+      expect(
+        yield* SpeechRecognition.once({ lang: Locale.make("en-AU"), processLocally: true }),
+      ).toEqual(Option.some("search for cafes"));
       expect(yield* SpeechRecognition.once()).toEqual(Option.none());
       expect(yield* c.sessions).toEqual([
         {

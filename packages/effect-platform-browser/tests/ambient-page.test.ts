@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import {
   AudioOutput,
@@ -407,12 +408,14 @@ describe("Browser.layer over a page's globals", () => {
         played: Arr.map(playedUrls, (url) => url.startsWith("blob:")),
         heard: yield* SpeechRecognition.once(),
         passkey: yield* Effect.flip(
-          Credentials.register({
-            rp: { name: "Example" },
-            user: { id: "AA", name: "ada", displayName: "Ada" },
-            challenge: "AA",
-            pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-          }),
+          Credentials.register(
+            yield* Schema.decodeEffect(Credentials.CreationOptionsJson)({
+              rp: { name: "Example" },
+              user: { id: "AA", name: "ada", displayName: "Ada" },
+              challenge: "AA",
+              pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+            }),
+          ),
         ).pipe(Effect.map((error) => error.reason)),
         capabilities: yield* Credentials.capabilities,
         storedPassword: yield* Effect.map(

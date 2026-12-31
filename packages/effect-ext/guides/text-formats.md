@@ -61,7 +61,7 @@ WellKnown.suffixOf("https://example.org/.well-known/acme-challenge/x"); // Some(
 
 BCP 47 language tags ([RFC 5646](https://www.rfc-editor.org/rfc/rfc5646)) and language-range matching ([RFC 4647](https://www.rfc-editor.org/rfc/rfc4647)) for [Effect](https://effect.website).
 
-`Intl.Locale` canonicalises tags but rejects some well-formed ones (grandfathered and private-use forms), and there is no built-in RFC 4647 matching. This package parses every well-formed tag, matches the way RFC 4647 specifies, and negotiates a language from `Accept-Language`.
+For formatting, use [`Locale`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/guides/schema.md#branded-strings), the tags `Intl` takes. `Intl.Locale` canonicalises tags but rejects some well-formed ones (grandfathered and private-use forms), and there is no built-in RFC 4647 matching. This package parses every well-formed tag, matches the way RFC 4647 specifies, and negotiates a language from `Accept-Language`.
 
 ```sh
 pnpm add @thomasfosterau/effect-ext/Langtag effect
@@ -349,6 +349,10 @@ DataUrl.process("data:,Hello%2C%20World").pipe(
 | `essence`, `parameter(mimeType, name)`, `isXml` | `type/subtype`; a parameter by case-insensitive name; whether it is an XML MIME type (`+xml`, `text/xml`, `application/xml`). |
 | `MimeType`, `MimeTypeFromString` | The record's `Schema` (`{ type, subtype, parameters: ReadonlyArray<[name, value]> }`) and the string codec (decode by `parse`, encode by `serialize`). |
 
+### `MediaType`
+
+A MIME type kept as a string, for a field that stores or sends one: `MediaType` is branded and in the spelling `MimeType.serialize` writes, `MediaTypeFromString` and `parse` decode any other, `toMimeType` gives the record and `essence` drops the parameters. See [Branded strings](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/guides/schema.md#branded-strings).
+
 ### `Sniff`
 
 | Export | What it does |
@@ -359,7 +363,7 @@ DataUrl.process("data:,Hello%2C%20World").pipe(
 
 ### `Extension`
 
-`DEFAULT_EXTENSIONS` is a curated table of web formats, images, audio and video, fonts, documents (PDF, RTF, EPUB, OOXML, ODF) and archives, not a mime-db copy. `mimeTypeFor(nameOrExtension, table?)`, `extensionFor(mimeType, table?)` (the preferred extension: `jpg` for `image/jpeg`) and `extend(entries, base?)` for custom entries.
+`DEFAULT_EXTENSIONS` is a curated table of web formats, images, audio and video, fonts, documents (PDF, RTF, EPUB, OOXML, ODF) and archives, not a mime-db copy. `mimeTypeFor(nameOrExtension, table?)` (a `MediaType`), `extensionFor(mimeType, table?)` (the preferred extension: `jpg` for `image/jpeg`) and `extend(entries, base?)` for custom entries.
 
 ### `DataUrl`
 

@@ -374,6 +374,52 @@ export const schema = <const S extends Spec>(spec: S): Schema.Codec<Url<FromSpec
  */
 export const UrlFromString: Schema.Codec<Url, string> = schema({});
 
+const HTTP = { scheme: ["http", "https"] } as const;
+
+/**
+ * An absolute `http` or `https` URL: what a crawler fetches and a sitemap
+ * lists.
+ *
+ * @since 0.18.0
+ * @category models
+ */
+export type HttpUrl = Url<FromSpec<typeof HTTP>>;
+
+/**
+ * An {@link HttpUrl} already in WHATWG serialisation.
+ * {@link HttpUrlFromString} accepts any spelling.
+ *
+ * @example
+ * ```ts
+ * import * as Schema from "effect/Schema"
+ * import * as Url from "@thomasfosterau/effect-ext/Url"
+ *
+ * console.log(Schema.is(Url.HttpUrl)("https://example.com/"), Schema.is(Url.HttpUrl)("ftp://example.com/"))
+ * // → true false
+ * ```
+ *
+ * @since 0.18.0
+ * @category schemas
+ */
+export const HttpUrl = Schema.String.pipe(Schema.refine(is(HTTP), { expected: describe(HTTP) }));
+
+/**
+ * The codec for an {@link HttpUrl}: {@link schema} for both schemes.
+ *
+ * @example
+ * ```ts
+ * import * as Schema from "effect/Schema"
+ * import * as Url from "@thomasfosterau/effect-ext/Url"
+ *
+ * console.log(Schema.decodeSync(Url.HttpUrlFromString)("HTTPS://Example.com/sitemap.xml"))
+ * // → https://example.com/sitemap.xml
+ * ```
+ *
+ * @since 0.18.0
+ * @category schemas
+ */
+export const HttpUrlFromString: Schema.Codec<HttpUrl, string> = schema(HTTP);
+
 /**
  * Parses `input` as a URL, against `base` when it is relative, and
  * serialises it. `None` when it is not a valid URL (a relative reference

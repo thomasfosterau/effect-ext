@@ -16,6 +16,7 @@ import {
   type Service,
 } from "@thomasfosterau/effect-ext/ImageModel";
 import { expectFailureInstanceOf } from "./helpers/effect";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 const noUsage = { inputTokens: undefined } as const;
 
@@ -54,8 +55,8 @@ describe("ImageModel", () => {
         const { model, calls: stubCalls } = yield* makeStub({
           respond: () => ({
             images: [
-              { data: "aGVsbG8=", mediaType: "image/png" },
-              { data: bytes, mediaType: "image/jpeg" },
+              { data: "aGVsbG8=", mediaType: MediaType.MediaType.make("image/png") },
+              { data: bytes, mediaType: MediaType.MediaType.make("image/jpeg") },
             ],
             usage: { inputTokens: 3 },
           }),
@@ -65,8 +66,8 @@ describe("ImageModel", () => {
       });
 
       expect(response.images).toEqual([
-        new ImagePart({ data: "aGVsbG8=", mediaType: "image/png" }),
-        new ImagePart({ data: bytes, mediaType: "image/jpeg" }),
+        new ImagePart({ data: "aGVsbG8=", mediaType: MediaType.MediaType.make("image/png") }),
+        new ImagePart({ data: bytes, mediaType: MediaType.MediaType.make("image/jpeg") }),
       ]);
       expect(response.usage.inputTokens).toStrictEqual(3);
       expect(calls).toEqual([{ prompt: "a cat", size: "512x512", count: 2 }]);
@@ -95,8 +96,8 @@ describe("ImageModel", () => {
           const { model } = yield* makeStub({
             respond: () => ({
               images: [
-                { data: "a", mediaType: "image/png" },
-                { data: "b", mediaType: "image/png" },
+                { data: "a", mediaType: MediaType.MediaType.make("image/png") },
+                { data: "b", mediaType: MediaType.MediaType.make("image/png") },
               ],
               usage: noUsage,
             }),

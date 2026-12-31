@@ -24,6 +24,7 @@ import {
   VoiceConversionModel,
 } from "@thomasfosterau/effect-ext";
 import { recordingTracer } from "./helpers/effect";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 const metadata = { fake: { id: "req_1" } };
 
@@ -57,7 +58,7 @@ const moderation = ModerationModel.make({
 
 const documentParse = DocumentParseModel.make({
   accepts: {
-    mediaTypes: ["text/plain"],
+    mediaTypes: [MediaType.MediaType.make("text/plain")],
     acceptsUrls: false,
     selectsPages: false,
     returnsImages: false,
@@ -90,7 +91,7 @@ const speech = SpeechModel.make({
 const image = ImageModel.make({
   generate: () =>
     Effect.succeed({
-      images: [{ data: new Uint8Array([1]), mediaType: "image/png" }],
+      images: [{ data: new Uint8Array([1]), mediaType: MediaType.MediaType.make("image/png") }],
       usage: { inputTokens: undefined },
       metadata,
     }),
@@ -100,7 +101,7 @@ const voiceConversion = VoiceConversionModel.make({
   convert: () =>
     Effect.succeed({
       audio: new Uint8Array([1]),
-      mediaType: "audio/mpeg",
+      mediaType: MediaType.MediaType.make("audio/mpeg"),
       usage: { durationSeconds: undefined },
       metadata,
     }),
@@ -153,7 +154,10 @@ describe("AI tag conventions", () => {
       );
       const parsed = yield* run(
         DocumentParseModel.parse({
-          document: { data: new Uint8Array([1]), mediaType: "text/plain" },
+          document: {
+            data: new Uint8Array([1]),
+            mediaType: MediaType.MediaType.make("text/plain"),
+          },
         }).pipe(Effect.provideServiceEffect(DocumentParseModel.DocumentParseModel, documentParse)),
       );
       const embedded = yield* run(

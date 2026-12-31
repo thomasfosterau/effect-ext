@@ -10,6 +10,7 @@ import {
   observe,
   TestSpeechSynthesis,
 } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
+import { Locale } from "@thomasfosterau/effect-ext/Locale";
 
 const control = Effect.service(TestSpeechSynthesis.Control);
 const speech = Effect.service(SpeechSynthesis.SpeechSynthesis);
@@ -112,7 +113,7 @@ describe("TestSpeechSynthesis", () => {
     Effect.gen(function* () {
       const words = yield* Stream.runCollect(
         SpeechSynthesis.boundaries("Bonjour à tous", {
-          lang: "fr-FR",
+          lang: Locale.make("fr-FR"),
           voice: "fr-FR-voice",
           pitch: 1.5,
           rate: 0.8,

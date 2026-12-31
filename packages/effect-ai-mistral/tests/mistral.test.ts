@@ -45,6 +45,7 @@ import {
   MistralLanguageModel,
 } from "@thomasfosterau/effect-ai-mistral";
 import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
 
@@ -1780,7 +1781,11 @@ describe("MistralLanguageModel minimal tools and turns", () => {
 
 // ── Document parsing ──────────────────────────────────────────────────
 
-const pdf = { data: new Uint8Array([1, 2, 3]), mediaType: "application/pdf", name: "a.pdf" };
+const pdf = {
+  data: new Uint8Array([1, 2, 3]),
+  mediaType: MediaType.MediaType.make("application/pdf"),
+  name: "a.pdf",
+};
 
 const parseWith = (
   options: DocumentParseModel.ParseOptions,
@@ -1848,7 +1853,7 @@ layer(
         new DocumentParseModel.ParsedImage({
           id: "img-0.png",
           data: new Uint8Array([4]),
-          mediaType: "image/png",
+          mediaType: MediaType.MediaType.make("image/png"),
         }),
       ]);
       expect(response.usage.pages).toBe(2);
@@ -1859,7 +1864,12 @@ layer(
   t.effect("sends an image as an image URL, and asks for every page by default", () =>
     Effect.gen(function* () {
       const { calls, outcome } = yield* parseWith(
-        { document: { data: new URL("https://example.com/a.png"), mediaType: "image/png" } },
+        {
+          document: {
+            data: new URL("https://example.com/a.png"),
+            mediaType: MediaType.MediaType.make("image/png"),
+          },
+        },
         () => jsonResponse({ pages: [{ index: 0, markdown: "Hi" }] }),
       );
       const response = yield* Effect.fromResult(outcome);
@@ -1877,7 +1887,12 @@ layer(
   t.effect("refuses another media type without a request", () =>
     Effect.gen(function* () {
       const { calls, outcome } = yield* parseWith(
-        { document: { data: new Uint8Array([1]), mediaType: "audio/mpeg" } },
+        {
+          document: {
+            data: new Uint8Array([1]),
+            mediaType: MediaType.MediaType.make("audio/mpeg"),
+          },
+        },
         () => jsonResponse(ocrBody([])),
       );
       const error = yield* Effect.flip(Effect.fromResult(outcome));
@@ -1892,8 +1907,12 @@ layer(
       const image = yield* parseWith({ document: pdf }, () =>
         jsonResponse(ocrBody([{ id: "img-0.png", image_base64: "nope" }])),
       );
-      const http = yield* parseWith({ document: pdf }, () => jsonResponse({ detail: "boom" }, 500));
-      const decode = yield* parseWith({ document: pdf }, () => jsonResponse({ pages: "nope" }));
+      const http = yield* parseWith({ document: pdf }, () =>
+        jsonResponse({ detail: MediaType.MediaType.make("boom") }, 500),
+      );
+      const decode = yield* parseWith({ document: pdf }, () =>
+        jsonResponse({ pages: MediaType.MediaType.make("nope") }),
+      );
 
       const unreadable = yield* Effect.flip(Effect.fromResult(image.outcome));
       expect(unreadable.reason._tag).toBe("InvalidOutputError");

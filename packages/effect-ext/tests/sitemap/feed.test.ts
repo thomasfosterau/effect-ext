@@ -17,9 +17,11 @@ import {
   LOW_CHURN_CACHE_CONTROL,
 } from "@thomasfosterau/effect-ext/Sitemap";
 import * as JsonFeedDocument from "@thomasfosterau/effect-ext/JsonFeed";
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
+import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath";
 
 const NODE_ID = "0b54f5a1-6f2d-4f4e-9a0f-2f63c1f6a111";
-const BASE = "https://thomasfoster.au";
+const BASE = Origin.make("https://thomasfoster.au");
 const FIXED_DATE_PUBLISHED = "2024-01-01T00:00:00.000Z";
 const FIXED_DATE_MODIFIED = "2024-06-01T12:00:00.000Z";
 const options = {
@@ -29,7 +31,7 @@ const options = {
 };
 
 const makeEntry = (overrides: Partial<FeedEntry> = {}): FeedEntry => ({
-  path: `/posts/${NODE_ID}`,
+  path: UrlPath.make(`/posts/${NODE_ID}`),
   publishedAt: FIXED_DATE_PUBLISHED,
   updatedAt: FIXED_DATE_MODIFIED,
   title: "A test post",
@@ -55,7 +57,10 @@ describe("buildJsonFeed", () => {
   });
 
   it("takes custom feed and home paths", () => {
-    const feed = buildJsonFeed({ ...options, feedPath: "/changes.json", homePath: "/home" }, []);
+    const feed = buildJsonFeed(
+      { ...options, feedPath: UrlPath.make("/changes.json"), homePath: UrlPath.make("/home") },
+      [],
+    );
     expect(feed.feed_url).toBe(`${BASE}/changes.json`);
     expect(feed.home_page_url).toBe(`${BASE}/home`);
   });
@@ -75,7 +80,7 @@ describe("buildJsonFeed", () => {
       [
         makeEntry({ title: null, summary: null }),
         {
-          path: `/posts/${NODE_ID}`,
+          path: UrlPath.make(`/posts/${NODE_ID}`),
           publishedAt: FIXED_DATE_PUBLISHED,
           updatedAt: FIXED_DATE_MODIFIED,
         },
@@ -93,7 +98,7 @@ describe("buildJsonFeed", () => {
       makeEntry(),
       makeEntry({ summary: null }),
       {
-        path: `/posts/${NODE_ID}`,
+        path: UrlPath.make(`/posts/${NODE_ID}`),
         publishedAt: FIXED_DATE_PUBLISHED,
         updatedAt: FIXED_DATE_MODIFIED,
       },
@@ -138,17 +143,11 @@ describe("buildJsonFeed", () => {
 
   it("preserves entry order (caller is responsible for newest-first)", () => {
     const feed = buildJsonFeed(options, [
-      makeEntry({ path: "/posts/aaaaaaaa-0000-0000-0000-000000000001" }),
-      makeEntry({ path: "/notes/aaaaaaaa-0000-0000-0000-000000000002" }),
+      makeEntry({ path: UrlPath.make("/posts/aaaaaaaa-0000-0000-0000-000000000001") }),
+      makeEntry({ path: UrlPath.make("/notes/aaaaaaaa-0000-0000-0000-000000000002") }),
     ]);
     expect(feed.items[0]?.url).toContain("000000000001");
     expect(feed.items[1]?.url).toContain("000000000002");
-  });
-
-  it("builds absolute URLs even when base has a trailing slash", () => {
-    expect(buildJsonFeed({ ...options, base: `${BASE}/` }, [makeEntry()]).items[0]?.url).toBe(
-      `${BASE}/posts/${NODE_ID}`,
-    );
   });
 });
 

@@ -190,3 +190,14 @@ describe("satisfies", () => {
     expect(Url.satisfies(new URL("http://a.test"), { scheme: "https" })).toBe(false);
   });
 });
+
+describe("HttpUrl", () => {
+  it("takes either HTTP scheme and no other", () => {
+    const decode = Schema.decodeOption(Url.HttpUrlFromString);
+    expect(decode("HTTP://a.test")).toEqual(Option.some("http://a.test/"));
+    expect(decode("https://a.test/b")).toEqual(Option.some("https://a.test/b"));
+    expect(decode("ftp://a.test/")).toEqual(Option.none());
+    expect(decode("/b")).toEqual(Option.none());
+    expect(Schema.is(Url.HttpUrl)("https://a.test")).toBe(false);
+  });
+});

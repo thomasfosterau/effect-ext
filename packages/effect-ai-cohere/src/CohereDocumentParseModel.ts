@@ -21,6 +21,7 @@ import {
   optionalField,
 } from "@thomasfosterau/effect-ext/AiProvider";
 import * as DocumentParseModel from "@thomasfosterau/effect-ext/DocumentParseModel";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 import { CohereClient } from "./CohereClient";
 
 /** Cohere's document parsing model. A single constant so rotation is one edit. */
@@ -51,7 +52,9 @@ export const make = (
     const model = options.model ?? PARSE_MODEL;
     return yield* DocumentParseModel.make({
       accepts: {
-        mediaTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+        mediaTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"].map((type) =>
+          MediaType.MediaType.make(type),
+        ),
         acceptsUrls: true,
         selectsPages: false,
         returnsImages: false,

@@ -2,10 +2,11 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
 import { Pacing } from "@thomasfosterau/effect-ext/Crawl";
 import { withStores } from "./support.ts";
 
-const ORIGIN = "https://example.com";
+const ORIGIN = Origin.make("https://example.com");
 
 describe("Pacing store", () => {
   it.effect("hands out slots an interval apart, per origin", () =>
@@ -13,7 +14,7 @@ describe("Pacing store", () => {
       const store = yield* Pacing.makeMemory;
       expect(yield* store.reserve(ORIGIN, 1000, 0)).toBe(0);
       expect(yield* store.reserve(ORIGIN, 1000, 0)).toBe(1000);
-      expect(yield* store.reserve("https://other.example", 1000, 0)).toBe(0);
+      expect(yield* store.reserve(Origin.make("https://other.example"), 1000, 0)).toBe(0);
       expect(yield* store.reserve(ORIGIN, 1000, 5000)).toBe(5000);
     }),
   );

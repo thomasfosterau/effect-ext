@@ -188,6 +188,9 @@ describe("Extension", () => {
     );
     expect(Extension.mimeTypeFor("a.jpg", table)).toStrictEqual(Option.some("image/x-custom"));
     expect(Extension.mimeTypeFor("a.jpg")).toStrictEqual(Option.some("image/jpeg"));
+    expect(Extension.mimeTypeFor("a.x", Extension.extend({ x: "none" }))).toStrictEqual(
+      Option.none(),
+    );
   });
 });
 

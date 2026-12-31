@@ -15,8 +15,11 @@ import {
   renderAtomEntry,
   type AtomFeedOptions,
 } from "@thomasfosterau/effect-ext/AtomFeed";
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
+import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath";
+import { Locale } from "@thomasfosterau/effect-ext/Locale";
 
-const BASE = "https://example.com";
+const BASE = Origin.make("https://example.com");
 const UPDATED = DateTime.makeUnsafe("2026-03-04T05:06:07Z");
 const PUBLISHED = DateTime.makeUnsafe("2026-01-02T03:04:05Z");
 const options: AtomFeedOptions = { base: BASE, title: "Example", updated: UPDATED };
@@ -34,9 +37,9 @@ describe("renderAtom", () => {
         ...options,
         id: "tag:example.com,2026:feed",
         subtitle: "Latest changes",
-        homePath: "/blog",
-        feedPath: "/blog/atom.xml",
-        language: "en-AU",
+        homePath: UrlPath.make("/blog"),
+        feedPath: UrlPath.make("/blog/atom.xml"),
+        language: Locale.make("en-AU"),
         authors: [{ name: "Ada", email: "ada@example.com", uri: "/people/ada" }],
         rights: "© Example",
         icon: "/icon.png",
@@ -51,8 +54,8 @@ describe("renderAtom", () => {
 
   it("keeps entry order and accepts any iterable", () => {
     const entries = Chunk.make(
-      { path: "/b", title: "B", updated: UPDATED },
-      { path: "/a", title: "A", updated: UPDATED },
+      { path: UrlPath.make("/b"), title: "B", updated: UPDATED },
+      { path: UrlPath.make("/a"), title: "A", updated: UPDATED },
     );
     const xml = renderAtom(options, entries);
     expect(xml.indexOf("<title>B</title>")).toBeLessThan(xml.indexOf("<title>A</title>"));
@@ -64,7 +67,7 @@ describe("renderAtomEntry", () => {
   it("pins the bytes of a full entry", () => {
     expect(
       renderAtomEntry(BASE, {
-        path: "/posts/1",
+        path: UrlPath.make("/posts/1"),
         title: "Hello",
         updated: UPDATED,
         published: PUBLISHED,
@@ -80,7 +83,12 @@ describe("renderAtomEntry", () => {
 
   it("takes a caller-supplied id", () => {
     expect(
-      renderAtomEntry(BASE, { path: "/p", title: "t", updated: UPDATED, id: "tag:x,2026:1" }),
+      renderAtomEntry(BASE, {
+        path: UrlPath.make("/p"),
+        title: "t",
+        updated: UPDATED,
+        id: "tag:x,2026:1",
+      }),
     ).toContain("<id>tag:x,2026:1</id>");
   });
 
@@ -89,14 +97,14 @@ describe("renderAtomEntry", () => {
       timeZone: "Australia/Sydney",
       adjustForTimeZone: true,
     });
-    expect(renderAtomEntry(BASE, { path: "/p", title: "t", updated: zoned })).toContain(
-      "<updated>2026-03-04T04:06:07.000Z</updated>",
-    );
+    expect(
+      renderAtomEntry(BASE, { path: UrlPath.make("/p"), title: "t", updated: zoned }),
+    ).toContain("<updated>2026-03-04T04:06:07.000Z</updated>");
   });
 
   it("escapes authored text and URLs, and drops characters XML 1.0 forbids", () => {
     const xml = renderAtomEntry(BASE, {
-      path: "/search?q=a&b",
+      path: UrlPath.make("/search?q=a&b"),
       title: `<"Fish"> & 'chips'\u0000`,
       updated: UPDATED,
     });
@@ -121,18 +129,7 @@ describe("atomResponse", () => {
   });
 });
 
-describe("paths stay on the canonical origin", () => {
-  it("resolves entry, home and feed paths starting with // under the base", () => {
-    const xml = renderAtom(
-      { ...options, homePath: "//evil.test/", feedPath: "//evil.test/atom.xml" },
-      [{ path: "//evil.test/x", title: "t", updated: UPDATED }],
-    );
-    expect(xml).not.toContain("://evil.test");
-  });
-
-  it("keeps an absolute icon URL, which may be on another host", () => {
-    expect(renderAtom({ ...options, icon: "https://cdn.test/i.png" }, [])).toContain(
-      "<icon>https://cdn.test/i.png</icon>",
-    );
-  });
+it("keeps an absolute icon URL, which may be on another host", () => {
+  const feed = { base: BASE, title: "t", updated: UPDATED, icon: "https://cdn.test/i.png" };
+  expect(renderAtom(feed, [])).toContain("<icon>https://cdn.test/i.png</icon>");
 });

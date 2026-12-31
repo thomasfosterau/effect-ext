@@ -13,6 +13,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import type { LanguageTag } from "@thomasfosterau/effect-ext/Langtag";
 import type * as Types from "effect/Types";
 import { AiError } from "effect/ai";
 import * as Dictation from "@thomasfosterau/effect-ext/Dictation";
@@ -61,7 +62,7 @@ const REASONS: Record<ReasonKind, (description: string) => AiError.AiErrorReason
 };
 
 /** The utterance options for a `Speaker` call, with only the members it was given. */
-const utteranceOptions = (voice?: string, language?: string): UtteranceOptions => {
+const utteranceOptions = (voice?: string, language?: LanguageTag.LanguageTag): UtteranceOptions => {
   const options: Types.Mutable<UtteranceOptions> = {};
   if (voice !== undefined) options.voice = voice;
   if (language !== undefined) options.lang = language;
@@ -98,11 +99,12 @@ const toAiError =
  * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
  * import { Speaker } from "@thomasfosterau/effect-ext"
+ * import { Locale } from "@thomasfosterau/effect-ext/Locale"
  * import { LiveSpeech } from "@thomasfosterau/effect-platform-browser"
  * import { TestSpeechSynthesis } from "@thomasfosterau/effect-platform-browser/BrowserTesting"
  *
  * const program = Effect.gen(function* () {
- *   yield* Speaker.say({ text: "Your order is ready", language: "en-AU" })
+ *   yield* Speaker.say({ text: "Your order is ready", language: Locale.make("en-AU") })
  *   const control = yield* TestSpeechSynthesis.Control
  *   return yield* control.spoken
  * })

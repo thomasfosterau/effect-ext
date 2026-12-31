@@ -19,6 +19,7 @@ import {
   SCRIPTABLE,
   TEXT,
 } from "../internal/mime/patterns.ts";
+import * as MediaType from "./media-type.ts";
 import { essence, isXml, parse, type MimeType } from "./mime-type.ts";
 
 /**
@@ -51,12 +52,17 @@ const matches = (bytes: Uint8Array, row: BytePattern): boolean => {
   return next === 0x20 || next === 0x3e;
 };
 
+/** A {@link Signature} of this module's own, whose types are known to be well-formed. */
+type Matcher = (bytes: Uint8Array) => Option.Option<MediaType.MediaType>;
+
+const some = (type: string) => Option.some(MediaType.MediaType.make(type));
+
 const matchTable =
-  (table: ReadonlyArray<BytePattern>): Signature =>
+  (table: ReadonlyArray<BytePattern>): Matcher =>
   (bytes) =>
-    Option.map(
+    Option.flatMap(
       Arr.findFirst(table, (row) => matches(bytes, row)),
-      (row) => row.mimeType,
+      (row) => some(row.mimeType),
     );
 
 const ascii = (bytes: Uint8Array, start: number, length: number): string =>
@@ -208,7 +214,7 @@ const isMp3WithoutId3 = (bytes: Uint8Array): boolean => {
  * @since 0.1.0
  * @category patterns
  */
-export const matchImage: Signature = matchTable(IMAGE);
+export const matchImage: Matcher = matchTable(IMAGE);
 
 /**
  * The audio or video type pattern matching algorithm (§6.2): AIFF, MP3
@@ -226,11 +232,11 @@ export const matchImage: Signature = matchTable(IMAGE);
  * @since 0.1.0
  * @category patterns
  */
-export const matchAudioOrVideo: Signature = (bytes) =>
+export const matchAudioOrVideo: Matcher = (bytes) =>
   Option.orElse(matchTable(AUDIO_VIDEO)(bytes), () => {
-    if (isMp4(bytes)) return Option.some("video/mp4");
-    if (isWebm(bytes)) return Option.some("video/webm");
-    if (isMp3WithoutId3(bytes)) return Option.some("audio/mpeg");
+    if (isMp4(bytes)) return some("video/mp4");
+    if (isWebm(bytes)) return some("video/webm");
+    if (isMp3WithoutId3(bytes)) return some("audio/mpeg");
     return Option.none();
   });
 
@@ -248,7 +254,7 @@ export const matchAudioOrVideo: Signature = (bytes) =>
  * @since 0.1.0
  * @category patterns
  */
-export const matchFont: Signature = matchTable(FONT);
+export const matchFont: Matcher = matchTable(FONT);
 
 /**
  * The archive type pattern matching algorithm (§6.4): GZIP, ZIP and RAR.
@@ -265,7 +271,7 @@ export const matchFont: Signature = matchTable(FONT);
  * @since 0.1.0
  * @category patterns
  */
-export const matchArchive: Signature = matchTable(ARCHIVE);
+export const matchArchive: Matcher = matchTable(ARCHIVE);
 
 /** Binary data bytes (§3): 0x00–0x08, 0x0B, 0x0E–0x1A and 0x1C–0x1F. */
 const isBinaryDataByte = (byte: number): boolean =>

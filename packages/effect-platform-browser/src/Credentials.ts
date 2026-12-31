@@ -12,30 +12,19 @@
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import { Base64Url } from "effect/encoding";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
+import {
+  type Base64UrlString,
+  Base64UrlStringFromString,
+  decodeBase64Url,
+  encodeBase64Url,
+} from "@thomasfosterau/effect-ext/EncodedBytes";
 import { reasonOf } from "./internal/dom.ts";
 import { ambientWebAuthn } from "./internal/globals.ts";
-
-/**
- * Unpadded base64url, as every binary field of the WebAuthn JSON forms is.
- *
- * @since 0.1.0
- * @category schemas
- */
-export const Base64UrlString = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^[A-Za-z0-9_-]*$/u, { message: "expected base64url" })),
-);
-
-/**
- * @since 0.1.0
- * @category models
- */
-export type Base64UrlString = typeof Base64UrlString.Type;
 
 /**
  * A credential to exclude from a registration or allow in an
@@ -45,7 +34,7 @@ export type Base64UrlString = typeof Base64UrlString.Type;
  * @category schemas
  */
 export const DescriptorJson = Schema.Struct({
-  id: Base64UrlString,
+  id: Base64UrlStringFromString,
   type: Schema.String,
   transports: Schema.optionalKey(Schema.Array(Schema.String)),
 });
@@ -79,8 +68,12 @@ export type DescriptorJson = typeof DescriptorJson.Type;
  */
 export const CreationOptionsJson = Schema.Struct({
   rp: Schema.Struct({ id: Schema.optionalKey(Schema.String), name: Schema.String }),
-  user: Schema.Struct({ id: Base64UrlString, name: Schema.String, displayName: Schema.String }),
-  challenge: Base64UrlString,
+  user: Schema.Struct({
+    id: Base64UrlStringFromString,
+    name: Schema.String,
+    displayName: Schema.String,
+  }),
+  challenge: Base64UrlStringFromString,
   pubKeyCredParams: Schema.Array(Schema.Struct({ type: Schema.String, alg: Schema.Finite })),
   timeout: Schema.optionalKey(Schema.Finite),
   excludeCredentials: Schema.optionalKey(Schema.Array(DescriptorJson)),
@@ -125,7 +118,7 @@ export type CreationOptionsJson = typeof CreationOptionsJson.Type;
  * @category schemas
  */
 export const RequestOptionsJson = Schema.Struct({
-  challenge: Base64UrlString,
+  challenge: Base64UrlStringFromString,
   timeout: Schema.optionalKey(Schema.Finite),
   rpId: Schema.optionalKey(Schema.String),
   allowCredentials: Schema.optionalKey(Schema.Array(DescriptorJson)),
@@ -142,8 +135,8 @@ export type RequestOptionsJson = typeof RequestOptionsJson.Type;
 
 /** What both responses carry beside the authenticator's own response. */
 const credentialFields = {
-  id: Base64UrlString,
-  rawId: Base64UrlString,
+  id: Base64UrlStringFromString,
+  rawId: Base64UrlStringFromString,
   type: Schema.Literal("public-key"),
   authenticatorAttachment: Schema.optional(Schema.String),
   clientExtensionResults: Schema.Record(Schema.String, Schema.Json),
@@ -176,11 +169,11 @@ const credentialFields = {
 export const RegistrationResponseJson = Schema.Struct({
   ...credentialFields,
   response: Schema.Struct({
-    clientDataJSON: Base64UrlString,
-    attestationObject: Base64UrlString,
-    authenticatorData: Schema.optional(Base64UrlString),
+    clientDataJSON: Base64UrlStringFromString,
+    attestationObject: Base64UrlStringFromString,
+    authenticatorData: Schema.optional(Base64UrlStringFromString),
     transports: Schema.optional(Schema.Array(Schema.String)),
-    publicKey: Schema.optional(Base64UrlString),
+    publicKey: Schema.optional(Base64UrlStringFromString),
     publicKeyAlgorithm: Schema.optional(Schema.Finite),
   }),
 });
@@ -217,10 +210,10 @@ export type RegistrationResponseJson = typeof RegistrationResponseJson.Type;
 export const AuthenticationResponseJson = Schema.Struct({
   ...credentialFields,
   response: Schema.Struct({
-    clientDataJSON: Base64UrlString,
-    authenticatorData: Base64UrlString,
-    signature: Base64UrlString,
-    userHandle: Schema.optional(Base64UrlString),
+    clientDataJSON: Base64UrlStringFromString,
+    authenticatorData: Base64UrlStringFromString,
+    signature: Base64UrlStringFromString,
+    userHandle: Schema.optional(Base64UrlStringFromString),
   }),
 });
 
@@ -563,7 +556,7 @@ export interface WebAuthnLike {
  * - `Aborted` — aborted from outside the fiber.
  * - `Network` — FedCM: the provider could not be reached, the user has no
  *   account with it, or the user dismissed the prompt.
- * - `Encoding` — the options carry a malformed base64url field.
+ * - `Encoding` — the agent's own parser refused the options.
  * - `Failed` — anything else; `cause` carries the platform's error.
  *
  * @since 0.1.0
@@ -635,58 +628,50 @@ const REJECTION_REASONS = {
 const fromRejection = (cause: unknown) =>
   credentialsError(reasonOf(cause, REJECTION_REASONS, "Failed"), cause);
 
-/** A base64url field as bytes; `Encoding` where it is malformed. */
-const bytes = (value: string): Effect.Effect<Bytes, CredentialsError> =>
-  Effect.mapError(
-    Effect.map(Effect.fromResult(Base64Url.decode(value)), (decoded) => Uint8Array.from(decoded)),
-    (cause) => credentialsError("Encoding", cause),
-  );
+/** A base64url field as bytes. */
+const bytes = (value: Base64UrlString): Bytes => Uint8Array.from(decodeBase64Url(value));
 
 const descriptors = (list?: ReadonlyArray<DescriptorJson>) =>
-  Effect.forEach(
-    list ?? [],
-    (descriptor) =>
-      Effect.map(bytes(descriptor.id), (id): DescriptorLike => ({ ...descriptor, id })),
-    { concurrency: 1 },
-  );
+  Arr.map(list ?? [], (descriptor): DescriptorLike => ({
+    ...descriptor,
+    id: bytes(descriptor.id),
+  }));
 
 /** `parseCreationOptionsFromJSON`, by hand, for agents without it. */
-const creationOptions = (json: CreationOptionsJson) =>
-  Effect.gen(function* () {
-    const { user, challenge, excludeCredentials, ...rest } = json;
-    return {
-      ...rest,
-      user: { ...user, id: yield* bytes(user.id) },
-      challenge: yield* bytes(challenge),
-      excludeCredentials: yield* descriptors(excludeCredentials),
-    } satisfies CreationOptionsLike;
-  });
+const creationOptions = (json: CreationOptionsJson) => {
+  const { user, challenge, excludeCredentials, ...rest } = json;
+  return {
+    ...rest,
+    user: { ...user, id: bytes(user.id) },
+    challenge: bytes(challenge),
+    excludeCredentials: descriptors(excludeCredentials),
+  } satisfies CreationOptionsLike;
+};
 
 /** `parseRequestOptionsFromJSON`, by hand, for agents without it. */
-const requestOptions = (json: RequestOptionsJson) =>
-  Effect.gen(function* () {
-    const { challenge, allowCredentials, ...rest } = json;
-    return {
-      ...rest,
-      challenge: yield* bytes(challenge),
-      allowCredentials: yield* descriptors(allowCredentials),
-    } satisfies RequestOptionsLike;
-  });
+const requestOptions = (json: RequestOptionsJson) => {
+  const { challenge, allowCredentials, ...rest } = json;
+  return {
+    ...rest,
+    challenge: bytes(challenge),
+    allowCredentials: descriptors(allowCredentials),
+  } satisfies RequestOptionsLike;
+};
 
 /** Options through the platform's parser where it has one, else by hand. */
 const parse = <Json>(
   parser: ((json: Json) => object) | undefined,
-  byHand: (json: Json) => Effect.Effect<object, CredentialsError>,
+  byHand: (json: Json) => object,
   json: Json,
 ): Effect.Effect<object, CredentialsError> =>
   parser === undefined
-    ? byHand(json)
+    ? Effect.succeed(byHand(json))
     : Effect.try({
         try: () => parser(json),
         catch: (cause) => credentialsError("Encoding", cause),
       });
 
-const encode = (buffer: ArrayBuffer): string => Base64Url.encode(new Uint8Array(buffer));
+const encode = (buffer: ArrayBuffer): Base64UrlString => encodeBase64Url(new Uint8Array(buffer));
 
 /**
  * A client extension output as JSON: its binary members as base64url, and
@@ -696,7 +681,7 @@ const jsonValue = (value: unknown): Schema.Json => {
   if (P.isString(value) || P.isNumber(value) || P.isBoolean(value) || P.isNull(value)) return value;
   if (value instanceof ArrayBuffer) return encode(value);
   if (ArrayBuffer.isView(value)) {
-    return Base64Url.encode(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+    return encodeBase64Url(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
   }
   if (Array.isArray(value)) return Arr.map(value, jsonValue);
   if (P.isObject(value)) return R.map(value, jsonValue);
@@ -711,7 +696,8 @@ const registrationJson = (
 ): RegistrationResponseJson => {
   const { response } = credential;
   return {
-    id: credential.id,
+    // WebAuthn defines `id` as the base64url of `rawId`.
+    id: encode(credential.rawId),
     rawId: encode(credential.rawId),
     type: "public-key",
     authenticatorAttachment: credential.authenticatorAttachment ?? undefined,
@@ -736,7 +722,8 @@ const authenticationJson = (
 ): AuthenticationResponseJson => {
   const { response } = credential;
   return {
-    id: credential.id,
+    // WebAuthn defines `id` as the base64url of `rawId`.
+    id: encode(credential.rawId),
     rawId: encode(credential.rawId),
     type: "public-key",
     authenticatorAttachment: credential.authenticatorAttachment ?? undefined,
@@ -1087,15 +1074,17 @@ export const layer: Layer.Layer<Credentials> = Layer.sync(Credentials, () =>
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Schema from "effect/Schema"
  * import { Credentials } from "@thomasfosterau/effect-platform-browser"
  * import { TestCredentials } from "@thomasfosterau/effect-platform-browser/BrowserTesting"
  *
- * const program = Credentials.register({
+ * const options = Schema.decodeUnknownSync(Credentials.CreationOptionsJson)({
  *   rp: { id: "example.com", name: "Example" },
  *   user: { id: "dXNlci0x", name: "ada@example.com", displayName: "Ada" },
  *   challenge: "Y2hhbGxlbmdl",
  *   pubKeyCredParams: [{ type: "public-key", alg: -7 }],
  * })
+ * const program = Credentials.register(options)
  * Effect.runPromise(Effect.provide(program, TestCredentials.layer())).then((response) =>
  *   console.log(response.type, response.response.transports), // "public-key" ["internal"]
  * )
@@ -1115,17 +1104,23 @@ export const register = (
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Schema from "effect/Schema"
  * import { Credentials } from "@thomasfosterau/effect-platform-browser"
  * import { TestCredentials } from "@thomasfosterau/effect-platform-browser/BrowserTesting"
  *
+ * const creation = Schema.decodeUnknownSync(Credentials.CreationOptionsJson)({
+ *   rp: { id: "example.com", name: "Example" },
+ *   user: { id: "dXNlci0x", name: "ada@example.com", displayName: "Ada" },
+ *   challenge: "Y2hhbGxlbmdl",
+ *   pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+ * })
+ * const request = Schema.decodeUnknownSync(Credentials.RequestOptionsJson)({
+ *   challenge: "c2lnbiBpbg",
+ *   rpId: "example.com",
+ * })
  * const program = Effect.gen(function* () {
- *   const registered = yield* Credentials.register({
- *     rp: { id: "example.com", name: "Example" },
- *     user: { id: "dXNlci0x", name: "ada@example.com", displayName: "Ada" },
- *     challenge: "Y2hhbGxlbmdl",
- *     pubKeyCredParams: [{ type: "public-key", alg: -7 }],
- *   })
- *   const signedIn = yield* Credentials.authenticate({ challenge: "c2lnbiBpbg", rpId: "example.com" })
+ *   const registered = yield* Credentials.register(creation)
+ *   const signedIn = yield* Credentials.authenticate(request)
  *   return [signedIn.id === registered.id, signedIn.response.userHandle]
  * })
  * Effect.runPromise(Effect.provide(program, TestCredentials.layer())).then(console.log) // [true, "dXNlci0x"]

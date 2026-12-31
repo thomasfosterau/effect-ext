@@ -16,6 +16,7 @@ import * as Option from "effect/Option";
 import * as Headers from "effect/http/Headers";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
 import {
   CROSS_ORIGIN_REJECTED,
   crossOriginMutationRejection,
@@ -27,7 +28,7 @@ import {
   isCrossOriginRejectedWeb,
 } from "@thomasfosterau/effect-ext/Web";
 
-const ORIGIN = "https://thomasfoster.au";
+const ORIGIN = Origin.make("https://thomasfoster.au");
 
 function requestWithOrigin(method: string, origin: Option.Option<string>): Request {
   const request = new Request(`${ORIGIN}/posts`, { method });
@@ -237,6 +238,13 @@ describe("isCrossOriginRejectedWeb (the predicate over a Fetch Request)", () => 
     );
     expect(isCrossOriginRejectedWeb(requestWithOrigin("POST", Option.some(ORIGIN)))).toBe(false);
     expect(isCrossOriginRejectedWeb(requestWithOrigin("POST", Option.none()))).toBe(false);
+  });
+
+  it("refuses the opaque origin a sandboxed page sends, even against an opaque request URL", () => {
+    const request = new Request("data:,x", { method: "POST" });
+    request.headers.set("origin", "null");
+    expect(isCrossOriginRejectedWeb(request)).toBe(true);
+    expect(isCrossOriginRejectedWeb(requestWithOrigin("POST", Option.some("null")))).toBe(true);
   });
 
   it("is method-agnostic, like isCrossOriginRejected", () => {

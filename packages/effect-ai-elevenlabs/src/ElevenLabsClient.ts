@@ -34,7 +34,6 @@ import * as P from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Struct from "effect/Struct";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
 import type * as AiError from "effect/ai/AiError";
 import * as Headers from "effect/http/Headers";
 import * as HttpBody from "effect/http/HttpBody";
@@ -42,6 +41,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 import * as Errors from "./internal/errors";
 import * as Wire from "./internal/wire";
 
@@ -67,7 +67,7 @@ const SPEECH_TO_SPEECH_PATH = "/v1/speech-to-speech";
 /** Raw audio bytes paired with the response's declared content type (if any). */
 export interface AudioResult {
   readonly audio: Uint8Array;
-  readonly contentType: Option.Option<string>;
+  readonly contentType: Option.Option<MediaType.MediaType>;
 }
 
 /**
@@ -191,10 +191,12 @@ const speechToSpeechPath = (voiceId: string): string =>
   `${SPEECH_TO_SPEECH_PATH}/${encodeURIComponent(voiceId)}`;
 
 /** Reads the response's content type, stripping any `; charset=…` parameters. */
-const contentTypeOf = (response: HttpClientResponse.HttpClientResponse): Option.Option<string> =>
+const contentTypeOf = (
+  response: HttpClientResponse.HttpClientResponse,
+): Option.Option<MediaType.MediaType> =>
   Headers.get(response.headers, "content-type").pipe(
-    Option.map((raw) => raw.split(";")[0].trim()),
-    Option.filter(Str.isNonEmpty),
+    Option.flatMap(MediaType.parse),
+    Option.map(MediaType.essence),
   );
 
 /** Reads a completed audio response into bytes + declared content type. */

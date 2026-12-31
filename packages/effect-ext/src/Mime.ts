@@ -4,6 +4,7 @@
  *
  * - `MimeType` — parse and serialise `type/subtype;name=value`, its
  *   essence and parameters, and a `Schema`.
+ * - `MediaType` — a MIME type kept as a string, branded and in one spelling.
  * - `Sniff` — what a resource is from its leading bytes and supplied
  *   type: images, audio and video, fonts, archives, HTML / XML / PDF, and
  *   text or binary, extensible with custom signatures.
@@ -15,5 +16,6 @@
  */
 export * as DataUrl from "./mime/data-url.ts";
 export * as Extension from "./mime/extension.ts";
+export * as MediaType from "./mime/media-type.ts";
 export * as MimeType from "./mime/mime-type.ts";
 export * as Sniff from "./mime/sniff.ts";

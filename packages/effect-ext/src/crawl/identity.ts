@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as EmailAddress from "../EmailAddress.ts";
 
 /**
  * A crawler's identity. Build one with {@link make}, which checks it.
@@ -23,7 +24,7 @@ export interface Identity {
   /** The full `User-Agent` header (`ExampleBot/1.0 (+https://example.com/bot)`). */
   readonly userAgent: string;
   /** An operator mailbox sent as the `From` header (RFC 9110 §10.1.2), if any. */
-  readonly from: Option.Option<string>;
+  readonly from: Option.Option<EmailAddress.EmailAddress>;
 }
 
 /**
@@ -63,7 +64,6 @@ export class InvalidIdentity extends Schema.TaggedError<
 const TOKEN_PATTERN = /^[A-Za-z_-]+$/;
 /** A contact URL (`+https://…` by convention, any http(s) URL accepted) or a mailbox. */
 const CONTACT_PATTERN = /https?:\/\/\S+|[^\s()@]+@[^\s()@]+\.[^\s()@]+/;
-const MAILBOX_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const refuse = (reason: InvalidIdentityReason, message: string) =>
   Result.fail(new InvalidIdentity({ reason, message }));
@@ -89,15 +89,16 @@ export const validate = (options: {
   readonly from?: string;
 }): Result.Result<Identity, InvalidIdentity> => {
   const { token, userAgent } = options;
-  const from = Option.fromNullishOr(options.from);
+  const given = Option.fromNullishOr(options.from);
+  const from = Option.flatMap(given, EmailAddress.parse);
   if (!TOKEN_PATTERN.test(token)) {
     return refuse("token", `'${token}' is not a robots.txt product token ([A-Za-z_-]+)`);
   }
   if (!userAgent.toLowerCase().startsWith(token.toLowerCase())) {
     return refuse("user-agent-prefix", `User-Agent '${userAgent}' does not start with '${token}'`);
   }
-  if (Option.isSome(from) && !MAILBOX_PATTERN.test(from.value)) {
-    return refuse("from", `From '${from.value}' is not a mailbox`);
+  if (Option.isSome(given) && Option.isNone(from)) {
+    return refuse("from", `From '${given.value}' is not a mailbox`);
   }
   if (Option.isNone(from) && !CONTACT_PATTERN.test(userAgent)) {
     return refuse(

@@ -12,6 +12,7 @@ import {
   TestSpeechSynthesis,
   TestWebAudio,
 } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
+import { Locale } from "@thomasfosterau/effect-ext/Locale";
 
 /** The tag of a failed program's `AiError` reason. */
 const reasonOf = <A, R>(program: Effect.Effect<A, AiError.AiError, R>) =>
@@ -56,7 +57,7 @@ const recognition = (options?: TestSpeechRecognition.Options) =>
 describe("LiveSpeech.speakerFromSynthesis", () => {
   it.effect("says the text in the voice and language asked for", () =>
     Effect.gen(function* () {
-      yield* Speaker.say({ text: "Bonjour", voice: "Amélie", language: "fr-FR" });
+      yield* Speaker.say({ text: "Bonjour", voice: "Amélie", language: Locale.make("fr-FR") });
       yield* Speaker.say({ text: "Hello" });
       yield* Speaker.say({ text: "  " });
       const spoken = yield* Effect.flatMap(TestSpeechSynthesis.Control, (c) => c.spoken);
@@ -113,7 +114,7 @@ describe("LiveSpeech.speakerFromModel", () => {
   it.effect("plays the model's audio, passing the voice", () =>
     Effect.gen(function* () {
       generated.length = 0;
-      yield* Speaker.say({ text: "Hello", voice: "nova", language: "en-AU" });
+      yield* Speaker.say({ text: "Hello", voice: "nova", language: Locale.make("en-AU") });
       yield* Speaker.say({ text: "Again" });
       const played = yield* Effect.flatMap(TestAudioOutput.Control, (c) => c.played);
       expect({ generated, played }).toStrictEqual({
@@ -153,7 +154,7 @@ describe("LiveSpeech.dictationFromRecognition", () => {
       const c = yield* TestSpeechRecognition.Control;
       yield* c.say(["turn on", "turn on the lights"]);
       const heard = yield* Stream.runCollect(
-        Stream.take(Dictation.listen({ language: "en-AU" }), 1),
+        Stream.take(Dictation.listen({ language: Locale.make("en-AU") }), 1),
       );
       const [session] = yield* c.sessions;
       expect({
