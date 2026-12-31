@@ -6,7 +6,7 @@
  * removed in 0.16.0.
  * @since 0.1.0
  */
-export * as Caches from "./Caches.ts";
+export * as Caches from "@thomasfosterau/effect-platform-worker-shared/Caches";
 
 /**
  * @since 0.1.0

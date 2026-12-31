@@ -26,6 +26,14 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import { defineConfig } from "vite-plus";
+import { pureCalls } from "./scripts/pure-calls.ts";
+
+/**
+ * One output file per source module: bundled, `export * as X` becomes an object
+ * holding the whole module, which no bundler can drop parts of. With the calls
+ * each module makes while loading marked pure, an app ships only what it uses.
+ */
+const treeShaking = { unbundle: true, plugins: [pureCalls()] };
 
 /** One Istanbul threshold per metric, in percent. */
 export interface CoverageThresholds {
@@ -184,7 +192,7 @@ export const packageConfig = ({
           command: "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
           cache: { input: cacheInputs, output: [] },
         },
-        // The published artifact: one ESM bundle + declaration file per entry
+        // The published artifact: one ESM + declaration file per module, an entry
         // point (`vp pack` → tsdown). `sideEffects: false` is a claim about
         // this output: no top-level statements.
         build: {
@@ -223,6 +231,7 @@ export const packageConfig = ({
       dts: true,
       outDir: "dist",
       clean: true,
+      ...treeShaking,
       deps: {
         // `effect`, `@effect/*` and the workspace `@thomasfosterau/*` packages
         // stay external so the published package shares the consumer's
@@ -302,7 +311,7 @@ export const distExportsPackageConfig = ({
           dependsOn: [siblingBuild],
           cache: { input: cacheInputs, output: [] },
         },
-        // The published artifact: one ESM bundle + declaration file per entry
+        // The published artifact: one ESM + declaration file per module, an entry
         // point (`vp pack` → tsdown, `platform: neutral`). `sideEffects:
         // false` is a claim about this output: no top-level statements.
         build: {
@@ -336,6 +345,7 @@ export const distExportsPackageConfig = ({
       dts: true,
       outDir: "dist",
       clean: true,
+      ...treeShaking,
       // `node:*` builtins (the `effect-evals` CLI) are the runtime's own;
       // naming them keeps the `neutral` platform from reporting them as
       // unresolved imports.
