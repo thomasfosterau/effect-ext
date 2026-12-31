@@ -168,21 +168,46 @@ export const effectExtAlias = [
 ];
 
 /**
- * Fails `vp pack` when an entry has no `.d.ts`. The declaration bundler can
- * miss an entry that another entry imports, if that import resolves first, and
- * still exit 0; the task cache would then keep the incomplete `dist/`.
+ * Gives every entry its `.d.ts`. The declaration bundler emits one only for a
+ * module it already knows is an entry, and misses an entry that another entry
+ * imports when that import resolves first. This requests each one regardless;
+ * a repeated request yields the same file. The build still fails if one is
+ * missing, as the bundler itself exits 0 and the task cache would keep the
+ * incomplete `dist/`.
  */
-const requireEntryDeclarations = (entries: ReadonlyArray<string>): Rolldown.Plugin => ({
-  name: "require-entry-declarations",
-  generateBundle(_options, bundle) {
-    const missing = Array.filter(entries, (one) => bundle[`${one}.d.ts`] === undefined);
-    if (Array.isReadonlyArrayNonEmpty(missing)) {
-      this.error(
-        `no declaration file for ${missing.join(", ")}: the declaration bundler missed the entry; run the build again`,
+const entryDeclarations = (entry: Readonly<Record<string, string>>): Rolldown.Plugin => {
+  const names = new Map<string, string>();
+  return {
+    name: "entry-declarations",
+    async buildStart() {
+      await Promise.all(
+        Array.map(Record.toEntries(entry), async ([name, source]) => {
+          const resolved = await this.resolve(`./${source}`);
+          if (resolved !== null) names.set(resolved.id, name);
+        }),
       );
-    }
-  },
-});
+    },
+    // No `order`, so it runs after the declaration bundler's own `pre`
+    // transform has registered the module.
+    transform(_code, id) {
+      const name = names.get(id);
+      if (name !== undefined) {
+        this.emitFile({ type: "chunk", id: id.replace(/\.ts$/, ".d.ts"), name: `${name}.d` });
+      }
+    },
+    generateBundle(_options, bundle) {
+      const missing = Array.filter(
+        Record.keys(entry),
+        (one) => bundle[`${one}.d.ts`] === undefined,
+      );
+      if (Array.isReadonlyArrayNonEmpty(missing)) {
+        this.error(
+          `no declaration file for ${missing.join(", ")}: the declaration bundler missed the entry`,
+        );
+      }
+    },
+  };
+};
 
 /** A package whose development `exports` point at `src/` (see the header). */
 export const packageConfig = ({
@@ -233,7 +258,7 @@ export const packageConfig = ({
     },
     pack: {
       entry: { ...entry },
-      plugins: [requireEntryDeclarations(Record.keys(entry))],
+      plugins: [entryDeclarations(entry)],
       format: "esm",
       platform: "neutral",
       // Otherwise tsdown lowers syntax to `engines.node`.
@@ -349,7 +374,7 @@ export const distExportsPackageConfig = ({
     },
     pack: {
       entry,
-      plugins: [requireEntryDeclarations(entries)],
+      plugins: [entryDeclarations(entry)],
       format: "esm",
       platform: "neutral",
       dts: true,
