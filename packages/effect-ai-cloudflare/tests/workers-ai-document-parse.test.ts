@@ -14,10 +14,14 @@ import type * as Schema from "effect/Schema";
 import { FetchHttpClient } from "effect/http";
 import { DocumentParseModel } from "@thomasfosterau/effect-ext";
 import { WorkersAiDocumentParseModel } from "@thomasfosterau/effect-ai-cloudflare";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 type ToMarkdown = WorkersAiDocumentParseModel.MarkdownBinding["toMarkdown"];
 
-const pdf = { data: new Uint8Array([1, 2, 3]), mediaType: "application/pdf" };
+const pdf = {
+  data: new Uint8Array([1, 2, 3]),
+  mediaType: MediaType.MediaType.make("application/pdf"),
+};
 
 const converted = {
   id: "1",
@@ -144,8 +148,13 @@ describe("WorkersAiDocumentParseModel over the binding", () => {
     Effect.forEach(
       [
         { document: pdf, pages: [0] },
-        { document: { ...pdf, data: new URL("https://example.com/a.pdf") } },
-        { document: { ...pdf, mediaType: "audio/mpeg" } },
+        {
+          document: {
+            ...pdf,
+            data: new URL("https://example.com/a.pdf"),
+          },
+        },
+        { document: { ...pdf, mediaType: MediaType.MediaType.make("audio/mpeg") } },
       ] satisfies ReadonlyArray<DocumentParseModel.ParseOptions>,
       (options) =>
         Effect.gen(function* () {

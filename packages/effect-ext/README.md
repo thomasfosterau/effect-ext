@@ -75,10 +75,15 @@ Guide: [schema](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages
 | `LiteralExact` | Literal tuples checked to cover a union exactly. |
 | `Ast` | Schema field introspection by AST and decode probe. |
 | `Url` | An absolute URL whose scheme, host, port, credentials and path are part of its type. |
+| `UrlPath` | The part of a URL after its origin as a branded string, which cannot lead to another host. |
 | `EmailAddress` | Email addresses as a branded string, in one spelling. |
 | `Origin` | Web origins (`https://example.com`) as a branded string, compared with `===`. |
 | `EncodedBytes` | Base64, base64url and hexadecimal text as branded strings that always decode. |
 | `PhoneNumber` | International phone numbers as a branded E.164 string. |
+| `Locale` | Locales as a branded string over `Intl.Locale`: parts, preferences, likely subtags, direction and week. |
+| `Integrity` | Subresource Integrity hashes as a branded string: hash bytes, verify them, quote one for a CSP. |
+| `HeaderName` | HTTP header names as a branded string, in lower case. |
+| `EntityTag` | `ETag`s as Effect's `Etag` type: a schema, both comparisons, and `If-Match` / `If-None-Match`. |
 | `OptionalKey` | Optional keys for object construction under `exactOptionalPropertyTypes`. |
 
 ### Web platform

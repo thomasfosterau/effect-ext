@@ -20,6 +20,7 @@ import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 import { AiError, Response } from "effect/ai";
+import * as MediaType from "./mime/media-type.ts";
 
 /**
  * Brand carried by every `VoiceConversionModel` service built with {@link make}.
@@ -93,7 +94,7 @@ export class VoiceConversionResponse extends Schema.Class<
   /** The re-voiced audio bytes. */
   audio: Schema.Uint8Array,
   /** IANA media type of the audio (e.g. `audio/mpeg`). */
-  mediaType: Schema.String,
+  mediaType: MediaType.MediaType,
   usage: VoiceConversionUsage,
   /** Provider-specific response metadata (request ids and the like), keyed by provider. */
   metadata: Schema.optional(Response.ProviderMetadata),
@@ -137,7 +138,7 @@ export interface ProviderOptions {
  */
 export interface ProviderResponse {
   readonly audio: Uint8Array;
-  readonly mediaType: string;
+  readonly mediaType: MediaType.MediaType;
   readonly usage: { readonly durationSeconds: number | undefined };
   readonly metadata?: Response.ProviderMetadata | undefined;
 }

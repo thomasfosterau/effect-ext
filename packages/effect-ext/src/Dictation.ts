@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { AiError, type TranscriptionModel } from "effect/ai";
+import type * as LanguageTag from "./langtag/language-tag.ts";
 
 /**
  * Caller-facing options for one listening session.
@@ -27,7 +28,7 @@ import { AiError, type TranscriptionModel } from "effect/ai";
  */
 export interface ListenOptions {
   /** BCP 47 language to expect (provider default when omitted). */
-  readonly language?: string;
+  readonly language?: LanguageTag.LanguageTag;
   /** Report readings before a phrase is final (off when omitted). */
   readonly interimResults?: boolean;
 }
@@ -40,7 +41,7 @@ export interface ListenOptions {
  * @since 0.5.0
  */
 export interface ProviderOptions {
-  readonly language?: string;
+  readonly language?: LanguageTag.LanguageTag;
   readonly interimResults?: boolean;
 }
 
@@ -178,9 +179,9 @@ export const make = (params: {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Stream from "effect/Stream"
- * import { Dictation } from "@thomasfosterau/effect-ext"
+ * import { Dictation, Locale } from "@thomasfosterau/effect-ext"
  *
- * const program = Stream.runCollect(Dictation.listen({ language: "en-AU" })).pipe(
+ * const program = Stream.runCollect(Dictation.listen({ language: Locale.Locale.make("en-AU") })).pipe(
  *   Effect.provideServiceEffect(
  *     Dictation.Dictation,
  *     Dictation.make({ listen: () => Stream.make({ index: 0, text: "hello", isFinal: true }) }),

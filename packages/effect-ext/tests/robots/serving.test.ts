@@ -15,8 +15,9 @@ import {
   robotsBody,
   type RobotsPolicy,
 } from "@thomasfosterau/effect-ext/Robots";
+import { HttpUrl } from "@thomasfosterau/effect-ext/Url";
 
-const SITEMAP_URL = "https://thomasfoster.au/sitemap.xml";
+const SITEMAP_URL = HttpUrl.make("https://thomasfoster.au/sitemap.xml");
 const DISALLOW = ["/login", "/signup", "/api/", "/search", "/*/search", "/*/create", "/*/edit"];
 const policy: RobotsPolicy = {
   disallow: DISALLOW,

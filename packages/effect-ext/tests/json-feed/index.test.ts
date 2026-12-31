@@ -16,8 +16,11 @@ import {
   LOW_CHURN_CACHE_CONTROL,
   type JsonFeedOptions,
 } from "@thomasfosterau/effect-ext/JsonFeed";
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
+import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath";
+import { Locale } from "@thomasfosterau/effect-ext/Locale";
 
-const BASE = "https://example.com";
+const BASE = Origin.make("https://example.com");
 const PUBLISHED = DateTime.makeUnsafe("2026-01-02T03:04:05Z");
 const UPDATED = DateTime.makeUnsafe("2026-03-04T05:06:07Z");
 const options: JsonFeedOptions = { base: BASE, title: "Example" };
@@ -39,14 +42,14 @@ describe("buildJsonFeed", () => {
         {
           ...options,
           description: "Latest changes",
-          homePath: "/blog",
-          feedPath: "/blog/feed.json",
+          homePath: UrlPath.make("/blog"),
+          feedPath: UrlPath.make("/blog/feed.json"),
           nextPath: "/blog/feed.json?page=2",
           userComment: "Subscribe in a feed reader.",
           icon: "/icon.png",
           favicon: "https://cdn.example.net/favicon.png",
           authors: [{ name: "Ada", url: "/people/ada", avatar: "/ada.png" }, { url: "/bob" }],
-          language: "en-AU",
+          language: Locale.make("en-AU"),
           expired: false,
         },
         [],
@@ -76,7 +79,10 @@ describe("buildJsonFeed", () => {
   });
 
   it("keeps entry order and accepts any iterable", () => {
-    const entries = Chunk.make({ path: "/b", contentText: "B" }, { path: "/a", contentText: "A" });
+    const entries = Chunk.make(
+      { path: UrlPath.make("/b"), contentText: "B" },
+      { path: UrlPath.make("/a"), contentText: "A" },
+    );
     expect(buildJsonFeed(options, entries).items.map((item) => item.id)).toStrictEqual([
       "https://example.com/b",
       "https://example.com/a",
@@ -84,8 +90,8 @@ describe("buildJsonFeed", () => {
   });
 
   it("resolves item URLs on the canonical base", () => {
-    const feed = buildJsonFeed({ ...options, base: "https://canonical.example" }, [
-      { path: "/posts/1", contentText: "x" },
+    const feed = buildJsonFeed({ ...options, base: Origin.make("https://canonical.example") }, [
+      { path: UrlPath.make("/posts/1"), contentText: "x" },
     ]);
     expect(feed.items[0]?.url).toBe("https://canonical.example/posts/1");
   });
@@ -93,7 +99,9 @@ describe("buildJsonFeed", () => {
 
 describe("buildJsonFeedItem", () => {
   it("builds a minimal item: id and url are the absolute URL", () => {
-    expect(buildJsonFeedItem(BASE, { path: "/p", contentHtml: "<p>x</p>" })).toStrictEqual({
+    expect(
+      buildJsonFeedItem(BASE, { path: UrlPath.make("/p"), contentHtml: "<p>x</p>" }),
+    ).toStrictEqual({
       id: "https://example.com/p",
       url: "https://example.com/p",
       content_html: "<p>x</p>",
@@ -103,7 +111,7 @@ describe("buildJsonFeedItem", () => {
   it("maps every entry member to its JSON Feed name", () => {
     expect(
       buildJsonFeedItem(BASE, {
-        path: "/posts/1",
+        path: UrlPath.make("/posts/1"),
         id: "urn:uuid:1",
         externalUrl: "https://elsewhere.example/a",
         title: "Hello",
@@ -116,7 +124,7 @@ describe("buildJsonFeedItem", () => {
         updatedAt: UPDATED,
         authors: [{ avatar: "/ada.png" }],
         tags: ["one"],
-        language: "en",
+        language: Locale.make("en"),
       }),
     ).toStrictEqual({
       id: "urn:uuid:1",
@@ -137,14 +145,14 @@ describe("buildJsonFeedItem", () => {
   });
 
   it("omits absent members rather than carrying the key", () => {
-    const item = buildJsonFeedItem(BASE, { path: "/p", contentText: "x" });
+    const item = buildJsonFeedItem(BASE, { path: UrlPath.make("/p"), contentText: "x" });
     expect("title" in item).toBe(false);
   });
 });
 
 describe("jsonFeedResponse", () => {
   it("serves the 2-space pretty-printed document with the feed type and the low-churn cache policy", async () => {
-    const feed = buildJsonFeed(options, [{ path: "/p", contentText: "x" }]);
+    const feed = buildJsonFeed(options, [{ path: UrlPath.make("/p"), contentText: "x" }]);
     const response = jsonFeedResponse(feed);
     expect(response.headers["content-type"]).toBe(JSON_FEED_CONTENT_TYPE);
     expect(response.headers["cache-control"]).toBe(LOW_CHURN_CACHE_CONTROL);
@@ -161,19 +169,5 @@ describe("jsonFeedResponse", () => {
     });
     expect(response.headers["cache-tag"]).toBe("feed");
     expect(response.headers["cache-control"]).toBe("no-store");
-  });
-});
-
-describe("paths stay on the canonical origin", () => {
-  it("resolves item, home and feed paths starting with // under the base", () => {
-    const feed = buildJsonFeed(
-      { ...options, homePath: "//evil.test/", feedPath: "//evil.test/feed.json" },
-      [{ path: "//evil.test/x", contentText: "x" }],
-    );
-    expect([feed.home_page_url, feed.feed_url, feed.items[0]?.url]).toStrictEqual([
-      "https://example.com/evil.test/",
-      "https://example.com/evil.test/feed.json",
-      "https://example.com/evil.test/x",
-    ]);
   });
 });

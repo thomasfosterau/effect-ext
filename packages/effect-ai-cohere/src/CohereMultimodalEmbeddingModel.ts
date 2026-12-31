@@ -27,6 +27,7 @@ import {
   optionalField,
 } from "@thomasfosterau/effect-ext/AiProvider";
 import * as MultimodalEmbeddingModel from "@thomasfosterau/effect-ext/MultimodalEmbeddingModel";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 import { CohereClient } from "./CohereClient";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "./CohereEmbeddingModel";
 import type * as Wire from "./internal/wire";
@@ -122,7 +123,9 @@ export const make = (
     return yield* MultimodalEmbeddingModel.make({
       accepts: {
         image: {
-          mediaTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+          mediaTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"].map((type) =>
+            MediaType.MediaType.make(type),
+          ),
           acceptsUrls: false,
           maxBytes: MAX_IMAGE_BYTES_PER_REQUEST,
         },

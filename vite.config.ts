@@ -70,7 +70,7 @@ const webDirs = "{css,encoding,feed,json-feed,langtag,mime,observability,uri-tem
 const webTests =
   "packages/effect-ext/tests/{atom-feed,css,encoding,feed,har,json-feed,langtag,mime,opml,robots,rss-feed,sitemap,structured-field,uri-template,wacz,warc,web}/**";
 const webModules = [
-  "packages/effect-ext/src/{AtomFeed,Css,Encoding,EncodingBig5,EncodingEucKr,EncodingGb18030,EncodingJapanese,Feed,Har,JsonFeed,Langtag,LangtagRegistry,Mime,Negotiate,Net,Observability,Opml,Robots,RssFeed,Sitemap,UriTemplate,Wacz,Warc,Web}.ts",
+  "packages/effect-ext/src/{AtomFeed,Css,Encoding,EncodingBig5,EncodingEucKr,EncodingGb18030,EncodingJapanese,EntityTag,Feed,Har,Integrity,JsonFeed,Langtag,LangtagRegistry,Mime,Negotiate,Net,Observability,Opml,Robots,RssFeed,Sitemap,UriTemplate,Wacz,Warc,Web}.ts",
   `packages/effect-ext/src/${webDirs}/**`,
   `packages/effect-ext/src/internal/${webDirs}/**`,
   "packages/effect-ext/src/internal/http-exchange.ts",

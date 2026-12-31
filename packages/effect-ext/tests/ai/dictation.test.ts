@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 import { AiError, type TranscriptionModel } from "effect/ai";
 import * as Dictation from "@thomasfosterau/effect-ext/Dictation";
 import { expectFailureInstanceOf } from "./helpers/effect";
+import { Locale } from "@thomasfosterau/effect-ext/Locale";
 
 const READINGS: ReadonlyArray<Dictation.ProviderTranscript> = [
   { index: 0, text: "turn on", isFinal: false },
@@ -46,7 +47,7 @@ describe("Dictation", () => {
     Effect.gen(function* () {
       const { dictation, calls } = yield* makeStub();
       const readings = yield* Stream.runCollect(
-        dictation.listen({ language: "en-AU", interimResults: true }),
+        dictation.listen({ language: Locale.make("en-AU"), interimResults: true }),
       );
       expect(readings).toStrictEqual([
         { _tag: "SegmentUpdate", id: "0", text: "turn on", final: false },

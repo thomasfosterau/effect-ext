@@ -24,4 +24,9 @@ describe("MediaType", () => {
     expect(MediaType.toMimeType(html).parameters).toEqual([["charset", "utf-8"]]);
     expect(MediaType.essence(html)).toBe("text/html");
   });
+
+  it("writes a parsed MIME type", () => {
+    const html = MediaType.MediaType.make('text/html;title="a b"');
+    expect(MediaType.fromMimeType(MediaType.toMimeType(html))).toBe(html);
+  });
 });

@@ -20,7 +20,9 @@ import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import { compact } from "./internal/json-feed/compact.ts";
-import { siteUrl } from "./internal/site-url.ts";
+import type * as Origin from "./Origin.ts";
+import * as UrlPath from "./UrlPath.ts";
+import type * as LanguageTag from "./langtag/language-tag.ts";
 
 // ── The document ───────────────────────────────────────────────────────
 
@@ -134,13 +136,13 @@ export interface JsonFeed {
  */
 export interface JsonFeedOptions {
   /** The canonical origin every URL is resolved on, never the request origin. */
-  readonly base: string;
+  readonly base: Origin.Origin;
   readonly title: string;
   readonly description?: string;
   /** The page the feed describes, `home_page_url`. Defaults to `/`. */
-  readonly homePath?: string;
+  readonly homePath?: UrlPath.UrlPath;
   /** The feed's own path, `feed_url`. Defaults to `/feed.json`. */
-  readonly feedPath?: string;
+  readonly feedPath?: UrlPath.UrlPath;
   /** The next page of a paginated feed, `next_url`. */
   readonly nextPath?: string;
   /** A note to a human who opens the document, `user_comment`. */
@@ -151,7 +153,7 @@ export interface JsonFeedOptions {
   readonly favicon?: string;
   readonly authors?: ReadonlyArray<JsonFeedAuthor>;
   /** A language tag (`en-AU`). */
-  readonly language?: string;
+  readonly language?: LanguageTag.LanguageTag;
   /** `true` when the feed will never update again. */
   readonly expired?: boolean;
 }
@@ -165,7 +167,7 @@ export interface JsonFeedOptions {
  * @category models
  */
 export type JsonFeedEntry = {
-  readonly path: string;
+  readonly path: UrlPath.UrlPath;
   /** The item's permanent `id`. Defaults to its absolute URL. */
   readonly id?: string;
   /** The URL of the page the item is about, when that is elsewhere. */
@@ -184,7 +186,7 @@ export type JsonFeedEntry = {
   /** The item's own authors; absent, it inherits the feed's. */
   readonly authors?: ReadonlyArray<JsonFeedAuthor>;
   readonly tags?: ReadonlyArray<string>;
-  readonly language?: string;
+  readonly language?: LanguageTag.LanguageTag;
   /** Related resources (enclosures); each `url` a site-root-relative path or an absolute URL. */
   readonly attachments?: ReadonlyArray<JsonFeedAttachment>;
 } & (
@@ -194,16 +196,16 @@ export type JsonFeedEntry = {
 
 // ── Building ───────────────────────────────────────────────────────────
 
-const absolute = (base: string, path: string): string => new URL(path, base).toString();
+const absolute = (base: Origin.Origin, path: string): string => new URL(path, base).toString();
 
-const optionalUrl = (base: string, path?: string): Option.Option<string> =>
+const optionalUrl = (base: Origin.Origin, path?: string): Option.Option<string> =>
   Option.map(Option.fromUndefinedOr(path), (value) => absolute(base, value));
 
 const optionalDate = (date?: DateTime.DateTime): Option.Option<string> =>
   Option.map(Option.fromUndefinedOr(date), DateTime.formatIso);
 
 const authors = (
-  base: string,
+  base: Origin.Origin,
   people?: ReadonlyArray<JsonFeedAuthor>,
 ): Option.Option<ReadonlyArray<JsonFeedAuthor>> =>
   Option.map(Option.fromUndefinedOr(people), (list) =>
@@ -226,9 +228,11 @@ const authors = (
  * ```ts
  * import * as DateTime from "effect/DateTime"
  * import { buildJsonFeedItem } from "@thomasfosterau/effect-ext/JsonFeed"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
- * buildJsonFeedItem("https://example.com", {
- *   path: "/posts/1",
+ * buildJsonFeedItem(Origin.make("https://example.com"), {
+ *   path: UrlPath.make("/posts/1"),
  *   title: "Hello",
  *   contentText: "Hello, world.",
  *   publishedAt: DateTime.makeUnsafe("2026-03-04T05:06:07Z"),
@@ -239,8 +243,8 @@ const authors = (
  * @since 0.1.0
  * @category building
  */
-export const buildJsonFeedItem = (base: string, entry: JsonFeedEntry): JsonFeedItem => {
-  const url = siteUrl(base, entry.path);
+export const buildJsonFeedItem = (base: Origin.Origin, entry: JsonFeedEntry): JsonFeedItem => {
+  const url = UrlPath.on(entry.path, base);
   return compact<JsonFeedItem>({
     id: entry.id ?? url,
     url,
@@ -279,10 +283,12 @@ export const buildJsonFeedItem = (base: string, entry: JsonFeedEntry): JsonFeedI
  * @example
  * ```ts
  * import { buildJsonFeed } from "@thomasfosterau/effect-ext/JsonFeed"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
  * const feed = buildJsonFeed(
- *   { base: "https://example.com", title: "Example" },
- *   [{ path: "/posts/1", contentHtml: "<p>Hello</p>" }],
+ *   { base: Origin.make("https://example.com"), title: "Example" },
+ *   [{ path: UrlPath.make("/posts/1"), contentHtml: "<p>Hello</p>" }],
  * )
  * feed.feed_url // "https://example.com/feed.json"
  * feed.items[0]?.id // "https://example.com/posts/1"
@@ -300,8 +306,8 @@ export const buildJsonFeed = (
   return compact<JsonFeed>({
     version: JSON_FEED_VERSION,
     title: options.title,
-    home_page_url: siteUrl(base, options.homePath ?? "/"),
-    feed_url: siteUrl(base, options.feedPath ?? "/feed.json"),
+    home_page_url: UrlPath.on(options.homePath ?? UrlPath.UrlPath.make("/"), base),
+    feed_url: UrlPath.on(options.feedPath ?? UrlPath.UrlPath.make("/feed.json"), base),
     description: Option.fromUndefinedOr(options.description),
     user_comment: Option.fromUndefinedOr(options.userComment),
     next_url: optionalUrl(base, options.nextPath),
@@ -361,8 +367,9 @@ export interface JsonFeedResponseOptions {
  * ```ts
  * import * as HttpServerResponse from "effect/http/HttpServerResponse"
  * import { buildJsonFeed, jsonFeedResponse } from "@thomasfosterau/effect-ext/JsonFeed"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  *
- * const feed = buildJsonFeed({ base: "https://example.com", title: "Example" }, [])
+ * const feed = buildJsonFeed({ base: Origin.make("https://example.com"), title: "Example" }, [])
  * const response = jsonFeedResponse(feed, { cacheTag: "feed" })
  * response.headers["cache-tag"] // "feed"
  * const text = await HttpServerResponse.toWeb(response).text()

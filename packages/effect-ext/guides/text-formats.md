@@ -61,7 +61,7 @@ WellKnown.suffixOf("https://example.org/.well-known/acme-challenge/x"); // Some(
 
 BCP 47 language tags ([RFC 5646](https://www.rfc-editor.org/rfc/rfc5646)) and language-range matching ([RFC 4647](https://www.rfc-editor.org/rfc/rfc4647)) for [Effect](https://effect.website).
 
-`Intl.Locale` canonicalises tags but rejects some well-formed ones (grandfathered and private-use forms), and there is no built-in RFC 4647 matching. This package parses every well-formed tag, matches the way RFC 4647 specifies, and negotiates a language from `Accept-Language`.
+For formatting, use [`Locale`](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/guides/schema.md#branded-strings), the tags `Intl` takes. `Intl.Locale` canonicalises tags but rejects some well-formed ones (grandfathered and private-use forms), and there is no built-in RFC 4647 matching. This package parses every well-formed tag, matches the way RFC 4647 specifies, and negotiates a language from `Accept-Language`.
 
 ```sh
 pnpm add @thomasfosterau/effect-ext/Langtag effect

@@ -124,3 +124,21 @@ const decodeMimeType = Schema.decodeSync(MimeType.MimeTypeFromString);
  */
 export const essence = (self: MediaType): MediaType =>
   MediaType.make(MimeType.essence(toMimeType(self)));
+
+/**
+ * A parsed MIME type as a media type.
+ *
+ * @example
+ * ```ts
+ * import * as Option from "effect/Option"
+ * import { MediaType, MimeType } from "@thomasfosterau/effect-ext/Mime"
+ *
+ * console.log(Option.getOrUndefined(Option.map(MimeType.parse("IMAGE/PNG"), MediaType.fromMimeType)))
+ * // "image/png"
+ * ```
+ *
+ * @since 0.18.0
+ * @category conversions
+ */
+export const fromMimeType = (mimeType: MimeType.MimeType): MediaType =>
+  MediaType.make(MimeType.serialize(mimeType));

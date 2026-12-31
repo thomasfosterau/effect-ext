@@ -186,6 +186,13 @@ export * as EncodingGb18030 from "./EncodingGb18030.ts";
 export * as EncodingJapanese from "./EncodingJapanese.ts";
 
 /**
+ * HTTP entity tags: reading and comparing them, and the conditions a server answers.
+ *
+ * @since 0.18.0
+ */
+export * as EntityTag from "./EntityTag.ts";
+
+/**
  * Single precision floats, like Rust's `f32`.
  *
  * @since 0.1.0
@@ -219,6 +226,13 @@ export * as GeoJson from "./GeoJson.ts";
  * @since 0.5.0
  */
 export * as Har from "./Har.ts";
+
+/**
+ * HTTP header names as a branded string, in lower case.
+ *
+ * @since 0.18.0
+ */
+export * as HeaderName from "./HeaderName.ts";
 
 /**
  * Signed 8-bit integers, like Rust's `i8`.
@@ -277,6 +291,13 @@ export * as ImageModel from "./ImageModel.ts";
 export * as Integer from "./Integer.ts";
 
 /**
+ * Subresource Integrity hashes as a branded string.
+ *
+ * @since 0.18.0
+ */
+export * as Integrity from "./Integrity.ts";
+
+/**
  * Schema issue trees → RFC 6901 JSON Pointers.
  *
  * @since 0.1.0
@@ -324,6 +345,13 @@ export * as Layout from "./Layout.ts";
  * @since 0.1.0
  */
 export * as LiteralExact from "./LiteralExact.ts";
+
+/**
+ * Locales, as `Intl.Locale` understands them, as a branded string.
+ *
+ * @since 0.18.0
+ */
+export * as Locale from "./Locale.ts";
 
 /**
  * JSON Merge Patch (RFC 7396): apply a patch shaped like the document it changes, and find the patch between two documents.
@@ -735,6 +763,13 @@ export * as UriTemplate from "./UriTemplate.ts";
  * @since 0.1.0
  */
 export * as Url from "./Url.ts";
+
+/**
+ * The part of a URL after its origin, as a branded string that cannot name another host.
+ *
+ * @since 0.18.0
+ */
+export * as UrlPath from "./UrlPath.ts";
 
 /**
  * A growable array backed by `ArrayBuffer` memory, like Rust's `Vec<T>`.

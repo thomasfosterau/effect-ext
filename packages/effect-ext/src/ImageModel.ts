@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AiError, Response } from "effect/ai";
+import * as MediaType from "./mime/media-type.ts";
 
 /**
  * Brand carried by every `ImageModel` service built with {@link make}.
@@ -88,7 +89,7 @@ export class ImagePart extends Schema.Class<ImagePart, { readonly brand: unique 
   /** Image payload: `Uint8Array` for raw bytes, `string` for base64. */
   data: Schema.Union([Schema.Uint8Array, Schema.String]),
   /** IANA media type of the image (e.g. `image/png`). */
-  mediaType: Schema.String,
+  mediaType: MediaType.MediaType,
 }) {}
 
 /**
@@ -152,7 +153,7 @@ export interface ProviderOptions {
 export interface ProviderResponse {
   readonly images: ReadonlyArray<{
     readonly data: Uint8Array | string;
-    readonly mediaType: string;
+    readonly mediaType: MediaType.MediaType;
   }>;
   readonly usage: { readonly inputTokens: number | undefined };
   readonly metadata?: Response.ProviderMetadata | undefined;

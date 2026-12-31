@@ -110,14 +110,18 @@ Workers AI converts PDFs, office documents, HTML and images to Markdown. It give
 
 ```ts
 import { Effect } from "effect";
-import { DocumentParseModel } from "@thomasfosterau/effect-ext";
+import { DocumentParseModel, Mime } from "@thomasfosterau/effect-ext";
 import { WorkersAiDocumentParseModel } from "@thomasfosterau/effect-ai-cloudflare";
 
 declare const env: { AI: Ai };
 declare const pdf: Uint8Array;
 
 const program = DocumentParseModel.parse({
-  document: { data: pdf, mediaType: "application/pdf", name: "report.pdf" },
+  document: {
+    data: pdf,
+    mediaType: Mime.MediaType.MediaType.make("application/pdf"),
+    name: "report.pdf",
+  },
 }).pipe(
   Effect.map(({ pages }) => pages[0]?.markdown),
   Effect.provide(WorkersAiDocumentParseModel.layer({ ai: env.AI })),

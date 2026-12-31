@@ -30,7 +30,8 @@ import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AiError, EmbeddingModel, Response } from "effect/ai";
 import { imagePixels } from "./internal/image-size.ts";
-import { DataUrl, MimeType } from "./Mime.ts";
+import { DataUrl } from "./Mime.ts";
+import * as MediaType from "./mime/media-type.ts";
 
 /**
  * Brand carried by every `MultimodalEmbeddingModel` service built with {@link make}.
@@ -117,7 +118,7 @@ export interface TextPart {
 export interface Media {
   readonly data: Uint8Array | URL;
   /** The IANA media type, such as `image/png`. */
-  readonly mediaType: string;
+  readonly mediaType: MediaType.MediaType;
 }
 
 /**
@@ -174,9 +175,9 @@ export const text = (value: string): TextPart => ({ _tag: "Text", text: value })
  * @example
  * ```ts
  * import * as assert from "node:assert";
- * import { MultimodalEmbeddingModel } from "@thomasfosterau/effect-ext";
+ * import { Mime, MultimodalEmbeddingModel } from "@thomasfosterau/effect-ext";
  *
- * const photo = MultimodalEmbeddingModel.image(new URL("https://example.com/cat.png"), "image/png");
+ * const photo = MultimodalEmbeddingModel.image(new URL("https://example.com/cat.png"), Mime.MediaType.MediaType.make("image/png"));
  * assert.strictEqual(photo._tag, "Image");
  * ```
  *
@@ -184,7 +185,7 @@ export const text = (value: string): TextPart => ({ _tag: "Text", text: value })
  *
  * @since 0.15.0
  */
-export const image = (data: Uint8Array | URL, mediaType: string): ImagePart => ({
+export const image = (data: Uint8Array | URL, mediaType: MediaType.MediaType): ImagePart => ({
   _tag: "Image",
   data,
   mediaType,
@@ -196,9 +197,9 @@ export const image = (data: Uint8Array | URL, mediaType: string): ImagePart => (
  * @example
  * ```ts
  * import * as assert from "node:assert";
- * import { MultimodalEmbeddingModel } from "@thomasfosterau/effect-ext";
+ * import { Mime, MultimodalEmbeddingModel } from "@thomasfosterau/effect-ext";
  *
- * const clip = MultimodalEmbeddingModel.video(new URL("https://example.com/cat.mp4"), "video/mp4");
+ * const clip = MultimodalEmbeddingModel.video(new URL("https://example.com/cat.mp4"), Mime.MediaType.MediaType.make("video/mp4"));
  * assert.strictEqual(clip._tag, "Video");
  * ```
  *
@@ -206,7 +207,7 @@ export const image = (data: Uint8Array | URL, mediaType: string): ImagePart => (
  *
  * @since 0.15.0
  */
-export const video = (data: Uint8Array | URL, mediaType: string): VideoPart => ({
+export const video = (data: Uint8Array | URL, mediaType: MediaType.MediaType): VideoPart => ({
   _tag: "Video",
   data,
   mediaType,
@@ -294,8 +295,8 @@ export interface ProviderResponse {
  * @since 0.15.0
  */
 export interface MediaLimits {
-  /** Accepted media types, in lower case. */
-  readonly mediaTypes: ReadonlyArray<string>;
+  /** Accepted media types, without parameters. */
+  readonly mediaTypes: ReadonlyArray<MediaType.MediaType>;
   /** Whether the provider fetches `http(s)` URLs itself. */
   readonly acceptsUrls: boolean;
   /** The largest file, checked when the part has bytes. */
@@ -356,8 +357,8 @@ const checkMedia = (
       return yield* invalidInput(`${where}: this model does not accept ${kind}s`);
     }
     const { acceptsUrls, maxBytes, maxPixels, mediaTypes } = limits.value;
-    const mediaType = Option.map(MimeType.parse(part.mediaType), MimeType.essence).pipe(
-      Option.filter((found) => mediaTypes.includes(found)),
+    const mediaType = Option.liftPredicate(MediaType.essence(part.mediaType), (found) =>
+      mediaTypes.includes(found),
     );
     if (Option.isNone(mediaType)) {
       return yield* invalidInput(
@@ -462,7 +463,7 @@ const mapProviderResponse = (
  * ```ts
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
- * import { MultimodalEmbeddingModel } from "@thomasfosterau/effect-ext";
+ * import { Mime, MultimodalEmbeddingModel } from "@thomasfosterau/effect-ext";
  *
  * const textOnly = MultimodalEmbeddingModel.make({
  *   accepts: {},
@@ -475,7 +476,7 @@ const mapProviderResponse = (
  *
  * const refused = Effect.runSync(
  *   MultimodalEmbeddingModel.embed({
- *     inputs: [[MultimodalEmbeddingModel.image(new Uint8Array(), "image/png")]],
+ *     inputs: [[MultimodalEmbeddingModel.image(new Uint8Array(), Mime.MediaType.MediaType.make("image/png"))]],
  *   }).pipe(
  *     Effect.provideServiceEffect(MultimodalEmbeddingModel.MultimodalEmbeddingModel, textOnly),
  *     Effect.flip,
@@ -540,7 +541,9 @@ export const isMultimodalEmbeddingModel = (u: unknown): u is Service => P.hasPro
  *
  * @example
  * ```ts
- * import { MultimodalEmbeddingModel } from "@thomasfosterau/effect-ext";
+ * import { Mime, MultimodalEmbeddingModel } from "@thomasfosterau/effect-ext";
+ *
+ * const jpeg = Mime.MediaType.MediaType.make("image/jpeg");
  *
  * // Provide a `MultimodalEmbeddingModel` layer (a provider package's) to run it.
  * const program = MultimodalEmbeddingModel.embed({
@@ -548,7 +551,7 @@ export const isMultimodalEmbeddingModel = (u: unknown): u is Service => P.hasPro
  *   inputs: [
  *     [
  *       MultimodalEmbeddingModel.text("The harbour at dawn"),
- *       MultimodalEmbeddingModel.image(new URL("https://example.com/harbour.jpg"), "image/jpeg"),
+ *       MultimodalEmbeddingModel.image(new URL("https://example.com/harbour.jpg"), jpeg),
  *     ],
  *   ],
  * });

@@ -39,10 +39,10 @@ export const canonical = <const B extends string>(
   ).pipe(Schema.brand<B>(brand));
 
 /** The codec from any accepted spelling to the canonical one; encoding is the identity. */
-export const fromString = <const B extends string>(
-  schema: Schema.brand<Schema.String, B>,
+export const fromString = <A extends string>(
+  schema: Schema.Codec<A, string>,
   { expected, normalize }: Definition,
-): Schema.Codec<Schema.brand<Schema.String, B>["Type"], string> =>
+): Schema.Codec<A, string> =>
   Schema.String.pipe(
     Schema.decodeTo(schema, {
       decode: SchemaGetter.transformEffect((input: string) =>

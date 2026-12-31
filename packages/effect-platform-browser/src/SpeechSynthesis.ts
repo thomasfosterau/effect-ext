@@ -25,6 +25,7 @@ import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import type { LanguageTag } from "@thomasfosterau/effect-ext/Langtag";
 import { watch } from "./internal/dom.ts";
 import { ambientSpeechSynthesis } from "./internal/globals.ts";
 
@@ -96,7 +97,7 @@ export interface Voice {
  * @category models
  */
 export interface UtteranceOptions {
-  readonly lang?: string;
+  readonly lang?: LanguageTag.LanguageTag;
   readonly voice?: string;
   readonly pitch?: number;
   readonly rate?: number;
@@ -432,10 +433,11 @@ export const layer: Layer.Layer<SpeechSynthesis> = Layer.sync(SpeechSynthesis, (
  * ```ts
  * import * as Effect from "effect/Effect"
  * import { SpeechSynthesis } from "@thomasfosterau/effect-platform-browser"
+ * import { Locale } from "@thomasfosterau/effect-ext/Locale"
  * import { TestSpeechSynthesis } from "@thomasfosterau/effect-platform-browser/BrowserTesting"
  *
  * const program = Effect.gen(function* () {
- *   yield* SpeechSynthesis.speak("Your order is ready", { lang: "en-AU" })
+ *   yield* SpeechSynthesis.speak("Your order is ready", { lang: Locale.make("en-AU") })
  *   const control = yield* TestSpeechSynthesis.Control
  *   return yield* control.spoken
  * })

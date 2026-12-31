@@ -33,6 +33,7 @@ import {
   VoyageRerankerModel,
 } from "@thomasfosterau/effect-ai-voyage";
 import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
 
@@ -789,9 +790,15 @@ const multimodalLayer = (options?: VoyageMultimodalEmbeddingModel.Options) =>
 
 const { image, text, video } = MultimodalEmbeddingModel;
 
-const photo = image(new Uint8Array([1, 2, 3]), "image/png");
-const linkedPhoto = image(new URL("https://example.com/a.jpg"), "image/jpeg");
-const linkedClip = video(new URL("https://example.com/a.mp4"), "video/mp4");
+const photo = image(new Uint8Array([1, 2, 3]), MediaType.MediaType.make("image/png"));
+const linkedPhoto = image(
+  new URL("https://example.com/a.jpg"),
+  MediaType.MediaType.make("image/jpeg"),
+);
+const linkedClip = video(
+  new URL("https://example.com/a.mp4"),
+  MediaType.MediaType.make("video/mp4"),
+);
 
 /** Answers each input with the number of parts it has, in reverse order. */
 const countParts = (captured: CapturedRequest) => {
@@ -816,7 +823,11 @@ describe("VoyageMultimodalEmbeddingModel", () => {
           inputs: [
             [text("a harbour")],
             [text("at dawn"), photo],
-            [video(new Uint8Array([4]), "video/mp4"), text("x"), text("y")],
+            [
+              video(new Uint8Array([4]), MediaType.MediaType.make("video/mp4")),
+              text("x"),
+              text("y"),
+            ],
           ],
         }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 

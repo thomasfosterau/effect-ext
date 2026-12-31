@@ -55,6 +55,7 @@ import {
   CohereRerankerModel,
 } from "@thomasfosterau/effect-ai-cohere";
 import { expectFailureInstanceOf, recordingTracer } from "./helpers/effect";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 // ── Fetch stubbing ────────────────────────────────────────────────────
 
@@ -2039,7 +2040,13 @@ layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))
 
         const response = yield* MultimodalEmbeddingModel.embed({
           inputType: "query",
-          inputs: [[text("a cat"), image(new Uint8Array([1, 2, 3]), "image/png")], [text("b")]],
+          inputs: [
+            [
+              text("a cat"),
+              image(new Uint8Array([1, 2, 3]), MediaType.MediaType.make("image/png")),
+            ],
+            [text("b")],
+          ],
         }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
         expect(calls[0]?.url).toBe("https://api.cohere.com/v2/embed");
@@ -2068,7 +2075,7 @@ layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))
       Effect.gen(function* () {
         const many = makeFetch(countParts);
         const large = makeFetch(countParts);
-        const photo = image(new Uint8Array(11_000_000), "image/png");
+        const photo = image(new Uint8Array(11_000_000), MediaType.MediaType.make("image/png"));
 
         const response = yield* MultimodalEmbeddingModel.embed({
           inputs: Arr.makeBy(97, () => [text("a")]),
@@ -2088,7 +2095,7 @@ layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))
     t.effect("refuses an input with over 20 MB of images, without a request", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(countParts);
-        const photo = image(new Uint8Array(11_000_000), "image/png");
+        const photo = image(new Uint8Array(11_000_000), MediaType.MediaType.make("image/png"));
 
         const failure = yield* expectFailureInstanceOf(
           MultimodalEmbeddingModel.embed({ inputs: [[text("a")], [photo, photo]] }).pipe(
@@ -2113,8 +2120,12 @@ layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))
             AiError.AiError,
           );
 
-        const clip = yield* failureOf(video(new Uint8Array([1]), "video/mp4"));
-        const linked = yield* failureOf(image(new URL("https://example.com/a.png"), "image/png"));
+        const clip = yield* failureOf(
+          video(new Uint8Array([1]), MediaType.MediaType.make("video/mp4")),
+        );
+        const linked = yield* failureOf(
+          image(new URL("https://example.com/a.png"), MediaType.MediaType.make("image/png")),
+        );
 
         expect(clip.message).toContain("does not accept videos");
         expect(linked.message).toContain("does not fetch URLs");
@@ -2140,7 +2151,7 @@ layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))
 );
 // ── Document parsing ──────────────────────────────────────────────────
 
-const scan = { data: new Uint8Array([1, 2, 3]), mediaType: "image/png" };
+const scan = { data: new Uint8Array([1, 2, 3]), mediaType: MediaType.MediaType.make("image/png") };
 
 layer(CohereDocumentParseModel.layer().pipe(Layer.provide(clientLayer())))(
   "CohereDocumentParseModel",
@@ -2182,7 +2193,9 @@ layer(CohereDocumentParseModel.layer().pipe(Layer.provide(clientLayer())))(
             AiError.AiError,
           );
 
-        const pdf = yield* failureOf({ document: { ...scan, mediaType: "application/pdf" } });
+        const pdf = yield* failureOf({
+          document: { ...scan, mediaType: MediaType.MediaType.make("application/pdf") },
+        });
         const pages = yield* failureOf({ document: scan, pages: [0] });
 
         expect(pdf.message).toContain("does not accept application/pdf");

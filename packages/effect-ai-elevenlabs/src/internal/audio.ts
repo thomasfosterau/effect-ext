@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { optionalField } from "@thomasfosterau/effect-ext/AiProvider";
+import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 /** Concatenates byte chunks into one contiguous `Uint8Array`. */
 export const concatBytes = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
@@ -82,27 +83,27 @@ export const resolveOutputFormat = (params: {
 };
 
 /** Maps an ElevenLabs `output_format` value to an IANA media type. */
-export const mediaTypeForOutputFormat = (output: Option.Option<string>): string => {
+export const mediaTypeForOutputFormat = (output: Option.Option<string>): MediaType.MediaType => {
   const format = Option.getOrElse(output, () => "mp3");
   if (format.startsWith("mp3")) {
-    return "audio/mpeg";
+    return MediaType.MediaType.make("audio/mpeg");
   }
   if (format.startsWith("pcm")) {
-    return "audio/pcm";
+    return MediaType.MediaType.make("audio/pcm");
   }
   if (format.startsWith("ulaw")) {
-    return "audio/basic";
+    return MediaType.MediaType.make("audio/basic");
   }
   if (format.startsWith("alaw")) {
-    return "audio/x-alaw-basic";
+    return MediaType.MediaType.make("audio/x-alaw-basic");
   }
   if (format.startsWith("opus")) {
-    return "audio/opus";
+    return MediaType.MediaType.make("audio/opus");
   }
   if (format.startsWith("wav")) {
-    return "audio/wav";
+    return MediaType.MediaType.make("audio/wav");
   }
-  return "application/octet-stream";
+  return MediaType.MediaType.make("application/octet-stream");
 };
 
 /** The client's per-call options for a resolved `output_format` (none for `None`). */

@@ -16,6 +16,8 @@ import {
   JsonFeedParseError,
   parseJsonFeed,
 } from "@thomasfosterau/effect-ext/JsonFeed";
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
+import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath";
 
 const success = flow(
   decodeJsonFeed,
@@ -173,10 +175,10 @@ describe("decodeJsonFeed", () => {
 
   it("round-trips a built feed with no diagnostics", () => {
     const built = buildJsonFeed(
-      { base: "https://example.com", title: "Example", authors: [{ name: "Ada" }] },
+      { base: Origin.make("https://example.com"), title: "Example", authors: [{ name: "Ada" }] },
       [
         {
-          path: "/posts/1",
+          path: UrlPath.make("/posts/1"),
           title: "Hello",
           contentHtml: "<p>Hello</p>",
           tags: ["a"],

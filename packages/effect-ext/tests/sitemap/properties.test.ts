@@ -11,8 +11,10 @@ import * as fc from "fast-check";
 import { renderAtom } from "@thomasfosterau/effect-ext/AtomFeed";
 import { renderRss } from "@thomasfosterau/effect-ext/RssFeed";
 import { renderSitemap } from "@thomasfosterau/effect-ext/Sitemap";
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
+import * as UrlPath from "@thomasfosterau/effect-ext/UrlPath";
 
-const BASE = "https://example.com";
+const BASE = Origin.make("https://example.com");
 
 /** XML 1.0's `Char` production. */
 const XML_CHAR = /^[\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*$/u;
@@ -110,8 +112,10 @@ const xmlText = (s: string) =>
 
 const path = fc
   .string({ unit: fc.constantFrom("a", "/", "&", "<", '"', "'", "?", "=", "#", " ", "é", "%") })
-  // `//host` would be a network-path reference, not a path on the site.
-  .map((p) => `/${p.replace(/^\/+/, "")}`);
+  // `//host` would be a network-path reference, which `UrlPath` refuses.
+  .map((p) => UrlPath.parse(`/${p.replace(/^\/+/, "")}`))
+  .filter(Option.isSome)
+  .map(({ value }) => value);
 
 const when = DateTime.makeUnsafe("2026-01-02T00:00:00Z");
 

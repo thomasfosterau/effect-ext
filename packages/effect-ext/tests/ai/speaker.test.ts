@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import { AiError } from "effect/ai";
 import * as Speaker from "@thomasfosterau/effect-ext/Speaker";
 import { expectFailureInstanceOf } from "./helpers/effect";
+import { Locale } from "@thomasfosterau/effect-ext/Locale";
 
 const makeStub = (
   say: (options: Speaker.ProviderOptions) => Effect.Effect<void, AiError.AiError> = () =>
@@ -31,7 +32,7 @@ describe("Speaker", () => {
   it.effect("passes the text, voice and language through", () =>
     Effect.gen(function* () {
       const { speaker, calls } = yield* makeStub();
-      yield* speaker.say({ text: "Hello", voice: "Karen", language: "en-AU" });
+      yield* speaker.say({ text: "Hello", voice: "Karen", language: Locale.make("en-AU") });
       expect(calls).toEqual([{ text: "Hello", voice: "Karen", language: "en-AU" }]);
     }),
   );

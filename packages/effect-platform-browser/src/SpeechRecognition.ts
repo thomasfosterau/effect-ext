@@ -20,6 +20,7 @@ import * as Queue from "effect/Queue";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import type { LanguageTag } from "@thomasfosterau/effect-ext/Langtag";
 import { ambientSpeechRecognition } from "./internal/globals.ts";
 
 /**
@@ -95,7 +96,7 @@ export interface Result {
  * @category models
  */
 export interface ListenOptions {
-  readonly lang?: string;
+  readonly lang?: LanguageTag.LanguageTag;
   readonly continuous?: boolean;
   readonly interimResults?: boolean;
   readonly maxAlternatives?: number;
@@ -414,12 +415,13 @@ export const listen = (
  * ```ts
  * import * as Effect from "effect/Effect"
  * import { SpeechRecognition } from "@thomasfosterau/effect-platform-browser"
+ * import { Locale } from "@thomasfosterau/effect-ext/Locale"
  * import { TestSpeechRecognition } from "@thomasfosterau/effect-platform-browser/BrowserTesting"
  *
  * const program = Effect.gen(function* () {
  *   const control = yield* TestSpeechRecognition.Control
  *   yield* control.say(["search for cafes"])
- *   return yield* SpeechRecognition.once({ lang: "en-AU" })
+ *   return yield* SpeechRecognition.once({ lang: Locale.make("en-AU") })
  * })
  * Effect.runPromise(Effect.provide(program, TestSpeechRecognition.layer())).then(console.log)
  * // { _id: "Option", _tag: "Some", value: "search for cafes" }

@@ -23,7 +23,8 @@ import * as Stream from "effect/Stream";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as JsonFeedDocument from "./JsonFeed.ts";
 import { describeError, logErrorEvent } from "./Observability.ts";
-import { siteUrl } from "./internal/site-url.ts";
+import type * as Origin from "./Origin.ts";
+import * as UrlPath from "./UrlPath.ts";
 
 // ── Sitemaps ───────────────────────────────────────────────────────────
 
@@ -35,7 +36,7 @@ import { siteUrl } from "./internal/site-url.ts";
  * @category models
  */
 export interface SitemapUrl {
-  readonly path: string;
+  readonly path: UrlPath.UrlPath;
   readonly lastmod?: string;
 }
 
@@ -147,17 +148,19 @@ export const lastmodOf = (value: unknown): Option.Option<string> => {
  * @example
  * ```ts
  * import { renderUrl } from "@thomasfosterau/effect-ext/Sitemap"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
- * renderUrl("https://example.com", { path: "/posts/1", lastmod: "2026-03-04" })
+ * renderUrl(Origin.make("https://example.com"), { path: UrlPath.make("/posts/1"), lastmod: "2026-03-04" })
  * // "<url><loc>https://example.com/posts/1</loc><lastmod>2026-03-04</lastmod></url>"
- * renderUrl("https://example.com", { path: "/" }) // "<url><loc>https://example.com/</loc></url>"
+ * renderUrl(Origin.make("https://example.com"), { path: UrlPath.make("/") }) // "<url><loc>https://example.com/</loc></url>"
  * ```
  *
  * @since 0.1.0
  * @category rendering
  */
-export const renderUrl = (base: string, entry: SitemapUrl): string => {
-  const loc = escapeXml(siteUrl(base, entry.path));
+export const renderUrl = (base: Origin.Origin, entry: SitemapUrl): string => {
+  const loc = escapeXml(UrlPath.on(entry.path, base));
   const lastmod =
     entry.lastmod === undefined ? "" : `<lastmod>${escapeXml(entry.lastmod)}</lastmod>`;
   return `<url><loc>${loc}</loc>${lastmod}</url>`;
@@ -190,15 +193,17 @@ export const URLSET_CLOSE = `</urlset>`;
  * @example
  * ```ts
  * import { renderSitemap } from "@thomasfosterau/effect-ext/Sitemap"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
- * renderSitemap("https://example.com", [{ path: "/" }, { path: "/posts/1", lastmod: "2026-03-04" }])
+ * renderSitemap(Origin.make("https://example.com"), [{ path: UrlPath.make("/") }, { path: UrlPath.make("/posts/1"), lastmod: "2026-03-04" }])
  * // '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url><url><loc>https://example.com/posts/1</loc><lastmod>2026-03-04</lastmod></url></urlset>'
  * ```
  *
  * @since 0.1.0
  * @category rendering
  */
-export const renderSitemap = (base: string, entries: Iterable<SitemapUrl>): string =>
+export const renderSitemap = (base: Origin.Origin, entries: Iterable<SitemapUrl>): string =>
   [
     URLSET_OPEN,
     ...Arr.map(Arr.fromIterable(entries), (entry) => renderUrl(base, entry)),
@@ -219,9 +224,11 @@ export const renderSitemap = (base: string, entries: Iterable<SitemapUrl>): stri
  * import * as Effect from "effect/Effect"
  * import * as Stream from "effect/Stream"
  * import { sitemapStream } from "@thomasfosterau/effect-ext/Sitemap"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
  * const chunks = await Effect.runPromise(
- *   Stream.runCollect(sitemapStream("https://example.com", Stream.fromIterable([{ path: "/a" }, { path: "/b" }]))),
+ *   Stream.runCollect(sitemapStream(Origin.make("https://example.com"), Stream.fromIterable([{ path: UrlPath.make("/a") }, { path: UrlPath.make("/b") }]))),
  * )
  * chunks.length // 3: open, the entries of the source's one chunk, close
  * ```
@@ -230,7 +237,7 @@ export const renderSitemap = (base: string, entries: Iterable<SitemapUrl>): stri
  * @category streaming
  */
 export const sitemapStream = <E, R>(
-  base: string,
+  base: Origin.Origin,
   entries: Stream.Stream<SitemapUrl, E, R>,
 ): Stream.Stream<string, E, R> =>
   Stream.concat(
@@ -256,8 +263,10 @@ export const sitemapStream = <E, R>(
  * import * as Stream from "effect/Stream"
  * import * as HttpServerResponse from "effect/http/HttpServerResponse"
  * import { SITEMAP_CACHE_TAG, sitemapResponse } from "@thomasfosterau/effect-ext/Sitemap"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
- * const response = sitemapResponse("https://example.com", Stream.fromIterable([{ path: "/" }]), { cacheTag: SITEMAP_CACHE_TAG })
+ * const response = sitemapResponse(Origin.make("https://example.com"), Stream.fromIterable([{ path: UrlPath.make("/") }]), { cacheTag: SITEMAP_CACHE_TAG })
  * response.headers["cache-tag"] // "sitemap"
  * await HttpServerResponse.toWeb(response).text() // the XML document
  * ```
@@ -266,7 +275,7 @@ export const sitemapStream = <E, R>(
  * @category streaming
  */
 export const sitemapResponse = <E>(
-  base: string,
+  base: Origin.Origin,
   entries: Stream.Stream<SitemapUrl, E>,
   options: DocumentCacheOptions = {},
 ): HttpServerResponse.HttpServerResponse =>
@@ -282,8 +291,9 @@ export const sitemapResponse = <E>(
  * @example
  * ```ts
  * import { chunkSitemap } from "@thomasfosterau/effect-ext/Sitemap"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
- * chunkSitemap([{ path: "/a" }, { path: "/b" }, { path: "/c" }], 2).map((chunk) => chunk.length) // [2, 1]
+ * chunkSitemap([{ path: UrlPath.make("/a") }, { path: UrlPath.make("/b") }, { path: UrlPath.make("/c") }], 2).map((chunk) => chunk.length) // [2, 1]
  * ```
  *
  * @since 0.1.0
@@ -302,19 +312,21 @@ export const chunkSitemap = (
  * @example
  * ```ts
  * import { renderSitemapIndex } from "@thomasfosterau/effect-ext/Sitemap"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
- * renderSitemapIndex("https://example.com", [{ path: "/sitemap-1.xml", lastmod: "2026-03-04" }, { path: "/sitemap-2.xml" }])
+ * renderSitemapIndex(Origin.make("https://example.com"), [{ path: UrlPath.make("/sitemap-1.xml"), lastmod: "2026-03-04" }, { path: UrlPath.make("/sitemap-2.xml") }])
  * // '<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://example.com/sitemap-1.xml</loc><lastmod>2026-03-04</lastmod></sitemap><sitemap><loc>https://example.com/sitemap-2.xml</loc></sitemap></sitemapindex>'
  * ```
  *
  * @since 0.1.0
  * @category rendering
  */
-export const renderSitemapIndex = (base: string, sitemaps: Iterable<SitemapUrl>): string =>
+export const renderSitemapIndex = (base: Origin.Origin, sitemaps: Iterable<SitemapUrl>): string =>
   [
     `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
     ...Arr.map(Arr.fromIterable(sitemaps), (sitemap) => {
-      const loc = escapeXml(siteUrl(base, sitemap.path));
+      const loc = escapeXml(UrlPath.on(sitemap.path, base));
       const lastmod =
         sitemap.lastmod === undefined ? "" : `<lastmod>${escapeXml(sitemap.lastmod)}</lastmod>`;
       return `<sitemap><loc>${loc}</loc>${lastmod}</sitemap>`;
@@ -351,7 +363,7 @@ export type JsonFeed = JsonFeedDocument.JsonFeed;
  * @category models
  */
 export interface FeedEntry {
-  readonly path: string;
+  readonly path: UrlPath.UrlPath;
   /** ISO 8601 datetime of the most recent version — the item's `date_modified`. */
   readonly updatedAt: string;
   /** ISO 8601 datetime of the earliest version — the item's `date_published`. */
@@ -368,13 +380,13 @@ export interface FeedEntry {
  */
 export interface JsonFeedOptions {
   /** The canonical origin, never the request origin. */
-  readonly base: string;
+  readonly base: Origin.Origin;
   readonly title: string;
   readonly description: string;
   /** The feed's own path. Defaults to `/feed.json`. */
-  readonly feedPath?: string;
+  readonly feedPath?: UrlPath.UrlPath;
   /** The home page's path. Defaults to `/`. */
-  readonly homePath?: string;
+  readonly homePath?: UrlPath.UrlPath;
 }
 
 /**
@@ -403,10 +415,12 @@ export const FEED_ITEM_LIMIT = 50;
  * @example
  * ```ts
  * import { buildJsonFeed } from "@thomasfosterau/effect-ext/Sitemap"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
+ * import { UrlPath } from "@thomasfosterau/effect-ext/UrlPath"
  *
  * const feed = buildJsonFeed(
- *   { base: "https://example.com", title: "Example — Latest changes", description: "The 50 most recent changes." },
- *   [{ path: "/posts/1", publishedAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-02-01T00:00:00.000Z", title: "Hello", summary: null }],
+ *   { base: Origin.make("https://example.com"), title: "Example — Latest changes", description: "The 50 most recent changes." },
+ *   [{ path: UrlPath.make("/posts/1"), publishedAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-02-01T00:00:00.000Z", title: "Hello", summary: null }],
  * )
  * feed.items[0]?.url // "https://example.com/posts/1"
  * feed.items[0]?.content_text // "Hello"
@@ -466,8 +480,9 @@ export const JSON_FEED_CONTENT_TYPE = JsonFeedDocument.JSON_FEED_CONTENT_TYPE;
  * ```ts
  * import * as HttpServerResponse from "effect/http/HttpServerResponse"
  * import { buildJsonFeed, FEED_CACHE_TAG, jsonFeedResponse } from "@thomasfosterau/effect-ext/Sitemap"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  *
- * const feed = buildJsonFeed({ base: "https://example.com", title: "t", description: "d" }, [])
+ * const feed = buildJsonFeed({ base: Origin.make("https://example.com"), title: "t", description: "d" }, [])
  * const response = jsonFeedResponse(feed, { cacheTag: FEED_CACHE_TAG })
  * response.headers["content-type"] // "application/feed+json"
  * const text = await HttpServerResponse.toWeb(response).text()

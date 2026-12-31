@@ -42,6 +42,7 @@ import * as ParserSchema from "@thomasfosterau/effect-parse/ParserSchema";
 import * as Token from "@thomasfosterau/effect-parse/Token";
 import { parseUrl } from "./internal/url.ts";
 import * as Origin from "./Origin.ts";
+import type * as Url from "./Url.ts";
 
 // ── Types (Effect Data structures) ─────────────────────────────────────
 
@@ -1223,7 +1224,7 @@ export interface RobotsPolicy {
    */
   readonly disallow: ReadonlyArray<string>;
   /** The absolute, production-canonical sitemap URL. */
-  readonly sitemapUrl: string;
+  readonly sitemapUrl: Url.HttpUrl;
   /** Comment lines emitted first, without the `# ` prefix. */
   readonly comments?: ReadonlyArray<string>;
 }
@@ -1245,8 +1246,9 @@ export const NON_PRODUCTION_BODY = ["User-agent: *", "Disallow: /", ""].join("\n
  * @example
  * ```ts
  * import { productionBody } from "@thomasfosterau/effect-ext/Robots"
+ * import { HttpUrl } from "@thomasfosterau/effect-ext/Url"
  *
- * productionBody({ disallow: ["/login", "/*\/edit"], sitemapUrl: "https://example.com/sitemap.xml", comments: ["All crawlers welcome."] })
+ * productionBody({ disallow: ["/login", "/*\/edit"], sitemapUrl: HttpUrl.make("https://example.com/sitemap.xml"), comments: ["All crawlers welcome."] })
  * // "# All crawlers welcome.\nUser-agent: *\nDisallow: /login\nDisallow: /*\/edit\n\nSitemap: https://example.com/sitemap.xml\n"
  * ```
  *
@@ -1281,9 +1283,10 @@ export const productionBody = (policy: RobotsPolicy): string =>
  * @example
  * ```ts
  * import { NON_PRODUCTION_BODY, robotsBody } from "@thomasfosterau/effect-ext/Robots"
+ * import { HttpUrl } from "@thomasfosterau/effect-ext/Url"
  *
- * robotsBody(false, { disallow: ["/login"], sitemapUrl: "https://example.com/sitemap.xml" }) === NON_PRODUCTION_BODY // true
- * robotsBody(true, { disallow: ["/login"], sitemapUrl: "https://example.com/sitemap.xml" }).includes("Sitemap: https://example.com/sitemap.xml") // true
+ * robotsBody(false, { disallow: ["/login"], sitemapUrl: HttpUrl.make("https://example.com/sitemap.xml") }) === NON_PRODUCTION_BODY // true
+ * robotsBody(true, { disallow: ["/login"], sitemapUrl: HttpUrl.make("https://example.com/sitemap.xml") }).includes("Sitemap: https://example.com/sitemap.xml") // true
  * ```
  *
  * @since 0.1.0
