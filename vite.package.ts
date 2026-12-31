@@ -25,7 +25,7 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Record from "effect/Record";
-import { defineConfig } from "vite-plus";
+import { defineConfig, type Rolldown } from "vite-plus";
 
 /** One Istanbul threshold per metric, in percent. */
 export interface CoverageThresholds {
@@ -167,6 +167,23 @@ export const effectExtAlias = [
   { find: /^@thomasfosterau\/effect-ext\/(\w+)$/, replacement: `${effectExtSrc}$1.ts` },
 ];
 
+/**
+ * Fails `vp pack` when an entry has no `.d.ts`. The declaration bundler can
+ * miss an entry that another entry imports, if that import resolves first, and
+ * still exit 0; the task cache would then keep the incomplete `dist/`.
+ */
+const requireEntryDeclarations = (entries: ReadonlyArray<string>): Rolldown.Plugin => ({
+  name: "require-entry-declarations",
+  generateBundle(_options, bundle) {
+    const missing = Array.filter(entries, (one) => bundle[`${one}.d.ts`] === undefined);
+    if (Array.isReadonlyArrayNonEmpty(missing)) {
+      this.error(
+        `no declaration file for ${missing.join(", ")}: the declaration bundler missed the entry; run the build again`,
+      );
+    }
+  },
+});
+
 /** A package whose development `exports` point at `src/` (see the header). */
 export const packageConfig = ({
   entry,
@@ -216,6 +233,7 @@ export const packageConfig = ({
     },
     pack: {
       entry: { ...entry },
+      plugins: [requireEntryDeclarations(Record.keys(entry))],
       format: "esm",
       platform: "neutral",
       // Otherwise tsdown lowers syntax to `engines.node`.
@@ -331,6 +349,7 @@ export const distExportsPackageConfig = ({
     },
     pack: {
       entry,
+      plugins: [requireEntryDeclarations(entries)],
       format: "esm",
       platform: "neutral",
       dts: true,
