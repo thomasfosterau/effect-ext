@@ -56,8 +56,8 @@ const codePointAt = (index: CjkIndexData, pointer: number): number => {
   const unit = index.codePoints.charCodeAt(at);
   if (unit !== 0xfffd) return unit;
   const astral = index.astral ?? [];
-  for (let i = 0; i < astral.length; i += 2) {
-    if (astral[i] === pointer) return astral[i + 1] ?? -1;
+  for (let position = 0; position < astral.length; position += 2) {
+    if (astral[position] === pointer) return astral[position + 1] ?? -1;
   }
   return -1;
 };
@@ -89,11 +89,11 @@ const rangesCodePoint = (ranges: ReadonlyArray<number>, pointer: number): number
   if (pointer === 7457) return 0xe7c7;
   let offset = 0;
   let codePointOffset = 0;
-  for (let i = 0; i < ranges.length; i += 2) {
-    const start = ranges[i] ?? 0;
+  for (let index = 0; index < ranges.length; index += 2) {
+    const start = ranges[index] ?? 0;
     if (start > pointer) break;
     offset = start;
-    codePointOffset = ranges[i + 1] ?? 0;
+    codePointOffset = ranges[index + 1] ?? 0;
   }
   return codePointOffset + pointer - offset;
 };
@@ -103,11 +103,11 @@ const rangesPointer = (ranges: ReadonlyArray<number>, codePoint: number): number
   if (codePoint === 0xe7c7) return 7457;
   let offset = 0;
   let pointerOffset = 0;
-  for (let i = 0; i < ranges.length; i += 2) {
-    const start = ranges[i + 1] ?? 0;
+  for (let index = 0; index < ranges.length; index += 2) {
+    const start = ranges[index + 1] ?? 0;
     if (start > codePoint) break;
     offset = start;
-    pointerOffset = ranges[i] ?? 0;
+    pointerOffset = ranges[index] ?? 0;
   }
   return pointerOffset + codePoint - offset;
 };
@@ -184,9 +184,9 @@ const BIG5_PAIRS: ReadonlyArray<number> = [
 ];
 
 const big5Pair = (pointer: number): Option.Option<PairResult> => {
-  for (let i = 0; i < BIG5_PAIRS.length; i += 3) {
-    if (BIG5_PAIRS[i] === pointer)
-      return Option.some([BIG5_PAIRS[i + 1] ?? 0, BIG5_PAIRS[i + 2] ?? 0]);
+  for (let index = 0; index < BIG5_PAIRS.length; index += 3) {
+    if (BIG5_PAIRS[index] === pointer)
+      return Option.some([BIG5_PAIRS[index + 1] ?? 0, BIG5_PAIRS[index + 2] ?? 0]);
   }
   return Option.none();
 };
@@ -586,9 +586,9 @@ const pointerLookup = (
   const astral = index.astral ?? [];
   return (codePoint) => {
     if (codePoint <= 0xffff) return bmp[codePoint] ?? -1;
-    for (let i = 0; i < astral.length; i += 2) {
-      const pointer = astral[i] ?? -1;
-      if (astral[i + 1] === codePoint && keep(pointer)) return pointer;
+    for (let position = 0; position < astral.length; position += 2) {
+      const pointer = astral[position] ?? -1;
+      if (astral[position + 1] === codePoint && keep(pointer)) return pointer;
     }
     return -1;
   };
@@ -611,8 +611,9 @@ const gb18030Encoder = (
     0xe832, 0xfe, 0x6d, 0xe843, 0xfe, 0x7e, 0xe854, 0xfe, 0x90, 0xe864, 0xfe, 0xa0,
   ];
   const side = (codePoint: number): Option.Option<readonly [number, number]> => {
-    for (let i = 0; i < SIDE.length; i += 3) {
-      if (SIDE[i] === codePoint) return Option.some([SIDE[i + 1] ?? 0, SIDE[i + 2] ?? 0]);
+    for (let position = 0; position < SIDE.length; position += 3) {
+      if (SIDE[position] === codePoint)
+        return Option.some([SIDE[position + 1] ?? 0, SIDE[position + 2] ?? 0]);
     }
     return Option.none();
   };

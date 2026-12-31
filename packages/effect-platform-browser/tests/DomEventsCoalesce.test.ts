@@ -3,7 +3,7 @@
  * events and pointer drags, over Node's own `EventTarget`.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -67,7 +67,7 @@ describe("DomEvents buffering", () => {
         ),
       );
       yield* Effect.sleep(Duration.millis(5));
-      Arr.forEach([1, 2, 3, 4, 5], (detail) =>
+      Array.forEach([1, 2, 3, 4, 5], (detail) =>
         target.dispatchEvent(new CustomEvent("n", { detail })),
       );
       const seen = yield* Fiber.join(fiber);
@@ -240,7 +240,9 @@ describe("DomEvents.drags", () => {
       const points: Array<number> = [];
       const fiber = yield* Effect.forkChild(
         Stream.runForEach(DomEvents.drags(target), (gesture) =>
-          Stream.runForEach(Stream.take(gesture, 1), ({ x }) => Effect.sync(() => points.push(x))),
+          Stream.runForEach(Stream.take(gesture, 1), ({ x: xValue }) =>
+            Effect.sync(() => points.push(xValue)),
+          ),
         ),
       );
       yield* Effect.yieldNow;

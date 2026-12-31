@@ -14,11 +14,11 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as AiError from "effect/ai/AiError";
 import {
   annotateCurrentSpan,
@@ -55,16 +55,17 @@ const MAX_IMAGE_BYTES_PER_REQUEST = 20_000_000;
 type Part = MultimodalEmbeddingModel.ProviderPart;
 
 const toContent = (part: Part): Wire.EmbedContent =>
-  P.isTagged(part, "Text")
+  Predicate.isTagged(part, "Text")
     ? { type: "text", text: part.text }
     : { type: "image_url", image_url: { url: fileToImageUrl(part) } };
 
 const imageBytes = (parts: ReadonlyArray<Part>): number =>
-  Arr.reduce(
+  Array.reduce(
     parts,
     0,
     (sum, part) =>
-      sum + (P.isTagged(part, "Text") || part.data instanceof URL ? 0 : part.data.byteLength),
+      sum +
+      (Predicate.isTagged(part, "Text") || part.data instanceof URL ? 0 : part.data.byteLength),
   );
 
 /** Fails on an input whose images are over the limit together, since no batch can hold it. */
@@ -72,7 +73,7 @@ const checkImageBytes = (
   inputs: ReadonlyArray<ReadonlyArray<Part>>,
 ): Effect.Effect<void, AiError.AiError> =>
   Option.match(
-    Arr.findFirstIndex(inputs, (parts) => imageBytes(parts) > MAX_IMAGE_BYTES_PER_REQUEST),
+    Array.findFirstIndex(inputs, (parts) => imageBytes(parts) > MAX_IMAGE_BYTES_PER_REQUEST),
     {
       onNone: () => Effect.void,
       onSome: (index) =>
@@ -150,12 +151,12 @@ export const make = (
             { concurrency: 1 },
           );
           const count = (key: "input_tokens" | "images" | "image_tokens") => {
-            const reported = Arr.getSomes(
+            const reported = Array.getSomes(
               responses.map((body) => Option.fromNullishOr(body.meta?.billed_units?.[key])),
             );
-            return Arr.isReadonlyArrayEmpty(reported)
+            return Array.isReadonlyArrayEmpty(reported)
               ? Option.none()
-              : Option.some(Arr.reduce(reported, 0, (sum, n) => sum + n));
+              : Option.some(Array.reduce(reported, 0, (sum, total) => sum + total));
           };
           const inputTokens = Option.getOrUndefined(count("input_tokens"));
           yield* annotateCurrentSpan({
@@ -165,8 +166,9 @@ export const make = (
             usage: { inputTokens },
           });
           const vectors = yield* Effect.forEach(responses, vectorsOf, { concurrency: 1 });
+
           return {
-            results: Arr.flatten(vectors),
+            results: Array.flatten(vectors),
             usage: { inputTokens },
             metadata: {
               cohere: {

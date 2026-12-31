@@ -7,16 +7,19 @@ import * as DType from "../src/DType.ts";
 import * as Random from "../src/Random.ts";
 import * as timing from "./timing.ts";
 
-const N = 1_000_000;
+const total = 1_000_000;
 const DIVISIONS = 151;
 const BANDS = 5;
 const ROUNDS = 10;
 
 const rng = Random.philox(1);
-const divisions = Array.from({ length: DIVISIONS }, (_, i) => `D${String(i).padStart(3, "0")}`);
-const codes = Int32Array.from({ length: N }, () => rng.nextBelow(DIVISIONS));
-const bands = Int32Array.from({ length: N }, () => rng.nextBelow(BANDS));
-const votes = Float64Array.from({ length: N }, () => rng.nextDouble() * 1000);
+const divisions = Array.from(
+  { length: DIVISIONS },
+  (_, index) => `D${String(index).padStart(3, "0")}`,
+);
+const codes = Int32Array.from({ length: total }, () => rng.nextBelow(DIVISIONS));
+const bands = Int32Array.from({ length: total }, () => rng.nextBelow(BANDS));
+const votes = Float64Array.from({ length: total }, () => rng.nextDouble() * 1000);
 
 const df = DataFrame.make({
   division: Column.fromCodes(divisions, codes),
@@ -30,9 +33,9 @@ const rows: Array<[string, number]> = [
     timing.bestOf(ROUNDS, () => {
       const sums = new Float64Array(DIVISIONS * BANDS);
       const counts = new Uint32Array(DIVISIONS * BANDS);
-      for (let i = 0; i < N; i++) {
-        const cell = codes[i] * BANDS + bands[i];
-        sums[cell] += votes[i];
+      for (let index = 0; index < total; index++) {
+        const cell = codes[index] * BANDS + bands[index];
+        sums[cell] += votes[index];
         counts[cell]++;
       }
       return sums[0] / counts[0];

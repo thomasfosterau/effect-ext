@@ -74,19 +74,19 @@ const into = (out: NdArray.NdArray) => (result: NdArray.NdArray) => {
 };
 
 const histogram = (
-  a: NdArray.NdArray,
+  ndArray: NdArray.NdArray,
   bins: number,
   min: number,
   max: number,
   out: NdArray.NdArray,
 ): void => {
-  const values = NdArray.toTypedArray(a);
+  const values = NdArray.toTypedArray(ndArray);
   const counts = out.data;
   const scale = bins / (max - min);
-  for (let i = 0; i < values.length; i++) {
-    const x = values[i];
-    if (x >= min && x <= max) {
-      const bin = Math.min(Math.floor((x - min) * scale), bins - 1);
+  for (let index = 0; index < values.length; index++) {
+    const value = values[index];
+    if (value >= min && value <= max) {
+      const bin = Math.min(Math.floor((value - min) * scale), bins - 1);
       counts[out.offset + bin * out.strides[0]] += 1;
     }
   }
@@ -96,11 +96,11 @@ const F32_SCALE = 2 ** -24;
 
 const philox = (kernel: Philox, out: NdArray.NdArray): void => {
   const draws = Random.keyedPhilox(kernel.seed, { stream: kernel.stream });
-  const [b, c] = kernel.keys;
+  const [second, third] = kernel.keys;
   const flat = new Float64Array(out.size);
-  for (let i = 0; i < flat.length; i++) {
-    const word = draws.u32(i, b, c);
-    flat[i] =
+  for (let index = 0; index < flat.length; index++) {
+    const word = draws.u32(index, second, third);
+    flat[index] =
       kernel.dtype === "u32"
         ? word
         : kernel.dtype === "f64"
@@ -117,18 +117,22 @@ export const run = (
   out: NdArray.NdArray,
 ): Effect.Effect<void, Allocator.AllocationError> =>
   Effect.suspend(() => {
-    const [a, b] = inputs;
+    const [firstNdArray, secondNdArray] = inputs;
     return Match.valueTags(kernel, {
-      Unary: ({ op }) => Effect.asVoid(unary[op](a, { out })),
-      Binary: ({ op }) => Effect.asVoid(binary[op](a, b, { out })),
+      Unary: ({ op }) => Effect.asVoid(unary[op](firstNdArray, { out })),
+      Binary: ({ op }) => Effect.asVoid(binary[op](firstNdArray, secondNdArray, { out })),
       Reduce: ({ op, axis }) => {
-        if (axis !== undefined) return Effect.map(alongAxis[op](a, axis), into(out));
-        core.writeAt(out, out.offset, whole[op](a));
+        if (axis !== undefined) return Effect.map(alongAxis[op](firstNdArray, axis), into(out));
+        core.writeAt(out, out.offset, whole[op](firstNdArray));
         return Effect.void;
       },
       Scan: ({ axis }) =>
-        Effect.map(axis === undefined ? Ufunc.cumsum(a) : Ufunc.cumsum(a, { axis }), into(out)),
-      Histogram: ({ bins, min, max }) => Effect.sync(() => histogram(a, bins, min, max, out)),
+        Effect.map(
+          axis === undefined ? Ufunc.cumsum(firstNdArray) : Ufunc.cumsum(firstNdArray, { axis }),
+          into(out),
+        ),
+      Histogram: ({ bins, min, max }) =>
+        Effect.sync(() => histogram(firstNdArray, bins, min, max, out)),
       Philox: (philoxKernel) => Effect.sync(() => philox(philoxKernel, out)),
     });
   });

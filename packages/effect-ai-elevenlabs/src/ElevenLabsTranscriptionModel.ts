@@ -15,13 +15,13 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import { AiError, TranscriptionModel } from "effect/ai";
 import * as Base64 from "effect/encoding/Base64";
@@ -101,7 +101,9 @@ export interface RealtimeSettings {
  * to `None`.
  */
 const toSegment = (word: Wire.TranscriptWord): Option.Option<TranscriptionModel.Segment> =>
-  (P.isNullish(word.type) || word.type === "word") && P.isNumber(word.start) && P.isNumber(word.end)
+  (Predicate.isNullish(word.type) || word.type === "word") &&
+  Predicate.isNumber(word.start) &&
+  Predicate.isNumber(word.end)
     ? Option.some({
         text: word.text ?? "",
         start: Duration.seconds(word.start),
@@ -111,25 +113,25 @@ const toSegment = (word: Wire.TranscriptWord): Option.Option<TranscriptionModel.
 
 /** The latest end offset any token reports: the transcript's duration. */
 const latestEnd = (words: ReadonlyArray<Wire.TranscriptWord>): Option.Option<Duration.Duration> =>
-  Arr.match(
-    Arr.filter(
-      Arr.map(words, (word) => word.end),
-      P.isNumber,
+  Array.match(
+    Array.filter(
+      Array.map(words, (word) => word.end),
+      Predicate.isNumber,
     ),
     {
       onEmpty: () => Option.none(),
-      onNonEmpty: (ends) => Option.some(Duration.seconds(Arr.max(ends, Order.Number))),
+      onNonEmpty: (ends) => Option.some(Duration.seconds(Array.max(ends, Order.Number))),
     },
   );
 
 /** Maps a Scribe transcript into the neutral provider response. */
 const mapTranscript = (body: Wire.SpeechToTextResponse): TranscriptionModel.ProviderResponse => {
   const words = body.words ?? [];
-  const segments = Arr.getSomes(Arr.map(words, toSegment));
+  const segments = Array.getSomes(Array.map(words, toSegment));
   const duration = latestEnd(words);
   return {
     text: body.text ?? "",
-    ...optionalField("segments", Option.liftPredicate(segments, Arr.isReadonlyArrayNonEmpty)),
+    ...optionalField("segments", Option.liftPredicate(segments, Array.isReadonlyArrayNonEmpty)),
     ...optionalField("language", Option.fromNullishOr(body.language_code)),
     ...optionalField("duration", duration),
     ...optionalField(
@@ -156,10 +158,11 @@ const audioField = (
   if (audio.data instanceof Uint8Array) {
     return Effect.succeed({ file: toBlob(audio.data, audio.mediaType) });
   }
-  return Result.match(Base64.decode(audio.data), {
-    onFailure: () => Effect.fail(invalidAudio("Recording data is not valid base64")),
-    onSuccess: (bytes) => Effect.succeed({ file: toBlob(bytes, audio.mediaType) }),
-  });
+  return Base64.decode(audio.data).pipe(
+    Result.map((bytes) => ({ file: toBlob(bytes, audio.mediaType) })),
+    Result.mapError(() => invalidAudio("Recording data is not valid base64")),
+    Effect.fromResult,
+  );
 };
 
 const makeTranscribe =
@@ -189,6 +192,7 @@ const makeTranscribe =
         request: { model: form.model_id },
       });
       const [body] = yield* client.speechToText(form);
+
       return mapTranscript(body);
     });
 

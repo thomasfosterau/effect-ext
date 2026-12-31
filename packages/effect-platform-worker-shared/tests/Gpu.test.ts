@@ -9,7 +9,7 @@ import {
   GpuResource,
 } from "@thomasfosterau/effect-platform-worker-shared";
 import * as GpuTesting from "@thomasfosterau/effect-platform-worker-shared/GpuTesting";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -20,9 +20,9 @@ import * as Schema from "effect/Schema";
 const UNIFORM = GpuBuffer.BufferUsage.UNIFORM;
 
 const destroyed = (fake: GpuTesting.FakeGpu, kind: string) =>
-  Arr.map(
-    Arr.filter(fake.created, (o) => o.kind === kind),
-    (o) => [o.label, o.destroyed],
+  Array.map(
+    Array.filter(fake.created, (fakeObject) => fakeObject.kind === kind),
+    (fakeObject) => [fakeObject.label, fakeObject.destroyed],
   );
 
 describe("Gpu", () => {
@@ -228,7 +228,7 @@ describe("GpuResource", () => {
         const error = yield* Effect.flip(GpuResource.sampler({ label: "linear" }));
         expect(error).toMatchObject({ _tag: "GpuValidationError", label: "linear" });
       }).pipe(Effect.provide(fake.layer));
-      expect(Arr.map(fake.created, (o) => o.kind)).toEqual([
+      expect(Array.map(fake.created, (fakeObject) => fakeObject.kind)).toEqual([
         "device",
         "bindGroupLayout",
         "pipelineLayout",
@@ -250,7 +250,11 @@ describe("GpuPipeline", () => {
         expect(error).toMatchObject({ _tag: "ShaderCompileError", label: "crowd" });
         expect(
           Schema.is(GpuError.ShaderCompileError)(error)
-            ? Arr.map(error.messages, (m) => [m.line, m.column, m.message])
+            ? Array.map(error.messages, (message) => [
+                message.line,
+                message.column,
+                message.message,
+              ])
             : [],
         ).toEqual([[3, 7, "unresolved type 'vec5f'"]]);
       }).pipe(Effect.provide(fake.layer));
@@ -322,7 +326,9 @@ describe("GpuPipeline", () => {
           vertex: { module },
         });
       }).pipe(Effect.provide(fake.layer));
-      expect(Arr.filter(fake.created, (o) => o.kind.endsWith("Pipeline")).length).toBe(3);
+      expect(
+        Array.filter(fake.created, (fakeObject) => fakeObject.kind.endsWith("Pipeline")).length,
+      ).toBe(3);
     }),
   );
 
@@ -410,11 +416,11 @@ const Particle: GpuBuffer.LayoutLike<{
 }> = {
   size: 16,
   read: (view, at) => ({
-    position: Arr.map([0, 4, 8], (k) => view.getFloat32(at + k, true)),
+    position: Array.map([0, 4, 8], (position) => view.getFloat32(at + position, true)),
     speed: view.getFloat32(at + 12, true),
   }),
   write: (view, at, { position, speed }) => {
-    Arr.forEach(position, (v, k) => view.setFloat32(at + 4 * k, v, true));
+    Array.forEach(position, (value, index) => view.setFloat32(at + 4 * index, value, true));
     view.setFloat32(at + 12, speed, true);
   },
 };
@@ -434,7 +440,7 @@ describe("GpuBuffer", () => {
         { position: [5, 6, 7], speed: 8 },
       ]),
     );
-    expect(Array.from(bytes)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(globalThis.Array.from(bytes)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(GpuBuffer.encode(scalar(1), [1]).byteLength).toBe(4);
   });
 
@@ -479,12 +485,17 @@ describe("GpuBuffer", () => {
             UNIFORM,
             new Uint16Array([0, 7, 9]).subarray(1),
           );
+
           return [raw, view] as const;
         }),
       ).pipe(Effect.provide(fake.layer));
       expect([first.size, second.size]).toEqual([4, 4]);
-      expect(Option.map(fake.contents("raw"), Array.from)).toEqual(Option.some([1, 2, 3, 0]));
-      expect(Option.map(fake.contents("view"), Array.from)).toEqual(Option.some([7, 0, 9, 0]));
+      expect(Option.map(fake.contents("raw"), globalThis.Array.from)).toEqual(
+        Option.some([1, 2, 3, 0]),
+      );
+      expect(Option.map(fake.contents("view"), globalThis.Array.from)).toEqual(
+        Option.some([7, 0, 9, 0]),
+      );
       expect(fake.contents("missing")).toEqual(Option.none());
     }),
   );
@@ -517,7 +528,8 @@ describe("GpuCanvas", () => {
       const fake = GpuTesting.make();
       const log: Array<string> = [];
       const context = {
-        configure: (c: GPUCanvasConfiguration) => log.push(`configure ${c.format} ${c.alphaMode}`),
+        configure: (current: GPUCanvasConfiguration) =>
+          log.push(`configure ${current.format} ${current.alphaMode}`),
         unconfigure: () => log.push("unconfigure"),
         getCurrentTexture: () => ({ createView: () => "view" }),
       };
@@ -537,14 +549,14 @@ describe("GpuCanvas", () => {
       const fake = GpuTesting.make();
       const context = { configure: () => {}, unconfigure: () => {}, getCurrentTexture: () => ({}) };
       const format = yield* Effect.scoped(
-        GpuCanvas.GpuCanvas.useSync((c) => c.format).pipe(
+        GpuCanvas.GpuCanvas.useSync((current) => current.format).pipe(
           Effect.provide(Layer.provideMerge(GpuCanvas.layer(canvas(context)), fake.layer)),
           Effect.provideService(Gpu.Navigator, Option.none()),
         ),
       );
       expect(format).toBe("bgra8unorm");
       const chosen = yield* Effect.scoped(
-        GpuCanvas.GpuCanvas.useSync((c) => c.format).pipe(
+        GpuCanvas.GpuCanvas.useSync((current) => current.format).pipe(
           Effect.provide(
             Layer.provideMerge(
               GpuCanvas.layer(canvas(context), { format: "rgba16float" }),
@@ -600,6 +612,7 @@ describe("device loss", () => {
           if (fake.devicesRequested() === 1) fake.lose("unknown", "gpu process crashed");
           // The first device is lost while this waits.
           if (fake.devicesRequested() === 1) return yield* Effect.never;
+
           return fake.devicesRequested();
         }),
       );

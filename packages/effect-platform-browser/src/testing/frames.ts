@@ -6,7 +6,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -97,7 +97,7 @@ const registry = <A>() => {
   const counter = { next: 1 };
   /** Hands the pending callbacks to the oldest waiter, if there are both. */
   const wake = (): void => {
-    if (Arr.isReadonlyArrayNonEmpty(callbacks))
+    if (Array.isReadonlyArrayNonEmpty(callbacks))
       Option.map(Option.fromUndefinedOr(waiters.shift()), (resume) => resume());
   };
   return {
@@ -113,14 +113,14 @@ const registry = <A>() => {
     },
     remove: (handle: number): void => {
       Option.map(
-        Arr.findFirstIndex(callbacks, (callback) => callback.handle === handle),
+        Array.findFirstIndex(callbacks, (callback) => callback.handle === handle),
         (index) => callbacks.splice(index, 1),
       );
     },
     /** Takes every callback, once there is at least one. */
     take: Effect.callback<ReadonlyArray<Callback<A>>>((resume) => {
       const drain = () => resume(Effect.succeed(callbacks.splice(0)));
-      if (Arr.isReadonlyArrayNonEmpty(callbacks)) drain();
+      if (Array.isReadonlyArrayNonEmpty(callbacks)) drain();
       else waiters.push(drain);
     }),
   };
@@ -174,7 +174,7 @@ export const make = (options?: Options): Fixture => {
       frame: (milliseconds) =>
         Effect.map(frames.take, (due) => {
           clock.now += milliseconds ?? settings.frameDuration;
-          Arr.forEach(due, (callback) => callback.run(clock.now));
+          Array.forEach(due, (callback) => callback.run(clock.now));
         }),
       idle: (period) =>
         Effect.map(idles.take, (due) => {
@@ -182,11 +182,11 @@ export const make = (options?: Options): Fixture => {
             didTimeout: period?.didTimeout ?? false,
             timeRemaining: () => period?.timeRemaining ?? 50,
           };
-          Arr.forEach(due, (callback) => callback.run(deadline));
+          Array.forEach(due, (callback) => callback.run(deadline));
         }),
       pending: Effect.sync(() => ({
         frames: frames.callbacks.length,
-        idle: Arr.map(idles.callbacks, (callback) => callback.timeout),
+        idle: Array.map(idles.callbacks, (callback) => callback.timeout),
       })),
     }),
   };

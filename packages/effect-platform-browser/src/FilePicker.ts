@@ -20,13 +20,13 @@ import type {
   DirectoryHandleLike,
   FileHandleLike,
 } from "@thomasfosterau/effect-platform-worker-shared/BrowserFileSystem";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { reasonOf } from "./internal/dom.ts";
 import { ambientFilePicker } from "./internal/globals.ts";
@@ -231,7 +231,7 @@ export class FilePicker extends Context.Service<
     readonly supported: boolean;
     readonly open: (
       options?: OpenOptions,
-    ) => Effect.Effect<Arr.NonEmptyReadonlyArray<FileHandleLike>, FilePickerError>;
+    ) => Effect.Effect<Array.NonEmptyReadonlyArray<FileHandleLike>, FilePickerError>;
     readonly save: (options?: SaveOptions) => Effect.Effect<FileHandleLike, FilePickerError>;
     readonly directory: (
       options?: DirectoryOptions,
@@ -268,7 +268,7 @@ export const make = (pickers?: FilePickerLike): FilePicker["Service"] => {
     supported: true,
     open: (options) =>
       call("open", () => pickers.showOpenFilePicker(options)).pipe(
-        Effect.filterOrFail(Arr.isReadonlyArrayNonEmpty, () =>
+        Effect.filterOrFail(Array.isReadonlyArrayNonEmpty, () =>
           pickerError("open", "Aborted", undefined),
         ),
       ),
@@ -340,10 +340,10 @@ export interface PermissionHandleLike {
 type Handle = FileHandleLike | DirectoryHandleLike;
 
 const hasPermissionMethods = (handle: Handle): handle is Handle & PermissionHandleLike =>
-  P.hasProperty(handle, "queryPermission") &&
-  P.isFunction(handle.queryPermission) &&
-  P.hasProperty(handle, "requestPermission") &&
-  P.isFunction(handle.requestPermission);
+  Predicate.hasProperty(handle, "queryPermission") &&
+  Predicate.isFunction(handle.queryPermission) &&
+  Predicate.hasProperty(handle, "requestPermission") &&
+  Predicate.isFunction(handle.requestPermission);
 
 const askHandle = (
   handle: Handle,

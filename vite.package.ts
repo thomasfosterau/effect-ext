@@ -20,11 +20,11 @@
  *   name through an alias to `src/`, and a sibling is consumed through its
  *   `dist/`, hence the build edge on every task.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { defineConfig } from "vite-plus";
 
 /** One Istanbul threshold per metric, in percent. */
@@ -108,7 +108,7 @@ const testOptions = (
       // floors the AI abstractions and the evals toolkit arrived with.
       thresholds: {
         ...resolveCoverageThresholds(floor),
-        ...R.map(globFloors, (glob) => ({ ...resolveCoverageThresholds(glob) })),
+        ...Record.map(globFloors, (glob) => ({ ...resolveCoverageThresholds(glob) })),
       },
     },
   };
@@ -286,7 +286,7 @@ export const distExportsPackageConfig = ({
   coverageExclude = [],
 }: DistExportsPackageConfigOptions) => {
   const srcDir = new URL("./src/", url).pathname;
-  const entry = R.fromEntries(Arr.map(entries, (one) => [one, `src/${one}.ts`] as const));
+  const entry = Record.fromEntries(Array.map(entries, (one) => [one, `src/${one}.ts`] as const));
   // `index` → the package name, `<dir>/index` → `<name>/<dir>`, `<key>` → `<name>/<key>`.
   const specifier = (one: string) =>
     one === "index" ? name : `${name}/${one.replace(/\/index$/, "")}`;
@@ -346,7 +346,7 @@ export const distExportsPackageConfig = ({
       // tsconfig.test.json's `paths` type-checks them), so the runner resolves
       // that name to `src/` rather than to the built `dist/` that `exports`
       // points at — a unit run never needs a build first.
-      alias: Arr.map(entries, (one) => ({
+      alias: Array.map(entries, (one) => ({
         find: new RegExp(`^${escapeRegExp(specifier(one))}$`),
         replacement: `${srcDir}${one}.ts`,
       })),

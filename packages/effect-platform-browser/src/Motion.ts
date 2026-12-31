@@ -9,7 +9,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -223,8 +223,12 @@ const toOrientation = ({ alpha, beta, gamma }: OrientationEventLike): Orientatio
 });
 
 const toVec3 = (axes: AxesLike | null): Option.Option<Vec3> =>
-  Option.flatMap(Option.fromNullOr(axes), ({ x, y, z }) =>
-    Option.all({ x: Option.fromNullOr(x), y: Option.fromNullOr(y), z: Option.fromNullOr(z) }),
+  Option.flatMap(Option.fromNullOr(axes), ({ x: xValue, y: yValue, z: zValue }) =>
+    Option.all({
+      x: Option.fromNullOr(xValue),
+      y: Option.fromNullOr(yValue),
+      z: Option.fromNullOr(zValue),
+    }),
   );
 
 const toMotion = (event: MotionEventLike): MotionReading => ({
@@ -298,7 +302,7 @@ export const make = (environment?: MotionEnvironment): Motion["Service"] => {
           }),
         { concurrency: "unbounded" },
       ),
-      (answers) => (Arr.every(answers, (answer) => answer === "granted") ? "granted" : "denied"),
+      (answers) => (Array.every(answers, (answer) => answer === "granted") ? "granted" : "denied"),
     ),
     orientation: (options) => {
       const absolute = options?.absolute === true;

@@ -28,6 +28,7 @@ const makeStub = (readings: ReadonlyArray<Dictation.ProviderTranscript> = READIN
         return Stream.fromIterable(readings);
       },
     });
+
     return { dictation, calls };
   });
 

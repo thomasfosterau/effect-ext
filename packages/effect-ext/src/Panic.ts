@@ -164,8 +164,8 @@ export type Panic =
  * @category guards
  * @since 0.5.0
  */
-export const isPanic = (u: unknown): u is Panic =>
-  u instanceof IndexOutOfBoundsError ||
-  u instanceof CapacityError ||
-  u instanceof CharBoundaryError ||
-  u instanceof InvalidArgumentError;
+export const isPanic = (input: unknown): input is Panic =>
+  input instanceof IndexOutOfBoundsError ||
+  input instanceof CapacityError ||
+  input instanceof CharBoundaryError ||
+  input instanceof InvalidArgumentError;

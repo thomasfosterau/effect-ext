@@ -24,7 +24,7 @@
 
 import { flow } from "effect/Function";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 // ── Chat request ──────────────────────────────────────────────────────
@@ -409,4 +409,7 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
  * Serialises `value` as JSON text, with `JSON.stringify`'s contract: an
  * `undefined` value (a tool that returns nothing) has no JSON text, so it is `None` and its key is left off the serialised request body.
  */
-export const stringifyJson = flow(Option.liftPredicate(P.isNotUndefined), Option.map(encodeJson));
+export const stringifyJson = flow(
+  Option.liftPredicate(Predicate.isNotUndefined),
+  Option.map(encodeJson),
+);

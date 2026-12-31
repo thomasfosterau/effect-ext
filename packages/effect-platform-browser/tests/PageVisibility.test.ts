@@ -24,6 +24,7 @@ describe("PageVisibility", () => {
           yield* control.set("hidden");
           yield* control.set("hidden");
           yield* control.set("visible");
+
           return { seen: yield* Fiber.join(seen), now: yield* PageVisibility.state };
         }),
         TestPageVisibility.layer(),
@@ -55,6 +56,7 @@ describe("PageVisibility", () => {
           entries.push("hidden");
           yield* control.set("visible");
           yield* Fiber.join(fiber);
+
           return entries;
         }),
         TestPageVisibility.layer("hidden"),
@@ -81,6 +83,7 @@ describe("PageVisibility", () => {
           entries.push(yield* Queue.take(events));
           yield* Fiber.interrupt(fiber);
           entries.push(yield* Queue.take(events));
+
           return entries;
         }),
         TestPageVisibility.layer(),

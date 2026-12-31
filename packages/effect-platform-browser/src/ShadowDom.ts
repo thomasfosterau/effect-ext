@@ -6,10 +6,10 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import type * as Scope from "effect/Scope";
 import { Document, type DomError, domError, tryDom } from "./Document.ts";
 
@@ -87,7 +87,7 @@ export const resolveStyles = (
   Effect.forEach(
     styles,
     (style) =>
-      P.isString(style) ? build("resolveStyles", document, style) : Effect.succeed(style),
+      Predicate.isString(style) ? build("resolveStyles", document, style) : Effect.succeed(style),
     { concurrency: 1 },
   );
 
@@ -130,7 +130,8 @@ export const attach = (
       onNone: () => tryDom("attachShadow", () => host.attachShadow(init)),
       onSome: Effect.succeed,
     });
-    if (Arr.isReadonlyArrayNonEmpty(sheets)) {
+
+    if (Array.isReadonlyArrayNonEmpty(sheets)) {
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, ...sheets];
     }
     return root;

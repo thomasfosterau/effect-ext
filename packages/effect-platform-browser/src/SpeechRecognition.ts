@@ -9,15 +9,15 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type { LanguageTag } from "@thomasfosterau/effect-ext/Langtag";
@@ -178,12 +178,12 @@ const ERROR_CODES: ReadonlyArray<readonly [string, SpeechRecognitionErrorReason]
 
 const reasonOfCode = (code: string): SpeechRecognitionErrorReason =>
   Option.match(
-    Arr.findFirst(ERROR_CODES, ([known]) => known === code),
+    Array.findFirst(ERROR_CODES, ([known]) => known === code),
     { onNone: () => "Failed", onSome: ([, reason]) => reason },
   );
 
 const codeOf = (event: unknown): string =>
-  P.hasProperty(event, "error") && P.isString(event.error) ? event.error : "";
+  Predicate.hasProperty(event, "error") && Predicate.isString(event.error) ? event.error : "";
 
 /** The structural shape of a `SpeechRecognitionEvent`'s results. */
 interface ResultListLike {
@@ -201,30 +201,30 @@ interface ResultListLike {
  * `SpeechRecognitionResultList`, the one array-like it carries.
  */
 const isResultList = (value: unknown): value is ResultListLike =>
-  P.hasProperty(value, "length") && P.isNumber(value.length);
+  Predicate.hasProperty(value, "length") && Predicate.isNumber(value.length);
 
 /** `from`, `from + 1`, …, up to but excluding `to`. */
 const indices = (from: number, to: number): ReadonlyArray<number> =>
-  to > from ? Arr.range(from, to - 1) : [];
+  to > from ? Array.range(from, to - 1) : [];
 
 /** The results a `result` event reports: those from `resultIndex` on. */
 const resultsOf = (event: unknown): ReadonlyArray<Result> => {
   if (
-    !P.hasProperty(event, "resultIndex") ||
-    !P.isNumber(event.resultIndex) ||
-    !P.hasProperty(event, "results") ||
+    !Predicate.hasProperty(event, "resultIndex") ||
+    !Predicate.isNumber(event.resultIndex) ||
+    !Predicate.hasProperty(event, "results") ||
     !isResultList(event.results)
   ) {
     return [];
   }
   const results = event.results;
-  return Arr.map(indices(event.resultIndex, results.length), (index) => {
+  return Array.map(indices(event.resultIndex, results.length), (index) => {
     const result = results[index];
-    const alternatives = Arr.map(indices(0, result.length), (n): Alternative => ({
-      transcript: result[n].transcript,
-      confidence: result[n].confidence,
+    const alternatives = Array.map(indices(0, result.length), (count): Alternative => ({
+      transcript: result[count].transcript,
+      confidence: result[count].confidence,
     }));
-    const best = Option.getOrElse(Arr.head(alternatives), () => ({
+    const best = Option.getOrElse(Array.head(alternatives), () => ({
       transcript: "",
       confidence: 0,
     }));
@@ -262,7 +262,7 @@ const sessionListeners = (
   state: { ended: boolean },
 ) => ({
   result: (event: unknown): void => {
-    Arr.forEach(resultsOf(event), (result) => Queue.offerUnsafe(queue, result));
+    Array.forEach(resultsOf(event), (result) => Queue.offerUnsafe(queue, result));
   },
   error: (event: unknown): void => {
     const code = codeOf(event);
@@ -315,13 +315,15 @@ export const make = (factory?: SpeechRecognitionFactoryLike): SpeechRecognition[
   const listen = (options?: ListenOptions) =>
     Stream.callback<Result, SpeechRecognitionError>((queue) => {
       const state = { ended: false };
-      const listeners = R.toEntries(sessionListeners(queue, state));
+      const listeners = Record.toEntries(sessionListeners(queue, state));
       return Effect.acquireRelease(
         Effect.try({
           try: () => {
             const recognition = factory();
             configure(recognition, options ?? {});
-            Arr.forEach(listeners, ([type, f]) => recognition.addEventListener(type, f));
+            Array.forEach(listeners, ([type, transform]) =>
+              recognition.addEventListener(type, transform),
+            );
             recognition.start();
             return recognition;
           },
@@ -329,7 +331,9 @@ export const make = (factory?: SpeechRecognitionFactoryLike): SpeechRecognition[
         }),
         (recognition) =>
           Effect.sync(() => {
-            Arr.forEach(listeners, ([type, f]) => recognition.removeEventListener(type, f));
+            Array.forEach(listeners, ([type, transform]) =>
+              recognition.removeEventListener(type, transform),
+            );
             if (!state.ended) recognition.abort();
           }),
       ).pipe(

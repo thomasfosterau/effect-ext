@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -32,7 +32,7 @@ const stubStore = (items: ReadonlyArray<CookieStore.CookieListItemLike> = []) =>
       answer(
         "get",
         name,
-        Arr.findFirst(items, (item) => item.name === name).pipe(Option.getOrNull),
+        Array.findFirst(items, (item) => item.name === name).pipe(Option.getOrNull),
       ),
     getAll: (options?: CookieStore.GetAllOptions) => answer("getAll", options, items),
     set: (init: Init) => answer("set", init, undefined),
@@ -87,7 +87,7 @@ const eventually = (check: () => boolean, tries = 100): Effect.Effect<void> =>
 const logged = <A, E>(effect: Effect.Effect<A, E>) => {
   const messages: Array<string> = [];
   const logger = Logger.make(({ message }) => {
-    messages.push(...Arr.map(Arr.ensure(message), String));
+    messages.push(...Array.map(Array.ensure(message), String));
   });
   return Effect.map(Effect.provide(effect, Logger.layer([logger])), (value) => ({
     value,
@@ -137,7 +137,7 @@ describe("CookieStore over cookieStore", () => {
       yield* service.delete("a");
       yield* service.delete("b", { domain: "example.com", path: "/app", partitioned: true });
       yield* service.getAll({ name: "a" });
-      expect(Arr.map(calls, (call) => call.argument)).toEqual([
+      expect(Array.map(calls, (call) => call.argument)).toEqual([
         { name: "a", value: "1", path: "/", sameSite: "strict", partitioned: false },
         {
           name: "b",
@@ -204,7 +204,7 @@ describe("CookieStore over document.cookie", () => {
       expect(yield* service.get("note")).toEqual(Option.some({ name: "note", value: "a b" }));
       expect(yield* service.get("missing")).toEqual(Option.none());
       expect(yield* service.getAll({ name: "lang" })).toEqual([{ name: "lang", value: "en" }]);
-      expect(Arr.map(yield* service.getAll(), (cookie) => cookie.name)).toEqual([
+      expect(Array.map(yield* service.getAll(), (cookie) => cookie.name)).toEqual([
         "theme",
         "lang",
         "note",
@@ -287,7 +287,7 @@ describe("CookieStore.cookie", () => {
       expect(error._tag).toBe("SchemaError");
       yield* provide(visits.set(4, { path: "/app" }));
       yield* provide(visits.remove());
-      expect(Arr.map(calls.slice(-2), (call) => call.argument)).toEqual([
+      expect(Array.map(calls.slice(-2), (call) => call.argument)).toEqual([
         { name: "visits", value: "4", path: "/app", sameSite: "strict", partitioned: false },
         { name: "visits", path: "/", partitioned: false },
       ]);
@@ -314,7 +314,7 @@ describe("CookieStore.cookie", () => {
       fire([{ name: "visits", value: "2" }], [{ name: "visits" }]);
       const { value, messages } = yield* Fiber.join(fiber);
       expect(value).toEqual([Option.some(1), Option.some(2), Option.none()]);
-      expect(Arr.filter(messages, (message) => message.includes("dropped"))).toEqual([
+      expect(Array.filter(messages, (message) => message.includes("dropped"))).toEqual([
         "cookie visits: dropped a value",
       ]);
     }),

@@ -4,7 +4,7 @@
  * URLs read back are the inputs.
  */
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as fc from "fast-check";
@@ -50,15 +50,15 @@ const EMPTY: Scan = { open: [], texts: [], errors: [] };
 
 const step = (scan: Scan, token: string): Scan => {
   if (!token.startsWith("<")) {
-    const element = Arr.last(scan.open);
+    const element = Array.last(scan.open);
     return {
       open: Option.match(element, {
         onNone: () => scan.open,
-        onSome: (e) => [...scan.open.slice(0, -1), { name: e.name, text: true }],
+        onSome: (entry) => [...scan.open.slice(0, -1), { name: entry.name, text: true }],
       }),
       texts: Option.match(element, {
         onNone: () => scan.texts,
-        onSome: (e) => [...scan.texts, [e.name, unescape(token)] as const],
+        onSome: (entry) => [...scan.texts, [entry.name, unescape(token)] as const],
       }),
       errors: token.includes(">") ? [...scan.errors, `stray > in ${token}`] : scan.errors,
     };
@@ -68,13 +68,13 @@ const step = (scan: Scan, token: string): Scan => {
   const [, closing, name = "", , selfClosing] = tag;
   if (selfClosing === "/") return scan;
   if (closing !== "/") return { ...scan, open: [...scan.open, { name, text: false }] };
-  const element = Arr.last(scan.open);
+  const element = Array.last(scan.open);
   return {
     open: scan.open.slice(0, -1),
-    texts: Option.exists(element, (e) => !e.text)
+    texts: Option.exists(element, (entry) => !entry.text)
       ? [...scan.texts, [name, ""] as const]
       : scan.texts,
-    errors: Option.exists(element, (e) => e.name === name)
+    errors: Option.exists(element, (entry) => entry.name === name)
       ? scan.errors
       : [...scan.errors, `</${name}> closes the wrong element`],
   };
@@ -87,17 +87,17 @@ const step = (scan: Scan, token: string): Scan => {
  * element's text by name.
  */
 const check = (xml: string) => {
-  const scan = Arr.reduce(xml.replace(/^<\?xml [^?]*\?>/, "").split(/(?=<)|(?<=>)/), EMPTY, step);
+  const scan = Array.reduce(xml.replace(/^<\?xml [^?]*\?>/, "").split(/(?=<)|(?<=>)/), EMPTY, step);
   const errors = [
     ...(XML_CHAR.test(xml) ? [] : ["a character XML forbids"]),
     ...(/&(?!(amp|lt|gt|quot|apos|#[0-9]+|#x[0-9A-Fa-f]+);)/.test(xml) ? ["a bare &"] : []),
     ...scan.errors,
-    ...scan.open.map((e) => `<${e.name}> left open`),
+    ...scan.open.map((entry) => `<${entry.name}> left open`),
   ];
   const textsOf = (name: string) =>
-    Arr.map(
-      Arr.filter(scan.texts, ([n]) => n === name),
-      ([, t]) => t,
+    Array.map(
+      Array.filter(scan.texts, ([node]) => node === name),
+      ([, target]) => target,
     );
   return { errors, textsOf };
 };
@@ -107,13 +107,13 @@ const text = fc.oneof(
   fc.string({ unit: fc.constantFrom("a", " ", "&", "<", ">", '"', "'", "é", "\u0001", "\uFFFE") }),
   fc.string({ unit: "grapheme" }),
 );
-const xmlText = (s: string) =>
-  s.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "");
+const xmlText = (source: string) =>
+  source.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "");
 
 const path = fc
   .string({ unit: fc.constantFrom("a", "/", "&", "<", '"', "'", "?", "=", "#", " ", "é", "%") })
   // `//host` would be a network-path reference, which `UrlPath` refuses.
-  .map((p) => UrlPath.parse(`/${p.replace(/^\/+/, "")}`))
+  .map((part) => UrlPath.parse(`/${part.replace(/^\/+/, "")}`))
   .filter(Option.isSome)
   .map(({ value }) => value);
 
@@ -126,11 +126,11 @@ describe("XML document properties", () => {
         const { errors, textsOf } = check(
           renderSitemap(
             BASE,
-            paths.map((p) => ({ path: p })),
+            paths.map((part) => ({ path: part })),
           ),
         );
         expect(errors).toStrictEqual([]);
-        expect(textsOf("loc")).toStrictEqual(paths.map((p) => new URL(p, BASE).toString()));
+        expect(textsOf("loc")).toStrictEqual(paths.map((part) => new URL(part, BASE).toString()));
       }),
     );
   });
@@ -144,9 +144,9 @@ describe("XML document properties", () => {
           const { errors, textsOf } = check(
             renderAtom(
               { base: BASE, title, updated: when, subtitle: title },
-              entries.map(([p, t, summary]) => ({
-                path: p,
-                title: t,
+              entries.map(([part, target, summary]) => ({
+                path: part,
+                title: target,
                 updated: when,
                 summary,
                 content: summary,
@@ -155,7 +155,7 @@ describe("XML document properties", () => {
           );
           expect(errors).toStrictEqual([]);
           expect(textsOf("title")).toStrictEqual(
-            [title, ...entries.map(([, t]) => t)].map(xmlText),
+            [title, ...entries.map(([, target]) => target)].map(xmlText),
           );
         },
       ),
@@ -168,11 +168,18 @@ describe("XML document properties", () => {
         const { errors, textsOf } = check(
           renderRss(
             { base: BASE, title, description: title },
-            items.map(([p, t, content]) => ({ path: p, title: t, content, categories: [t] })),
+            items.map(([part, target, content]) => ({
+              path: part,
+              title: target,
+              content,
+              categories: [target],
+            })),
           ),
         );
         expect(errors).toStrictEqual([]);
-        expect(textsOf("title")).toStrictEqual([title, ...items.map(([, t]) => t)].map(xmlText));
+        expect(textsOf("title")).toStrictEqual(
+          [title, ...items.map(([, target]) => target)].map(xmlText),
+        );
       }),
     );
   });

@@ -3,14 +3,14 @@
  * schema.org JSON-LD metadata, read through the polite client so an
  * untrusted URL can't reach a private address or a disallowed path.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import {
   type FetchError,
   fetchPage,
@@ -35,7 +35,7 @@ export interface PageMetadata {
   /** `article:published_time` or JSON-LD `datePublished`, as written. */
   readonly published: Option.Option<string>;
   /** Every `og:*`, `article:*` and `twitter:*` property, each with every value it was given. */
-  readonly properties: R.ReadonlyRecord<string, ReadonlyArray<string>>;
+  readonly properties: Record.ReadonlyRecord<string, ReadonlyArray<string>>;
   /** Every JSON-LD node, `@graph`s flattened. */
   readonly jsonLd: ReadonlyArray<Schema.JsonObject>;
   /** Their `@type`s (`NewsArticle`, `Product`, `Organization`, …). */
@@ -63,8 +63,8 @@ const JsonLd = Schema.fromJsonString(Schema.Json);
 /** A JSON-LD node: a JSON object (its `@type`, `headline`, …). */
 type Node = Schema.JsonObject;
 
-const isList = (value: Schema.Json): value is Schema.JsonArray => Array.isArray(value);
-const isNode = (value: Schema.Json): value is Node => P.isObject(value) && !isList(value);
+const isList = (value: Schema.Json): value is Schema.JsonArray => globalThis.Array.isArray(value);
+const isNode = (value: Schema.Json): value is Node => Predicate.isObject(value) && !isList(value);
 
 /** A node's property; a JSON `null` says nothing, so it is absent too. */
 const field = (node: Node, key: string): Option.Option<Schema.Json> =>
@@ -72,11 +72,11 @@ const field = (node: Node, key: string): Option.Option<Schema.Json> =>
 
 /** A JSON-LD value as nodes: an array's members, a `@graph`'s members, or itself. */
 const nodesOf = (value: Schema.Json): ReadonlyArray<Node> => {
-  if (isList(value)) return Arr.flatMap(value, nodesOf);
+  if (isList(value)) return Array.flatMap(value, nodesOf);
   if (!isNode(value)) return [];
   return Option.match(Option.filter(field(value, "@graph"), isList), {
     onNone: () => [value],
-    onSome: (graph) => Arr.flatMap(graph, nodesOf),
+    onSome: (graph) => Array.flatMap(graph, nodesOf),
   });
 };
 
@@ -85,13 +85,17 @@ const typesOf = (node: Node): ReadonlyArray<string> =>
   Option.match(field(node, "@type"), {
     onNone: () => [],
     onSome: (type) =>
-      P.isString(type) ? [type] : isList(type) ? Arr.filter(type, P.isString) : [],
+      Predicate.isString(type)
+        ? [type]
+        : isList(type)
+          ? Array.filter(type, Predicate.isString)
+          : [],
   });
 
 /** A JSON-LD value as text: a string, or a `url` / `name` inside an object (an `ImageObject`, a `Person`). */
 const textOf = (value: Schema.Json): Option.Option<string> => {
-  if (P.isString(value)) return Option.some(value);
-  if (isList(value)) return Arr.head(Arr.getSomes(Arr.map(value, textOf)));
+  if (Predicate.isString(value)) return Option.some(value);
+  if (isList(value)) return Array.head(Array.getSomes(Array.map(value, textOf)));
   if (isNode(value)) return Option.orElse(textAt(value, "url"), () => textAt(value, "name"));
   return Option.none();
 };
@@ -102,13 +106,13 @@ const textAt = (node: Node, key: string): Option.Option<string> =>
 
 const clean = (value: Option.Option<string>) =>
   Option.filter(
-    Option.map(value, (text) => Str.trim(text.replace(/\s+/g, " "))),
-    Str.isNonEmpty,
+    Option.map(value, (text) => String.trim(text.replace(/\s+/g, " "))),
+    String.isNonEmpty,
   );
 
 /** The first candidate that is `Some`, tried in order. */
 const first = (...candidates: ReadonlyArray<() => Option.Option<string>>) =>
-  Arr.reduce(candidates, Option.none<string>(), (found, next) => Option.orElse(found, next));
+  Array.reduce(candidates, Option.none<string>(), (found, next) => Option.orElse(found, next));
 
 /**
  * Reads the metadata of a parsed page. Open Graph wins over Twitter cards,
@@ -119,52 +123,55 @@ const first = (...candidates: ReadonlyArray<() => Option.Option<string>>) =>
 export const extractMetadata = (html: HtmlPage): PageMetadata => {
   const root = html.document.documentElement;
   const metas = root.descendants("meta");
-  const properties = Arr.reduce(metas, R.empty<string, ReadonlyArray<string>>(), (all, meta) =>
-    Option.match(
-      Option.all([
-        Option.map(
-          Option.orElse(meta.attribute("property"), () => meta.attribute("name")),
-          Str.toLowerCase,
-        ),
-        meta.attribute("content"),
-      ]),
-      {
-        onNone: () => all,
-        onSome: ([key, content]) =>
-          /^(og|article|twitter):/.test(key)
-            ? { ...all, [key]: [...(all[key] ?? []), content] }
-            : all,
-      },
-    ),
+  const properties = Array.reduce(
+    metas,
+    Record.empty<string, ReadonlyArray<string>>(),
+    (all, meta) =>
+      Option.match(
+        Option.all([
+          Option.map(
+            Option.orElse(meta.attribute("property"), () => meta.attribute("name")),
+            String.toLowerCase,
+          ),
+          meta.attribute("content"),
+        ]),
+        {
+          onNone: () => all,
+          onSome: ([key, content]) =>
+            /^(og|article|twitter):/.test(key)
+              ? { ...all, [key]: [...(all[key] ?? []), content] }
+              : all,
+        },
+      ),
   );
-  const property = (key: string) => clean(Option.flatMap(R.get(properties, key), Arr.head));
+  const property = (key: string) => clean(Option.flatMap(Record.get(properties, key), Array.head));
   const named = (name: string) =>
     clean(
       Option.flatMap(
-        Arr.findFirst(metas, (meta) =>
-          Option.exists(meta.attribute("name"), (value) => Str.toLowerCase(value) === name),
+        Array.findFirst(metas, (meta) =>
+          Option.exists(meta.attribute("name"), (value) => String.toLowerCase(value) === name),
         ),
         (meta) => meta.attribute("content"),
       ),
     );
 
-  const scripts = Arr.filter(root.descendants("script"), (script) =>
+  const scripts = Array.filter(root.descendants("script"), (script) =>
     Option.exists(
       script.attribute("type"),
-      (type) => Str.toLowerCase(Str.trim(type)) === "application/ld+json",
+      (type) => String.toLowerCase(String.trim(type)) === "application/ld+json",
     ),
   );
   // A page's broken JSON-LD block is skipped, not fatal.
-  const jsonLd = Arr.flatMap(scripts, (script) =>
+  const jsonLd = Array.flatMap(scripts, (script) =>
     Option.match(Schema.decodeOption(JsonLd)(script.textContent), {
       onNone: () => [],
       onSome: nodesOf,
     }),
   );
-  const primary = Arr.head(jsonLd);
+  const primary = Array.head(jsonLd);
   const fromJsonLd = (key: string) => clean(Option.flatMap(primary, (node) => textAt(node, key)));
 
-  const canonical = Arr.head(
+  const canonical = Array.head(
     hrefs(html, "link", (link) => hasToken(link.attribute("rel"), "canonical")),
   );
   return {
@@ -180,7 +187,7 @@ export const extractMetadata = (html: HtmlPage): PageMetadata => {
       () => property("twitter:title"),
       () => fromJsonLd("headline"),
       () => fromJsonLd("name"),
-      () => clean(Option.map(Arr.head(root.descendants("title")), (title) => title.textContent)),
+      () => clean(Option.map(Array.head(root.descendants("title")), (title) => title.textContent)),
     ),
     description: html.directives.nosnippet
       ? Option.none()
@@ -206,7 +213,7 @@ export const extractMetadata = (html: HtmlPage): PageMetadata => {
       () =>
         clean(
           Option.flatMap(
-            Arr.findFirst(jsonLd, (node) => Arr.contains(typesOf(node), "WebSite")),
+            Array.findFirst(jsonLd, (node) => Array.contains(typesOf(node), "WebSite")),
             (node) => textAt(node, "name"),
           ),
         ),
@@ -218,7 +225,7 @@ export const extractMetadata = (html: HtmlPage): PageMetadata => {
     ),
     properties,
     jsonLd,
-    schemaTypes: Arr.dedupe(Arr.flatMap(jsonLd, (node) => typesOf(node))),
+    schemaTypes: Array.dedupe(Array.flatMap(jsonLd, (node) => typesOf(node))),
   };
 };
 
@@ -252,5 +259,6 @@ export const previewLink = (submitted: string) =>
     if (!isHtml(page)) return yield* reject("not-html");
     // The HTML parser accepts any markup; it fails only past its size limits.
     const html = yield* readHtml(page).pipe(Effect.mapError(() => reject("too-large")));
+
     return extractMetadata(html);
   });

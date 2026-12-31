@@ -6,11 +6,11 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { AiError, Decision, DecisionModel, EmbeddingModel, LanguageModel } from "effect/ai";
@@ -36,8 +36,8 @@ const gateway: Url.GatewayUrlConfig = {
 
 /** The `cf-aig-*` controls among `headers`, without the gateway's own auth and routing. */
 const controlsOf = (headers: Headers) =>
-  R.filter(
-    R.fromEntries(headers),
+  Record.filter(
+    Record.fromEntries(headers),
     (_, name) =>
       name.startsWith("cf-aig-") && name !== "cf-aig-authorization" && name !== "cf-aig-gateway-id",
   );
@@ -54,8 +54,8 @@ const stubFetch = (body: Schema.Json) => {
   return { controls, layer: Layer.succeed(FetchHttpClient.Fetch, fetch) };
 };
 
-const log = (n: number): Gateway.GatewayLog => ({
-  logId: Option.some(`log-${n}`),
+const log = (count: number): Gateway.GatewayLog => ({
+  logId: Option.some(`log-${count}`),
   requestId: Option.none(),
   step: Option.some("0"),
 });
@@ -154,7 +154,9 @@ describe("request options", () => {
         { retryDelay: "61 seconds" },
         { metadata: { "cf.user_id": "me" } },
         { metadata: { score: Number.NaN } },
-        { metadata: R.fromEntries(Arr.makeBy(11, (i) => [`k${i}`, i] as const)) },
+        {
+          metadata: Record.fromEntries(Array.makeBy(11, (index) => [`k${index}`, index] as const)),
+        },
       ];
 
       const reasons = yield* Effect.forEach(

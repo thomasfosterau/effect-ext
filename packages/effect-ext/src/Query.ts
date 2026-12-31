@@ -30,17 +30,17 @@
  * @since 0.5.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import { dual } from "effect/Function";
-import * as It from "effect/Iterable";
+import * as Iterable from "effect/Iterable";
 import * as Match from "effect/Match";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Edtf from "./Edtf.ts";
 import * as Paths from "./internal/query/paths.ts";
@@ -469,7 +469,7 @@ export const fields = <A>(): Fields<A> => ({
   lte: compare("lte"),
   gt: compare("gt"),
   gte: compare("gte"),
-  oneOf: (field, values) => ({ _tag: "In", field, values: Arr.fromIterable(values) }),
+  oneOf: (field, values) => ({ _tag: "In", field, values: Array.fromIterable(values) }),
   contains: text("contains"),
   startsWith: text("startsWith"),
   endsWith: text("endsWith"),
@@ -523,8 +523,8 @@ export const exists = <B>(relationship: string, filter: Filter<B>): Filter<unkno
   filter,
 });
 
-const isOr = P.isTagged("Or");
-const isNot = P.isTagged("Not");
+const isOr = Predicate.isTagged("Or");
+const isNot = Predicate.isTagged("Not");
 
 /**
  * Matches when every filter matches. Nested `And`s and `All`s are flattened
@@ -543,17 +543,17 @@ const isNot = P.isTagged("Not");
  * @category combinators
  */
 export const and = <A>(...filters: ReadonlyArray<Filter<A>>): Filter<A> => {
-  const flat = Arr.flatMap(filters, (filter): ReadonlyArray<Expr> =>
+  const flat = Array.flatMap(filters, (filter): ReadonlyArray<Expr> =>
     Match.value<Expr>(filter).pipe(
       Match.tag("All", () => []),
       Match.tag("And", (node) => node.filters),
       Match.orElse((node) => [node]),
     ),
   );
-  return Arr.match(flat, {
+  return Array.match(flat, {
     onEmpty: () => all,
     onNonEmpty: (nonEmpty) =>
-      nonEmpty.length === 1 ? Arr.headNonEmpty(nonEmpty) : { _tag: "And", filters: nonEmpty },
+      nonEmpty.length === 1 ? Array.headNonEmpty(nonEmpty) : { _tag: "And", filters: nonEmpty },
   });
 };
 
@@ -575,13 +575,13 @@ export const and = <A>(...filters: ReadonlyArray<Filter<A>>): Filter<A> => {
  * @category combinators
  */
 export const or = <A>(...filters: ReadonlyArray<Filter<A>>): Filter<A> => {
-  const flat = Arr.flatMap(filters, (filter): ReadonlyArray<Expr> =>
+  const flat = Array.flatMap(filters, (filter): ReadonlyArray<Expr> =>
     isOr(filter) ? filter.filters : [filter],
   );
-  return Arr.match(flat, {
+  return Array.match(flat, {
     onEmpty: () => ({ _tag: "Or", filters: [] }),
     onNonEmpty: (nonEmpty) =>
-      nonEmpty.length === 1 ? Arr.headNonEmpty(nonEmpty) : { _tag: "Or", filters: nonEmpty },
+      nonEmpty.length === 1 ? Array.headNonEmpty(nonEmpty) : { _tag: "Or", filters: nonEmpty },
   });
 };
 
@@ -676,7 +676,7 @@ export const orderBy =
   (self: Query<A>): Query<A> => ({ ...self, sort: [...self.sort, ...sort] });
 
 /**
- * Skips `n` more records. Negative and fractional counts are truncated to a
+ * Skips `total` more records. Negative and fractional counts are truncated to a
  * whole number of at least zero.
  *
  * @example
@@ -694,8 +694,8 @@ export const orderBy =
 export const skip: {
   (n: number): <A>(self: Query<A>) => Query<A>;
   <A>(self: Query<A>, n: number): Query<A>;
-} = dual(2, <A>(self: Query<A>, n: number): Query<A> => {
-  const count = whole(n);
+} = dual(2, <A>(self: Query<A>, total: number): Query<A> => {
+  const count = whole(total);
   return {
     ...self,
     offset: self.offset + count,
@@ -705,7 +705,7 @@ export const skip: {
 });
 
 /**
- * Keeps at most `n` records; a second `take` can only shrink the window.
+ * Keeps at most `count` records; a second `take` can only shrink the window.
  *
  * @example
  * ```ts
@@ -722,17 +722,18 @@ export const skip: {
 export const take: {
   (n: number): <A>(self: Query<A>) => Query<A>;
   <A>(self: Query<A>, n: number): Query<A>;
-} = dual(2, <A>(self: Query<A>, n: number): Query<A> => ({
+} = dual(2, <A>(self: Query<A>, count: number): Query<A> => ({
   ...self,
   limit: Option.some(
     Option.match(self.limit, {
-      onNone: () => whole(n),
-      onSome: (limit) => Math.min(limit, whole(n)),
+      onNone: () => whole(count),
+      onSome: (limit) => Math.min(limit, whole(count)),
     }),
   ),
 }));
 
-const whole = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 0);
+const whole = (count: number): number =>
+  Number.isFinite(count) ? Math.max(0, Math.trunc(count)) : 0;
 
 // ---------------------------------------------------------------------------
 // In-memory evaluation
@@ -747,22 +748,27 @@ const unwrap = (value: unknown): Option.Option<unknown> =>
  * Orders two values of the same {@link Ordered} kind; `None` for different
  * kinds, which no ordering comparison matches.
  */
-const compareValues = (a: unknown, b: unknown): Option.Option<-1 | 0 | 1> => {
-  if (P.isNumber(a) && P.isNumber(b)) return Option.some(Order.Number(a, b));
-  if (P.isString(a) && P.isString(b)) return Option.some(Order.String(a, b));
-  if (P.isBigInt(a) && P.isBigInt(b)) return Option.some(Order.BigInt(a, b));
-  if (P.isBoolean(a) && P.isBoolean(b)) return Option.some(Order.Boolean(a, b));
-  if (DateTime.isDateTime(a) && DateTime.isDateTime(b)) return Option.some(DateTime.Order(a, b));
+const compareValues = (left: unknown, right: unknown): Option.Option<-1 | 0 | 1> => {
+  if (Predicate.isNumber(left) && Predicate.isNumber(right))
+    return Option.some(Order.Number(left, right));
+  if (Predicate.isString(left) && Predicate.isString(right))
+    return Option.some(Order.String(left, right));
+  if (Predicate.isBigInt(left) && Predicate.isBigInt(right))
+    return Option.some(Order.BigInt(left, right));
+  if (Predicate.isBoolean(left) && Predicate.isBoolean(right))
+    return Option.some(Order.Boolean(left, right));
+  if (DateTime.isDateTime(left) && DateTime.isDateTime(right))
+    return Option.some(DateTime.Order(left, right));
   return Option.none();
 };
 
 // Own properties only, so a field name never reaches the prototype chain.
 const read = (record: unknown, field: string): unknown =>
-  P.hasProperty(record, field) && Object.hasOwn(record, field) ? record[field] : undefined;
+  Predicate.hasProperty(record, field) && Object.hasOwn(record, field) ? record[field] : undefined;
 
 // Each segment reads from the value before it, inside an `Option` when it is one.
 const readPath = (record: unknown, path: string): unknown =>
-  Arr.reduce(path.split(Paths.SEPARATOR), record, (value, segment) =>
+  Array.reduce(path.split(Paths.SEPARATOR), record, (value, segment) =>
     read(Option.isOption(value) ? Option.getOrUndefined(value) : value, segment),
   );
 
@@ -812,9 +818,9 @@ export const embedded: Resolver = (relationship, record) => {
   const value = read(record, relationship);
   return Option.isOption(value)
     ? Option.toArray(value)
-    : Arr.isArray(value)
+    : Array.isArray(value)
       ? value
-      : P.isObject(value)
+      : Predicate.isObject(value)
         ? [value]
         : [];
 };
@@ -831,8 +837,8 @@ const ordered = (op: Exclude<CompareOp, "eq" | "ne">, ordering: -1 | 0 | 1): boo
 const compareMatches = (node: Compare, actual: unknown): boolean =>
   Option.exists(unwrap(actual), (inner) =>
     Match.value(node.op).pipe(
-      Match.when("eq", () => Eq.equals(inner, node.value)),
-      Match.when("ne", () => !Eq.equals(inner, node.value)),
+      Match.when("eq", () => Equal.equals(inner, node.value)),
+      Match.when("ne", () => !Equal.equals(inner, node.value)),
       Match.orElse((op) =>
         Option.exists(compareValues(inner, node.value), (ordering) => ordered(op, ordering)),
       ),
@@ -840,7 +846,7 @@ const compareMatches = (node: Compare, actual: unknown): boolean =>
   );
 
 const textMatches = (node: Text, actual: unknown): boolean =>
-  Option.exists(Option.filter(unwrap(actual), P.isString), (inner) =>
+  Option.exists(Option.filter(unwrap(actual), Predicate.isString), (inner) =>
     Match.value(node.op).pipe(
       Match.when("contains", () => inner.includes(node.value)),
       Match.when("startsWith", () => inner.startsWith(node.value)),
@@ -864,17 +870,17 @@ const evaluate = (expr: Expr, record: unknown, resolve: Resolver): boolean =>
     Compare: (node) => compareMatches(node, readPath(record, node.field)),
     In: (node) =>
       Option.exists(unwrap(readPath(record, node.field)), (inner) =>
-        Arr.some(node.values, (value) => Eq.equals(inner, value)),
+        Array.some(node.values, (value) => Equal.equals(inner, value)),
       ),
     Present: (node) => Option.isSome(unwrap(readPath(record, node.field))),
     Text: (node) => textMatches(node, readPath(record, node.field)),
     Relate: (node) => relateMatches(node, readPath(record, node.field)),
     Exists: (node) =>
-      It.some(resolve(node.relationship, record), (related) =>
+      Iterable.some(resolve(node.relationship, record), (related) =>
         evaluate(node.filter, related, resolve),
       ),
-    And: (node) => Arr.every(node.filters, (child) => evaluate(child, record, resolve)),
-    Or: (node) => Arr.some(node.filters, (child) => evaluate(child, record, resolve)),
+    And: (node) => Array.every(node.filters, (child) => evaluate(child, record, resolve)),
+    Or: (node) => Array.some(node.filters, (child) => evaluate(child, record, resolve)),
     Not: (node) => !evaluate(node.filter, record, resolve),
   });
 
@@ -899,7 +905,7 @@ const evaluate = (expr: Expr, record: unknown, resolve: Resolver): boolean =>
  * @category evaluation
  */
 export const toPredicate =
-  <A>(filter: Filter<A>, options: EvaluateOptions = {}): P.Predicate<A> =>
+  <A>(filter: Filter<A>, options: EvaluateOptions = {}): Predicate.Predicate<A> =>
   (record) =>
     evaluate(filter, record, options.resolve ?? embedded);
 
@@ -908,13 +914,13 @@ const fieldOrder = (sort: {
   readonly direction: "asc" | "desc";
 }): Order.Order<unknown> => {
   // `None` sorts before every `Some`; values of different kinds tie.
-  const ascending = Order.make<unknown>((a, b) =>
-    Option.match(unwrap(readPath(a, sort.field)), {
-      onNone: () => (Option.isNone(unwrap(readPath(b, sort.field))) ? 0 : -1),
-      onSome: (x) =>
-        Option.match(unwrap(readPath(b, sort.field)), {
+  const ascending = Order.make<unknown>((left, right) =>
+    Option.match(unwrap(readPath(left, sort.field)), {
+      onNone: () => (Option.isNone(unwrap(readPath(right, sort.field))) ? 0 : -1),
+      onSome: (item) =>
+        Option.match(unwrap(readPath(right, sort.field)), {
           onNone: () => 1,
-          onSome: (y) => Option.getOrElse(compareValues(x, y), () => 0),
+          onSome: (other) => Option.getOrElse(compareValues(item, other), () => 0),
         }),
     }),
   );
@@ -939,11 +945,11 @@ const fieldOrder = (sort: {
  * @category evaluation
  */
 export const toOrder = <A>(sort: ReadonlyArray<Sort<A>>): Order.Order<A> =>
-  Order.combineAll(Arr.map(sort, fieldOrder));
+  Order.combineAll(Array.map(sort, fieldOrder));
 
 // `run`'s data-first form: an array has a `filter` method but no `offset`.
 const isQuery = (args: IArguments): boolean =>
-  P.hasProperty(args[0], "offset") && P.hasProperty(args[0], "sort");
+  Predicate.hasProperty(args[0], "offset") && Predicate.hasProperty(args[0], "sort");
 
 /**
  * Runs a query over records in memory: filter, then a stable sort, then the
@@ -985,14 +991,14 @@ export const run: {
 } = dual(
   isQuery,
   <A>(self: Query<A>, records: Iterable<A>, options?: EvaluateOptions): Array<A> => {
-    const matched = Arr.filter(Arr.fromIterable(records), toPredicate(self.filter, options));
-    const sorted = Arr.isReadonlyArrayNonEmpty(self.sort)
-      ? Arr.sort(matched, toOrder(self.sort))
+    const matched = Array.filter(Array.fromIterable(records), toPredicate(self.filter, options));
+    const sorted = Array.isReadonlyArrayNonEmpty(self.sort)
+      ? Array.sort(matched, toOrder(self.sort))
       : matched;
-    const windowed = Arr.drop(sorted, self.offset);
+    const windowed = Array.drop(sorted, self.offset);
     return Option.match(self.limit, {
       onNone: () => windowed,
-      onSome: (limit) => Arr.take(windowed, limit),
+      onSome: (limit) => Array.take(windowed, limit),
     });
   },
 );
@@ -1067,7 +1073,7 @@ const filterCodec = (
   relationships: Relationships,
   memo: MutableHashMap.MutableHashMap<Relationship, Schema.Codec<Expr>>,
 ): Schema.Codec<Expr> => {
-  const leaves = Arr.flatMap(Paths.leafPaths(struct), ([path, field]) => {
+  const leaves = Array.flatMap(Paths.leafPaths(struct), ([path, field]) => {
     const value = Schema.toCodecJson(valueSchema(field));
     const fieldName = Schema.Literal(path);
     return [
@@ -1093,7 +1099,7 @@ const filterCodec = (
       MutableHashMap.set(memo, relationship, codec);
       return codec;
     });
-  const crossings = Arr.map(R.toEntries(relationships), ([name, relationship]) =>
+  const crossings = Array.map(Record.toEntries(relationships), ([name, relationship]) =>
     Schema.TaggedStruct("Exists", {
       relationship: Schema.Literal(name),
       filter: Schema.suspend(() => related(relationship)),
@@ -1175,7 +1181,7 @@ export const SortFor = <F extends Schema.Struct.Fields>(
 > =>
   Schema.Array(
     Schema.Struct({
-      field: Schema.Literals(Arr.map(Paths.leafPaths(schema.fields), ([path]) => path)),
+      field: Schema.Literals(Array.map(Paths.leafPaths(schema.fields), ([path]) => path)),
       direction: Direction,
     }),
   );

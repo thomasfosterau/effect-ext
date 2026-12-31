@@ -23,13 +23,13 @@
  * @copyright Thomas Foster
  */
 
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Struct from "effect/Struct";
 import * as Schema from "effect/Schema";
@@ -177,13 +177,13 @@ export const make = Effect.fnUntraced(function* (
     HttpClient.mapRequest((request) =>
       request.pipe(
         HttpClientRequest.prependUrl(options.apiUrl ?? defaultApiUrl),
-        P.isNotUndefined(options.apiKey)
+        Predicate.isNotUndefined(options.apiKey)
           ? HttpClientRequest.bearerToken(Redacted.value(options.apiKey))
           : identity,
         HttpClientRequest.acceptJson,
       ),
     ),
-    P.isNotUndefined(options.transformClient) ? options.transformClient : identity,
+    Predicate.isNotUndefined(options.transformClient) ? options.transformClient : identity,
   );
 
   const httpClientOk = HttpClient.filterStatusOk(httpClient);
@@ -273,7 +273,7 @@ const buildEventStream = (
   response.stream.pipe(
     Stream.decodeText,
     Stream.pipeThroughChannel(Sse.decode()),
-    Stream.filter((event) => Str.isNonEmpty(event.data) && event.data !== STREAM_DONE),
+    Stream.filter((event) => String.isNonEmpty(event.data) && event.data !== STREAM_DONE),
     Stream.mapEffect((event) =>
       decodeEvent(event.data).pipe(
         Effect.mapError((error) => Errors.mapSchemaError(error, "chatStream")),

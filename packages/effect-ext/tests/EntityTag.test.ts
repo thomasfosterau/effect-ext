@@ -35,13 +35,18 @@ describe("EntityTag", () => {
       [weak("1"), strong("1")],
       [strong("1"), strong("1")],
     ] as const;
-    expect(pairs.map(([a, b]) => EntityTag.strongEquals(a, b))).toEqual([
+    expect(pairs.map(([first, second]) => EntityTag.strongEquals(first, second))).toEqual([
       false,
       false,
       false,
       true,
     ]);
-    expect(pairs.map(([a, b]) => EntityTag.weakEquals(a, b))).toEqual([true, false, true, true]);
+    expect(pairs.map(([first, second]) => EntityTag.weakEquals(first, second))).toEqual([
+      true,
+      false,
+      true,
+      true,
+    ]);
   });
 });
 

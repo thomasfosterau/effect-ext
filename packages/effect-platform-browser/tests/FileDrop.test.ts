@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as BrowserFileSystem from "@thomasfosterau/effect-platform-worker-shared/BrowserFileSystem";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -26,7 +26,8 @@ const collect = <E>(fixture: TestFileDrop.Fixture, count: number, drive: Effect.
     yield* fixture.control.listening;
     yield* drive;
     const drops = yield* Fiber.join(fiber);
-    return Arr.map(drops, Arr.map(describeItem));
+
+    return Array.map(drops, Array.map(describeItem));
   });
 
 describe("FileDrop.drops", () => {
@@ -111,15 +112,17 @@ describe("FileDrop.drops", () => {
       yield* fixture.control.disk.writeFileString("/a/b.txt", "b");
       yield* fixture.control.drop(["/a/b.txt"]);
       yield* fixture.control.dropText;
-      const items = Arr.flatMap(seen, (event) => Arr.fromIterable(event.dataTransfer?.items ?? []));
-      expect(Arr.map(items, (item) => [item.kind, item.getAsFile()])).toEqual([
+      const items = Array.flatMap(seen, (event) =>
+        Array.fromIterable(event.dataTransfer?.items ?? []),
+      );
+      expect(Array.map(items, (item) => [item.kind, item.getAsFile()])).toEqual([
         ["file", null],
         ["string", null],
       ]);
       const handles = yield* Effect.tryPromise({
         try: () =>
           Promise.all(
-            Arr.map(items, (item) =>
+            Array.map(items, (item) =>
               item.getAsFileSystemHandle === undefined
                 ? Promise.resolve(undefined)
                 : item.getAsFileSystemHandle(),
@@ -138,7 +141,7 @@ describe("FileDrop.drops", () => {
         [Effect.exit(drive.drop(["/missing"])), Effect.exit(drive.drop(["/"]))],
         { concurrency: 1 },
       );
-      expect(Arr.map(exits, Exit.hasDies)).toEqual([true, true]);
+      expect(Array.map(exits, Exit.hasDies)).toEqual([true, true]);
     }),
   );
 });
@@ -182,12 +185,12 @@ describe("FileDrop.drops over a real-shaped item", () => {
           ],
         },
       };
-      Arr.forEach(listeners, (listener) => listener(event));
-      Arr.forEach(listeners, (listener) =>
+      Array.forEach(listeners, (listener) => listener(event));
+      Array.forEach(listeners, (listener) =>
         listener({ preventDefault: () => {}, dataTransfer: null }),
       );
       const dropped = yield* Fiber.join(fiber);
-      expect(Option.map(dropped, Arr.map(describeItem))).toEqual(
+      expect(Option.map(dropped, Array.map(describeItem))).toEqual(
         Option.some([
           ["Blob", "x.txt"],
           ["Blob", "x.txt"],

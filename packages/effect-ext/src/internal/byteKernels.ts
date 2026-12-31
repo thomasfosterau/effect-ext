@@ -5,24 +5,24 @@
  * @internal
  */
 
-export const bytesEqual = (a: Uint8Array, b: Uint8Array): boolean => {
-  if (a === b) return true;
-  const n = a.byteLength;
-  if (n !== b.byteLength) return false;
-  for (let i = 0; i < n; i++) {
-    if (a[i] !== b[i]) return false;
+export const bytesEqual = (left: Uint8Array, right: Uint8Array): boolean => {
+  if (left === right) return true;
+  const byteLength = left.byteLength;
+  if (byteLength !== right.byteLength) return false;
+  for (let index = 0; index < byteLength; index++) {
+    if (left[index] !== right[index]) return false;
   }
   return true;
 };
 
-export const compareBytes = (a: Uint8Array, b: Uint8Array): -1 | 0 | 1 => {
-  const n = Math.min(a.byteLength, b.byteLength);
-  for (let i = 0; i < n; i++) {
-    const x = a[i];
-    const y = b[i];
-    if (x !== y) return x < y ? -1 : 1;
+export const compareBytes = (left: Uint8Array, right: Uint8Array): -1 | 0 | 1 => {
+  const smallest = Math.min(left.byteLength, right.byteLength);
+  for (let index = 0; index < smallest; index++) {
+    const xValue = left[index];
+    const yValue = right[index];
+    if (xValue !== yValue) return xValue < yValue ? -1 : 1;
   }
-  return a.byteLength < b.byteLength ? -1 : a.byteLength > b.byteLength ? 1 : 0;
+  return left.byteLength < right.byteLength ? -1 : left.byteLength > right.byteLength ? 1 : 0;
 };
 
 /**
@@ -36,44 +36,99 @@ const SHORT_ASCII_MAX = 12;
 const fromCharCode = globalThis.String.fromCharCode;
 
 /**
- * `decoder.decode(b)`, without the decoder when `b` is at most
+ * `decoder.decode(b)`, without the decoder when `bytes` is at most
  * {@link SHORT_ASCII_MAX} bytes of ASCII (every byte below 0x80), which
  * every UTF-8 decoder maps byte for byte to the same code units.
  */
-export const decodeWith = (b: Uint8Array, decoder: TextDecoder): string => {
-  const n = b.byteLength;
-  if (n > SHORT_ASCII_MAX) return decoder.decode(b);
+export const decodeWith = (bytes: Uint8Array, decoder: TextDecoder): string => {
+  const byteLength = bytes.byteLength;
+  if (byteLength > SHORT_ASCII_MAX) return decoder.decode(bytes);
   let any = 0;
-  for (let i = 0; i < n; i++) any |= b[i];
-  if (any >= 0x80) return decoder.decode(b);
+  for (let index = 0; index < byteLength; index++) any |= bytes[index];
+  if (any >= 0x80) return decoder.decode(bytes);
   // One call with an argument per byte: building the string a character at a
   // time, or `apply` over the array, costs more than the decoder does.
-  switch (n) {
+  switch (byteLength) {
     case 0:
       return "";
     case 1:
-      return fromCharCode(b[0]);
+      return fromCharCode(bytes[0]);
     case 2:
-      return fromCharCode(b[0], b[1]);
+      return fromCharCode(bytes[0], bytes[1]);
     case 3:
-      return fromCharCode(b[0], b[1], b[2]);
+      return fromCharCode(bytes[0], bytes[1], bytes[2]);
     case 4:
-      return fromCharCode(b[0], b[1], b[2], b[3]);
+      return fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
     case 5:
-      return fromCharCode(b[0], b[1], b[2], b[3], b[4]);
+      return fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4]);
     case 6:
-      return fromCharCode(b[0], b[1], b[2], b[3], b[4], b[5]);
+      return fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]);
     case 7:
-      return fromCharCode(b[0], b[1], b[2], b[3], b[4], b[5], b[6]);
+      return fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6]);
     case 8:
-      return fromCharCode(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
+      return fromCharCode(
+        bytes[0],
+        bytes[1],
+        bytes[2],
+        bytes[3],
+        bytes[4],
+        bytes[5],
+        bytes[6],
+        bytes[7],
+      );
     case 9:
-      return fromCharCode(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8]);
+      return fromCharCode(
+        bytes[0],
+        bytes[1],
+        bytes[2],
+        bytes[3],
+        bytes[4],
+        bytes[5],
+        bytes[6],
+        bytes[7],
+        bytes[8],
+      );
     case 10:
-      return fromCharCode(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9]);
+      return fromCharCode(
+        bytes[0],
+        bytes[1],
+        bytes[2],
+        bytes[3],
+        bytes[4],
+        bytes[5],
+        bytes[6],
+        bytes[7],
+        bytes[8],
+        bytes[9],
+      );
     case 11:
-      return fromCharCode(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10]);
+      return fromCharCode(
+        bytes[0],
+        bytes[1],
+        bytes[2],
+        bytes[3],
+        bytes[4],
+        bytes[5],
+        bytes[6],
+        bytes[7],
+        bytes[8],
+        bytes[9],
+        bytes[10],
+      );
     default:
-      return fromCharCode(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11]);
+      return fromCharCode(
+        bytes[0],
+        bytes[1],
+        bytes[2],
+        bytes[3],
+        bytes[4],
+        bytes[5],
+        bytes[6],
+        bytes[7],
+        bytes[8],
+        bytes[9],
+        bytes[10],
+        bytes[11],
+      );
   }
 };

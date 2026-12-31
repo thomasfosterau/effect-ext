@@ -26,8 +26,8 @@
  */
 
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 
 /**
  * The object {@link optionalKey} returns: `key` is optional and, when present,
@@ -142,7 +142,7 @@ export const fromOption = <const K extends string, A>(
  */
 export function fields<T extends object>(input: T): Defined<T>;
 export function fields<T extends object>(input: T): Readonly<Record<string, T[keyof T]>> {
-  return R.filter(input, (value) => value !== undefined);
+  return Record.filter(input, (value) => value !== undefined);
 }
 
 /**
@@ -166,5 +166,5 @@ export function fields<T extends object>(input: T): Readonly<Record<string, T[ke
  */
 export function presentFields<T extends object>(input: T): Present<T>;
 export function presentFields<T extends object>(input: T): Readonly<Record<string, T[keyof T]>> {
-  return R.filter(input, P.isNotNullish);
+  return Record.filter(input, Predicate.isNotNullish);
 }

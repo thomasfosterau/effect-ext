@@ -16,7 +16,7 @@
  *
  * @since 0.6.0
  */
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { promoteIn, type promotionTable, toFloatIn } from "./internal/ndarray/dtype.ts";
 import * as Layout from "./Layout.ts";
 
@@ -242,7 +242,8 @@ export const fromTypedArray = (array: AnyTypedArray): DType => {
  * @category guards
  * @since 0.6.0
  */
-export const isDType = (u: unknown): u is DType => R.values(all).some((dtype) => dtype === u);
+export const isDType = (input: unknown): input is DType =>
+  Record.values(all).some((dtype) => dtype === input);
 
 /**
  * The element type two element types combine into: the smallest that holds
@@ -270,9 +271,9 @@ export type Promote<A extends Name, B extends Name> = (typeof promotionTable)[A]
  * @since 0.6.0
  */
 export const promote = <A extends Name, B extends Name>(
-  a: DType<A>,
-  b: DType<B>,
-): DType<Promote<A, B>> => promoteIn(all, a, b);
+  firstDType: DType<A>,
+  secondDType: DType<B>,
+): DType<Promote<A, B>> => promoteIn(all, firstDType, secondDType);
 
 /**
  * The float type a value of this type is computed in: `f32` stays `f32`,

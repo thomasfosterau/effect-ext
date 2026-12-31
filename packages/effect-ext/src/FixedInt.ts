@@ -19,12 +19,12 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Equivalence from "effect/Equivalence";
 import * as Iterable from "effect/Iterable";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import {
@@ -256,66 +256,66 @@ const numberPrim = (bits: number, signed: boolean): Prim<number> => {
   const mask = bits === 32 ? -1 : (1 << bits) - 1;
   const wrap: (r: number) => number = signed
     ? bits === 32
-      ? (r) => r | 0
-      : (r) => (r << shift) >> shift
+      ? (result) => result | 0
+      : (result) => (result << shift) >> shift
     : bits === 32
-      ? (r) => r >>> 0
-      : (r) => r & mask;
+      ? (result) => result >>> 0
+      : (result) => result & mask;
   return {
     zero: 0,
     one: 1,
     two: 2,
     min: signed ? -(2 ** (bits - 1)) : 0,
     max: signed ? 2 ** (bits - 1) - 1 : 2 ** bits - 1,
-    isRepr: P.isNumber,
+    isRepr: Predicate.isNumber,
     fromBig: Number,
     toBig: BigInt,
-    toNum: (r) => r,
-    add: (a, b) => a + b,
-    sub: (a, b) => a - b,
-    mul: (a, b) => a * b + 0,
-    quot: (a, b) => Math.trunc(a / b) + 0,
-    rem: (a, b) => (a % b) + 0,
-    lt: (a, b) => a < b,
+    toNum: (result) => result,
+    add: (left, right) => left + right,
+    sub: (left, right) => left - right,
+    mul: (left, right) => left * right + 0,
+    quot: (left, right) => Math.trunc(left / right) + 0,
+    rem: (left, right) => (left % right) + 0,
+    lt: (left, right) => left < right,
     wrap,
-    wrappingMul: (a, b) => wrap(Math.imul(a, b)),
-    and: (a, b) => wrap(a & b),
-    or: (a, b) => wrap(a | b),
-    xor: (a, b) => wrap(a ^ b),
-    not: (a) => wrap(~a),
-    shl: (a, n) => wrap(a << n),
-    shr: signed ? (a, n) => a >> n : (a, n) => a >>> n,
+    wrappingMul: (left, right) => wrap(Math.imul(left, right)),
+    and: (left, right) => wrap(left & right),
+    or: (left, right) => wrap(left | right),
+    xor: (left, right) => wrap(left ^ right),
+    not: (amount) => wrap(~amount),
+    shl: (amount, count) => wrap(amount << count),
+    shr: signed ? (amount, count) => amount >> count : (amount, count) => amount >>> count,
   };
 };
 
 const bigintPrim = (bits: number, signed: boolean): Prim<bigint> => {
   const wrap = signed
-    ? (r: bigint) => BigInt.asIntN(bits, r)
-    : (r: bigint) => BigInt.asUintN(bits, r);
+    ? (result: bigint) => BigInt.asIntN(bits, result)
+    : (result: bigint) => BigInt.asUintN(bits, result);
   return {
     zero: 0n,
     one: 1n,
     two: 2n,
     min: signed ? -(1n << BigInt(bits - 1)) : 0n,
     max: signed ? (1n << BigInt(bits - 1)) - 1n : (1n << BigInt(bits)) - 1n,
-    isRepr: P.isBigInt,
-    fromBig: (b) => b,
-    toBig: (r) => r,
+    isRepr: Predicate.isBigInt,
+    fromBig: (bound) => bound,
+    toBig: (result) => result,
     toNum: Number,
-    add: (a, b) => a + b,
-    sub: (a, b) => a - b,
-    mul: (a, b) => a * b,
-    quot: (a, b) => a / b,
-    rem: (a, b) => a % b,
-    lt: (a, b) => a < b,
+    add: (left, right) => left + right,
+    sub: (left, right) => left - right,
+    mul: (left, right) => left * right,
+    quot: (left, right) => left / right,
+    rem: (left, right) => left % right,
+    lt: (left, right) => left < right,
     wrap,
-    wrappingMul: (a, b) => wrap(a * b),
-    and: (a, b) => wrap(a & b),
-    or: (a, b) => wrap(a | b),
-    xor: (a, b) => wrap(a ^ b),
-    not: (a) => wrap(~a),
-    shl: (a, n) => wrap(a << BigInt(n)),
-    shr: (a, n) => a >> BigInt(n),
+    wrappingMul: (left, right) => wrap(left * right),
+    and: (left, right) => wrap(left & right),
+    or: (left, right) => wrap(left | right),
+    xor: (left, right) => wrap(left ^ right),
+    not: (amount) => wrap(~amount),
+    shl: (amount, count) => wrap(amount << BigInt(count)),
+    shr: (amount, count) => amount >> BigInt(count),
   };
 };
 
@@ -435,7 +435,7 @@ export const convert =
 
 /** Truncates toward zero; `None` for `NaN` and the infinities. */
 const truncate = (value: number | bigint): Option.Option<bigint> =>
-  P.isBigInt(value)
+  Predicate.isBigInt(value)
     ? Option.some(value)
     : Number.isFinite(value)
       ? Option.some(BigInt(Math.trunc(value)))
@@ -451,8 +451,8 @@ const build = <A extends R, R extends number | bigint>(
   eqv: Equivalence.Equivalence<R>,
 ): FixedInt<A, R> => {
   const { name: type, bits, signed } = spec;
-  /** Whether `r` is a value of the type, i.e. an integer in `[MIN, MAX]` (callers pass integers). */
-  const inRange = (r: R): r is A => !(prim.lt(r, prim.min) || prim.lt(prim.max, r));
+  /** Whether `value` is a value of the type, i.e. an integer in `[MIN, MAX]` (callers pass integers). */
+  const inRange = (value: R): value is A => !(prim.lt(value, prim.min) || prim.lt(prim.max, value));
   /**
    * Brands a representation value that is in `[MIN, MAX]` by construction:
    * the type's own bounds and constants, the output of `prim.wrap` and of the
@@ -461,9 +461,9 @@ const build = <A extends R, R extends number | bigint>(
    * their in-range operands (`rem`, Euclidean remainder, `shr`, `midpoint`,
    * `isqrt`, a range-checked `fromBig`).
    */
-  const inRangeByConstruction = (r: R): A =>
+  const inRangeByConstruction = (value: R): A =>
     // SAFETY: every call site passes a value in `[MIN, MAX]`; see the doc comment.
-    unsafeBrand<A, R>(r);
+    unsafeBrand<A, R>(value);
   const MIN = inRangeByConstruction(prim.min);
   const MAX = inRangeByConstruction(prim.max);
   const ZERO = inRangeByConstruction(prim.zero);
@@ -474,13 +474,14 @@ const build = <A extends R, R extends number | bigint>(
   const limit = 1n << BigInt(bits);
   const byteAligned = bits % 8 === 0;
 
-  const someIfInRange = (r: R): Option.Option<A> => (inRange(r) ? Option.some(r) : Option.none());
-  const sat = (r: R): A => (inRange(r) ? r : prim.lt(r, prim.min) ? MIN : MAX);
-  const wrap = (r: R): A => inRangeByConstruction(prim.wrap(r));
-  const isZero = (r: R) => eqv(r, prim.zero);
-  const isNeg = (r: R) => prim.lt(r, prim.zero);
+  const someIfInRange = (value: R): Option.Option<A> =>
+    inRange(value) ? Option.some(value) : Option.none();
+  const sat = (value: R): A => (inRange(value) ? value : prim.lt(value, prim.min) ? MIN : MAX);
+  const wrap = (value: R): A => inRangeByConstruction(prim.wrap(value));
+  const isZero = (value: R) => eqv(value, prim.zero);
+  const isNeg = (value: R) => prim.lt(value, prim.zero);
   /** The only overflowing case of division and remainder. */
-  const isMinByNegOne = (a: R, b: R) => signed && eqv(a, prim.min) && eqv(b, NEG_ONE);
+  const isMinByNegOne = (left: R, right: R) => signed && eqv(left, prim.min) && eqv(right, NEG_ONE);
 
   const overflow = (operation: string) => new OverflowError({ operation, type });
   const divByZero = (operation: string) => new DivisionByZeroError({ operation, type });
@@ -488,14 +489,14 @@ const build = <A extends R, R extends number | bigint>(
     new DomainError({ operation, type, reason });
   const strict =
     (operation: string) =>
-    (r: R): Result.Result<A, OverflowError> =>
-      inRange(r) ? Result.succeed(r) : Result.fail(overflow(operation));
-  const assertNonZero = (b: R, operation: string) => {
-    if (isZero(b)) throw divByZero(operation);
+    (value: R): Result.Result<A, OverflowError> =>
+      inRange(value) ? Result.succeed(value) : Result.fail(overflow(operation));
+  const assertNonZero = (value: R, operation: string) => {
+    if (isZero(value)) throw divByZero(operation);
   };
-  const assertShift = (n: number, operation: string) => {
-    if (!big.isNonNegativeInteger(n))
-      throw domain(operation, `shift amount must be a non-negative integer, got ${n}`);
+  const assertShift = (count: number, operation: string) => {
+    if (!big.isNonNegativeInteger(count))
+      throw domain(operation, `shift amount must be a non-negative integer, got ${count}`);
   };
   const assertExp = (exp: number) => {
     if (!big.isNonNegativeInteger(exp))
@@ -508,8 +509,10 @@ const build = <A extends R, R extends number | bigint>(
 
   // --- conversion -----------------------------------------------------------
 
-  const fromBigChecked = (b: bigint): Option.Option<A> =>
-    b < bigMin || b > bigMax ? Option.none() : Option.some(inRangeByConstruction(prim.fromBig(b)));
+  const fromBigChecked = (bound: bigint): Option.Option<A> =>
+    bound < bigMin || bound > bigMax
+      ? Option.none()
+      : Option.some(inRangeByConstruction(prim.fromBig(bound)));
 
   const outOfRange = (value: number | bigint) =>
     new OutOfRangeError({ type, value, min: prim.min, max: prim.max });
@@ -529,7 +532,7 @@ const build = <A extends R, R extends number | bigint>(
     if (repr === "number" && prim.isRepr(value) && Number.isSafeInteger(value)) return wrap(value);
     return Option.match(truncate(value), {
       onNone: () => ZERO,
-      onSome: (b) => fromU(BigInt.asUintN(bits, b)),
+      onSome: (bound) => fromU(BigInt.asUintN(bits, bound)),
     });
   };
   const saturatingFrom = (value: number | bigint): A => {
@@ -538,71 +541,85 @@ const build = <A extends R, R extends number | bigint>(
     // Only `NaN` is left without a truncation.
     return Option.match(truncate(value), {
       onNone: () => ZERO,
-      onSome: (b) => (b < bigMin ? MIN : b > bigMax ? MAX : inRangeByConstruction(prim.fromBig(b))),
+      onSome: (bound) =>
+        bound < bigMin ? MIN : bound > bigMax ? MAX : inRangeByConstruction(prim.fromBig(bound)),
     });
   };
 
   // --- division family -------------------------------------------------------
 
-  const euclidQuot = (a: R, b: R): R => {
-    const q = prim.quot(a, b);
-    return isNeg(prim.rem(a, b)) ? (isNeg(b) ? prim.add(q, prim.one) : prim.sub(q, prim.one)) : q;
+  const euclidQuot = (left: R, right: R): R => {
+    const quotResult = prim.quot(left, right);
+    return isNeg(prim.rem(left, right))
+      ? isNeg(right)
+        ? prim.add(quotResult, prim.one)
+        : prim.sub(quotResult, prim.one)
+      : quotResult;
   };
-  const euclidRem = (a: R, b: R): R => {
-    const r = prim.rem(a, b);
-    return isNeg(r) ? (isNeg(b) ? prim.sub(r, b) : prim.add(r, b)) : r;
+  const euclidRem = (left: R, right: R): R => {
+    const remResult = prim.rem(left, right);
+    return isNeg(remResult)
+      ? isNeg(right)
+        ? prim.sub(remResult, right)
+        : prim.add(remResult, right)
+      : remResult;
   };
   /**
-   * The strict form of a remainder `f`: fails on a zero divisor, and on
+   * The strict form of a remainder `transform`: fails on a zero divisor, and on
    * `MIN % -1` (whose quotient overflows, so Rust reports the remainder as
    * overflowing too).
    */
   const strictRemainder =
-    (f: (a: R, b: R) => R) =>
-    (a: A, b: A): Result.Result<A, DivisionByZeroError | OverflowError> =>
-      isZero(b)
+    (transform: (a: R, b: R) => R) =>
+    (left: A, right: A): Result.Result<A, DivisionByZeroError | OverflowError> =>
+      isZero(right)
         ? Result.fail(divByZero("calculate the remainder"))
-        : isMinByNegOne(a, b)
+        : isMinByNegOne(left, right)
           ? Result.fail(overflow("calculate the remainder"))
-          : Result.succeed(inRangeByConstruction(f(a, b)));
-  const absR = (a: R): R => (isNeg(a) ? prim.sub(prim.zero, a) : a);
+          : Result.succeed(inRangeByConstruction(transform(left, right)));
+  const absR = (value: R): R => (isNeg(value) ? prim.sub(prim.zero, value) : value);
 
   // --- pow ---------------------------------------------------------------------
 
   /** `a ** exp` when it fits the type, `None` on overflow. */
-  const powChecked = (a: A, exp: number): Option.Option<A> =>
-    Option.flatMap(big.powBounded(prim.toBig(a), exp, limit), fromBigChecked);
-  const powWrapping = (a: A, exp: number): A => fromU(big.powMod2(prim.toBig(a), exp, bits));
+  const powChecked = (value: A, exp: number): Option.Option<A> =>
+    Option.flatMap(big.powBounded(prim.toBig(value), exp, limit), fromBigChecked);
+  const powWrapping = (value: A, exp: number): A =>
+    fromU(big.powMod2(prim.toBig(value), exp, bits));
 
   // --- bits ---------------------------------------------------------------------
 
   const mask = limit - 1n;
-  const toU = (a: A): bigint => BigInt.asUintN(bits, prim.toBig(a));
+  const toU = (value: A): bigint => BigInt.asUintN(bits, prim.toBig(value));
   /** The value whose unsigned `bits`-bit pattern is `u` (`0 <= u < 2^bits`). */
-  const fromU = (u: bigint): A =>
-    inRangeByConstruction(prim.fromBig(signed ? BigInt.asIntN(bits, u) : u));
-  const countOnes = (a: A): number =>
-    Arr.reduce(toU(a).toString(2), 0, (n, c) => (c === "1" ? n + 1 : n));
-  const leadingZeros = (a: A): number => bits - big.bitLength(toU(a));
-  const trailingZeros = (a: A): number => {
-    const u = toU(a);
-    return u === 0n ? bits : big.trailingZeros(u);
+  const fromU = (unit: bigint): A =>
+    inRangeByConstruction(prim.fromBig(signed ? BigInt.asIntN(bits, unit) : unit));
+  const countOnes = (value: A): number =>
+    Array.reduce(toU(value).toString(2), 0, (total, character) =>
+      character === "1" ? total + 1 : total,
+    );
+  const leadingZeros = (value: A): number => bits - big.bitLength(toU(value));
+  const trailingZeros = (value: A): number => {
+    const toUValue = toU(value);
+    return toUValue === 0n ? bits : big.trailingZeros(toUValue);
   };
-  const rotateLeft = (a: A, n: number): A => {
-    assertShift(n, "rotate");
-    const k = n % bits;
-    if (k === 0) return a;
-    const u = toU(a);
-    return fromU(((u << BigInt(k)) | (u >> BigInt(bits - k))) & mask);
+  const rotateLeft = (value: A, count: number): A => {
+    assertShift(count, "rotate");
+    const remainder = count % bits;
+    if (remainder === 0) return value;
+    const toUValue = toU(value);
+    return fromU(((toUValue << BigInt(remainder)) | (toUValue >> BigInt(bits - remainder))) & mask);
   };
-  const toLeBytes = (a: A): Uint8Array => {
+  const toLeBytes = (value: A): Uint8Array => {
     assertBytes("toLeBytes");
-    const u = toU(a);
-    return Uint8Array.from({ length: bits / 8 }, (_, i) => Number((u >> BigInt(8 * i)) & 0xffn));
+    const toUValue = toU(value);
+    return Uint8Array.from({ length: bits / 8 }, (_, index) =>
+      Number((toUValue >> BigInt(8 * index)) & 0xffn),
+    );
   };
   /** The value whose little-endian bytes are `bytes` (exactly `bits / 8` of them). */
   const fromLeBytesExact = (bytes: Uint8Array): A =>
-    fromU(Arr.reduceRight(bytes, 0n, (u, byte) => (u << 8n) | BigInt(byte)));
+    fromU(Array.reduceRight(bytes, 0n, (total, byte) => (total << 8n) | BigInt(byte)));
   const fromLeBytes = (bytes: Uint8Array): Option.Option<A> => {
     assertBytes("fromLeBytes");
     return bytes.length === bits / 8 ? Option.some(fromLeBytesExact(bytes)) : Option.none();
@@ -610,15 +627,21 @@ const build = <A extends R, R extends number | bigint>(
 
   // --- ilog / isqrt --------------------------------------------------------------
 
-  const ilogImpl = (a: A, base: bigint, operation: string): Result.Result<number, DomainError> => {
-    const b = prim.toBig(a);
-    if (b <= 0n) return Result.fail(domain(operation, `argument must be positive, got ${b}`));
+  const ilogImpl = (
+    value: A,
+    base: bigint,
+    operation: string,
+  ): Result.Result<number, DomainError> => {
+    const bound = prim.toBig(value);
+    if (bound <= 0n)
+      return Result.fail(domain(operation, `argument must be positive, got ${bound}`));
     if (base < 2n) return Result.fail(domain(operation, `base must be at least 2, got ${base}`));
-    return Result.succeed(big.ilog(b, base));
+    return Result.succeed(big.ilog(bound, base));
   };
-  const isqrt = (a: A): Result.Result<A, DomainError> => {
-    if (isNeg(a)) return Result.fail(domain("isqrt", `argument must be non-negative, got ${a}`));
-    return Result.succeed(inRangeByConstruction(prim.fromBig(big.isqrt(prim.toBig(a)))));
+  const isqrt = (value: A): Result.Result<A, DomainError> => {
+    if (isNeg(value))
+      return Result.fail(domain("isqrt", `argument must be non-negative, got ${value}`));
+    return Result.succeed(inRangeByConstruction(prim.fromBig(big.isqrt(prim.toBig(value)))));
   };
 
   // --- assembled module -----------------------------------------------------------
@@ -635,13 +658,13 @@ const build = <A extends R, R extends number | bigint>(
     zero: ZERO,
     one: ONE,
     isZero,
-    isOne: (a) => eqv(a, prim.one),
+    isOne: (value) => eqv(value, prim.one),
     Order: ord,
     Equivalence: eqv,
     schema,
     schemaFromString,
 
-    is: (u): u is A => prim.isRepr(u) && Option.isSome(from(u)),
+    is: (input): input is A => prim.isRepr(input) && Option.isSome(from(input)),
     from,
     fromResult,
     make: (value) =>
@@ -652,235 +675,253 @@ const build = <A extends R, R extends number | bigint>(
     saturatingFrom,
     toNumber: prim.toNum,
     toBigInt: prim.toBig,
-    toString: (a, radix = 10) => a.toString(radix),
+    toString: (value, radix = 10) => value.toString(radix),
     parse: (input, radix = 10) =>
       Option.match(big.parse(input, radix), {
         onNone: () => Result.fail(new ParseError({ type, input })),
-        onSome: (b) =>
-          Option.match(fromBigChecked(b), {
-            onNone: () => Result.fail(outOfRange(b)),
+        onSome: (bound) =>
+          Option.match(fromBigChecked(bound), {
+            onNone: () => Result.fail(outOfRange(bound)),
             onSome: Result.succeed,
           }),
       }),
 
     // strict
-    add: operator((a: A, b: A) => strict("add")(prim.add(a, b))),
-    sub: operator((a: A, b: A) => strict("subtract")(prim.sub(a, b))),
-    mul: operator((a: A, b: A) => strict("multiply")(prim.mul(a, b))),
-    div: operator((a: A, b: A) =>
-      isZero(b) ? Result.fail(divByZero("divide")) : strict("divide")(prim.quot(a, b)),
+    add: operator((left: A, right: A) => strict("add")(prim.add(left, right))),
+    sub: operator((left: A, right: A) => strict("subtract")(prim.sub(left, right))),
+    mul: operator((left: A, right: A) => strict("multiply")(prim.mul(left, right))),
+    div: operator((left: A, right: A) =>
+      isZero(right) ? Result.fail(divByZero("divide")) : strict("divide")(prim.quot(left, right)),
     ),
     rem: operator(strictRemainder(prim.rem)),
-    divEuclid: operator((a: A, b: A) =>
-      isZero(b) ? Result.fail(divByZero("divide")) : strict("divide")(euclidQuot(a, b)),
+    divEuclid: operator((left: A, right: A) =>
+      isZero(right) ? Result.fail(divByZero("divide")) : strict("divide")(euclidQuot(left, right)),
     ),
     remEuclid: operator(strictRemainder(euclidRem)),
-    neg: (a) => strict("negate")(prim.sub(prim.zero, a)),
-    abs: (a) => strict("take the absolute value")(absR(a)),
-    pow: operator((a: A, exp: number): Result.Result<A, ArithmeticError> => {
+    neg: (value) => strict("negate")(prim.sub(prim.zero, value)),
+    abs: (value) => strict("take the absolute value")(absR(value)),
+    pow: operator((value: A, exp: number): Result.Result<A, ArithmeticError> => {
       if (!big.isNonNegativeInteger(exp)) {
         return Result.fail(domain("pow", `exponent must be a non-negative integer, got ${exp}`));
       }
-      return Option.match(powChecked(a, exp), {
+      return Option.match(powChecked(value, exp), {
         onNone: () => Result.fail(overflow("pow")),
         onSome: Result.succeed,
       });
     }),
-    shl: operator((a: A, n: number): Result.Result<A, ArithmeticError> =>
-      !big.isNonNegativeInteger(n)
-        ? Result.fail(domain("shift left", `shift amount must be a non-negative integer, got ${n}`))
-        : n >= bits
-          ? Result.fail(overflow("shift left"))
-          : Result.succeed(inRangeByConstruction(prim.shl(a, n))),
-    ),
-    shr: operator((a: A, n: number): Result.Result<A, ArithmeticError> =>
-      !big.isNonNegativeInteger(n)
+    shl: operator((value: A, count: number): Result.Result<A, ArithmeticError> =>
+      !big.isNonNegativeInteger(count)
         ? Result.fail(
-            domain("shift right", `shift amount must be a non-negative integer, got ${n}`),
+            domain("shift left", `shift amount must be a non-negative integer, got ${count}`),
           )
-        : n >= bits
+        : count >= bits
+          ? Result.fail(overflow("shift left"))
+          : Result.succeed(inRangeByConstruction(prim.shl(value, count))),
+    ),
+    shr: operator((value: A, count: number): Result.Result<A, ArithmeticError> =>
+      !big.isNonNegativeInteger(count)
+        ? Result.fail(
+            domain("shift right", `shift amount must be a non-negative integer, got ${count}`),
+          )
+        : count >= bits
           ? Result.fail(overflow("shift right"))
-          : Result.succeed(inRangeByConstruction(prim.shr(a, n))),
+          : Result.succeed(inRangeByConstruction(prim.shr(value, count))),
     ),
     isqrt,
-    ilog2: (a) => ilogImpl(a, 2n, "ilog2"),
-    ilog10: (a) => ilogImpl(a, 10n, "ilog10"),
-    ilog: operator((a: A, base: A) => ilogImpl(a, prim.toBig(base), "ilog")),
+    ilog2: (value) => ilogImpl(value, 2n, "ilog2"),
+    ilog10: (value) => ilogImpl(value, 10n, "ilog10"),
+    ilog: operator((value: A, base: A) => ilogImpl(value, prim.toBig(base), "ilog")),
 
     // checked
-    checkedAdd: operator((a: A, b: A) => someIfInRange(prim.add(a, b))),
-    checkedSub: operator((a: A, b: A) => someIfInRange(prim.sub(a, b))),
-    checkedMul: operator((a: A, b: A) => someIfInRange(prim.mul(a, b))),
-    checkedDiv: operator((a: A, b: A) =>
-      isZero(b) ? Option.none() : someIfInRange(prim.quot(a, b)),
+    checkedAdd: operator((left: A, right: A) => someIfInRange(prim.add(left, right))),
+    checkedSub: operator((left: A, right: A) => someIfInRange(prim.sub(left, right))),
+    checkedMul: operator((left: A, right: A) => someIfInRange(prim.mul(left, right))),
+    checkedDiv: operator((left: A, right: A) =>
+      isZero(right) ? Option.none() : someIfInRange(prim.quot(left, right)),
     ),
-    checkedRem: operator((a: A, b: A) =>
-      isZero(b) || isMinByNegOne(a, b)
+    checkedRem: operator((left: A, right: A) =>
+      isZero(right) || isMinByNegOne(left, right)
         ? Option.none()
-        : Option.some(inRangeByConstruction(prim.rem(a, b))),
+        : Option.some(inRangeByConstruction(prim.rem(left, right))),
     ),
-    checkedDivEuclid: operator((a: A, b: A) =>
-      isZero(b) ? Option.none() : someIfInRange(euclidQuot(a, b)),
+    checkedDivEuclid: operator((left: A, right: A) =>
+      isZero(right) ? Option.none() : someIfInRange(euclidQuot(left, right)),
     ),
-    checkedRemEuclid: operator((a: A, b: A) =>
-      isZero(b) || isMinByNegOne(a, b)
+    checkedRemEuclid: operator((left: A, right: A) =>
+      isZero(right) || isMinByNegOne(left, right)
         ? Option.none()
-        : Option.some(inRangeByConstruction(euclidRem(a, b))),
+        : Option.some(inRangeByConstruction(euclidRem(left, right))),
     ),
-    checkedNeg: (a) => someIfInRange(prim.sub(prim.zero, a)),
-    checkedAbs: (a) => someIfInRange(absR(a)),
-    checkedPow: operator((a: A, exp: number) => {
+    checkedNeg: (value) => someIfInRange(prim.sub(prim.zero, value)),
+    checkedAbs: (value) => someIfInRange(absR(value)),
+    checkedPow: operator((value: A, exp: number) => {
       assertExp(exp);
-      return powChecked(a, exp);
+      return powChecked(value, exp);
     }),
-    checkedShl: operator((a: A, n: number) => {
-      assertShift(n, "shift left");
-      return n >= bits ? Option.none() : Option.some(inRangeByConstruction(prim.shl(a, n)));
+    checkedShl: operator((value: A, count: number) => {
+      assertShift(count, "shift left");
+      return count >= bits
+        ? Option.none()
+        : Option.some(inRangeByConstruction(prim.shl(value, count)));
     }),
-    checkedShr: operator((a: A, n: number) => {
-      assertShift(n, "shift right");
-      return n >= bits ? Option.none() : Option.some(inRangeByConstruction(prim.shr(a, n)));
+    checkedShr: operator((value: A, count: number) => {
+      assertShift(count, "shift right");
+      return count >= bits
+        ? Option.none()
+        : Option.some(inRangeByConstruction(prim.shr(value, count)));
     }),
-    checkedIsqrt: (a) => Result.getSuccess(isqrt(a)),
-    checkedIlog2: (a) => Result.getSuccess(ilogImpl(a, 2n, "ilog2")),
-    checkedIlog10: (a) => Result.getSuccess(ilogImpl(a, 10n, "ilog10")),
-    checkedIlog: operator((a: A, base: A) =>
-      Result.getSuccess(ilogImpl(a, prim.toBig(base), "ilog")),
+    checkedIsqrt: (value) => Result.getSuccess(isqrt(value)),
+    checkedIlog2: (value) => Result.getSuccess(ilogImpl(value, 2n, "ilog2")),
+    checkedIlog10: (value) => Result.getSuccess(ilogImpl(value, 10n, "ilog10")),
+    checkedIlog: operator((value: A, base: A) =>
+      Result.getSuccess(ilogImpl(value, prim.toBig(base), "ilog")),
     ),
-    checkedNextPowerOfTwo: (a) => {
-      const b = prim.toBig(a);
-      const p = b <= 1n ? 1n : 1n << BigInt(big.bitLength(b - 1n));
-      return fromBigChecked(p);
+    checkedNextPowerOfTwo: (value) => {
+      const bound = prim.toBig(value);
+      const shifted = bound <= 1n ? 1n : 1n << BigInt(big.bitLength(bound - 1n));
+      return fromBigChecked(shifted);
     },
 
     // wrapping
-    wrappingAdd: operator((a: A, b: A) => wrap(prim.add(a, b))),
-    wrappingSub: operator((a: A, b: A) => wrap(prim.sub(a, b))),
-    wrappingMul: operator((a: A, b: A) => inRangeByConstruction(prim.wrappingMul(a, b))),
-    wrappingDiv: operator((a: A, b: A) => {
-      assertNonZero(b, "divide");
-      return wrap(prim.quot(a, b));
+    wrappingAdd: operator((left: A, right: A) => wrap(prim.add(left, right))),
+    wrappingSub: operator((left: A, right: A) => wrap(prim.sub(left, right))),
+    wrappingMul: operator((left: A, right: A) =>
+      inRangeByConstruction(prim.wrappingMul(left, right)),
+    ),
+    wrappingDiv: operator((left: A, right: A) => {
+      assertNonZero(right, "divide");
+      return wrap(prim.quot(left, right));
     }),
-    wrappingRem: operator((a: A, b: A) => {
-      assertNonZero(b, "calculate the remainder");
-      return inRangeByConstruction(prim.rem(a, b));
+    wrappingRem: operator((left: A, right: A) => {
+      assertNonZero(right, "calculate the remainder");
+      return inRangeByConstruction(prim.rem(left, right));
     }),
-    wrappingDivEuclid: operator((a: A, b: A) => {
-      assertNonZero(b, "divide");
-      return wrap(euclidQuot(a, b));
+    wrappingDivEuclid: operator((left: A, right: A) => {
+      assertNonZero(right, "divide");
+      return wrap(euclidQuot(left, right));
     }),
-    wrappingRemEuclid: operator((a: A, b: A) => {
-      assertNonZero(b, "calculate the remainder");
-      return inRangeByConstruction(euclidRem(a, b));
+    wrappingRemEuclid: operator((left: A, right: A) => {
+      assertNonZero(right, "calculate the remainder");
+      return inRangeByConstruction(euclidRem(left, right));
     }),
-    wrappingNeg: (a) => wrap(prim.sub(prim.zero, a)),
-    wrappingAbs: (a) => wrap(absR(a)),
-    wrappingPow: operator((a: A, exp: number) => {
+    wrappingNeg: (value) => wrap(prim.sub(prim.zero, value)),
+    wrappingAbs: (value) => wrap(absR(value)),
+    wrappingPow: operator((value: A, exp: number) => {
       assertExp(exp);
-      return powWrapping(a, exp);
+      return powWrapping(value, exp);
     }),
-    wrappingShl: operator((a: A, n: number) => {
-      assertShift(n, "shift left");
-      return inRangeByConstruction(prim.shl(a, n % bits));
+    wrappingShl: operator((value: A, count: number) => {
+      assertShift(count, "shift left");
+      return inRangeByConstruction(prim.shl(value, count % bits));
     }),
-    wrappingShr: operator((a: A, n: number) => {
-      assertShift(n, "shift right");
-      return inRangeByConstruction(prim.shr(a, n % bits));
+    wrappingShr: operator((value: A, count: number) => {
+      assertShift(count, "shift right");
+      return inRangeByConstruction(prim.shr(value, count % bits));
     }),
 
     // saturating
-    saturatingAdd: operator((a: A, b: A) => sat(prim.add(a, b))),
-    saturatingSub: operator((a: A, b: A) => sat(prim.sub(a, b))),
-    saturatingMul: operator((a: A, b: A) => sat(prim.mul(a, b))),
-    saturatingDiv: operator((a: A, b: A) => {
-      assertNonZero(b, "divide");
-      return sat(prim.quot(a, b));
+    saturatingAdd: operator((left: A, right: A) => sat(prim.add(left, right))),
+    saturatingSub: operator((left: A, right: A) => sat(prim.sub(left, right))),
+    saturatingMul: operator((left: A, right: A) => sat(prim.mul(left, right))),
+    saturatingDiv: operator((left: A, right: A) => {
+      assertNonZero(right, "divide");
+      return sat(prim.quot(left, right));
     }),
-    saturatingNeg: (a) => sat(prim.sub(prim.zero, a)),
-    saturatingAbs: (a) => sat(absR(a)),
-    saturatingPow: operator((a: A, exp: number) => {
+    saturatingNeg: (value) => sat(prim.sub(prim.zero, value)),
+    saturatingAbs: (value) => sat(absR(value)),
+    saturatingPow: operator((value: A, exp: number) => {
       assertExp(exp);
-      return Option.getOrElse(powChecked(a, exp), () => (isNeg(a) && exp % 2 === 1 ? MIN : MAX));
+      return Option.getOrElse(powChecked(value, exp), () =>
+        isNeg(value) && exp % 2 === 1 ? MIN : MAX,
+      );
     }),
 
     // overflowing
-    overflowingAdd: operator((a: A, b: A) => {
-      const r = prim.add(a, b);
-      return [wrap(r), !inRange(r)] as const;
+    overflowingAdd: operator((left: A, right: A) => {
+      const addResult = prim.add(left, right);
+      return [wrap(addResult), !inRange(addResult)] as const;
     }),
-    overflowingSub: operator((a: A, b: A) => {
-      const r = prim.sub(a, b);
-      return [wrap(r), !inRange(r)] as const;
+    overflowingSub: operator((left: A, right: A) => {
+      const subResult = prim.sub(left, right);
+      return [wrap(subResult), !inRange(subResult)] as const;
     }),
     overflowingMul: operator(
-      (a: A, b: A) =>
-        [inRangeByConstruction(prim.wrappingMul(a, b)), !inRange(prim.mul(a, b))] as const,
+      (left: A, right: A) =>
+        [
+          inRangeByConstruction(prim.wrappingMul(left, right)),
+          !inRange(prim.mul(left, right)),
+        ] as const,
     ),
-    overflowingDiv: operator((a: A, b: A) => {
-      assertNonZero(b, "divide");
-      const q = prim.quot(a, b);
-      return [wrap(q), !inRange(q)] as const;
+    overflowingDiv: operator((left: A, right: A) => {
+      assertNonZero(right, "divide");
+      const quotResult = prim.quot(left, right);
+      return [wrap(quotResult), !inRange(quotResult)] as const;
     }),
-    overflowingRem: operator((a: A, b: A) => {
-      assertNonZero(b, "calculate the remainder");
-      return [inRangeByConstruction(prim.rem(a, b)), isMinByNegOne(a, b)] as const;
+    overflowingRem: operator((left: A, right: A) => {
+      assertNonZero(right, "calculate the remainder");
+      return [inRangeByConstruction(prim.rem(left, right)), isMinByNegOne(left, right)] as const;
     }),
-    overflowingNeg: (a) => {
-      const r = prim.sub(prim.zero, a);
-      return [wrap(r), !inRange(r)] as const;
+    overflowingNeg: (value) => {
+      const subResult = prim.sub(prim.zero, value);
+      return [wrap(subResult), !inRange(subResult)] as const;
     },
-    overflowingAbs: (a) => {
-      const r = absR(a);
-      return [wrap(r), !inRange(r)] as const;
+    overflowingAbs: (value) => {
+      const absRResult = absR(value);
+      return [wrap(absRResult), !inRange(absRResult)] as const;
     },
-    overflowingPow: operator((a: A, exp: number) => {
+    overflowingPow: operator((value: A, exp: number) => {
       assertExp(exp);
-      return [powWrapping(a, exp), Option.isNone(powChecked(a, exp))] as const;
+      return [powWrapping(value, exp), Option.isNone(powChecked(value, exp))] as const;
     }),
-    overflowingShl: operator((a: A, n: number) => {
-      assertShift(n, "shift left");
-      return [inRangeByConstruction(prim.shl(a, n % bits)), n >= bits] as const;
+    overflowingShl: operator((value: A, count: number) => {
+      assertShift(count, "shift left");
+      return [inRangeByConstruction(prim.shl(value, count % bits)), count >= bits] as const;
     }),
-    overflowingShr: operator((a: A, n: number) => {
-      assertShift(n, "shift right");
-      return [inRangeByConstruction(prim.shr(a, n % bits)), n >= bits] as const;
+    overflowingShr: operator((value: A, count: number) => {
+      assertShift(count, "shift right");
+      return [inRangeByConstruction(prim.shr(value, count % bits)), count >= bits] as const;
     }),
 
     // comparison & misc
-    min: operator((a: A, b: A) => (prim.lt(b, a) ? b : a)),
-    max: operator((a: A, b: A) => (prim.lt(a, b) ? b : a)),
-    clamp: (a, minimum, maximum) =>
-      prim.lt(a, minimum) ? minimum : prim.lt(maximum, a) ? maximum : a,
-    signum: (a) => (isNeg(a) ? inRangeByConstruction(NEG_ONE) : isZero(a) ? ZERO : ONE),
-    isPositive: (a) => prim.lt(prim.zero, a),
+    min: operator((left: A, right: A) => (prim.lt(right, left) ? right : left)),
+    max: operator((left: A, right: A) => (prim.lt(left, right) ? right : left)),
+    clamp: (value, minimum, maximum) =>
+      prim.lt(value, minimum) ? minimum : prim.lt(maximum, value) ? maximum : value,
+    signum: (value) => (isNeg(value) ? inRangeByConstruction(NEG_ONE) : isZero(value) ? ZERO : ONE),
+    isPositive: (value) => prim.lt(prim.zero, value),
     isNegative: isNeg,
-    isPowerOfTwo: (a) => !isNeg(a) && !isZero(a) && isZero(prim.and(a, prim.sub(a, prim.one))),
-    midpoint: operator((a: A, b: A) => inRangeByConstruction(prim.quot(prim.add(a, b), prim.two))),
-    absDiff: operator((a: A, b: A) => big.abs(prim.toBig(a) - prim.toBig(b))),
+    isPowerOfTwo: (value) =>
+      !isNeg(value) && !isZero(value) && isZero(prim.and(value, prim.sub(value, prim.one))),
+    midpoint: operator((left: A, right: A) =>
+      inRangeByConstruction(prim.quot(prim.add(left, right), prim.two)),
+    ),
+    absDiff: operator((left: A, right: A) => big.abs(prim.toBig(left) - prim.toBig(right))),
 
     // bits
-    bitAnd: operator((a: A, b: A) => inRangeByConstruction(prim.and(a, b))),
-    bitOr: operator((a: A, b: A) => inRangeByConstruction(prim.or(a, b))),
-    bitXor: operator((a: A, b: A) => inRangeByConstruction(prim.xor(a, b))),
-    bitNot: (a) => inRangeByConstruction(prim.not(a)),
+    bitAnd: operator((left: A, right: A) => inRangeByConstruction(prim.and(left, right))),
+    bitOr: operator((left: A, right: A) => inRangeByConstruction(prim.or(left, right))),
+    bitXor: operator((left: A, right: A) => inRangeByConstruction(prim.xor(left, right))),
+    bitNot: (value) => inRangeByConstruction(prim.not(value)),
     countOnes,
-    countZeros: (a) => bits - countOnes(a),
+    countZeros: (value) => bits - countOnes(value),
     leadingZeros,
     trailingZeros,
-    leadingOnes: (a) => leadingZeros(inRangeByConstruction(prim.not(a))),
-    trailingOnes: (a) => trailingZeros(inRangeByConstruction(prim.not(a))),
+    leadingOnes: (value) => leadingZeros(inRangeByConstruction(prim.not(value))),
+    trailingOnes: (value) => trailingZeros(inRangeByConstruction(prim.not(value))),
     rotateLeft: operator(rotateLeft),
-    rotateRight: operator((a: A, n: number) => {
-      assertShift(n, "rotate");
-      return rotateLeft(a, bits - (n % bits));
+    rotateRight: operator((value: A, count: number) => {
+      assertShift(count, "rotate");
+      return rotateLeft(value, bits - (count % bits));
     }),
-    reverseBits: (a) =>
-      fromU(BigInt(`0b${toU(a).toString(2).padStart(bits, "0").split("").toReversed().join("")}`)),
-    swapBytes: (a) => {
+    reverseBits: (value) =>
+      fromU(
+        BigInt(`0b${toU(value).toString(2).padStart(bits, "0").split("").toReversed().join("")}`),
+      ),
+    swapBytes: (value) => {
       assertBytes("swapBytes");
-      return fromLeBytesExact(toLeBytes(a).toReversed());
+      return fromLeBytesExact(toLeBytes(value).toReversed());
     },
-    toBeBytes: (a) => toLeBytes(a).toReversed(),
+    toBeBytes: (value) => toLeBytes(value).toReversed(),
     toLeBytes,
     fromBeBytes: (bytes) => {
       assertBytes("fromBeBytes");
@@ -894,20 +935,20 @@ const build = <A extends R, R extends number | bigint>(
       yield* Iterable.map(
         iterateWhile<R>(
           start,
-          (i) => prim.lt(i, end),
-          (i) => prim.add(i, prim.one),
+          (value) => prim.lt(value, end),
+          (value) => prim.add(value, prim.one),
         ),
-        (i) => inRangeByConstruction(i),
+        (noInfer) => inRangeByConstruction(noInfer),
       );
     },
     rangeInclusive: function* (start, end) {
       yield* Iterable.map(
         iterateWhile<R>(
           start,
-          (i) => !prim.lt(end, i),
-          (i) => prim.add(i, prim.one),
+          (value) => !prim.lt(end, value),
+          (value) => prim.add(value, prim.one),
         ),
-        (i) => inRangeByConstruction(i),
+        (noInfer) => inRangeByConstruction(noInfer),
       );
     },
   };

@@ -97,8 +97,8 @@ describe("JsonValidity.jsonValidity", () => {
   );
 });
 
-describeLayerPerTest(Cache.layerMemory)("JsonValidity.jsonValidity — inside a run", (t) => {
-  t.effect("an unparseable output scores 0 and the run completes", () =>
+describeLayerPerTest(Cache.layerMemory)("JsonValidity.jsonValidity — inside a run", (test) => {
+  test.effect("an unparseable output scores 0 and the run completes", () =>
     Effect.gen(function* () {
       const result = yield* Runner.runSuite(
         jsonSuite((evalCase) => ({ output: evalCase.output })),
@@ -112,7 +112,7 @@ describeLayerPerTest(Cache.layerMemory)("JsonValidity.jsonValidity — inside a 
     }),
   );
 
-  t.effect("an unexpected parse failure fails the run instead of scoring 0", () =>
+  test.effect("an unexpected parse failure fails the run instead of scoring 0", () =>
     Effect.gen(function* () {
       const exit = yield* Effect.exit(
         Runner.runSuite(jsonSuite(unreadableCase), { bypassCache: true }),

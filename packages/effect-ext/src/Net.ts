@@ -24,15 +24,15 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import * as Headers from "effect/http/Headers";
 import * as HttpBody from "effect/http/HttpBody";
@@ -63,7 +63,7 @@ const BLOCKED_HOST_SUFFIXES: ReadonlyArray<string> = [
  * never a public destination. Loopback, unspecified, link-local, multicast,
  * RFC 1918, broadcast and unique-local are tested by those predicates.
  */
-const RESERVED_NETWORKS: ReadonlyArray<IpNetwork.IpNetwork> = /* @__PURE__ */ Arr.map(
+const RESERVED_NETWORKS: ReadonlyArray<IpNetwork.IpNetwork> = /* @__PURE__ */ Array.map(
   [
     "0.0.0.0/8", // "this network"
     "100.64.0.0/10", // shared address space (CGNAT, RFC 6598)
@@ -131,12 +131,12 @@ const isBlockedIp = (ip: NetAddress.IpAddress): boolean =>
   (NetAddress.isIpv4Address(ip)
     ? NetAddress.isPrivate(ip) || NetAddress.isBroadcast(ip)
     : NetAddress.isUniqueLocal(ip) || Option.exists(embeddedIpv4(ip), isBlockedIp)) ||
-  Arr.some(RESERVED_NETWORKS, (network) => IpNetwork.contains(network, ip));
+  Array.some(RESERVED_NETWORKS, (network) => IpNetwork.contains(network, ip));
 
 /** Whether a name (an IP literal already ruled out) is reserved for internal resolution. */
 const isBlockedName = (host: string): boolean =>
   HashSet.has(BLOCKED_HOSTNAMES, host) ||
-  Arr.some(BLOCKED_HOST_SUFFIXES, (suffix) => host.endsWith(suffix));
+  Array.some(BLOCKED_HOST_SUFFIXES, (suffix) => host.endsWith(suffix));
 
 /**
  * Hostnames no outbound request is ever made to: loopback and internal
@@ -331,14 +331,14 @@ export const checkUrlResolved = (url: string): Effect.Effect<URL, UnsafeUrl, Hos
     if (host.startsWith("[") || Result.isSuccess(NetAddress.ipv4FromString(host))) return parsed;
     const resolver = yield* HostResolver;
     const addresses = yield* resolver.resolve(host);
-    if (Arr.isReadonlyArrayEmpty(addresses)) {
+    if (Array.isReadonlyArrayEmpty(addresses)) {
       return yield* new UnsafeUrl({
         url,
         reason: "unresolved",
         message: `unresolved host '${parsed.hostname}'`,
       });
     }
-    const blocked = Arr.findFirst(addresses, (address) =>
+    const blocked = Array.findFirst(addresses, (address) =>
       isBlockedHost(address.includes(":") ? `[${address}]` : address),
     );
     if (Option.isSome(blocked)) {
@@ -348,6 +348,7 @@ export const checkUrlResolved = (url: string): Effect.Effect<URL, UnsafeUrl, Hos
         message: `blocked host '${parsed.hostname}' (resolves to ${blocked.value})`,
       });
     }
+
     return parsed;
   });
 
@@ -536,7 +537,8 @@ const redirectedRequest = (
   const body = toGet ? HttpBody.empty : request.body;
   const headers = toGet ? Headers.removeMany(request.headers, BODY_HEADERS) : request.headers;
   const crossOrigin = from.origin !== to.origin;
-  if (crossOrigin && !P.isTagged(body, "Empty") && !allowCrossOriginBody) return Option.none();
+  if (crossOrigin && !Predicate.isTagged(body, "Empty") && !allowCrossOriginBody)
+    return Option.none();
   // Request the Location as sent: the hash travels separately, the query in the URL.
   const hash = to.hash === "" ? Option.none<string>() : Option.some(to.hash.slice(1));
   const target = new URL(to.href);
@@ -570,7 +572,7 @@ const discard = (response: HttpClientResponse.HttpClientResponse): Effect.Effect
     onSome: (web) =>
       Effect.ignore(
         Effect.tryPromise({
-          try: () => (P.isNotNull(web.body) ? web.body.cancel() : Promise.resolve()),
+          try: () => (Predicate.isNotNull(web.body) ? web.body.cancel() : Promise.resolve()),
           catch: (cause) => new FetchFailed({ url: response.request.url, cause }),
         }),
       ),
@@ -636,7 +638,7 @@ export const withSafeRedirects =
     const httpsOnly = options.httpsOnly === true;
     const stripped = [
       ...CREDENTIAL_HEADERS,
-      ...Arr.map(options.sensitiveHeaders ?? [], Str.toLowerCase),
+      ...Array.map(options.sensitiveHeaders ?? [], String.toLowerCase),
     ];
     const allowCrossOriginBody = options.allowCrossOriginBody === true;
     const hop = (
@@ -737,7 +739,7 @@ const manualFetchClient = (
             ...shared,
             method: request.method,
             headers: { ...request.headers },
-            body: P.isTagged(request.body, "Empty") ? null : (init.body ?? null),
+            body: Predicate.isTagged(request.body, "Empty") ? null : (init.body ?? null),
             signal: Option.match(caller, {
               onNone: () => signal,
               onSome: (own) => AbortSignal.any([signal, own]),
@@ -806,7 +808,7 @@ export const followRedirects = (
     UrlParams.empty,
     Option.none(),
     Headers.fromInput(init.headers),
-    P.isNullish(init.body) ? HttpBody.empty : HttpBody.raw(init.body),
+    Predicate.isNullish(init.body) ? HttpBody.empty : HttpBody.raw(init.body),
   );
   const client = withSafeRedirects(options)(
     manualFetchClient(options.fetch ?? globalThis.fetch, init),
@@ -820,6 +822,7 @@ export const followRedirects = (
     // `manualFetchClient`'s responses always wrap the `Response` `fetch`
     // returned, so the Web response is always there to hand back.
     const web = yield* Effect.orDie(Effect.fromOption(HttpClientResponse.toWeb(response)));
+
     return { response: web, finalUrl };
   }).pipe(
     Effect.catchTag("HttpClientError", (error) =>

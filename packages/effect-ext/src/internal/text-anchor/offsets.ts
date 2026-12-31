@@ -6,7 +6,7 @@
 /** The UTF-16 index of code point `offset`, or `-1` past the end. */
 export const indexOfCodePoint = (text: string, offset: number): number => {
   let index = 0;
-  for (let n = 0; n < offset; n++) {
+  for (let count = 0; count < offset; count++) {
     if (index >= text.length) return -1;
     index += isHighSurrogateAt(text, index) ? 2 : 1;
   }
@@ -17,9 +17,9 @@ export const indexOfCodePoint = (text: string, offset: number): number => {
 export const codePointOfIndex = (text: string, index: number): number => {
   const stop = Math.min(index, text.length);
   let offset = 0;
-  let i = 0;
-  while (i < stop) {
-    i += isHighSurrogateAt(text, i) ? 2 : 1;
+  let position = 0;
+  while (position < stop) {
+    position += isHighSurrogateAt(text, position) ? 2 : 1;
     offset++;
   }
   return offset;
@@ -46,14 +46,14 @@ export const ceilBoundary = (text: string, index: number): number =>
     ? index + 1
     : index;
 
-const isHighSurrogateAt = (text: string, i: number): boolean => {
-  const c = text.charCodeAt(i);
-  if (c < 0xd800 || c > 0xdbff || i + 1 >= text.length) return false;
-  const d = text.charCodeAt(i + 1);
-  return d >= 0xdc00 && d <= 0xdfff;
+const isHighSurrogateAt = (text: string, index: number): boolean => {
+  const firstCode = text.charCodeAt(index);
+  if (firstCode < 0xd800 || firstCode > 0xdbff || index + 1 >= text.length) return false;
+  const secondCode = text.charCodeAt(index + 1);
+  return secondCode >= 0xdc00 && secondCode <= 0xdfff;
 };
 
-const isLowSurrogateAt = (text: string, i: number): boolean => {
-  const c = text.charCodeAt(i);
-  return c >= 0xdc00 && c <= 0xdfff;
+const isLowSurrogateAt = (text: string, index: number): boolean => {
+  const code = text.charCodeAt(index);
+  return code >= 0xdc00 && code <= 0xdfff;
 };

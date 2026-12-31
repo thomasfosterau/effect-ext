@@ -1,6 +1,6 @@
 /** The peer connection contract over each engine's own, plus what only real media and buffers show. */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Match from "effect/Match";
@@ -57,7 +57,7 @@ describe.runIf(connects)("Rtc between two peers", () => {
       );
       const { write } = yield* (yield* polite.channel("bulk")).writer;
       const chunk = new Uint8Array(16 * 1024);
-      yield* Effect.forEach(Arr.range(1, 512), () => write(chunk), {
+      yield* Effect.forEach(Array.range(1, 512), () => write(chunk), {
         concurrency: 1,
         discard: true,
       });
@@ -71,7 +71,7 @@ describe.runIf(connects)("Rtc between two peers", () => {
       const canvas = document.createElement("canvas");
       canvas.getContext("2d");
       const video = canvas.captureStream();
-      const track = yield* Effect.fromOption(Arr.head(video.getVideoTracks()));
+      const track = yield* Effect.fromOption(Array.head(video.getVideoTracks()));
       const { polite, impolite } = yield* pair;
       yield* polite.channel("first");
       yield* nextChannel(impolite);

@@ -9,7 +9,7 @@
  *
  * @since 0.18.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import * as Option from "effect/Option";
@@ -156,7 +156,7 @@ const decodeOption = Schema.decodeOption(IntegrityFromString);
  * @category constructors
  */
 export const parseMetadata = (attribute: string): ReadonlyArray<Integrity> =>
-  Arr.getSomes(attribute.split(/[\t\n\f\r ]+/).map((item) => parse(item.split("?", 1)[0] ?? "")));
+  Array.getSomes(attribute.split(/[\t\n\f\r ]+/).map((item) => parse(item.split("?", 1)[0] ?? "")));
 
 /**
  * The algorithm of a hash.
@@ -241,20 +241,20 @@ export const verify: {
   (
     bytes: Uint8Array,
   ): (
-    metadata: Arr.NonEmptyReadonlyArray<Integrity>,
+    metadata: Array.NonEmptyReadonlyArray<Integrity>,
   ) => Effect.Effect<boolean, never, Digest.Digest>;
   (
-    metadata: Arr.NonEmptyReadonlyArray<Integrity>,
+    metadata: Array.NonEmptyReadonlyArray<Integrity>,
     bytes: Uint8Array,
   ): Effect.Effect<boolean, never, Digest.Digest>;
 } = dual(
   2,
   (
-    metadata: Arr.NonEmptyReadonlyArray<Integrity>,
+    metadata: Array.NonEmptyReadonlyArray<Integrity>,
     bytes: Uint8Array,
   ): Effect.Effect<boolean, never, Digest.Digest> =>
     // An actual hash of a weaker algorithm cannot equal it: the prefix differs.
-    Effect.map(of(algorithm(Arr.max(metadata, byStrength)), bytes), (actual) =>
+    Effect.map(of(algorithm(Array.max(metadata, byStrength)), bytes), (actual) =>
       metadata.includes(actual),
     ),
 );

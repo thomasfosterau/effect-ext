@@ -8,7 +8,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -289,7 +289,7 @@ export const make = (NDEFReader?: NdefReaderConstructorLike): Nfc["Service"] => 
   if (NDEFReader === undefined) return unsupported();
   const scan = Stream.callback<NdefReading, NfcError>((queue) => {
     const onReading = ({ serialNumber, message }: NdefReadingEventLike): void => {
-      Queue.offerUnsafe(queue, { serialNumber, records: Arr.map(message.records, readRecord) });
+      Queue.offerUnsafe(queue, { serialNumber, records: Array.map(message.records, readRecord) });
     };
     const onUnreadable = (): void => {
       Queue.failCauseUnsafe(queue, Cause.fail(nfcError("scan", "UnreadableTag", undefined)));

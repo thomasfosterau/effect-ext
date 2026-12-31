@@ -1,5 +1,5 @@
 /** Compression over whole byte arrays, on the platform's streams, with a bound on what comes out. */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -11,8 +11,8 @@ export class BytesError extends Schema.TaggedError<BytesError, { readonly brand:
 ) {}
 
 export const concat = (parts: ReadonlyArray<Uint8Array>): Uint8Array<ArrayBuffer> => {
-  const out = new Uint8Array(Arr.reduce(parts, 0, (size, part) => size + part.byteLength));
-  Arr.reduce(parts, 0, (at, part) => {
+  const out = new Uint8Array(Array.reduce(parts, 0, (size, part) => size + part.byteLength));
+  Array.reduce(parts, 0, (at, part) => {
     out.set(part, at);
     return at + part.byteLength;
   });

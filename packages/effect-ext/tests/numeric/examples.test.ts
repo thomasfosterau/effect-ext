@@ -1,7 +1,7 @@
 // Keeps the examples in the numeric guide (`guides/numeric.md`) honest: a
 // change to one updates the other in the same commit.
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { pipe } from "effect/Function";
@@ -27,20 +27,20 @@ import * as Wrapping from "@thomasfosterau/effect-ext/Wrapping";
 
 /** The guide's "generic code" example, at module scope as it is there. */
 const mean =
-  <A>(N: Num.Fractional<A>, fromCount: (n: number) => A) =>
+  <A>(fractional: Num.Fractional<A>, fromCount: (n: number) => A) =>
   (xs: ReadonlyArray<A>) =>
-    N.div(Num.sum(N)(xs), fromCount(xs.length));
+    fractional.div(Num.sum(fractional)(xs), fromCount(xs.length));
 
 describe("numeric guide", () => {
   it("fixed-width integers", () => {
-    const a = U8.make(200);
-    const b = U8.make(100);
-    expect(Result.isFailure(U8.add(a, b))).toBe(true);
-    expect(U8.checkedAdd(a, b)).toEqual(Option.none());
-    expect(U8.wrappingAdd(a, b)).toBe(44);
-    expect(U8.saturatingAdd(a, b)).toBe(255);
-    expect(U8.overflowingAdd(a, b)).toEqual([44, true]);
-    expect(pipe(a, U8.saturatingSub(b))).toBe(100);
+    const first = U8.make(200);
+    const second = U8.make(100);
+    expect(Result.isFailure(U8.add(first, second))).toBe(true);
+    expect(U8.checkedAdd(first, second)).toEqual(Option.none());
+    expect(U8.wrappingAdd(first, second)).toBe(44);
+    expect(U8.saturatingAdd(first, second)).toBe(255);
+    expect(U8.overflowingAdd(first, second)).toEqual([44, true]);
+    expect(pipe(first, U8.saturatingSub(second))).toBe(100);
     expect(U8.from(256)).toEqual(Option.none());
     expect(U8.wrappingFrom(-1)).toBe(255);
     expect(U8.saturatingFrom(1e9)).toBe(255);
@@ -53,10 +53,11 @@ describe("numeric guide", () => {
 
   it.effect("Effect integration", () =>
     Effect.gen(function* () {
-      const a = U8.make(200);
-      const b = U8.make(100);
+      const first = U8.make(200);
+      const second = U8.make(100);
       const program = Effect.gen(function* () {
-        const total = yield* Effect.fromResult(U8.add(a, b));
+        const total = yield* Effect.fromResult(U8.add(first, second));
+
         return total;
       }).pipe(Effect.catchTag("OverflowError", () => Effect.succeed(U8.MAX)));
       expect(yield* program).toBe(255);
@@ -84,7 +85,7 @@ describe("numeric guide", () => {
   });
 
   it("floats", () => {
-    expect(Arr.sort([3, Number.NaN, -0, 0, -1], Float.F64.Order)).toEqual([
+    expect(Array.sort([3, Number.NaN, -0, 0, -1], Float.F64.Order)).toEqual([
       -1,
       -0,
       0,
@@ -106,15 +107,15 @@ describe("numeric guide", () => {
     );
     expect(RationalExt.toFixed(Rational.makeUnsafe(2n, 3n), 4)).toBe("0.6667");
     expect(Option.map(RationalExt.parse("1.5e-3"), Rational.format)).toEqual(Option.some("3/2000"));
-    const z = Complex.make(3, 4);
-    expect(Complex.abs(z)).toBe(5);
-    expect(Complex.toString(Complex.mul(z, Complex.i))).toBe("-4+3i");
+    const complex = Complex.make(3, 4);
+    expect(Complex.abs(complex)).toBe(5);
+    expect(Complex.toString(Complex.mul(complex, Complex.i))).toBe("-4+3i");
   });
 
   it("generic code", () => {
     expect(
       Rational.format(
-        mean(RationalExt.Field, (n) => Rational.fromBigInt(BigInt(n)))([
+        mean(RationalExt.Field, (count) => Rational.fromBigInt(BigInt(count)))([
           Rational.fromBigInt(1n),
           Rational.fromBigInt(2n),
         ]),
@@ -124,6 +125,11 @@ describe("numeric guide", () => {
     expect(Integer.divFloor(Num.bigint)(-7n, 2n)).toBe(-4n);
     expect(Integer.isPrime(2n ** 61n - 1n)).toBe(true);
     expect(Integer.modPow(4n, 13n, 497n)).toBe(445n);
-    expect(Array.from(Range.rangeStep(Num.bigint)(10n, 0n, -3n))).toEqual([10n, 7n, 4n, 1n]);
+    expect(globalThis.Array.from(Range.rangeStep(Num.bigint)(10n, 0n, -3n))).toEqual([
+      10n,
+      7n,
+      4n,
+      1n,
+    ]);
   });
 });

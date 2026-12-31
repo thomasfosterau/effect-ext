@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -25,7 +25,7 @@ import {
 import * as Reporting from "../../src/evals/cli/Report.ts";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 
 const caseOf = (
   golden: Schema.Json,
@@ -33,8 +33,8 @@ const caseOf = (
   failing: ReadonlyArray<string> = [],
 ): Baseline.CaseSummary => ({
   golden,
-  isPassed: Arr.isReadonlyArrayEmpty(failing),
-  metrics: R.toEntries(scores).map(([metric, mean]) => ({
+  isPassed: Array.isReadonlyArrayEmpty(failing),
+  metrics: Record.toEntries(scores).map(([metric, mean]) => ({
     metric,
     isPassed: !failing.includes(metric),
     summary: Option.some({ mean }),
@@ -46,7 +46,7 @@ const run = (...cases: ReadonlyArray<Baseline.CaseSummary>): Baseline.RunSummary
 ];
 
 const changes = (comparison: Baseline.Comparison) =>
-  R.fromEntries(comparison.metrics.map((metric) => [metric.metric, metric.change] as const));
+  Record.fromEntries(comparison.metrics.map((metric) => [metric.metric, metric.change] as const));
 
 /** What a drop from 0.8 to 0.7 is, at a tolerance. */
 const dropAt = (tolerance: number) =>

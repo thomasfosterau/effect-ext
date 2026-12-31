@@ -5,7 +5,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as Color from "./color.ts";
@@ -48,7 +48,7 @@ const TEXT_ALIGN: ReadonlyArray<TextAlign> = [
   "justify-all",
 ];
 
-const isTextAlign = (name: string): name is TextAlign => Arr.contains(TEXT_ALIGN, name);
+const isTextAlign = (name: string): name is TextAlign => Array.contains(TEXT_ALIGN, name);
 
 /**
  * Parses `text-align`: one keyword, case-insensitive.
@@ -132,7 +132,7 @@ const LINE_KEYWORDS: ReadonlyArray<LineKeyword> = [
   "blink",
 ];
 
-const isLineKeyword = (name: string): name is LineKeyword => Arr.contains(LINE_KEYWORDS, name);
+const isLineKeyword = (name: string): name is LineKeyword => Array.contains(LINE_KEYWORDS, name);
 
 /**
  * A `text-decoration-style`.
@@ -151,7 +151,7 @@ const DECORATION_STYLES: ReadonlyArray<DecorationStyle> = [
 ];
 
 const isDecorationStyle = (name: string): name is DecorationStyle =>
-  Arr.contains(DECORATION_STYLES, name);
+  Array.contains(DECORATION_STYLES, name);
 
 /**
  * A `text-decoration-thickness` (CSS Text Decoration 4 §2.4): `auto`,
@@ -170,7 +170,7 @@ const NO_LINE: DecorationLine = [];
 
 /** Adds a line keyword to `lines`, or `None` for a repeat. */
 const addLine = (lines: DecorationLine, line: LineKeyword): Option.Option<DecorationLine> =>
-  Arr.contains(lines, line) ? Option.none() : Option.some([...lines, line]);
+  Array.contains(lines, line) ? Option.none() : Option.some([...lines, line]);
 
 /**
  * Parses `text-decoration-line`: `none` (an empty set), or one or more of
@@ -188,10 +188,10 @@ const addLine = (lines: DecorationLine, line: LineKeyword): Option.Option<Decora
  */
 export const parseDecorationLine = (input: string | Values): Option.Option<DecorationLine> => {
   const names = Option.all(partsOf(input).map(keyword));
-  return Option.flatMap(Option.filter(names, Arr.isReadonlyArrayNonEmpty), (all) => {
+  return Option.flatMap(Option.filter(names, Array.isReadonlyArrayNonEmpty), (all) => {
     const [head] = all;
     if (all.length === 1 && head === "none") return Option.some(NO_LINE);
-    return Arr.reduce(all, Option.some(NO_LINE), (lines, name) =>
+    return Array.reduce(all, Option.some(NO_LINE), (lines, name) =>
       Option.flatMap(lines, (current) =>
         isLineKeyword(name) ? addLine(current, name) : Option.none(),
       ),
@@ -285,7 +285,7 @@ const addLinePart = (parts: Parts, name: string): Option.Option<Parts> => {
   if (!isLineKeyword(name)) return Option.none();
   const lines = Option.getOrElse(parts.line, () => NO_LINE);
   // `none` cannot combine with a line keyword.
-  if (Option.isSome(parts.line) && Arr.isReadonlyArrayEmpty(lines)) return Option.none();
+  if (Option.isSome(parts.line) && Array.isReadonlyArrayEmpty(lines)) return Option.none();
   return Option.map(addLine(lines, name), (line) => ({ ...parts, line: Option.some(line) }));
 };
 
@@ -339,9 +339,9 @@ const addPart = (parts: Parts, value: ComponentValue): Option.Option<Parts> => {
 export const parseDecoration = (input: string | Values): Option.Option<TextDecoration> =>
   Option.map(
     Option.flatMap(
-      Option.filter(Option.some(partsOf(input)), Arr.isReadonlyArrayNonEmpty),
+      Option.filter(Option.some(partsOf(input)), Array.isReadonlyArrayNonEmpty),
       (values) =>
-        Arr.reduce(values, Option.some(NO_PARTS), (parts, value) =>
+        Array.reduce(values, Option.some(NO_PARTS), (parts, value) =>
           Option.flatMap(parts, (current) => addPart(current, value)),
         ),
     ),

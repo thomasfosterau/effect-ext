@@ -5,7 +5,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import { isBasic } from "./language-range.ts";
@@ -29,11 +29,11 @@ const QVALUE = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/;
  * is none — or when it is malformed, which is a client bug, not a refusal.
  */
 const qualityOf = (parameters: ReadonlyArray<string>): number => {
-  const q = Arr.findFirst(parameters, (parameter) => {
+  const first = Array.findFirst(parameters, (parameter) => {
     const [name, value] = parameter.split("=").map((part) => part.trim());
     return name?.toLowerCase() === "q" && value !== undefined ? Option.some(value) : Option.none();
   });
-  return Option.match(q, {
+  return Option.match(first, {
     onNone: () => 1,
     onSome: (value) => (QVALUE.test(value) ? Number(value) : 1),
   });
@@ -68,10 +68,10 @@ const byQualityDescending: Order.Order<Preference> = Order.mapInput(
  * @category parsing
  */
 export const parse = (header: string): ReadonlyArray<Preference> =>
-  Arr.sort(
-    Arr.getSomes(
-      Arr.map(
-        Arr.filter(header.split(","), (entry) => entry.trim() !== ""),
+  Array.sort(
+    Array.getSomes(
+      Array.map(
+        Array.filter(header.split(","), (entry) => entry.trim() !== ""),
         entryOf,
       ),
     ),

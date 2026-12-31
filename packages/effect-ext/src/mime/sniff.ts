@@ -6,10 +6,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import {
   ARCHIVE,
   AUDIO_VIDEO,
@@ -39,7 +39,7 @@ const isWhitespaceByte = (byte: number): boolean =>
 const matches = (bytes: Uint8Array, row: BytePattern): boolean => {
   const start = row.skipWhitespace
     ? Option.getOrElse(
-        Arr.findFirstIndex(Array.from(bytes), (byte) => !isWhitespaceByte(byte)),
+        Array.findFirstIndex(globalThis.Array.from(bytes), (byte) => !isWhitespaceByte(byte)),
         () => bytes.length,
       )
     : 0;
@@ -61,7 +61,7 @@ const matchTable =
   (table: ReadonlyArray<BytePattern>): Matcher =>
   (bytes) =>
     Option.flatMap(
-      Arr.findFirst(table, (row) => matches(bytes, row)),
+      Array.findFirst(table, (row) => matches(bytes, row)),
       (row) => some(row.mimeType),
     );
 
@@ -75,9 +75,9 @@ const isMp4 = (bytes: Uint8Array): boolean => {
   if (bytes.length < boxSize || boxSize % 4 !== 0) return false;
   if (ascii(bytes, 4, 4) !== "ftyp") return false;
   if (ascii(bytes, 8, 3) === "mp4") return true;
-  return Arr.some(
-    Arr.filter(
-      Arr.range(16, Math.max(16, boxSize - 1)),
+  return Array.some(
+    Array.filter(
+      Array.range(16, Math.max(16, boxSize - 1)),
       (at) => (at - 16) % 4 === 0 && at < boxSize,
     ),
     (at) => ascii(bytes, at, 3) === "mp4",
@@ -87,7 +87,7 @@ const isMp4 = (bytes: Uint8Array): boolean => {
 /** §6.2.2's "parse a vint": the number of bytes the vint starting at `at` occupies. */
 const vintSize = (bytes: Uint8Array, at: number): number => {
   const first = bytes[at] ?? 0;
-  const size = Arr.findFirstIndex(Arr.range(0, 7), (bit) => (first & (0x80 >> bit)) !== 0);
+  const size = Array.findFirstIndex(Array.range(0, 7), (bit) => (first & (0x80 >> bit)) !== 0);
   return Math.min(
     Option.getOrElse(
       Option.map(size, (bit) => bit + 1),
@@ -100,7 +100,7 @@ const vintSize = (bytes: Uint8Array, at: number): number => {
 /** §6.2.2's "matching a padded sequence": `webm`, after any 0x00 bytes, from `at`. */
 const isPaddedWebm = (bytes: Uint8Array, at: number): boolean => {
   const start = Option.getOrElse(
-    Arr.findFirstIndex(Array.from(bytes.subarray(at)), (byte) => byte !== 0x00),
+    Array.findFirstIndex(globalThis.Array.from(bytes.subarray(at)), (byte) => byte !== 0x00),
     () => bytes.length - at,
   );
   return ascii(bytes, at + start, 4) === "webm";
@@ -128,7 +128,7 @@ const isWebm = (bytes: Uint8Array): boolean => {
   while (iter < bytes.length && iter < 38) {
     const step =
       bytes[iter] === 0x42 && bytes[iter + 1] === 0x82 ? webmCandidate(bytes, iter) : iter + 1;
-    if (P.isBoolean(step)) return step;
+    if (Predicate.isBoolean(step)) return step;
     iter = step;
   }
   return false;
@@ -338,7 +338,7 @@ const GENERIC_CONTAINERS: HashSet.HashSet<string> = HashSet.make("application/zi
 const firstMatch = (
   signatures: ReadonlyArray<Signature>,
   bytes: Uint8Array,
-): Option.Option<string> => Arr.findFirst(signatures, (signature) => signature(bytes));
+): Option.Option<string> => Array.findFirst(signatures, (signature) => signature(bytes));
 
 /**
  * §7.1, "rules for identifying an unknown MIME type", with the custom
@@ -450,7 +450,7 @@ export const sniff = (bytes: Uint8Array, options: SniffOptions = {}): MimeType =
                 essence(mimeType) === "application/ogg"
               ? matchAudioOrVideo
               : undefined;
-        return P.isUndefined(pattern)
+        return Predicate.isUndefined(pattern)
           ? mimeType
           : Option.getOrElse(Option.map(pattern(header), computed), () => mimeType);
       },

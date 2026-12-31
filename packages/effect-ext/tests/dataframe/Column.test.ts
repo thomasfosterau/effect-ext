@@ -5,7 +5,7 @@ import * as Column from "@thomasfosterau/effect-ext/Column";
 import * as DType from "@thomasfosterau/effect-ext/DType";
 
 const some = Option.some;
-const is = (c: Column.Column) => Schema.is(Column.schema(c));
+const is = (column: Column.Column) => Schema.is(Column.schema(column));
 const none = Option.none();
 
 describe("Column", () => {
@@ -63,17 +63,17 @@ describe("Column", () => {
   });
 
   it("concatenates, merging categories and validity", () => {
-    const a = Column.fromOptions(DType.i32, [some(1), none]);
-    const b = Column.fromIterable(DType.i32, [3]);
-    expect(Column.toArray(Column.concat(a, b))).toEqual([some(1), none, some(3)]);
-    expect(Option.isNone(Column.concat(b, b).validity)).toBe(true);
+    const options = Column.fromOptions(DType.i32, [some(1), none]);
+    const iterable = Column.fromIterable(DType.i32, [3]);
+    expect(Column.toArray(Column.concat(options, iterable))).toEqual([some(1), none, some(3)]);
+    expect(Option.isNone(Column.concat(iterable, iterable).validity)).toBe(true);
     const cats = Column.concat(Column.categorical(["b"]), Column.categorical([none, "c", "b"]));
     expect(cats.categories).toEqual(["b", "c"]);
     expect(Column.toArray(cats)).toEqual([some("b"), none, some("c"), some("b")]);
-    expect(() => Column.concat(a, Column.fromIterable(DType.f64, [1]))).toThrow(
+    expect(() => Column.concat(options, Column.fromIterable(DType.f64, [1]))).toThrow(
       "Column.concat: a i32 column needs another",
     );
-    expect(() => Column.concat(Column.categorical([]), a)).toThrow(
+    expect(() => Column.concat(Column.categorical([]), options)).toThrow(
       "Column.concat: a categorical column needs a categorical one",
     );
   });

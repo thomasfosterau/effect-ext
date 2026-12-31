@@ -7,13 +7,13 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { Response } from "effect/ai";
 import { Headers, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
@@ -53,7 +53,7 @@ type Control = WireOptions[keyof WireOptions];
 
 /** A header carries bytes, so metadata outside ASCII is sent as JSON escapes. */
 const encodeValue = (value: Control): string =>
-  P.isObject(value)
+  Predicate.isObject(value)
     ? encodeJson(value).replace(
         /[^\x20-\x7e]/g,
         (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`,
@@ -107,7 +107,7 @@ export const requestHeaders = (
   defaults: GatewayRequestOptions = {},
 ): Effect.Effect<Record<string, string>, Schema.SchemaError> =>
   Effect.map(controlsInForce(defaults), (wire: Readonly<Record<string, Control>>) =>
-    R.map(wire, encodeValue),
+    Record.map(wire, encodeValue),
   );
 
 /** The controls as `env.AI.run`'s `gateway` option spells them. */
@@ -150,7 +150,7 @@ export const runGatewayOptions = (
         collectLog: wire["cf-aig-collect-log"],
         metadata: wire["cf-aig-metadata"],
         requestTimeoutMs: wire["cf-aig-request-timeout"],
-        retries: R.some(retries, P.isNotUndefined) ? fields(retries) : undefined,
+        retries: Record.some(retries, Predicate.isNotUndefined) ? fields(retries) : undefined,
       }),
     };
   });
@@ -163,12 +163,12 @@ export const recordLog = (headers: Headers.Headers): Effect.Effect<void> =>
       requestId: Headers.get(headers, "cf-aig-request-id"),
       step: Headers.get(headers, "cf-aig-step"),
     };
-    const present = R.getSomes({
+    const present = Record.getSomes({
       "cloudflare.ai_gateway.log_id": log.logId,
       "cloudflare.ai_gateway.request_id": log.requestId,
       "cloudflare.ai_gateway.step": log.step,
     });
-    if (R.isEmptyRecord(present)) {
+    if (Record.isEmptyRecord(present)) {
       return;
     }
     yield* Effect.annotateCurrentSpan(present);
@@ -214,12 +214,12 @@ export const embeddingBatchKey = (context: Context.Context<never>) => [
 
 /** Log ids as a response's `metadata`: empty when no gateway answered. */
 export const toMetadata = (logs: ReadonlyArray<GatewayLog>): Response.ProviderMetadata =>
-  Arr.match(logs, {
+  Array.match(logs, {
     onEmpty: () => ({}),
     onNonEmpty: (some) => ({
       cloudflare: {
-        gateway: Arr.map(some, (log) =>
-          R.getSomes({ logId: log.logId, requestId: log.requestId, step: log.step }),
+        gateway: Array.map(some, (log) =>
+          Record.getSomes({ logId: log.logId, requestId: log.requestId, step: log.step }),
         ),
       },
     }),
@@ -234,7 +234,7 @@ export const withLogMetadata = <A extends Pick<RerankerModel.RerankResponse, "me
   rebuild: (response: A, metadata: Response.ProviderMetadata) => A,
 ): Effect.Effect<A, E, R> =>
   Effect.map(collectLogs(self), ([response, logs]) =>
-    Arr.isReadonlyArrayNonEmpty(logs)
+    Array.isReadonlyArrayNonEmpty(logs)
       ? rebuild(response, { ...response.metadata, ...toMetadata(logs) })
       : response,
   );

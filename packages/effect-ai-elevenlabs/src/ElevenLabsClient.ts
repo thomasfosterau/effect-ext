@@ -30,7 +30,7 @@ import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Struct from "effect/Struct";
 import * as Stream from "effect/Stream";
@@ -215,7 +215,7 @@ const withOutputFormat = (
   request: HttpClientRequest.HttpClientRequest,
   options?: AudioRequestOptions,
 ): HttpClientRequest.HttpClientRequest =>
-  P.isNotUndefined(options?.outputFormat)
+  Predicate.isNotUndefined(options?.outputFormat)
     ? HttpClientRequest.setUrlParam(request, "output_format", options.outputFormat)
     : request;
 
@@ -243,12 +243,14 @@ export const make = Effect.fnUntraced(function* (
     HttpClient.mapRequest((request) =>
       request.pipe(
         HttpClientRequest.prependUrl(clientOptions.apiUrl ?? defaultApiUrl),
-        P.isNotUndefined(clientOptions.apiKey)
+        Predicate.isNotUndefined(clientOptions.apiKey)
           ? HttpClientRequest.setHeader(apiKeyHeader, Redacted.value(clientOptions.apiKey))
           : identity,
       ),
     ),
-    P.isNotUndefined(clientOptions.transformClient) ? clientOptions.transformClient : identity,
+    Predicate.isNotUndefined(clientOptions.transformClient)
+      ? clientOptions.transformClient
+      : identity,
     // Outermost, so the request span (and anything logged inside it) sees the
     // name: Effect's defaults redact `authorization` and `x-api-key`, not
     // ElevenLabs' own header.

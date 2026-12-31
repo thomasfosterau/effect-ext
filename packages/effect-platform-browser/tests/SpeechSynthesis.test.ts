@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -30,7 +30,7 @@ const eventually = <R>(
   );
 
 const isSpeaking = Effect.map(
-  Effect.flatMap(control, (c) => c.speaking),
+  Effect.flatMap(control, (current) => current.speaking),
   Option.isSome,
 );
 
@@ -43,7 +43,7 @@ const scripted = (
     synthesis: Object.assign(new EventTarget(), {
       getVoices: () => [],
       speak: () =>
-        Arr.forEach(utterances.splice(0), (utterance) => queueMicrotask(() => script(utterance))),
+        Array.forEach(utterances.splice(0), (utterance) => queueMicrotask(() => script(utterance))),
       cancel: () => {},
       pause: () => {},
       resume: () => {},
@@ -173,6 +173,7 @@ describe("TestSpeechSynthesis", () => {
         (code) =>
           Effect.gen(function* () {
             yield* (yield* control).failNext(code);
+
             return (yield* Effect.flip(SpeechSynthesis.speak("Hi"))).reason;
           }),
         { concurrency: 1 },
@@ -194,45 +195,48 @@ describe("TestSpeechSynthesis", () => {
 
   it.effect("takes turns: a second caller speaks after the first finishes", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       const first = yield* Effect.forkChild(SpeechSynthesis.speak("first"));
       yield* eventually(isSpeaking);
       const second = yield* Effect.forkChild(SpeechSynthesis.speak("second"));
       yield* Effect.yieldNow;
-      expect(yield* c.speaking).toEqual(Option.some("first"));
-      yield* c.finish;
+      expect(yield* currentControl.speaking).toEqual(Option.some("first"));
+      yield* currentControl.finish;
       yield* Fiber.join(first);
       yield* eventually(isSpeaking);
-      expect(yield* c.speaking).toEqual(Option.some("second"));
-      yield* c.finish;
+      expect(yield* currentControl.speaking).toEqual(Option.some("second"));
+      yield* currentControl.finish;
       yield* Fiber.join(second);
-      expect((yield* c.spoken).map((spoken) => spoken.text)).toEqual(["first", "second"]);
+      expect((yield* currentControl.spoken).map((spoken) => spoken.text)).toEqual([
+        "first",
+        "second",
+      ]);
     }).pipe(Effect.provide(TestSpeechSynthesis.layer({ hold: true }))),
   );
 
   it.effect("stops the voice when the speaking fiber is interrupted", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       const fiber = yield* Effect.forkChild(SpeechSynthesis.speak("a long story"));
       yield* eventually(isSpeaking);
       yield* Fiber.interrupt(fiber);
-      expect(yield* c.speaking).toEqual(Option.none());
+      expect(yield* currentControl.speaking).toEqual(Option.none());
       const next = yield* Effect.forkChild(SpeechSynthesis.speak("next"));
       yield* eventually(isSpeaking);
-      yield* c.finish;
+      yield* currentControl.finish;
       yield* Fiber.join(next);
     }).pipe(Effect.provide(TestSpeechSynthesis.layer({ hold: true }))),
   );
 
   it.effect("fails Interrupted when the queue is cancelled, and pauses and resumes it", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       const fiber = yield* Effect.forkChild(SpeechSynthesis.speak("a long story"));
       yield* eventually(isSpeaking);
       yield* (yield* speech).pause;
-      expect(yield* c.paused).toBe(true);
+      expect(yield* currentControl.paused).toBe(true);
       yield* (yield* speech).resume;
-      expect(yield* c.paused).toBe(false);
+      expect(yield* currentControl.paused).toBe(false);
       yield* (yield* speech).cancel;
       expect((yield* Effect.flip(Fiber.join(fiber))).reason).toBe("Interrupted");
     }).pipe(Effect.provide(TestSpeechSynthesis.layer({ hold: true }))),
@@ -245,10 +249,10 @@ describe("TestSpeechSynthesis", () => {
         "Amélie",
       ]);
       const seen = yield* observe((yield* speech).voiceChanges, 2);
-      const c = yield* control;
+      const currentControl = yield* control;
       // The same voices again is no change; none at all is.
-      yield* c.setVoices(yield* SpeechSynthesis.voices);
-      yield* c.setVoices([]);
+      yield* currentControl.setVoices(yield* SpeechSynthesis.voices);
+      yield* currentControl.setVoices([]);
       expect((yield* Fiber.join(seen)).map((voices) => voices.length)).toEqual([2, 0]);
     }).pipe(Effect.provide(TestSpeechSynthesis.layer())),
   );

@@ -132,8 +132,8 @@ const prices = (model_: string): Option.Option<Usage.Price> =>
     ? Option.some({ inputPerMTok: 10_000, outputPerMTok: 100_000 })
     : Option.some({ inputPerMTok: 0, outputPerMTok: 0 });
 
-describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — usage", (t) => {
-  t.effect("totals a metric, a case and the suite, by model, over every trial", () =>
+describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — usage", (test) => {
+  test.effect("totals a metric, a case and the suite, by model, over every trial", () =>
     Effect.gen(function* () {
       const result = yield* Runner.runSuite(suite, { trials: 3 });
       expect(tokens(result.cases[0]?.metrics[0]?.usage)).toEqual([300, 30]);
@@ -144,7 +144,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — usage", (t) => {
     }),
   );
 
-  t.effect("prices the run when Pricing is provided", () =>
+  test.effect("prices the run when Pricing is provided", () =>
     Effect.gen(function* () {
       const result = yield* Runner.runSuite(suite).pipe(
         Effect.provideService(Usage.Pricing, prices),
@@ -154,7 +154,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — usage", (t) => {
     }),
   );
 
-  t.effect("counts nothing for a cached run", () =>
+  test.effect("counts nothing for a cached run", () =>
     Effect.gen(function* () {
       yield* Runner.runSuite(suite);
       const cached = yield* Runner.runSuite(suite);
@@ -162,7 +162,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — usage", (t) => {
     }),
   );
 
-  t.effect("counts the calls of failed attempts", () =>
+  test.effect("counts the calls of failed attempts", () =>
     Effect.gen(function* () {
       const overloaded = AiError.make({
         module: "test",

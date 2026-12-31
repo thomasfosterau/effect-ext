@@ -41,10 +41,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -107,7 +107,7 @@ export const reasonOf = <Reason extends string>(
   table: Readonly<Partial<Record<string, Reason>>>,
   fallback: Reason,
 ): Reason =>
-  P.hasProperty(cause, "name") && P.isString(cause.name)
+  Predicate.hasProperty(cause, "name") && Predicate.isString(cause.name)
     ? (table[cause.name] ?? fallback)
     : fallback;
 
@@ -180,13 +180,13 @@ export const watch = <A>(
           const onEvent = (): void => {
             Queue.offerUnsafe(queue, read());
           };
-          Arr.forEach(types, (type) => target.addEventListener(type, onEvent));
+          Array.forEach(types, (type) => target.addEventListener(type, onEvent));
           Queue.offerUnsafe(queue, read());
           return onEvent;
         }),
         (onEvent) =>
           Effect.sync(() =>
-            Arr.forEach(types, (type) => target.removeEventListener(type, onEvent)),
+            Array.forEach(types, (type) => target.removeEventListener(type, onEvent)),
           ),
       ),
     { bufferSize: 16, strategy: "sliding" },

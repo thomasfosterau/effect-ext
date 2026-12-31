@@ -27,9 +27,9 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Column from "./Column.ts";
 import * as DataFrame from "./DataFrame.ts";
 import * as DType from "./DType.ts";
@@ -68,11 +68,11 @@ interface Partition {
 }
 
 const partition = (self: DataFrame.DataFrame, over?: Over): Partition =>
-  Arr.match(over?.by ?? [], {
+  Array.match(over?.by ?? [], {
     onEmpty: () => ({ rows: Kernels.iota(self.length), offsets: Int32Array.of(0, self.length) }),
     onNonEmpty: (by) => {
       const { groups, count } = Grouping.groups(
-        Arr.map(by, (key) => DataFrame.column(self, key)),
+        Array.map(by, (key) => DataFrame.column(self, key)),
         self.length,
         true,
       );
@@ -81,32 +81,38 @@ const partition = (self: DataFrame.DataFrame, over?: Over): Partition =>
   });
 
 /** A column's values as floats, NaN where null; a categorical's are its codes. */
-const floatsOf = (c: Column.Column): Float64Array => {
-  const { bits, all } = Bitmap.read(c.validity);
-  return Window.floats(P.isTagged(c, "Categorical") ? c.codes : c.values, bits, all, c.length);
+const floatsOf = (column: Column.Column): Float64Array => {
+  const { bits, all } = Bitmap.read(column.validity);
+  return Window.floats(
+    Predicate.isTagged(column, "Categorical") ? column.codes : column.values,
+    bits,
+    all,
+    column.length,
+  );
 };
 
 const numbers = (self: DataFrame.DataFrame, name: string, operation: string): Float64Array => {
-  const c = DataFrame.column(self, name);
-  if (P.isTagged(c, "Categorical")) throw panic(operation, `${name} is categorical, not numeric`);
-  return floatsOf(c);
+  const column = DataFrame.column(self, name);
+  if (Predicate.isTagged(column, "Categorical"))
+    throw panic(operation, `${name} is categorical, not numeric`);
+  return floatsOf(column);
 };
 
 const result = (out: Float64Array): Column.Numeric<"f64"> => {
   const validity = Bitmap.make(out.length);
-  out.forEach((v, i) => {
-    if (!Number.isNaN(v)) Bitmap.set(validity, i);
+  out.forEach((value, index) => {
+    if (!Number.isNaN(value)) Bitmap.set(validity, index);
   });
   return Column.fromArray(DType.f64, out, { validity });
 };
 
 const nans = (length: number): Float64Array => new Float64Array(length).fill(Number.NaN);
 
-const atLeast = (n: number, least: number, operation: string, what: string): number => {
-  if (!Number.isInteger(n) || n < least) {
-    throw panic(operation, `${what} must be an integer of at least ${least}, not ${n}`);
+const atLeast = (count: number, least: number, operation: string, what: string): number => {
+  if (!Number.isInteger(count) || count < least) {
+    throw panic(operation, `${what} must be an integer of at least ${least}, not ${count}`);
   }
-  return n;
+  return count;
 };
 
 const run = (
@@ -117,11 +123,11 @@ const run = (
   operation: string,
   over?: Over,
 ): Column.Numeric<"f64"> => {
-  const x = numbers(self, name, operation);
-  const p = partition(self, over);
+  const numbersResult = numbers(self, name, operation);
+  const partitionResult = partition(self, over);
   const out = nans(self.length);
-  Window.byGroup(p.offsets, (from, to) =>
-    Window.rolling(x, p.rows, from, to, frame(to - from), op, out),
+  Window.byGroup(partitionResult.offsets, (from, to) =>
+    Window.rolling(numbersResult, partitionResult.rows, from, to, frame(to - from), op, out),
   );
   return result(out);
 };
@@ -227,11 +233,11 @@ const toAlpha = {
 
 const alphaOf = (decay: Decay): number => {
   const record: Readonly<Record<string, number>> = decay;
-  const given = Arr.filter(R.keys(toAlpha), (key) => key in record);
-  if (!Arr.isReadonlyArrayNonEmpty(given) || given.length > 1) {
+  const given = Array.filter(Record.keys(toAlpha), (key) => key in record);
+  if (!Array.isReadonlyArrayNonEmpty(given) || given.length > 1) {
     throw panic("ewmMean", "give exactly one of alpha, span, centerOfMass and halfLife");
   }
-  const key = Arr.headNonEmpty(given);
+  const key = Array.headNonEmpty(given);
   const alpha = toAlpha[key](record[key] ?? Number.NaN);
   if (!(alpha > 0 && alpha <= 1)) throw panic("ewmMean", `${key} is out of range`);
   return alpha;
@@ -273,11 +279,21 @@ export const ewmMean = (
   const { by: _, adjust, ignoreNulls, minPeriods, ...decay } = options;
   const alpha = alphaOf(decay);
   const least = atLeast(minPeriods ?? 0, 0, "ewmMean", "minPeriods");
-  const x = numbers(self, name, "ewmMean");
-  const p = partition(self, options);
+  const numbersResult = numbers(self, name, "ewmMean");
+  const partitionResult = partition(self, options);
   const out = nans(self.length);
-  Window.byGroup(p.offsets, (from, to) =>
-    Window.ewmMean(x, p.rows, from, to, alpha, adjust ?? true, ignoreNulls ?? false, least, out),
+  Window.byGroup(partitionResult.offsets, (from, to) =>
+    Window.ewmMean(
+      numbersResult,
+      partitionResult.rows,
+      from,
+      to,
+      alpha,
+      adjust ?? true,
+      ignoreNulls ?? false,
+      least,
+      out,
+    ),
   );
   return result(out);
 };
@@ -309,13 +325,13 @@ export const rank = (
   name: string,
   options?: Over & { readonly method?: Window.Method; readonly descending?: boolean },
 ): Column.Numeric<"f64"> => {
-  const x = floatsOf(DataFrame.column(self, name));
-  const p = partition(self, options);
+  const floatsOfResult = floatsOf(DataFrame.column(self, name));
+  const partitionResult = partition(self, options);
   const out = nans(self.length);
   Window.rankAll(
-    x,
-    p.rows,
-    p.offsets,
+    floatsOfResult,
+    partitionResult.rows,
+    partitionResult.offsets,
     options?.method ?? "average",
     options?.descending === true,
     out,
@@ -352,9 +368,9 @@ export const shift = (
   if (!Number.isInteger(periods)) {
     throw panic("shift", `periods must be an integer, not ${periods}`);
   }
-  const p = partition(self, options);
+  const partitionResult = partition(self, options);
   return Column.take(
     DataFrame.column(self, name),
-    Window.shiftIndices(p.rows, p.offsets, periods, self.length),
+    Window.shiftIndices(partitionResult.rows, partitionResult.offsets, periods, self.length),
   );
 };

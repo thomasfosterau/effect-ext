@@ -10,13 +10,13 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Sse from "effect/encoding/Sse";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -143,7 +143,7 @@ const toEvent = (event: EventLike): Sse.Event => ({
   _tag: "Event",
   event: event.type,
   id: event.lastEventId === "" ? undefined : event.lastEventId,
-  data: P.isString(event.data) ? event.data : "",
+  data: Predicate.isString(event.data) ? event.data : "",
 });
 
 const offerTo =
@@ -167,7 +167,7 @@ const connectWith = (
           catch: (cause) =>
             failure(
               href,
-              P.hasProperty(cause, "name") && cause.name === "SyntaxError"
+              Predicate.hasProperty(cause, "name") && cause.name === "SyntaxError"
                 ? "InvalidUrl"
                 : "Failed",
               cause,
@@ -188,12 +188,12 @@ const connectWith = (
       };
       yield* Effect.acquireRelease(
         Effect.sync(() => {
-          Arr.forEach(types, (type) => source.addEventListener(type, onMessage));
+          Array.forEach(types, (type) => source.addEventListener(type, onMessage));
           source.addEventListener("error", onError);
         }),
         () =>
           Effect.sync(() => {
-            Arr.forEach(types, (type) => source.removeEventListener(type, onMessage));
+            Array.forEach(types, (type) => source.removeEventListener(type, onMessage));
             source.removeEventListener("error", onError);
           }),
       );

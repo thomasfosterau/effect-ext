@@ -33,10 +33,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Data from "effect/Data";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Headers from "effect/http/Headers";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import { MimeType } from "./Mime.ts";
@@ -146,7 +146,7 @@ const routePatternToRegExp = (path: string): Option.Option<RegExp> => {
     .replace(/\/+$/, "")
     .split("/")
     .filter((segment) => segment !== "");
-  if (Arr.isReadonlyArrayEmpty(segments)) return Option.none();
+  if (Array.isReadonlyArrayEmpty(segments)) return Option.none();
   const body = segments
     .map((segment) => (segment.startsWith(":") ? "[^/]+" : escapeRegExp(segment)))
     .join("/");
@@ -177,7 +177,7 @@ const routePatternToRegExp = (path: string): Option.Option<RegExp> => {
  * @category constructors
  */
 export const makeApiPathMatcher = (paths: Iterable<string>): ((pathname: string) => boolean) => {
-  const patterns = Arr.getSomes(Arr.map(Arr.fromIterable(paths), routePatternToRegExp));
+  const patterns = Array.getSomes(Array.map(Array.fromIterable(paths), routePatternToRegExp));
   return (pathname) => patterns.some((pattern) => pattern.test(pathname));
 };
 
@@ -201,8 +201,8 @@ export const makeApiPathMatcher = (paths: Iterable<string>): ((pathname: string)
 export const endpointPaths = (
   groups: Iterable<{ readonly endpoints: Readonly<Record<string, { readonly path: string }>> }>,
 ): ReadonlyArray<string> =>
-  Arr.flatMap(Arr.fromIterable(groups), (group) =>
-    R.values(group.endpoints).map((endpoint) => endpoint.path),
+  Array.flatMap(Array.fromIterable(groups), (group) =>
+    Record.values(group.endpoints).map((endpoint) => endpoint.path),
   );
 
 /**
@@ -229,8 +229,8 @@ export const endpointPaths = (
 export const makeMarkdownPathMatcher = (
   segments: Iterable<string>,
 ): ((pathname: string) => boolean) => {
-  const list = Arr.fromIterable(segments).map(escapeRegExp);
-  if (Arr.isReadonlyArrayEmpty(list)) return () => false;
+  const list = Array.fromIterable(segments).map(escapeRegExp);
+  if (Array.isReadonlyArrayEmpty(list)) return () => false;
   const pattern = new RegExp(`^/(?:${list.join("|")})/[^/]+/?$`);
   return (pathname) => pattern.test(pathname);
 };
@@ -266,7 +266,7 @@ const isQ = (param: string): boolean => paramName(param) === "q";
  * the representation is unacceptable.
  */
 const weightOf = (params: ReadonlyArray<string>): number =>
-  Option.match(Arr.findFirst(params, isQ), {
+  Option.match(Array.findFirst(params, isQ), {
     onNone: () => 1,
     onSome: (param) => {
       const value = Number.parseFloat(param.split("=")[1] ?? "");
@@ -285,7 +285,7 @@ const parseAccept = (header: Option.Option<string>): ReadonlyArray<AcceptInstanc
   Option.match(header, {
     onNone: () => [],
     onSome: (value) =>
-      Arr.getSomes(
+      Array.getSomes(
         value.split(",").map((raw) => {
           const parts = raw
             .split(";")
@@ -304,7 +304,7 @@ const parseAccept = (header: Option.Option<string>): ReadonlyArray<AcceptInstanc
   });
 
 const maxWeight = (instances: ReadonlyArray<AcceptInstance>): Option.Option<number> =>
-  Arr.match(instances, {
+  Array.match(instances, {
     onEmpty: () => Option.none(),
     onNonEmpty: (nonEmpty) => Option.some(Math.max(...nonEmpty.map((instance) => instance.weight))),
   });
@@ -350,10 +350,10 @@ const negotiateRead = (
   const path = pathnameOf(request);
   const accept = parseAccept(Headers.get(request.headers, "accept"));
   // The first representation, in priority order, that decides the verdict.
-  const verdict = Arr.findFirst(options.accept, (representation): Option.Option<Negotiation> => {
+  const verdict = Array.findFirst(options.accept, (representation): Option.Option<Negotiation> => {
     if (!servesPath(representation, path)) return Option.none();
     const instances = accept.filter(isEssence(representation.mediaType));
-    if (Arr.isReadonlyArrayEmpty(instances)) return Option.none();
+    if (Array.isReadonlyArrayEmpty(instances)) return Option.none();
     // An instance is clean iff its media-type parameters are accepted.
     const isClean = (instance: AcceptInstance): boolean =>
       Option.exists(instance.mediaType, (mediaType) =>
@@ -384,7 +384,7 @@ const negotiateWrite = (
     onNone: () => Negotiation.Fallback(),
     onSome: (mediaType) =>
       Option.match(
-        Arr.findFirst(
+        Array.findFirst(
           options.contentType ?? [],
           (representation) =>
             representation.mediaType === MimeType.essence(mediaType) &&

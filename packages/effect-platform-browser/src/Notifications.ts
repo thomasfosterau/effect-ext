@@ -235,6 +235,7 @@ export const make = (environment: NotificationsEnvironment): Notifications["Serv
           catch: (cause) => notificationError(reasonOf(cause, REJECTION_REASONS, "Failed"), cause),
         });
         const events = yield* PubSub.unbounded<Signal>({ replay: REPLAY });
+
         let ended = false;
         // `end` removes the listeners, so no event arrives once it has run.
         const end = (last: Signal): void => {

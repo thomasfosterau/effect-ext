@@ -8,7 +8,7 @@
  */
 import { CanvasError } from "@thomasfosterau/effect-platform-worker-shared/Canvas";
 import type * as WorkerMessaging from "@thomasfosterau/effect-platform-worker-shared/WorkerMessaging";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as Option from "effect/Option";
@@ -147,7 +147,7 @@ interface Measured {
  * once the ratio has changed, until the observer reports again.
  */
 const toDevicePixels = ({ entry, ratio: measuredAt }: Measured, ratio: number): DevicePixels =>
-  Arr.head(entry.devicePixelContentBoxSize).pipe(
+  Array.head(entry.devicePixelContentBoxSize).pipe(
     Option.filter(() => measuredAt === ratio),
     Option.match({
       onNone: () => ({

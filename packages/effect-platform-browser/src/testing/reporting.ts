@@ -5,7 +5,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -83,17 +83,21 @@ export const make = (options?: Options): Fixture => {
     observe(): void {
       const { types } = this.#options;
       const deliver: Deliver = (reports) => {
-        const wanted = Arr.filter(
+        const wanted = Array.filter(
           reports,
-          ({ type }) => types === undefined || Arr.contains(types, type),
+          ({ type }) => types === undefined || Array.contains(types, type),
         );
-        if (Arr.isReadonlyArrayNonEmpty(wanted)) this.#callback(wanted);
+        if (Array.isReadonlyArrayNonEmpty(wanted)) this.#callback(wanted);
       };
       observers.push({ self: this, deliver });
       if (this.#options.buffered) deliver(raised);
     }
     disconnect(): void {
-      observers.splice(0, observers.length, ...Arr.filter(observers, ({ self }) => self !== this));
+      observers.splice(
+        0,
+        observers.length,
+        ...Array.filter(observers, ({ self }) => self !== this),
+      );
     }
   }
   return {
@@ -102,7 +106,7 @@ export const make = (options?: Options): Fixture => {
       raise: (report) =>
         Effect.sync(() => {
           raised.push(report);
-          Arr.forEach([...observers], ({ deliver }) => deliver([report]));
+          Array.forEach([...observers], ({ deliver }) => deliver([report]));
         }),
       observing: Effect.sync(() => observers.length),
     }),

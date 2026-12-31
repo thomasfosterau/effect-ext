@@ -7,7 +7,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -15,7 +15,7 @@ import * as Fiber from "effect/Fiber";
 import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Scope from "effect/Scope";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
 import * as internal from "./internal/events.ts";
@@ -120,7 +120,7 @@ const shared = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> => {
 };
 
 const isExtendable = (event: unknown): event is internal.ExtendableEventLike =>
-  P.hasProperty(event, "waitUntil") && P.isFunction(event.waitUntil);
+  Predicate.hasProperty(event, "waitUntil") && Predicate.isFunction(event.waitUntil);
 
 /** Builds `layer` in a scope of its own, closed if the build fails. */
 const build = <R, E>(layer: Layer.Layer<R, E>): Effect.Effect<Context.Context<R>, E> =>
@@ -144,7 +144,7 @@ const register = <R, E>(
 ): void => {
   const services = shared(build(layer));
   const migrations = Effect.forEach(
-    Arr.getSomes(Arr.map(worker.handlers, (one) => one.migration)),
+    Array.getSomes(Array.map(worker.handlers, (one) => one.migration)),
     identity,
     { concurrency: 1, discard: true },
   ).pipe(Effect.tapCause((cause) => Effect.logError("service-worker: migration failed", cause)));
@@ -166,7 +166,7 @@ const register = <R, E>(
         ),
       ),
     );
-  Arr.forEach(worker.handlers, (handler) => {
+  Array.forEach(worker.handlers, (handler) => {
     target.addEventListener(handler.type, (event) => {
       if (isExtendable(event)) handler.dispatch(event, run);
     });
@@ -222,8 +222,8 @@ export function listen<R, E>(target: ListenTarget, ...args: WorkerArguments<R, E
 
 const isWorkerScope = (value: unknown): value is ListenTarget =>
   isInstanceOfGlobal(value, "ServiceWorkerGlobalScope") &&
-  P.hasProperty(value, "addEventListener") &&
-  P.isFunction(value.addEventListener);
+  Predicate.hasProperty(value, "addEventListener") &&
+  Predicate.isFunction(value.addEventListener);
 
 /**
  * Registers a worker on the service worker's own global, with every

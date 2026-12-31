@@ -24,7 +24,7 @@ const eventually = <R>(
         ),
   );
 
-const isListening = Effect.flatMap(control, (c) => c.listening);
+const isListening = Effect.flatMap(control, (current) => current.listening);
 
 /** A recogniser that fires `script`'s events as soon as it starts. */
 const scripted =
@@ -116,13 +116,13 @@ describe("TestSpeechRecognition", () => {
 
   it.effect("hears one phrase, or nothing, and sets each session up as asked", () =>
     Effect.gen(function* () {
-      const c = yield* control;
-      yield* c.say(["search", "search for cafes"]);
+      const currentControl = yield* control;
+      yield* currentControl.say(["search", "search for cafes"]);
       expect(
         yield* SpeechRecognition.once({ lang: Locale.make("en-AU"), processLocally: true }),
       ).toEqual(Option.some("search for cafes"));
       expect(yield* SpeechRecognition.once()).toEqual(Option.none());
-      expect(yield* c.sessions).toEqual([
+      expect(yield* currentControl.sessions).toEqual([
         {
           lang: "en-AU",
           continuous: false,
@@ -143,7 +143,7 @@ describe("TestSpeechRecognition", () => {
 
   it.effect("keeps listening while continuous, until told to stop", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       const stop = yield* Deferred.make<void>();
       const fiber = yield* Effect.forkChild(
         Stream.runCollect(
@@ -155,28 +155,28 @@ describe("TestSpeechRecognition", () => {
         ),
       );
       yield* eventually(isListening);
-      yield* c.say(["lights on"]);
-      yield* c.say(["lights off"]);
+      yield* currentControl.say(["lights on"]);
+      yield* currentControl.say(["lights off"]);
       yield* Deferred.succeed(stop, undefined);
       const results = yield* Fiber.join(fiber);
       expect(results.map((result) => [result.index, result.transcript])).toEqual([
         [0, "lights on"],
         [1, "lights off"],
       ]);
-      expect(yield* c.listening).toBe(false);
-      expect((yield* c.sessions)[0]?.maxAlternatives).toBe(2);
+      expect(yield* currentControl.listening).toBe(false);
+      expect((yield* currentControl.sessions)[0]?.maxAlternatives).toBe(2);
     }).pipe(Effect.provide(TestSpeechRecognition.layer())),
   );
 
   it.effect("aborts the session when the stream is interrupted", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       const fiber = yield* Effect.forkChild(
         Stream.runDrain(SpeechRecognition.listen({ continuous: true })),
       );
       yield* eventually(isListening);
       yield* Fiber.interrupt(fiber);
-      expect(yield* c.listening).toBe(false);
+      expect(yield* currentControl.listening).toBe(false);
     }).pipe(Effect.provide(TestSpeechRecognition.layer())),
   );
 
@@ -196,6 +196,7 @@ describe("TestSpeechRecognition", () => {
         (code) =>
           Effect.gen(function* () {
             yield* (yield* control).failNext(code);
+
             return (yield* Effect.flip(SpeechRecognition.once())).reason;
           }),
         { concurrency: 1 },

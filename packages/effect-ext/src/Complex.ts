@@ -15,11 +15,11 @@
  * @since 0.1.0
  */
 import { DomainError } from "./ArithmeticError.ts";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import type * as Eqv from "effect/Equivalence";
 import * as Hash from "effect/Hash";
 import type { Pipeable } from "effect/Pipeable";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 import { powBySquaring } from "./internal/numeric/iterate.ts";
@@ -37,7 +37,7 @@ const TypeId = "~effect-ext/Complex";
  * @category models
  * @since 0.1.0
  */
-export interface Complex extends Eq.Equal, Pipeable {
+export interface Complex extends Equal.Equal, Pipeable {
   readonly [TypeId]: typeof TypeId;
   readonly re: number;
   readonly im: number;
@@ -46,7 +46,7 @@ export interface Complex extends Eq.Equal, Pipeable {
 }
 
 /** Only `ComplexImpl` instances carry `TypeId`, so its presence identifies a {@link Complex}. */
-const hasTypeId = <T>(u: T): u is T & Complex => P.hasProperty(u, TypeId);
+const hasTypeId = <T>(input: T): input is T & Complex => Predicate.hasProperty(input, TypeId);
 
 class ComplexImpl extends Value implements Complex {
   readonly [TypeId] = TypeId;
@@ -57,7 +57,7 @@ class ComplexImpl extends Value implements Complex {
     this.re = re;
     this.im = im;
   }
-  [Eq.symbol](that: Eq.Equal): boolean {
+  [Equal.symbol](that: Equal.Equal): boolean {
     return hasTypeId(that) && Object.is(that.re, this.re) && Object.is(that.im, this.im);
   }
   [Hash.symbol](): number {
@@ -77,7 +77,7 @@ class ComplexImpl extends Value implements Complex {
  * @category guards
  * @since 0.1.0
  */
-export const isComplex = (u: unknown): u is Complex => hasTypeId(u);
+export const isComplex = (input: unknown): input is Complex => hasTypeId(input);
 
 /**
  * @category constructors
@@ -91,8 +91,8 @@ export const make = (re: number, im = 0): Complex => new ComplexImpl(re, im);
  * @category constructors
  * @since 0.1.0
  */
-export const fromPolar = (r: number, theta: number): Complex =>
-  make(r * Math.cos(theta), r * Math.sin(theta));
+export const fromPolar = (result: number, theta: number): Complex =>
+  make(result * Math.cos(theta), result * Math.sin(theta));
 
 /**
  * @category constants
@@ -106,13 +106,17 @@ export const zero: Complex = make(0, 0);
  */
 export const one: Complex = make(1, 0);
 
-/**
- * The imaginary unit.
- *
- * @category constants
- * @since 0.1.0
- */
-export const i: Complex = make(0, 1);
+const imaginaryUnit: Complex = make(0, 1);
+
+export {
+  /**
+   * The imaginary unit.
+   *
+   * @category constants
+   * @since 0.1.0
+   */
+  imaginaryUnit as i,
+};
 
 // -----------------------------------------------------------------------------
 // arithmetic
@@ -124,8 +128,8 @@ export const i: Complex = make(0, 1);
  * @category math
  * @since 0.1.0
  */
-export const add: Operator<Complex> = operator((a: Complex, b: Complex) =>
-  make(a.re + b.re, a.im + b.im),
+export const add: Operator<Complex> = operator((left: Complex, right: Complex) =>
+  make(left.re + right.re, left.im + right.im),
 );
 
 /**
@@ -134,8 +138,8 @@ export const add: Operator<Complex> = operator((a: Complex, b: Complex) =>
  * @category math
  * @since 0.1.0
  */
-export const sub: Operator<Complex> = operator((a: Complex, b: Complex) =>
-  make(a.re - b.re, a.im - b.im),
+export const sub: Operator<Complex> = operator((left: Complex, right: Complex) =>
+  make(left.re - right.re, left.im - right.im),
 );
 
 /**
@@ -144,8 +148,8 @@ export const sub: Operator<Complex> = operator((a: Complex, b: Complex) =>
  * @category math
  * @since 0.1.0
  */
-export const mul: Operator<Complex> = operator((a: Complex, b: Complex) =>
-  make(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re),
+export const mul: Operator<Complex> = operator((left: Complex, right: Complex) =>
+  make(left.re * right.re - left.im * right.im, left.re * right.im + left.im * right.re),
 );
 
 /**
@@ -155,17 +159,17 @@ export const mul: Operator<Complex> = operator((a: Complex, b: Complex) =>
  * @category math
  * @since 0.1.0
  */
-export const div: Operator<Complex> = operator((a: Complex, b: Complex) => {
-  if (Math.abs(b.re) >= Math.abs(b.im)) {
-    const r = b.im / b.re;
-    const d = b.re + b.im * r;
-    return b.im === 0
-      ? make(a.re / b.re, a.im / b.re)
-      : make((a.re + a.im * r) / d, (a.im - a.re * r) / d);
+export const div: Operator<Complex> = operator((left: Complex, right: Complex) => {
+  if (Math.abs(right.re) >= Math.abs(right.im)) {
+    const result = right.im / right.re;
+    const delta = right.re + right.im * result;
+    return right.im === 0
+      ? make(left.re / right.re, left.im / right.re)
+      : make((left.re + left.im * result) / delta, (left.im - left.re * result) / delta);
   }
-  const r = b.re / b.im;
-  const d = b.re * r + b.im;
-  return make((a.re * r + a.im) / d, (a.im * r - a.re) / d);
+  const quotient = right.re / right.im;
+  const sum = right.re * quotient + right.im;
+  return make((left.re * quotient + left.im) / sum, (left.im * quotient - left.re) / sum);
 });
 
 /**
@@ -174,8 +178,8 @@ export const div: Operator<Complex> = operator((a: Complex, b: Complex) => {
  * @category math
  * @since 0.1.0
  */
-export const scale: Operator<Complex, number, Complex> = operator((a: Complex, k: number) =>
-  make(a.re * k, a.im * k),
+export const scale: Operator<Complex, number, Complex> = operator(
+  (complex: Complex, position: number) => make(complex.re * position, complex.im * position),
 );
 
 /**
@@ -184,7 +188,7 @@ export const scale: Operator<Complex, number, Complex> = operator((a: Complex, k
  * @category math
  * @since 0.1.0
  */
-export const negate = (a: Complex): Complex => make(-a.re, -a.im);
+export const negate = (complex: Complex): Complex => make(-complex.re, -complex.im);
 
 /**
  * Complex conjugate.
@@ -192,7 +196,7 @@ export const negate = (a: Complex): Complex => make(-a.re, -a.im);
  * @category math
  * @since 0.1.0
  */
-export const conj = (a: Complex): Complex => make(a.re, -a.im);
+export const conj = (complex: Complex): Complex => make(complex.re, -complex.im);
 
 /**
  * `1 / a`.
@@ -200,7 +204,7 @@ export const conj = (a: Complex): Complex => make(a.re, -a.im);
  * @category math
  * @since 0.1.0
  */
-export const recip = (a: Complex): Complex => div(one, a);
+export const recip = (complex: Complex): Complex => div(one, complex);
 
 /**
  * The modulus `|a|` (Rust's `norm`).
@@ -208,7 +212,7 @@ export const recip = (a: Complex): Complex => div(one, a);
  * @category math
  * @since 0.1.0
  */
-export const abs = (a: Complex): number => Math.hypot(a.re, a.im);
+export const abs = (complex: Complex): number => Math.hypot(complex.re, complex.im);
 
 /**
  * `|a|²`, cheaper than {@link abs}.
@@ -216,7 +220,8 @@ export const abs = (a: Complex): number => Math.hypot(a.re, a.im);
  * @category math
  * @since 0.1.0
  */
-export const normSqr = (a: Complex): number => a.re * a.re + a.im * a.im;
+export const normSqr = (complex: Complex): number =>
+  complex.re * complex.re + complex.im * complex.im;
 
 /**
  * The argument (phase) in `(-π, π]`.
@@ -224,7 +229,7 @@ export const normSqr = (a: Complex): number => a.re * a.re + a.im * a.im;
  * @category math
  * @since 0.1.0
  */
-export const arg = (a: Complex): number => Math.atan2(a.im, a.re);
+export const arg = (complex: Complex): number => Math.atan2(complex.im, complex.re);
 
 /**
  * `[r, θ]`.
@@ -232,7 +237,10 @@ export const arg = (a: Complex): number => Math.atan2(a.im, a.re);
  * @category conversions
  * @since 0.1.0
  */
-export const toPolar = (a: Complex): readonly [number, number] => [abs(a), arg(a)];
+export const toPolar = (complex: Complex): readonly [number, number] => [
+  abs(complex),
+  arg(complex),
+];
 
 /**
  * The complex exponential, `e^z`.
@@ -240,7 +248,7 @@ export const toPolar = (a: Complex): readonly [number, number] => [abs(a), arg(a
  * @category math
  * @since 0.1.0
  */
-export const exp = (a: Complex): Complex => fromPolar(Math.exp(a.re), a.im);
+export const exp = (complex: Complex): Complex => fromPolar(Math.exp(complex.re), complex.im);
 
 /**
  * Principal natural logarithm.
@@ -248,7 +256,7 @@ export const exp = (a: Complex): Complex => fromPolar(Math.exp(a.re), a.im);
  * @category math
  * @since 0.1.0
  */
-export const ln = (a: Complex): Complex => make(Math.log(abs(a)), arg(a));
+export const ln = (complex: Complex): Complex => make(Math.log(abs(complex)), arg(complex));
 
 /**
  * Principal square root.
@@ -256,20 +264,20 @@ export const ln = (a: Complex): Complex => make(Math.log(abs(a)), arg(a));
  * @category math
  * @since 0.1.0
  */
-export const sqrt = (a: Complex): Complex => {
-  if (a.im === 0) {
-    return a.re >= 0
-      ? make(Math.sqrt(a.re), a.im)
-      : make(0, Math.sqrt(-a.re) * (Object.is(a.im, -0) ? -1 : 1));
+export const sqrt = (complex: Complex): Complex => {
+  if (complex.im === 0) {
+    return complex.re >= 0
+      ? make(Math.sqrt(complex.re), complex.im)
+      : make(0, Math.sqrt(-complex.re) * (Object.is(complex.im, -0) ? -1 : 1));
   }
   // The stable form: `(m ± re) / 2` only ever adds two
   // non-negative terms, and the other part is recovered by division, so a
   // part that is tiny next to the other one is not lost to cancellation
   // (`sqrt(1 + 1e-10i)` is `1 + 5e-11i`, not `1 + 0i`).
-  const t = Math.sqrt((abs(a) + Math.abs(a.re)) / 2);
-  const other = Math.abs(a.im) / (2 * t);
-  const sign = a.im < 0 ? -1 : 1;
-  return a.re >= 0 ? make(t, sign * other) : make(other, sign * t);
+  const root = Math.sqrt((abs(complex) + Math.abs(complex.re)) / 2);
+  const other = Math.abs(complex.im) / (2 * root);
+  const sign = complex.im < 0 ? -1 : 1;
+  return complex.re >= 0 ? make(root, sign * other) : make(other, sign * root);
 };
 
 /**
@@ -278,21 +286,23 @@ export const sqrt = (a: Complex): Complex => {
  * @category math
  * @since 0.1.0
  */
-export const powi: Operator<Complex, number, Complex> = operator((a: Complex, n: number) => {
-  if (!Number.isSafeInteger(n)) {
-    throw new DomainError({
-      operation: "powi",
-      type: "Complex",
-      reason: `exponent must be a safe integer, got ${n}`,
-    });
-  }
-  return powBySquaring(
-    one,
-    (x: Complex, y: Complex) => mul(x, y),
-    n < 0 ? recip(a) : a,
-    Math.abs(n),
-  );
-});
+export const powi: Operator<Complex, number, Complex> = operator(
+  (complex: Complex, count: number) => {
+    if (!Number.isSafeInteger(count)) {
+      throw new DomainError({
+        operation: "powi",
+        type: "Complex",
+        reason: `exponent must be a safe integer, got ${count}`,
+      });
+    }
+    return powBySquaring(
+      one,
+      (left: Complex, right: Complex) => mul(left, right),
+      count < 0 ? recip(complex) : complex,
+      Math.abs(count),
+    );
+  },
+);
 
 /**
  * Raises to a real power (principal branch).
@@ -300,11 +310,13 @@ export const powi: Operator<Complex, number, Complex> = operator((a: Complex, n:
  * @category math
  * @since 0.1.0
  */
-export const powf: Operator<Complex, number, Complex> = operator((a: Complex, x: number) => {
-  if (a.re === 0 && a.im === 0) return x === 0 ? one : zero;
-  const [r, theta] = toPolar(a);
-  return fromPolar(r ** x, theta * x);
-});
+export const powf: Operator<Complex, number, Complex> = operator(
+  (complex: Complex, xValue: number) => {
+    if (complex.re === 0 && complex.im === 0) return xValue === 0 ? one : zero;
+    const [result, theta] = toPolar(complex);
+    return fromPolar(result ** xValue, theta * xValue);
+  },
+);
 
 /**
  * Raises to a complex power (principal branch).
@@ -312,9 +324,9 @@ export const powf: Operator<Complex, number, Complex> = operator((a: Complex, x:
  * @category math
  * @since 0.1.0
  */
-export const powc: Operator<Complex> = operator((a: Complex, b: Complex) => {
-  if (a.re === 0 && a.im === 0) return b.re === 0 && b.im === 0 ? one : zero;
-  return exp(mul(b, ln(a)));
+export const powc: Operator<Complex> = operator((left: Complex, right: Complex) => {
+  if (left.re === 0 && left.im === 0) return right.re === 0 && right.im === 0 ? one : zero;
+  return exp(mul(right, ln(left)));
 });
 
 /**
@@ -323,8 +335,8 @@ export const powc: Operator<Complex> = operator((a: Complex, b: Complex) => {
  * @category math
  * @since 0.1.0
  */
-export const sin = (a: Complex): Complex =>
-  make(Math.sin(a.re) * Math.cosh(a.im), Math.cos(a.re) * Math.sinh(a.im));
+export const sin = (complex: Complex): Complex =>
+  make(Math.sin(complex.re) * Math.cosh(complex.im), Math.cos(complex.re) * Math.sinh(complex.im));
 
 /**
  * The complex cosine.
@@ -332,8 +344,8 @@ export const sin = (a: Complex): Complex =>
  * @category math
  * @since 0.1.0
  */
-export const cos = (a: Complex): Complex =>
-  make(Math.cos(a.re) * Math.cosh(a.im), -Math.sin(a.re) * Math.sinh(a.im));
+export const cos = (complex: Complex): Complex =>
+  make(Math.cos(complex.re) * Math.cosh(complex.im), -Math.sin(complex.re) * Math.sinh(complex.im));
 
 /**
  * The complex tangent.
@@ -341,7 +353,7 @@ export const cos = (a: Complex): Complex =>
  * @category math
  * @since 0.1.0
  */
-export const tan = (a: Complex): Complex => div(sin(a), cos(a));
+export const tan = (complex: Complex): Complex => div(sin(complex), cos(complex));
 
 /**
  * The complex hyperbolic sine.
@@ -349,8 +361,8 @@ export const tan = (a: Complex): Complex => div(sin(a), cos(a));
  * @category math
  * @since 0.1.0
  */
-export const sinh = (a: Complex): Complex =>
-  make(Math.sinh(a.re) * Math.cos(a.im), Math.cosh(a.re) * Math.sin(a.im));
+export const sinh = (complex: Complex): Complex =>
+  make(Math.sinh(complex.re) * Math.cos(complex.im), Math.cosh(complex.re) * Math.sin(complex.im));
 
 /**
  * The complex hyperbolic cosine.
@@ -358,8 +370,8 @@ export const sinh = (a: Complex): Complex =>
  * @category math
  * @since 0.1.0
  */
-export const cosh = (a: Complex): Complex =>
-  make(Math.cosh(a.re) * Math.cos(a.im), Math.sinh(a.re) * Math.sin(a.im));
+export const cosh = (complex: Complex): Complex =>
+  make(Math.cosh(complex.re) * Math.cos(complex.im), Math.sinh(complex.re) * Math.sin(complex.im));
 
 /**
  * The complex hyperbolic tangent.
@@ -367,7 +379,7 @@ export const cosh = (a: Complex): Complex =>
  * @category math
  * @since 0.1.0
  */
-export const tanh = (a: Complex): Complex => div(sinh(a), cosh(a));
+export const tanh = (complex: Complex): Complex => div(sinh(complex), cosh(complex));
 
 // -----------------------------------------------------------------------------
 // predicates & comparison
@@ -379,7 +391,8 @@ export const tanh = (a: Complex): Complex => div(sinh(a), cosh(a));
  * @category predicates
  * @since 0.1.0
  */
-export const isNaN = (a: Complex): boolean => Number.isNaN(a.re) || Number.isNaN(a.im);
+export const isNaN = (complex: Complex): boolean =>
+  Number.isNaN(complex.re) || Number.isNaN(complex.im);
 
 /**
  * Whether both parts are finite.
@@ -387,7 +400,8 @@ export const isNaN = (a: Complex): boolean => Number.isNaN(a.re) || Number.isNaN
  * @category predicates
  * @since 0.1.0
  */
-export const isFinite = (a: Complex): boolean => Number.isFinite(a.re) && Number.isFinite(a.im);
+export const isFinite = (complex: Complex): boolean =>
+  Number.isFinite(complex.re) && Number.isFinite(complex.im);
 
 /**
  * Whether the imaginary part is zero.
@@ -395,7 +409,7 @@ export const isFinite = (a: Complex): boolean => Number.isFinite(a.re) && Number
  * @category predicates
  * @since 0.1.0
  */
-export const isReal = (a: Complex): boolean => a.im === 0;
+export const isReal = (complex: Complex): boolean => complex.im === 0;
 
 /**
  * Exact equality of both parts (`+0` equals `-0`; `NaN` never equals anything).
@@ -403,7 +417,8 @@ export const isReal = (a: Complex): boolean => a.im === 0;
  * @category comparison
  * @since 0.1.0
  */
-export const Equivalence: Eqv.Equivalence<Complex> = (a, b) => a.re === b.re && a.im === b.im;
+export const Equivalence: Eqv.Equivalence<Complex> = (left, right) =>
+  left.re === right.re && left.im === right.im;
 
 /**
  * Equality up to an absolute tolerance on the distance `|a - b|`.
@@ -413,8 +428,8 @@ export const Equivalence: Eqv.Equivalence<Complex> = (a, b) => a.re === b.re && 
  */
 export const approxEquals =
   (epsilon = 1e-12): Eqv.Equivalence<Complex> =>
-  (a, b) =>
-    abs(sub(a, b)) <= epsilon;
+  (left, right) =>
+    abs(sub(left, right)) <= epsilon;
 
 /**
  * `"re+imi"`.
@@ -422,7 +437,7 @@ export const approxEquals =
  * @category conversions
  * @since 0.1.0
  */
-export const toString = (a: Complex): string => a.toString();
+export const toString = (complex: Complex): string => complex.toString();
 
 // -----------------------------------------------------------------------------
 // schemas & instances
@@ -456,10 +471,10 @@ export const schemaFromStruct: Schema.Codec<Complex, { readonly re: number; read
     im: Schema.Number,
   }).pipe(
     Schema.decodeTo(schema, {
-      decode: SchemaGetter.transform((s: { readonly re: number; readonly im: number }) =>
-        make(s.re, s.im),
+      decode: SchemaGetter.transform((state: { readonly re: number; readonly im: number }) =>
+        make(state.re, state.im),
       ),
-      encode: SchemaGetter.transform((c: Complex) => ({ re: c.re, im: c.im })),
+      encode: SchemaGetter.transform((complex: Complex) => ({ re: complex.re, im: complex.im })),
     }),
   );
 
@@ -480,8 +495,8 @@ export type schemaFromStruct = typeof schemaFromStruct.Type;
 export const Field: Fractional<Complex> = {
   zero,
   one,
-  isZero: (a) => a.re === 0 && a.im === 0,
-  isOne: (a) => a.re === 1 && a.im === 0,
+  isZero: (complex) => complex.re === 0 && complex.im === 0,
+  isOne: (complex) => complex.re === 1 && complex.im === 0,
   Equivalence,
   add,
   sub,

@@ -1,6 +1,6 @@
 import { describe, expect, layer } from "@effect/vitest";
 import * as NodeWorker from "@effect/platform-node/NodeWorker";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -28,7 +28,7 @@ const copying = Layer.succeed(Parallel.Parallel)(
     copies: true,
     run: (request) =>
       Option.match(
-        Arr.findFirst(handlers, (handler) => handler.name === request.task),
+        Array.findFirst(handlers, (handler) => handler.name === request.task),
         {
           onNone: () => Effect.die(`no handler for ${request.task}`),
           onSome: (handler) => handler.run(request),
@@ -37,9 +37,10 @@ const copying = Layer.succeed(Parallel.Parallel)(
   }),
 );
 
-const iota = (n: number) => Parallel.alloc(Float64Array, n).map((_, i) => i + 1);
+const iota = (count: number) => Parallel.alloc(Float64Array, count).map((_, index) => index + 1);
 
-const sumOf = (xs: Iterable<number>) => Arr.reduce(Arr.fromIterable(xs), 0, (a, b) => a + b);
+const sumOf = (xs: Iterable<number>) =>
+  Array.reduce(Array.fromIterable(xs), 0, (total, second) => total + second);
 
 /** How `self` died, or that it did not. */
 const defectOf = <A, E>(self: Effect.Effect<A, E, Parallel.Parallel>) =>
@@ -92,7 +93,7 @@ describe("Parallel", () => {
           args: { factor: 2 },
           chunks: 7,
         });
-        expect(Array.from(out)).toEqual(Array.from(xs, (x) => 2 * x));
+        expect(globalThis.Array.from(out)).toEqual(globalThis.Array.from(xs, (index) => 2 * index));
       }),
     );
 
@@ -105,8 +106,8 @@ describe("Parallel", () => {
         expect(out.buffer).not.toBeInstanceOf(SharedArrayBuffer);
         yield* Parallel.forRange(Scale, 1000, { arrays: { xs, out }, args: { factor: 3 } });
         yield* Parallel.forRange(Pairs, 99, { arrays: { pairs }, chunks: 5 });
-        expect(Array.from(out)).toEqual(Array.from(xs, (x) => 3 * x));
-        expect(Array.from(pairs.subarray(194))).toEqual([97, -97, 98, -98]);
+        expect(globalThis.Array.from(out)).toEqual(globalThis.Array.from(xs, (index) => 3 * index));
+        expect(globalThis.Array.from(pairs.subarray(194))).toEqual([97, -97, 98, -98]);
         expect(sumOf(yield* Parallel.forRange(Sum, xs.length, { arrays: { xs } }))).toBe(sumOf(xs));
       }).pipe(Effect.scoped),
     );
@@ -143,7 +144,10 @@ describe("Parallel", () => {
         );
         const until = (index: number, count: number) =>
           Effect.sync(() => Atomics.load(flags, index)).pipe(
-            Effect.repeat({ until: (n) => n === count, schedule: Schedule.spaced("10 millis") }),
+            Effect.repeat({
+              until: (total) => total === count,
+              schedule: Schedule.spaced("10 millis"),
+            }),
           );
         yield* until(0, 4);
         yield* Fiber.interrupt(fiber);
@@ -249,8 +253,8 @@ describe("Parallel", () => {
         const out = Parallel.alloc(Float64Array, 12);
         expect(out.buffer).not.toBeInstanceOf(SharedArrayBuffer);
         yield* Parallel.forRange(Scale, 12, { arrays: { xs, out }, args: { factor: 2 } });
-        expect(Array.from(out)).toEqual(Array.from(xs, (x) => 2 * x));
-        expect(Array.from(xs)).toEqual(Array.from(iota(12)));
+        expect(globalThis.Array.from(out)).toEqual(globalThis.Array.from(xs, (index) => 2 * index));
+        expect(globalThis.Array.from(xs)).toEqual(globalThis.Array.from(iota(12)));
       }).pipe(Effect.scoped),
     );
 

@@ -25,8 +25,8 @@
  */
 
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 
@@ -121,7 +121,7 @@ export const isArray = (schema: Schema.Constraint): boolean => Option.isSome(pro
  * @category predicates
  */
 export const isDate = (schema: Schema.Constraint): boolean =>
-  Option.exists(probe(schema, ISO_PROBE), P.isDate);
+  Option.exists(probe(schema, ISO_PROBE), Predicate.isDate);
 
 /**
  * The traits of one struct field, as plain data.
@@ -171,7 +171,7 @@ export interface FieldTraits {
  * @category destructors
  */
 export const fieldTraits = (fields: Schema.Struct.Fields): ReadonlyArray<FieldTraits> =>
-  R.toEntries(fields).map(([key, schema]) => ({
+  Record.toEntries(fields).map(([key, schema]) => ({
     key,
     optional: isOptionalKey(schema),
     nullable: acceptsNull(schema),

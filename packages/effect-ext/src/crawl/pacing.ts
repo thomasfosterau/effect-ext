@@ -7,7 +7,7 @@
  *
  * @since 0.7.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -70,7 +70,7 @@ export const makeMemory: Effect.Effect<PacingStore["Service"]> = Effect.sync(() 
   const next = MutableHashMap.empty<string, number>();
   const prune = (nowMillis: number) => {
     if (MutableHashMap.size(next) <= PRUNE_ABOVE) return;
-    Arr.forEach(Arr.fromIterable(next), ([origin, at]) => {
+    Array.forEach(Array.fromIterable(next), ([origin, at]) => {
       if (at <= nowMillis) MutableHashMap.remove(next, origin);
     });
   };

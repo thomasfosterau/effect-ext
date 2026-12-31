@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Column from "@thomasfosterau/effect-ext/Column";
 import * as DataFrame from "@thomasfosterau/effect-ext/DataFrame";
 import * as DataFrameWindow from "@thomasfosterau/effect-ext/DataFrameWindow";
@@ -14,13 +14,15 @@ const df = DataFrame.make({
 });
 
 /** Expects a column's elements to be pandas', nulls included, within `1e-9`. */
-const expectClose = (c: Column.Column, expected: ReadonlyArray<Option.Option<number>>) => {
-  const actual = Arr.map(Column.toArray(c), (v) => Option.filter(v, P.isNumber));
-  expect(Arr.map(actual, Option.isSome)).toEqual(Arr.map(expected, Option.isSome));
-  actual.forEach((v, i) => {
-    const e = expected[i] ?? Option.none();
-    expect(Option.getOrElse(v, () => 0)).toBeCloseTo(
-      Option.getOrElse(e, () => 0),
+const expectClose = (column: Column.Column, expected: ReadonlyArray<Option.Option<number>>) => {
+  const actual = Array.map(Column.toArray(column), (option) =>
+    Option.filter(option, Predicate.isNumber),
+  );
+  expect(Array.map(actual, Option.isSome)).toEqual(Array.map(expected, Option.isSome));
+  actual.forEach((option, index) => {
+    const expectedEntry = expected[index] ?? Option.none();
+    expect(Option.getOrElse(option, () => 0)).toBeCloseTo(
+      Option.getOrElse(expectedEntry, () => 0),
       9,
     );
   });
@@ -110,9 +112,9 @@ describe("DataFrameWindow", () => {
       Option.none(),
       Option.some("LIB"),
     ]);
-    expect(Arr.map(Column.toArray(DataFrameWindow.rank(frame, "party")), Option.getOrNull)).toEqual(
-      [3, 1, 2],
-    );
+    expect(
+      Array.map(Column.toArray(DataFrameWindow.rank(frame, "party")), Option.getOrNull),
+    ).toEqual([3, 1, 2]);
   });
 
   it("panics on misuse", () => {

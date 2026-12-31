@@ -1,54 +1,55 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as Str from "effect/String";
+import * as Predicate from "effect/Predicate";
+import * as String from "effect/String";
 import { powBySquaring } from "./iterate.ts";
 
 /** @internal */
-export const abs = (n: bigint): bigint => (n < 0n ? -n : n);
+export const abs = (count: bigint): bigint => (count < 0n ? -count : count);
 
 /** Number of bits needed to represent `n >= 0` (0 for 0). @internal */
-export const bitLength = (n: bigint): number => (n === 0n ? 0 : n.toString(2).length);
+export const bitLength = (count: bigint): number => (count === 0n ? 0 : count.toString(2).length);
 
 /** Floor of the square root of `n >= 0`. @internal */
-export const isqrt = (n: bigint): bigint => {
-  if (n < 2n) return n;
-  if (n < 9007199254740992n) {
-    let r = BigInt(Math.floor(Math.sqrt(Number(n))));
-    while (r * r > n) r--;
-    while ((r + 1n) * (r + 1n) <= n) r++;
-    return r;
+export const isqrt = (count: bigint): bigint => {
+  if (count < 2n) return count;
+  if (count < 9007199254740992n) {
+    let bigIntValue = BigInt(Math.floor(Math.sqrt(Number(count))));
+    while (bigIntValue * bigIntValue > count) bigIntValue--;
+    while ((bigIntValue + 1n) * (bigIntValue + 1n) <= count) bigIntValue++;
+    return bigIntValue;
   }
   // Newton's method starting from a power of two above the root.
-  let x = 1n << BigInt(Math.ceil(bitLength(n) / 2));
+  let shifted = 1n << BigInt(Math.ceil(bitLength(count) / 2));
   for (;;) {
-    const y = (x + n / x) >> 1n;
-    if (y >= x) return x;
-    x = y;
+    const yValue = (shifted + count / shifted) >> 1n;
+    if (yValue >= shifted) return shifted;
+    shifted = yValue;
   }
 };
 
-/** Floor of the `k`-th root of `n >= 0`, `k >= 1`. @internal */
-export const iroot = (n: bigint, k: number): bigint => {
-  if (k === 1 || n < 2n) return n;
-  if (k === 2) return isqrt(n);
-  const K = BigInt(k);
-  let x = 1n << BigInt(Math.ceil(bitLength(n) / k));
+/** Floor of the `position`-th root of `n >= 0`, `k >= 1`. @internal */
+export const iroot = (count: bigint, position: number): bigint => {
+  if (position === 1 || count < 2n) return count;
+  if (position === 2) return isqrt(count);
+  const bigIntValue = BigInt(position);
+  let shifted = 1n << BigInt(Math.ceil(bitLength(count) / position));
   for (;;) {
-    const y = ((K - 1n) * x + n / x ** (K - 1n)) / K;
-    if (y >= x) return x;
-    x = y;
+    const quotient =
+      ((bigIntValue - 1n) * shifted + count / shifted ** (bigIntValue - 1n)) / bigIntValue;
+    if (quotient >= shifted) return shifted;
+    shifted = quotient;
   }
 };
 
 /** Floor of `log_base(n)` for `n >= 1`, `base >= 2`. @internal */
-export const ilog = (n: bigint, base: bigint): number => {
-  if (base === 2n) return bitLength(n) - 1;
-  if (base === 10n) return n.toString().length - 1;
+export const ilog = (total: bigint, base: bigint): number => {
+  if (base === 2n) return bitLength(total) - 1;
+  if (base === 10n) return total.toString().length - 1;
   let count = 0;
-  let x = n;
-  while (x >= base) {
-    x /= base;
+  let xValue = total;
+  while (xValue >= base) {
+    xValue /= base;
     count++;
   }
   return count;
@@ -60,17 +61,17 @@ export const ilog = (n: bigint, base: bigint): number => {
  */
 export const powBounded = (base: bigint, exp: number, limit: bigint): Option.Option<bigint> => {
   let result = 1n;
-  let b = base;
-  let e = exp;
+  let currentBase = base;
+  let currentExp = exp;
   for (;;) {
-    if (e % 2 === 1) {
-      result *= b;
+    if (currentExp % 2 === 1) {
+      result *= currentBase;
       if (abs(result) > limit) return Option.none();
     }
-    e = Math.floor(e / 2);
-    if (e === 0) return Option.some(result);
-    b *= b;
-    if (b > limit) return Option.none();
+    currentExp = Math.floor(currentExp / 2);
+    if (currentExp === 0) return Option.some(result);
+    currentBase *= currentBase;
+    if (currentBase > limit) return Option.none();
   }
 };
 
@@ -80,7 +81,7 @@ export const powMod2 = (base: bigint, exp: number, bits: number): bigint =>
     bits,
     powBySquaring(
       1n,
-      (x: bigint, y: bigint) => BigInt.asUintN(bits, x * y),
+      (left: bigint, right: bigint) => BigInt.asUintN(bits, left * right),
       BigInt.asUintN(bits, base),
       exp,
     ),
@@ -91,86 +92,87 @@ export const powMod2 = (base: bigint, exp: number, bits: number): bigint =>
  * number is not an integer. @internal
  */
 export const toBigIntExact = (value: number | bigint): Option.Option<bigint> =>
-  P.isBigInt(value)
+  Predicate.isBigInt(value)
     ? Option.some(value)
     : Number.isInteger(value)
       ? Option.some(BigInt(value))
       : Option.none();
 
 /** Digit value of a character code in bases up to 36 (`Infinity` if none). */
-const digitValue = (c: number): number =>
-  c >= 48 && c <= 57
-    ? c - 48
-    : c >= 97 && c <= 122
-      ? c - 87
-      : c >= 65 && c <= 90
-        ? c - 55
+const digitValue = (code: number): number =>
+  code >= 48 && code <= 57
+    ? code - 48
+    : code >= 97 && code <= 122
+      ? code - 87
+      : code >= 65 && code <= 90
+        ? code - 55
         : Number.POSITIVE_INFINITY;
 
 /** Parses an integer literal with optional sign in the given radix. @internal */
 export const parse = (input: string, radix: number): Option.Option<bigint> => {
   if (!Number.isInteger(radix) || radix < 2 || radix > 36) return Option.none();
   const negative = input.startsWith("-");
-  const s = negative || input.startsWith("+") ? input.slice(1) : input;
-  if (Str.isEmpty(s)) return Option.none();
-  const R = BigInt(radix);
+  const currentInput = negative || input.startsWith("+") ? input.slice(1) : input;
+  if (String.isEmpty(currentInput)) return Option.none();
+  const bigIntValue = BigInt(radix);
   let acc = 0n;
-  for (let i = 0; i < s.length; i++) {
-    const d = digitValue(s.charCodeAt(i));
-    if (d >= radix) return Option.none();
-    acc = acc * R + BigInt(d);
+  for (let index = 0; index < currentInput.length; index++) {
+    const digitValueValue = digitValue(currentInput.charCodeAt(index));
+    if (digitValueValue >= radix) return Option.none();
+    acc = acc * bigIntValue + BigInt(digitValueValue);
   }
   return Option.some(negative ? -acc : acc);
 };
 
 /** @internal */
-export const isNonNegativeInteger = (n: number): boolean => Number.isSafeInteger(n) && n >= 0;
+export const isNonNegativeInteger = (count: number): boolean =>
+  Number.isSafeInteger(count) && count >= 0;
 
 /** Number of trailing zero bits of `u > 0`. @internal */
-export const trailingZeros = (u: bigint): number => {
-  let x = u;
-  let n = 0;
-  while ((x & 1n) === 0n) {
-    x >>= 1n;
-    n++;
+export const trailingZeros = (unit: bigint): number => {
+  let xValue = unit;
+  let count = 0;
+  while ((xValue & 1n) === 0n) {
+    xValue >>= 1n;
+    count++;
   }
-  return n;
+  return count;
 };
 
 /** `n!` for `n >= 0`. @internal */
-export const factorial = (n: bigint): bigint => {
+export const factorial = (count: bigint): bigint => {
   let acc = 1n;
-  for (let i = 2n; i <= n; i++) acc *= i;
+  for (let index = 2n; index <= count; index++) acc *= index;
   return acc;
 };
 
 /** "n choose k" for `0 <= k <= n`. @internal */
-export const binomial = (n: bigint, k: bigint): bigint => {
-  const kk = k > n - k ? n - k : k;
+export const binomial = (count: bigint, position: bigint): bigint => {
+  const kk = position > count - position ? count - position : position;
   let acc = 1n;
-  for (let i = 1n; i <= kk; i++) acc = (acc * (n - kk + i)) / i;
+  for (let index = 1n; index <= kk; index++) acc = (acc * (count - kk + index)) / index;
   return acc;
 };
 
 /** `base ** exp mod m` for `exp >= 0`, `m >= 2`; the result is in `[0, m)`. @internal */
-export const modPow = (base: bigint, exp: bigint, m: bigint): bigint => {
+export const modPow = (base: bigint, exp: bigint, size: bigint): bigint => {
   let result = 1n;
-  let b = ((base % m) + m) % m;
-  let e = exp;
-  while (e > 0n) {
-    if (e & 1n) result = (result * b) % m;
-    e >>= 1n;
-    b = (b * b) % m;
+  let remainder = ((base % size) + size) % size;
+  let currentExp = exp;
+  while (currentExp > 0n) {
+    if (currentExp & 1n) result = (result * remainder) % size;
+    currentExp >>= 1n;
+    remainder = (remainder * remainder) % size;
   }
   return result;
 };
 
 /** Euclid's algorithm on bigints (always non-negative). @internal */
-export const gcd = (a: bigint, b: bigint): bigint => {
-  let x = abs(a);
-  let y = abs(b);
-  while (y !== 0n) [x, y] = [y, x % y];
-  return x;
+export const gcd = (left: bigint, right: bigint): bigint => {
+  let xValue = abs(left);
+  let yValue = abs(right);
+  while (yValue !== 0n) [xValue, yValue] = [yValue, xValue % yValue];
+  return xValue;
 };
 
 const SMALL_PRIMES = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n];
@@ -179,43 +181,48 @@ const SMALL_PRIMES = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41
  * Trial division by the small primes: `Some(verdict)` when it settles `n`
  * (`n >= 2`), `None` when Miller–Rabin has to decide.
  */
-const smallPrimeVerdict = (n: bigint): Option.Option<boolean> =>
+const smallPrimeVerdict = (count: bigint): Option.Option<boolean> =>
   Option.match(
-    Arr.findFirst(SMALL_PRIMES, (p) => n === p || n % p === 0n),
+    Array.findFirst(
+      SMALL_PRIMES,
+      (smallprime) => count === smallprime || count % smallprime === 0n,
+    ),
     {
       onNone: () => Option.none(),
-      onSome: (p) => Option.some(n === p),
+      onSome: (point) => Option.some(count === point),
     },
   );
 
 /** `n - 1 = d * 2^s` with `d` odd, for odd `n >= 3`. */
-const oddPart = (n: bigint): readonly [d: bigint, s: number] => {
-  let d = n - 1n;
-  let s = 0;
-  while ((d & 1n) === 0n) {
-    d >>= 1n;
-    s++;
+const oddPart = (count: bigint): readonly [d: bigint, s: number] => {
+  let difference = count - 1n;
+  let scale = 0;
+  while ((difference & 1n) === 0n) {
+    difference >>= 1n;
+    scale++;
   }
-  return [d, s];
+  return [difference, scale];
 };
 
 /** Whether `n` passes the Miller–Rabin round for witness `a` (`n - 1 = d * 2^s`). */
-const passesWitness = (n: bigint, d: bigint, s: number, a: bigint): boolean => {
-  let x = modPow(a, d, n);
-  if (x === 1n || x === n - 1n) return true;
-  for (let i = 1; i < s; i++) {
-    x = (x * x) % n;
-    if (x === n - 1n) return true;
+const passesWitness = (count: bigint, delta: bigint, scale: number, first: bigint): boolean => {
+  let xValue = modPow(first, delta, count);
+  if (xValue === 1n || xValue === count - 1n) return true;
+  for (let index = 1; index < scale; index++) {
+    xValue = (xValue * xValue) % count;
+    if (xValue === count - 1n) return true;
   }
   return false;
 };
 
 /** Miller–Rabin over the first 13 primes as witnesses. @internal */
-export const isPrime = (n: bigint): boolean => {
-  if (n < 2n) return false;
-  return Option.getOrElse(smallPrimeVerdict(n), () => {
-    const [d, s] = oddPart(n);
-    return Arr.every(SMALL_PRIMES, (a) => passesWitness(n, d, s, a));
+export const isPrime = (count: bigint): boolean => {
+  if (count < 2n) return false;
+  return Option.getOrElse(smallPrimeVerdict(count), () => {
+    const [delta, scale] = oddPart(count);
+    return Array.every(SMALL_PRIMES, (smallprime) =>
+      passesWitness(count, delta, scale, smallprime),
+    );
   });
 };
 
@@ -231,13 +238,13 @@ export const convergents = (
   floorDiv: (a: bigint, b: bigint) => bigint,
 ): readonly [p0: bigint, q0: bigint, p1: bigint, q1: bigint] => {
   let [p0, q0, p1, q1] = [0n, 1n, 1n, 0n];
-  let [n, d] = [n0, d0];
+  let [count, delta] = [n0, d0];
   for (;;) {
-    const a = floorDiv(n, d);
-    const q2 = q0 + a * q1;
+    const floorDivValue = floorDiv(count, delta);
+    const q2 = q0 + floorDivValue * q1;
     if (q2 > maxDenominator) break;
-    [p0, q0, p1, q1] = [p1, q1, p0 + a * p1, q2];
-    [n, d] = [d, n - a * d];
+    [p0, q0, p1, q1] = [p1, q1, p0 + floorDivValue * p1, q2];
+    [count, delta] = [delta, count - floorDivValue * delta];
   }
   return [p0, q0, p1, q1];
 };

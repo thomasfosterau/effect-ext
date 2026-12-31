@@ -5,9 +5,9 @@
  * is tested directly, without a request handler's import graph.
  */
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Headers from "effect/http/Headers";
 import {
   appendVary,
@@ -30,7 +30,7 @@ const vary = (headers: Headers.Headers): Option.Option<string> => Headers.get(he
 describe("securityHeaders", () => {
   it("adds every baseline header to a bare response", () => {
     const headers = securityHeaders(Headers.empty);
-    Arr.forEach(R.toEntries(SECURITY_HEADER_DEFAULTS), ([name, value]) => {
+    Array.forEach(Record.toEntries(SECURITY_HEADER_DEFAULTS), ([name, value]) => {
       expect(Headers.get(headers, name)).toStrictEqual(Option.some(value));
     });
   });
@@ -137,8 +137,8 @@ describe("isLocaleInvariantAsset", () => {
   });
 
   it("builds an application-specific matcher from a path set plus predicates", () => {
-    const matcher = makeLocaleInvariantAssetMatcher(["/manifest.webmanifest"], (p) =>
-      p.startsWith("/static/"),
+    const matcher = makeLocaleInvariantAssetMatcher(["/manifest.webmanifest"], (path) =>
+      path.startsWith("/static/"),
     );
     expect(matcher("/manifest.webmanifest")).toBe(true);
     expect(matcher("/static/app.css")).toBe(true);
@@ -215,7 +215,7 @@ describe("the Fetch adapter", () => {
         stageNoindex(responseVary(securityHeaders(h), "negotiated"), { indexable: false }),
       );
       expect(names().toSorted()).toEqual(
-        [...R.keys(SECURITY_HEADER_DEFAULTS), "Vary", "X-Robots-Tag"].toSorted(),
+        [...Record.keys(SECURITY_HEADER_DEFAULTS), "Vary", "X-Robots-Tag"].toSorted(),
       );
     });
 
@@ -227,7 +227,7 @@ describe("the Fetch adapter", () => {
       );
       expect(names().toSorted()).toEqual(
         [
-          ...R.keys(SECURITY_HEADER_DEFAULTS).filter((name) => name !== "X-Frame-Options"),
+          ...Record.keys(SECURITY_HEADER_DEFAULTS).filter((name) => name !== "X-Frame-Options"),
           "ETag",
           "WWW-Authenticate",
         ].toSorted(),

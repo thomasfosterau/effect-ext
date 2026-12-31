@@ -10,7 +10,7 @@ import { describe, expect, it, layer } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Decision, DecisionModel } from "effect/ai";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import {
@@ -111,7 +111,7 @@ const operationName = (
   spans: ReadonlyArray<{ readonly name: string; readonly attributes: Map<string, unknown> }>,
   name: string,
 ) =>
-  R.fromEntries(spans.find((span) => span.name === name)?.attributes ?? [])[
+  Record.fromEntries(spans.find((span) => span.name === name)?.attributes ?? [])[
     "gen_ai.operation.name"
   ];
 
@@ -240,8 +240,8 @@ const decisionClassifier = ClassifierModel.fromDecisionModel(["spam", "ham"]).pi
   ),
 );
 
-layer(decisionClassifier)("ClassifierModel.fromDecisionModel", (t) => {
-  t.effect("asks one decision per input and maps the probabilities", () =>
+layer(decisionClassifier)("ClassifierModel.fromDecisionModel", (test) => {
+  test.effect("asks one decision per input and maps the probabilities", () =>
     Effect.gen(function* () {
       decided.length = 0;
       const response = yield* ClassifierModel.classify({ inputs: ["a", "b"] });
@@ -255,7 +255,7 @@ layer(decisionClassifier)("ClassifierModel.fromDecisionModel", (t) => {
     }),
   );
 
-  t.effect("refuses fewer than two labels as invalid input", () =>
+  test.effect("refuses fewer than two labels as invalid input", () =>
     Effect.gen(function* () {
       const error = yield* ClassifierModel.classify({ inputs: ["a"], labels: ["spam"] }).pipe(
         Effect.flip,
@@ -264,7 +264,7 @@ layer(decisionClassifier)("ClassifierModel.fromDecisionModel", (t) => {
     }),
   );
 
-  t.effect("adds examples to the instructions and leaves unreported usage undefined", () =>
+  test.effect("adds examples to the instructions and leaves unreported usage undefined", () =>
     Effect.gen(function* () {
       instructions.length = 0;
       const response = yield* ClassifierModel.classify({

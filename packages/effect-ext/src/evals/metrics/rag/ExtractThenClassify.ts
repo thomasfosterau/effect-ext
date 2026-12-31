@@ -21,11 +21,11 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { AiError, LanguageModel } from "effect/ai";
 import type * as Prompt from "effect/ai/Prompt";
 import type { Score } from "../../Score.ts";
@@ -70,7 +70,7 @@ export const verdictMetadata = (
   readonly verdict: "yes" | "no";
   readonly reason?: string;
 }> =>
-  Arr.map(verdicts, ({ statement, verdict, reason }) =>
+  Array.map(verdicts, ({ statement, verdict, reason }) =>
     Option.match(reason, {
       onNone: () => ({ statement, verdict }),
       onSome: (given) => ({ statement, verdict, reason: given }),
@@ -133,6 +133,7 @@ export const extractStatements = (
       schema: Statements,
       objectName: "extraction",
     });
+
     return response.value.statements;
   });
 
@@ -200,10 +201,11 @@ export const classifyStatements = (
         actual: verdicts.length,
       });
     }
-    return Arr.map(verdicts, (verdict): Verdict => ({
+
+    return Array.map(verdicts, (verdict): Verdict => ({
       statement: verdict.statement,
       verdict: verdict.verdict,
-      reason: Option.filter(Option.fromUndefinedOr(verdict.reason), Str.isNonEmpty),
+      reason: Option.filter(Option.fromUndefinedOr(verdict.reason), String.isNonEmpty),
     }));
   });
 
@@ -215,7 +217,7 @@ export const classifyStatements = (
  * @since 0.1.0
  */
 export const ratioScore = (verdicts: ReadonlyArray<Verdict>): number =>
-  Arr.isReadonlyArrayEmpty(verdicts)
+  Array.isReadonlyArrayEmpty(verdicts)
     ? 1
     : verdicts.filter((verdict) => verdict.verdict === "yes").length / verdicts.length;
 
@@ -225,7 +227,7 @@ export const ratioScore = (verdicts: ReadonlyArray<Verdict>): number =>
  * @since 0.1.0
  */
 export const summarizeVerdicts = (verdicts: ReadonlyArray<Verdict>): string => {
-  if (Arr.isReadonlyArrayEmpty(verdicts)) return "No statements to evaluate.";
+  if (Array.isReadonlyArrayEmpty(verdicts)) return "No statements to evaluate.";
   const passCount = verdicts.filter((verdict) => verdict.verdict === "yes").length;
   const failures = verdicts
     .filter((verdict) => verdict.verdict === "no")
@@ -236,7 +238,7 @@ export const summarizeVerdicts = (verdicts: ReadonlyArray<Verdict>): string => {
       }),
     );
   const summary = `${passCount}/${verdicts.length} statements passed.`;
-  return Arr.isReadonlyArrayNonEmpty(failures) ? [summary, ...failures].join("\n") : summary;
+  return Array.isReadonlyArrayNonEmpty(failures) ? [summary, ...failures].join("\n") : summary;
 };
 
 // ── Composed primitive ───────────────────────────────────────────────
@@ -267,7 +269,7 @@ export const extractThenClassifyRatio = (
   Effect.gen(function* () {
     const statements = yield* extractStatements(options.extract);
 
-    if (Arr.isReadonlyArrayEmpty(statements)) {
+    if (Array.isReadonlyArrayEmpty(statements)) {
       return {
         score: 1,
         reason: "No statements to evaluate.",

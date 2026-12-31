@@ -9,7 +9,7 @@
  */
 
 import { expect, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Order from "effect/Order";
@@ -46,6 +46,7 @@ const makeFixtureTree = Effect.fn("makeFixtureTree")(function* () {
     concurrency: 1,
     discard: true,
   });
+
   return dir;
 });
 
@@ -67,33 +68,35 @@ const inFixtureTree = <A, E>(
     return yield* test(dir, path);
   }).pipe(Effect.scoped);
 
-layer(NodeServices.layer)("Discover.findEvalFiles", (t) => {
-  t.effect("matches the default-glob shape (**/evals/**/*.eval.ts), excluding node_modules", () =>
-    Effect.gen(function* () {
-      const { files, expected } = yield* inFixtureTree((dir, path) =>
-        findEvalFiles(["**/evals/**/*.eval.ts"], dir).pipe(
-          Effect.map((found) => ({
-            files: Arr.sort(found, Order.String),
-            expected: Arr.sort(
-              [
-                path.join(dir, "packages/jobs/evals/summarize.eval.ts"),
-                path.join(dir, "packages/jobs/evals/translate.eval.ts"),
-              ],
-              Order.String,
-            ),
-          })),
-        ),
-      );
+layer(NodeServices.layer)("Discover.findEvalFiles", (test) => {
+  test.effect(
+    "matches the default-glob shape (**/evals/**/*.eval.ts), excluding node_modules",
+    () =>
+      Effect.gen(function* () {
+        const { files, expected } = yield* inFixtureTree((dir, path) =>
+          findEvalFiles(["**/evals/**/*.eval.ts"], dir).pipe(
+            Effect.map((found) => ({
+              files: Array.sort(found, Order.String),
+              expected: Array.sort(
+                [
+                  path.join(dir, "packages/jobs/evals/summarize.eval.ts"),
+                  path.join(dir, "packages/jobs/evals/translate.eval.ts"),
+                ],
+                Order.String,
+              ),
+            })),
+          ),
+        );
 
-      expect(files).toEqual(expected);
-    }),
+        expect(files).toEqual(expected);
+      }),
   );
 
-  t.effect("resolves matches to absolute paths, deduplicated across overlapping patterns", () =>
+  test.effect("resolves matches to absolute paths, deduplicated across overlapping patterns", () =>
     Effect.gen(function* () {
       const { files, absolute } = yield* inFixtureTree((dir, path) =>
         findEvalFiles(["**/*.eval.ts", "packages/**/*.eval.ts"], dir).pipe(
-          Effect.map((found) => ({ files: found, absolute: Arr.map(found, path.isAbsolute) })),
+          Effect.map((found) => ({ files: found, absolute: Array.map(found, path.isAbsolute) })),
         ),
       );
 
@@ -102,14 +105,14 @@ layer(NodeServices.layer)("Discover.findEvalFiles", (t) => {
     }),
   );
 
-  t.effect("returns an empty array when nothing matches", () =>
+  test.effect("returns an empty array when nothing matches", () =>
     Effect.gen(function* () {
       const files = yield* inFixtureTree((dir) => findEvalFiles(["**/*.does-not-exist"], dir));
       expect(files).toEqual([]);
     }),
   );
 
-  t.effect("fails with GlobError when the file system's glob fails", () =>
+  test.effect("fails with GlobError when the file system's glob fails", () =>
     Effect.gen(function* () {
       const patterns = ["**/*.eval.ts"];
       const error = yield* expectFailureInstanceOf(

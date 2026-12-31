@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Hash from "effect/Hash";
 import * as Schema from "effect/Schema";
 import * as fc from "fast-check";
@@ -10,63 +10,76 @@ import { DomainError } from "@thomasfosterau/effect-ext/ArithmeticError";
 const close = Complex.approxEquals(1e-9);
 
 describe("Complex", () => {
-  const z = Complex.make(3, 4);
+  const complex = Complex.make(3, 4);
   it("basic arithmetic", () => {
-    expect(Complex.abs(z)).toBe(5);
-    expect(Complex.toString(Complex.mul(z, Complex.i))).toBe("-4+3i");
-    expect(Complex.toString(Complex.conj(z))).toBe("3-4i");
-    expect(close(Complex.mul(Complex.div(z, Complex.make(1, -2)), Complex.make(1, -2)), z)).toBe(
-      true,
-    );
-    expect(close(Complex.mul(z, Complex.recip(z)), Complex.one)).toBe(true);
-    expect(Complex.normSqr(z)).toBe(25);
-    expect(Eq.equals(Complex.make(1, 2), Complex.make(1, 2))).toBe(true);
-    expect(Num.sum(Complex.Field)([z, z])).toEqual(Complex.make(6, 8));
+    expect(Complex.abs(complex)).toBe(5);
+    expect(Complex.toString(Complex.mul(complex, Complex.i))).toBe("-4+3i");
+    expect(Complex.toString(Complex.conj(complex))).toBe("3-4i");
+    expect(
+      close(Complex.mul(Complex.div(complex, Complex.make(1, -2)), Complex.make(1, -2)), complex),
+    ).toBe(true);
+    expect(close(Complex.mul(complex, Complex.recip(complex)), Complex.one)).toBe(true);
+    expect(Complex.normSqr(complex)).toBe(25);
+    expect(Equal.equals(Complex.make(1, 2), Complex.make(1, 2))).toBe(true);
+    expect(Num.sum(Complex.Field)([complex, complex])).toEqual(Complex.make(6, 8));
   });
   it("transcendental functions", () => {
     expect(close(Complex.exp(Complex.make(0, Math.PI)), Complex.make(-1, 0))).toBe(true);
-    expect(close(Complex.exp(Complex.ln(z)), z)).toBe(true);
-    expect(close(Complex.mul(Complex.sqrt(z), Complex.sqrt(z)), z)).toBe(true);
+    expect(close(Complex.exp(Complex.ln(complex)), complex)).toBe(true);
+    expect(close(Complex.mul(Complex.sqrt(complex), Complex.sqrt(complex)), complex)).toBe(true);
     expect(Complex.sqrt(Complex.make(-4))).toEqual(Complex.make(0, 2));
-    expect(close(Complex.powi(z, 3), Complex.mul(z, Complex.mul(z, z)))).toBe(true);
-    expect(close(Complex.powi(z, -1), Complex.recip(z))).toBe(true);
-    expect(close(Complex.powf(z, 0.5), Complex.sqrt(z))).toBe(true);
+    expect(
+      close(Complex.powi(complex, 3), Complex.mul(complex, Complex.mul(complex, complex))),
+    ).toBe(true);
+    expect(close(Complex.powi(complex, -1), Complex.recip(complex))).toBe(true);
+    expect(close(Complex.powf(complex, 0.5), Complex.sqrt(complex))).toBe(true);
     expect(close(Complex.powc(Complex.i, Complex.i), Complex.make(Math.exp(-Math.PI / 2)))).toBe(
       true,
     );
-    const s = Complex.sin(z);
-    const c = Complex.cos(z);
-    expect(close(Complex.add(Complex.mul(s, s), Complex.mul(c, c)), Complex.one)).toBe(true);
+    const firstComplex = Complex.sin(complex);
+    const secondComplex = Complex.cos(complex);
+    expect(
+      close(
+        Complex.add(
+          Complex.mul(firstComplex, firstComplex),
+          Complex.mul(secondComplex, secondComplex),
+        ),
+        Complex.one,
+      ),
+    ).toBe(true);
     expect(close(Complex.tanh(Complex.zero), Complex.zero)).toBe(true);
-    const [r, t] = Complex.toPolar(z);
-    expect(close(Complex.fromPolar(r, t), z)).toBe(true);
+    const [radius, time] = Complex.toPolar(complex);
+    expect(close(Complex.fromPolar(radius, time), complex)).toBe(true);
   });
   it("schemas", () => {
     const decoded = Schema.decodeSync(Complex.schemaFromStruct)({ re: 1, im: -1 });
     expect(Complex.toString(decoded)).toBe("1-1i");
-    expect(Schema.encodeSync(Complex.schemaFromStruct)(z)).toEqual({ re: 3, im: 4 });
+    expect(Schema.encodeSync(Complex.schemaFromStruct)(complex)).toEqual({ re: 3, im: 4 });
   });
 });
 
 const arbPart = fc.double({ noNaN: true, noDefaultInfinity: true, min: -1e6, max: 1e6 });
 const arbComplex = fc.tuple(arbPart, arbPart).map(([re, im]) => Complex.make(re, im));
-const relClose = (a: Complex.Complex, b: Complex.Complex) =>
-  Complex.abs(Complex.sub(a, b)) <= 1e-9 * Math.max(1, Complex.abs(a), Complex.abs(b));
+const relClose = (left: Complex.Complex, right: Complex.Complex) =>
+  Complex.abs(Complex.sub(left, right)) <=
+  1e-9 * Math.max(1, Complex.abs(left), Complex.abs(right));
 
 describe("Complex: remaining operations", () => {
   it("negate, conj, scale and division agree with the field laws", () => {
     fc.assert(
-      fc.property(arbComplex, arbComplex, (a, b) => {
-        expect(Complex.negate(a)).toEqual(Complex.make(-a.re, -a.im));
-        expect(relClose(Complex.add(a, Complex.negate(a)), Complex.zero)).toBe(true);
-        expect(Complex.scale(a, 2)).toEqual(Complex.make(a.re * 2, a.im * 2));
-        expect(Complex.scale(3)(a)).toEqual(Complex.make(a.re * 3, a.im * 3));
+      fc.property(arbComplex, arbComplex, (left, right) => {
+        expect(Complex.negate(left)).toEqual(Complex.make(-left.re, -left.im));
+        expect(relClose(Complex.add(left, Complex.negate(left)), Complex.zero)).toBe(true);
+        expect(Complex.scale(left, 2)).toEqual(Complex.make(left.re * 2, left.im * 2));
+        expect(Complex.scale(3)(left)).toEqual(Complex.make(left.re * 3, left.im * 3));
         // a * conj(a) = |a|^2 (real)
-        const n = Complex.mul(a, Complex.conj(a));
-        expect(Math.abs(n.re - Complex.normSqr(a))).toBeLessThanOrEqual(1e-9 * Math.max(1, n.re));
+        const complex = Complex.mul(left, Complex.conj(left));
+        expect(Math.abs(complex.re - Complex.normSqr(left))).toBeLessThanOrEqual(
+          1e-9 * Math.max(1, complex.re),
+        );
         // (a / b) * b = a whenever b != 0 (both branches of Smith's algorithm)
-        fc.pre(Complex.abs(b) > 1e-3);
-        expect(relClose(Complex.mul(Complex.div(a, b), b), a)).toBe(true);
+        fc.pre(Complex.abs(right) > 1e-3);
+        expect(relClose(Complex.mul(Complex.div(left, right), right), left)).toBe(true);
       }),
       { numRuns: 300 },
     );
@@ -106,14 +119,14 @@ describe("Complex: remaining operations", () => {
     // fails even when the other part is large.
     const part = fc
       .double({ min: -1e100, max: 1e100, noNaN: true })
-      .filter((x) => x === 0 || Math.abs(x) > 1e-100);
+      .filter((xValue) => xValue === 0 || Math.abs(xValue) > 1e-100);
     fc.assert(
       fc.property(fc.tuple(part, part), ([re, im]) => {
-        const a = Complex.make(re, im);
-        const r = Complex.sqrt(a);
-        const squared = Complex.mul(r, r);
-        expect(r.re).toBeGreaterThanOrEqual(0);
-        expect(Math.abs(squared.re - re)).toBeLessThanOrEqual(1e-12 * Complex.abs(a));
+        const firstComplex = Complex.make(re, im);
+        const secondComplex = Complex.sqrt(firstComplex);
+        const squared = Complex.mul(secondComplex, secondComplex);
+        expect(secondComplex.re).toBeGreaterThanOrEqual(0);
+        expect(Math.abs(squared.re - re)).toBeLessThanOrEqual(1e-12 * Complex.abs(firstComplex));
         expect(Math.abs(squared.im - im)).toBeLessThanOrEqual(1e-12 * Math.abs(im));
       }),
       { numRuns: 2000 },
@@ -146,18 +159,23 @@ describe("Complex: remaining operations", () => {
           fc.double({ min: -3, max: 3, noNaN: true }),
         ),
         ([re, im]) => {
-          const z = Complex.make(re, im);
-          const c = Complex.cos(z);
-          fc.pre(Complex.abs(c) > 1e-3);
-          expect(relClose(Complex.mul(Complex.tan(z), c), Complex.sin(z))).toBe(true);
+          const firstComplex = Complex.make(re, im);
+          const secondComplex = Complex.cos(firstComplex);
+          fc.pre(Complex.abs(secondComplex) > 1e-3);
+          expect(
+            relClose(
+              Complex.mul(Complex.tan(firstComplex), secondComplex),
+              Complex.sin(firstComplex),
+            ),
+          ).toBe(true);
           // cosh² − sinh² = 1
-          const ch = Complex.cosh(z);
-          const sh = Complex.sinh(z);
+          const ch = Complex.cosh(firstComplex);
+          const sh = Complex.sinh(firstComplex);
           expect(relClose(Complex.sub(Complex.mul(ch, ch), Complex.mul(sh, sh)), Complex.one)).toBe(
             true,
           );
           fc.pre(Complex.abs(ch) > 1e-3);
-          expect(relClose(Complex.mul(Complex.tanh(z), ch), sh)).toBe(true);
+          expect(relClose(Complex.mul(Complex.tanh(firstComplex), ch), sh)).toBe(true);
         },
       ),
       { numRuns: 200 },
@@ -189,8 +207,8 @@ describe("Complex: remaining operations", () => {
     expect(Complex.Equivalence(Complex.make(2, 2), Complex.make(1, 2))).toBe(false);
     const nan = Complex.make(Number.NaN, 0);
     expect(Complex.Equivalence(nan, nan)).toBe(false);
-    expect(Eq.equals(nan, Complex.make(Number.NaN, 0))).toBe(true);
-    expect(Eq.equals(Complex.make(0, 0), Complex.make(-0, 0))).toBe(false);
+    expect(Equal.equals(nan, Complex.make(Number.NaN, 0))).toBe(true);
+    expect(Equal.equals(Complex.make(0, 0), Complex.make(-0, 0))).toBe(false);
     expect(Hash.hash(Complex.make(1, 2))).toBe(Hash.hash(Complex.make(1, 2)));
     // The default tolerance is 1e-12.
     const eq = Complex.approxEquals();
@@ -205,20 +223,20 @@ describe("Complex: remaining operations", () => {
   });
 
   it("the Field instance", () => {
-    const F = Complex.Field;
-    expect(F.isZero(Complex.zero)).toBe(true);
-    expect(F.isZero(Complex.make(-0, -0))).toBe(true);
-    expect(F.isZero(Complex.make(0, 1))).toBe(false);
-    expect(F.isZero(Complex.make(1, 0))).toBe(false);
-    expect(F.isOne(Complex.make(1, 0))).toBe(true);
-    expect(F.isOne(Complex.make(1, 1))).toBe(false);
-    expect(F.isOne(Complex.make(2, 0))).toBe(false);
-    expect(F.isOne(Complex.i)).toBe(false);
-    expect(F.Equivalence(F.one, Complex.one)).toBe(true);
-    expect(close(F.div(Complex.make(2, 2), Complex.make(1, 1)), Complex.make(2))).toBe(true);
-    expect(close(F.recip(Complex.i), Complex.make(0, -1))).toBe(true);
-    expect(F.sub(Complex.i, Complex.i)).toEqual(Complex.zero);
-    expect(Num.product(F)([Complex.i, Complex.i])).toEqual(Complex.make(-1, 0));
+    const field = Complex.Field;
+    expect(field.isZero(Complex.zero)).toBe(true);
+    expect(field.isZero(Complex.make(-0, -0))).toBe(true);
+    expect(field.isZero(Complex.make(0, 1))).toBe(false);
+    expect(field.isZero(Complex.make(1, 0))).toBe(false);
+    expect(field.isOne(Complex.make(1, 0))).toBe(true);
+    expect(field.isOne(Complex.make(1, 1))).toBe(false);
+    expect(field.isOne(Complex.make(2, 0))).toBe(false);
+    expect(field.isOne(Complex.i)).toBe(false);
+    expect(field.Equivalence(field.one, Complex.one)).toBe(true);
+    expect(close(field.div(Complex.make(2, 2), Complex.make(1, 1)), Complex.make(2))).toBe(true);
+    expect(close(field.recip(Complex.i), Complex.make(0, -1))).toBe(true);
+    expect(field.sub(Complex.i, Complex.i)).toEqual(Complex.zero);
+    expect(Num.product(field)([Complex.i, Complex.i])).toEqual(Complex.make(-1, 0));
   });
 
   it("schema accepts only Complex values", () => {

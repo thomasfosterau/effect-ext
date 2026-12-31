@@ -7,11 +7,11 @@
  * narrows the engines). Not a gate.
  */
 import { it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
 import { HtmlScheduler } from "effect/ui/html";
@@ -30,8 +30,8 @@ const steps = 1_000_000;
 const rounds = 15;
 
 const work = Effect.forEach(
-  Arr.range(1, steps),
-  (i) => Effect.sync(() => Math.sqrt(i) * Math.sin(i)),
+  Array.range(1, steps),
+  (index) => Effect.sync(() => Math.sqrt(index) * Math.sin(index)),
   {
     concurrency: 1,
     discard: true,
@@ -80,8 +80,9 @@ const sample = (scheduler: Option.Option<Scheduler.Scheduler>) =>
       const start = performance.now();
       yield* Option.match(scheduler, {
         onNone: () => work,
-        onSome: (s) => Effect.provideService(work, Scheduler.Scheduler, s),
+        onSome: (value) => Effect.provideService(work, Scheduler.Scheduler, value),
       });
+
       return {
         durationMs: performance.now() - start,
         longestGapMs: state.longest,
@@ -92,7 +93,7 @@ const sample = (scheduler: Option.Option<Scheduler.Scheduler>) =>
 
 const median = (xs: ReadonlyArray<number>): number =>
   Option.getOrElse(
-    Arr.get(Arr.sort(xs, Order.Number), Math.floor(xs.length / 2)),
+    Array.get(Array.sort(xs, Order.Number), Math.floor(xs.length / 2)),
     () => Number.NaN,
   );
 
@@ -118,30 +119,32 @@ describe("scheduler benchmark", () => {
     "runs",
     () =>
       Effect.gen(function* () {
-        const entries = R.toEntries(candidates);
+        const entries = Record.toEntries(candidates);
         // Every round runs each candidate once, starting one further along, so
         // none always runs first (or last) after the JIT and the GC warm up.
         const runs = yield* Effect.forEach(
-          Arr.range(0, rounds),
+          Array.range(0, rounds),
           (round) =>
             Effect.forEach(
-              Arr.appendAll(
-                Arr.drop(entries, round % entries.length),
-                Arr.take(entries, round % entries.length),
+              Array.appendAll(
+                Array.drop(entries, round % entries.length),
+                Array.take(entries, round % entries.length),
               ),
-              ([name, scheduler]) => Effect.map(sample(scheduler), (s) => [name, s] as const),
+              ([name, scheduler]) =>
+                Effect.map(sample(scheduler), (state) => [name, state] as const),
               { concurrency: 1 },
             ),
           { concurrency: 1 },
         );
         // Round 0 is the warm-up.
-        const byName = Arr.groupBy(Arr.flatten(Arr.drop(runs, 1)), ([name]) => name);
-        const results = R.map(byName, (samples) => {
-          const of = (f: (s: Sample) => number) => median(Arr.map(samples, ([, s]) => f(s)));
+        const byName = Array.groupBy(Array.flatten(Array.drop(runs, 1)), ([name]) => name);
+        const results = Record.map(byName, (samples) => {
+          const of = (transform: (s: Sample) => number) =>
+            median(Array.map(samples, ([, state]) => transform(state)));
           return {
-            durationMs: of((s) => s.durationMs),
-            longestGapMs: of((s) => s.longestGapMs),
-            ticks: of((s) => s.ticks),
+            durationMs: of((state) => state.durationMs),
+            longestGapMs: of((state) => state.longestGapMs),
+            ticks: of((state) => state.ticks),
           };
         });
         const json = yield* Schema.encodeEffect(Results)({
@@ -154,7 +157,7 @@ describe("scheduler benchmark", () => {
           try: () => commands.writeFile(`bench/results/${server.browser}.json`, json),
           catch: (cause) => new WriteError({ cause }),
         });
-        expect(R.size(results)).toBe(R.size(candidates));
+        expect(Record.size(results)).toBe(Record.size(candidates));
       }),
     300_000,
   );

@@ -38,8 +38,10 @@ export const makeStubReranker = (
           }
           calls.push(options);
           if ("hang" in behaviour) return yield* Effect.never;
+
           return behaviour.respond(options);
         }),
     });
+
     return { model, calls };
   });

@@ -24,12 +24,12 @@
  * @since 0.5.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Edtf from "./Edtf.ts";
@@ -162,7 +162,7 @@ const BRACKET_OPERATORS: ReadonlyArray<BracketOperator> = [
   "contains",
   "startsWith",
   "endsWith",
-  ...R.keys(RELATE_OPS),
+  ...Record.keys(RELATE_OPS),
   "in",
   "present",
 ];
@@ -204,7 +204,7 @@ const LEAVES = ["Compare", "In", "Text", "Relate", "Present"] as const;
 
 type Leaf = Query.Compare | Query.In | Query.Text | Query.Relate | Query.Present;
 
-const isLeaf = (expr: Query.Expr): expr is Leaf => Arr.contains(LEAVES, expr._tag);
+const isLeaf = (expr: Query.Expr): expr is Leaf => Array.contains(LEAVES, expr._tag);
 
 /** An `Exists` chain ending in one leaf, as the leaf with the relationships prefixed to its path. */
 const flattenExists = (expr: Query.Expr): Option.Option<Leaf> =>
@@ -225,7 +225,7 @@ const sortKeys = (
   read: (segment: string) => Option.Option<Pick<Query.Sort<unknown>, "field" | "direction">>,
 ): Result.Result<Parsed["sort"], QueryParamsError> =>
   Result.all(
-    Arr.map(text.split(separator), (segment) =>
+    Array.map(text.split(separator), (segment) =>
       Option.match(read(segment.trim()), {
         onNone: () => fail(key, `malformed sort key ${quote(segment)}`),
         onSome: Result.succeed,
@@ -270,18 +270,20 @@ export const brackets = (options: BracketsOptions = {}): Dialect => {
   const limitName = options.limit ?? "page[limit]";
   const separator = options.separator ?? ",";
   const wireOf = (op: BracketOperator): string => options.operators?.[op] ?? op;
-  const operatorOf = R.fromEntries(Arr.map(BRACKET_OPERATORS, (op) => [wireOf(op), op] as const));
+  const operatorOf = Record.fromEntries(
+    Array.map(BRACKET_OPERATORS, (op) => [wireOf(op), op] as const),
+  );
 
   const parse = (params: URLSearchParams): Result.Result<Parsed, QueryParamsError> => {
     const pattern = new RegExp(`^${escapeRegExp(filterName)}\\[([^\\]]+)\\](?:\\[([^\\]]+)\\])?$`);
-    const leaves = Arr.getSomes(
-      Arr.map(Arr.fromIterable(params), ([key, value]) =>
+    const leaves = Array.getSomes(
+      Array.map(Array.fromIterable(params), ([key, value]) =>
         Option.map(Option.fromNullOr(pattern.exec(key)), (match) => {
           const field = match[1] ?? "";
           return Option.match(Option.fromUndefinedOr(match[2]), {
             onNone: () => bracketLeaf(key, field, "eq", value, separator),
             onSome: (wire) =>
-              Option.match(R.get(operatorOf, wire), {
+              Option.match(Record.get(operatorOf, wire), {
                 onNone: () => fail(key, `unknown operator ${quote(wire)}`),
                 onSome: (op) => bracketLeaf(key, field, op, value, separator),
               }),
@@ -305,6 +307,7 @@ export const brackets = (options: BracketsOptions = {}): Dialect => {
                 });
           }),
       });
+
       return {
         filter: Query.and(...filters),
         sort,
@@ -334,8 +337,8 @@ export const brackets = (options: BracketsOptions = {}): Dialect => {
         Result.succeed([leafKey(node.field, "present"), "true"] as const),
       ),
       Match.tag("In", (node) => {
-        const values = Arr.map(node.values, String);
-        return Arr.some(values, (value) => value.includes(separator))
+        const values = Array.map(node.values, String);
+        return Array.some(values, (value) => value.includes(separator))
           ? cannot(`an in-list value containing ${quote(separator)}`)
           : Result.succeed([leafKey(node.field, "in"), values.join(separator)] as const);
       }),
@@ -347,7 +350,7 @@ export const brackets = (options: BracketsOptions = {}): Dialect => {
       ),
       Match.tag("Not", (node) =>
         Option.match(
-          Option.filter(flattenExists(node.filter), (leaf) => P.isTagged(leaf, "Present")),
+          Option.filter(flattenExists(node.filter), (leaf) => Predicate.isTagged(leaf, "Present")),
           {
             onNone: () => cannot("not"),
             onSome: (leaf) => Result.succeed([leafKey(leaf.field, "present"), "false"] as const),
@@ -364,12 +367,12 @@ export const brackets = (options: BracketsOptions = {}): Dialect => {
       Match.tag("And", (node) => node.filters),
       Match.orElse((node) => [node]),
     );
-    return Result.map(Result.all(Arr.map(leaves, printLeaf)), (entries) => {
+    return Result.map(Result.all(Array.map(leaves, printLeaf)), (entries) => {
       const params = new URLSearchParams(entries.map(([key, value]) => [key, value]));
-      if (Arr.isReadonlyArrayNonEmpty(parsed.sort)) {
+      if (Array.isReadonlyArrayNonEmpty(parsed.sort)) {
         params.set(
           sortName,
-          Arr.map(parsed.sort, (key) =>
+          Array.map(parsed.sort, (key) =>
             key.direction === "desc" ? `-${key.field}` : key.field,
           ).join(separator),
         );
@@ -462,6 +465,7 @@ export const odata = (options: ODataOptions = {}): Dialect => {
             ),
           ),
       });
+
       return { filter, sort, ...window(params, skipName, topName) };
     });
 
@@ -469,10 +473,10 @@ export const odata = (options: ODataOptions = {}): Dialect => {
     const params = new URLSearchParams();
     const filter = OData.printFilter(parsed.filter);
     if (filter !== "") params.set(filterName, filter);
-    if (Arr.isReadonlyArrayNonEmpty(parsed.sort)) {
+    if (Array.isReadonlyArrayNonEmpty(parsed.sort)) {
       params.set(
         orderbyName,
-        Arr.map(parsed.sort, (key) => `${key.field} ${key.direction}`).join(","),
+        Array.map(parsed.sort, (key) => `${key.field} ${key.direction}`).join(","),
       );
     }
     setWindow(params, parsed, skipName, topName);
@@ -525,19 +529,19 @@ const rootScope = <F extends Schema.Struct.Fields>(
   schema: Schema.Struct<F>,
   options: Options<F>,
 ): Scope => {
-  const names = R.keys(schema.fields);
-  const toWire: Readonly<Record<string, string>> = R.fromEntries(
-    Arr.map(names, (name) => [name, options.aliases?.[name] ?? name] as const),
+  const names = Record.keys(schema.fields);
+  const toWire: Readonly<Record<string, string>> = Record.fromEntries(
+    Array.map(names, (name) => [name, options.aliases?.[name] ?? name] as const),
   );
-  const fromWire: Readonly<Record<string, string>> = R.fromEntries(
-    Arr.map(names, (name) => [options.aliases?.[name] ?? name, name] as const),
+  const fromWire: Readonly<Record<string, string>> = Record.fromEntries(
+    Array.map(names, (name) => [options.aliases?.[name] ?? name, name] as const),
   );
   return {
     fields: schema.fields,
     relationships: options.relationships ?? {},
     // An unaliased name maps to nothing, so it fails as an unknown field.
-    fromWire: (wire) => Option.getOrElse(R.get(fromWire, wire), () => ""),
-    toWire: (name) => Option.getOrElse(R.get(toWire, name), () => ""),
+    fromWire: (wire) => Option.getOrElse(Record.get(fromWire, wire), () => ""),
+    toWire: (name) => Option.getOrElse(Record.get(toWire, name), () => ""),
   };
 };
 
@@ -547,7 +551,9 @@ const relatedScope = (
   parameter: string,
 ): Effect.Effect<Scope, QueryParamsError> =>
   Option.match(
-    Object.hasOwn(scope.relationships, name) ? R.get(scope.relationships, name) : Option.none(),
+    Object.hasOwn(scope.relationships, name)
+      ? Record.get(scope.relationships, name)
+      : Option.none(),
     {
       onNone: () => failWith(parameter, `unknown relationship ${quote(name)}`),
       onSome: (relationship) =>
@@ -585,7 +591,7 @@ const fieldOf = (
 };
 
 const decodeValue = (codec: StringCodec, field: string, value: unknown) =>
-  P.isString(value)
+  Predicate.isString(value)
     ? Schema.decodeEffect(codec)(value).pipe(
         Effect.mapError(
           (error) =>
@@ -600,7 +606,7 @@ const encodeValue = (codec: StringCodec, field: string, value: unknown) =>
       (error) =>
         new QueryParamsError({ parameter: "filter", message: `${field}: ${error.message}` }),
     ),
-    Effect.filterOrElse(P.isString, () =>
+    Effect.filterOrElse(Predicate.isString, () =>
       failWith("filter", `${field}: the value has no single-string form`),
     ),
   );
@@ -773,6 +779,7 @@ export const decode =
       if (limit > options.maxLimit) {
         return yield* failWith("limit", `at most ${options.maxLimit}, found ${limit}`);
       }
+
       return { filter, sort, offset, limit: Option.some(limit) };
     });
   };

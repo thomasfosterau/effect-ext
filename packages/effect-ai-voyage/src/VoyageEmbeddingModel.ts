@@ -23,11 +23,11 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as EmbeddingModel from "effect/ai/EmbeddingModel";
 import * as AiModel from "effect/ai/Model";
 import { annotateCurrentSpan, batchByWeight } from "@thomasfosterau/effect-ext/AiProvider";
@@ -255,7 +255,7 @@ const checkDimension = (
   options: { readonly model: string; readonly outputDimension?: number },
 ): Effect.Effect<void, AiError.AiError> => {
   const { model, outputDimension } = options;
-  if (P.isUndefined(outputDimension) || !isKnownModel(model)) {
+  if (Predicate.isUndefined(outputDimension) || !isKnownModel(model)) {
     return Effect.void;
   }
   const dimensions: ReadonlyArray<number> = EMBEDDING_MODELS[model].dimensions;
@@ -274,8 +274,8 @@ const commonFields = (options: {
   readonly inputType?: Wire.InputType;
   readonly outputDimension?: number;
 }) => ({
-  ...(P.isNotUndefined(options.inputType) ? { input_type: options.inputType } : undefined),
-  ...(P.isNotUndefined(options.outputDimension)
+  ...(Predicate.isNotUndefined(options.inputType) ? { input_type: options.inputType } : undefined),
+  ...(Predicate.isNotUndefined(options.outputDimension)
     ? { output_dimension: options.outputDimension }
     : undefined),
 });
@@ -300,10 +300,10 @@ const embedBatched = (
             model: options.model,
             input: batch,
             ...commonFields(options),
-            ...(P.isNotUndefined(options.outputDtype)
+            ...(Predicate.isNotUndefined(options.outputDtype)
               ? { output_dtype: options.outputDtype }
               : undefined),
-            ...(P.isNotUndefined(options.truncation)
+            ...(Predicate.isNotUndefined(options.truncation)
               ? { truncation: options.truncation }
               : undefined),
           })
@@ -318,16 +318,17 @@ const embedBatched = (
       operation: { name: "embeddings" },
       request: {
         model: options.model,
-        ...(P.isNotUndefined(options.outputDtype)
+        ...(Predicate.isNotUndefined(options.outputDtype)
           ? { encodingFormats: [options.outputDtype] }
           : undefined),
       },
-      ...(Arr.isReadonlyArrayNonEmpty(responses)
+      ...(Array.isReadonlyArrayNonEmpty(responses)
         ? { response: { model: responses[0].model } }
         : undefined),
       usage: { inputTokens: Option.getOrUndefined(inputTokens) },
     });
-    return { results: Arr.flatMap(responses, inInputOrder), inputTokens };
+
+    return { results: Array.flatMap(responses, inInputOrder), inputTokens };
   });
 
 /**
@@ -369,6 +370,7 @@ export const embedQuantized = (
   Effect.gen(function* () {
     const client = yield* VoyageClient;
     const { results } = yield* embedBatched(client, "embedQuantized", options, inputs);
+
     const signed = options.outputDtype === "int8" || options.outputDtype === "binary";
     return results.map((vector) => (signed ? Int8Array.from(vector) : Uint8Array.from(vector)));
   });
@@ -407,6 +409,7 @@ export const embedContextualized = (
       response: { model: body.model },
       usage: { inputTokens: body.usage?.total_tokens },
     });
+
     return sortByIndex(body.data, (document) => Option.fromNullishOr(document.index)).map(
       (document) => inInputOrder(document),
     );

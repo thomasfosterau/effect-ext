@@ -28,12 +28,12 @@ import type { OrderedNum } from "./Num.ts";
  * @category constructors
  * @since 0.1.0
  */
-export const range = <A>(N: OrderedNum<A>) =>
+export const range = <A>(orderedNum: OrderedNum<A>) =>
   function* (start: A, end: A): IterableIterator<A> {
     yield* iterateWhile(
       start,
-      (x) => N.Order(x, end) < 0,
-      (x) => N.add(x, N.one),
+      (item) => orderedNum.Order(item, end) < 0,
+      (item) => orderedNum.add(item, orderedNum.one),
     );
   };
 
@@ -43,12 +43,12 @@ export const range = <A>(N: OrderedNum<A>) =>
  * @category constructors
  * @since 0.1.0
  */
-export const rangeInclusive = <A>(N: OrderedNum<A>) =>
+export const rangeInclusive = <A>(orderedNum: OrderedNum<A>) =>
   function* (start: A, end: A): IterableIterator<A> {
     yield* iterateWhile(
       start,
-      (x) => N.Order(x, end) <= 0,
-      (x) => N.add(x, N.one),
+      (item) => orderedNum.Order(item, end) <= 0,
+      (item) => orderedNum.add(item, orderedNum.one),
     );
   };
 
@@ -59,9 +59,9 @@ export const rangeInclusive = <A>(N: OrderedNum<A>) =>
  * @category constructors
  * @since 0.1.0
  */
-export const rangeStep = <A>(N: OrderedNum<A>) =>
+export const rangeStep = <A>(orderedNum: OrderedNum<A>) =>
   function* (start: A, end: A, step: A): IterableIterator<A> {
-    const dir = N.Order(step, N.zero);
+    const dir = orderedNum.Order(step, orderedNum.zero);
     if (dir === 0) {
       throw new DomainError({
         operation: "rangeStep",
@@ -71,8 +71,8 @@ export const rangeStep = <A>(N: OrderedNum<A>) =>
     }
     yield* iterateWhile(
       start,
-      (x) => N.Order(x, end) === -dir,
-      (x) => N.add(x, step),
+      (item) => orderedNum.Order(item, end) === -dir,
+      (item) => orderedNum.add(item, step),
     );
   };
 
@@ -83,9 +83,9 @@ export const rangeStep = <A>(N: OrderedNum<A>) =>
  * @category constructors
  * @since 0.1.0
  */
-export const rangeStepInclusive = <A>(N: OrderedNum<A>) =>
+export const rangeStepInclusive = <A>(orderedNum: OrderedNum<A>) =>
   function* (start: A, end: A, step: A): IterableIterator<A> {
-    const dir = N.Order(step, N.zero);
+    const dir = orderedNum.Order(step, orderedNum.zero);
     if (dir === 0) {
       throw new DomainError({
         operation: "rangeStepInclusive",
@@ -95,8 +95,8 @@ export const rangeStepInclusive = <A>(N: OrderedNum<A>) =>
     }
     yield* iterateWhile(
       start,
-      (x) => N.Order(x, end) !== dir,
-      (x) => N.add(x, step),
+      (item) => orderedNum.Order(item, end) !== dir,
+      (item) => orderedNum.add(item, step),
     );
   };
 

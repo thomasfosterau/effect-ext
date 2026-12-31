@@ -1,10 +1,10 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -48,12 +48,12 @@ export const rebuild = (
   body: Uint8Array,
 ): HttpClientResponse.HttpClientResponse => {
   const empty = HashSet.has(NULL_BODY, status);
-  const kept = R.filter(
+  const kept = Record.filter(
     headers,
     (_, name) =>
       name !== "content-encoding" && name !== "transfer-encoding" && name !== "content-length",
   );
-  const framed = empty ? kept : R.set(kept, "content-length", String(body.byteLength));
+  const framed = empty ? kept : Record.set(kept, "content-length", String(body.byteLength));
   // `Response` wants an `ArrayBuffer`-backed view, and copies the bytes it
   // is given (Fetch Standard), so only a view over anything else is copied.
   const bytes =
@@ -75,7 +75,7 @@ class Overflow extends Schema.TaggedError<Overflow, { readonly brand: unique sym
 const concat = (chunks: ReadonlyArray<Uint8Array>, size: number): Uint8Array => {
   if (chunks.length === 1 && chunks[0] !== undefined) return chunks[0];
   const out = new Uint8Array(size);
-  Arr.reduce(chunks, 0, (offset, chunk) => {
+  Array.reduce(chunks, 0, (offset, chunk) => {
     out.set(chunk, offset);
     return offset + chunk.byteLength;
   });
@@ -144,10 +144,10 @@ export const memoryRobotsCache: Effect.Effect<RobotsCache> = Effect.sync(() => {
     put: (origin, value, ttlSeconds) =>
       Effect.map(Clock.currentTimeMillis, (now) => {
         if (MutableHashMap.size(entries) >= ROBOTS_SWEEP_THRESHOLD) {
-          const expired = Arr.filterMap(Arr.fromIterable(entries), ([key, entry]) =>
+          const expired = Array.filterMap(Array.fromIterable(entries), ([key, entry]) =>
             entry.expires > now ? Result.failVoid : Result.succeed(key),
           );
-          Arr.forEach(expired, (key) => MutableHashMap.remove(entries, key));
+          Array.forEach(expired, (key) => MutableHashMap.remove(entries, key));
         }
         MutableHashMap.set(entries, origin, { value, expires: now + ttlSeconds * 1000 });
       }),

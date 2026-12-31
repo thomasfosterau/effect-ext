@@ -79,7 +79,7 @@ for (const dir of readdirSync(packagesDir).toSorted()) {
 }
 
 registerHooks({
-  resolve: makeDistResolve(new Map(targets.map((t) => [t.specifier, t.js]))),
+  resolve: makeDistResolve(new Map(targets.map((target) => [target.specifier, target.js]))),
 });
 
 /** Value export names the declaration file promises, via the TS checker. */
@@ -154,8 +154,8 @@ const parsedSources = new Map();
 const checkDeclarations = (dir, paths) => {
   const distDir = path.join(dir, "dist");
   const rootNames = readdirSync(distDir, { recursive: true })
-    .filter((f) => f.endsWith(".d.ts"))
-    .map((f) => path.join(distDir, f));
+    .filter((candidate) => candidate.endsWith(".d.ts"))
+    .map((field) => path.join(distDir, field));
   const options = {
     module: ts.ModuleKind.Preserve,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -201,7 +201,7 @@ const checkDeclarations = (dir, paths) => {
 };
 
 /** Every workspace specifier → its built declaration file, for `paths`. */
-const distPaths = Object.fromEntries(targets.map((t) => [t.specifier, [t.dts]]));
+const distPaths = Object.fromEntries(targets.map((target) => [target.specifier, [target.dts]]));
 
 for (const { dir, manifest } of published) {
   const { files, diagnostics } = checkDeclarations(dir, distPaths);
@@ -210,7 +210,7 @@ for (const { dir, manifest } of published) {
     console.error(
       `FAIL ${manifest.name} .d.ts type-check (skipLibCheck: false):\n` +
         ts.formatDiagnostics(diagnostics, {
-          getCanonicalFileName: (f) => f,
+          getCanonicalFileName: (field) => field,
           getCurrentDirectory: () => root,
           getNewLine: () => "\n",
         }),
@@ -309,7 +309,7 @@ if (cloudflare !== undefined) {
       console.error(
         `FAIL ${cloudflare.manifest.name} accepts a workers-types \`Ai\` binding:\n` +
           ts.formatDiagnostics(diagnostics, {
-            getCanonicalFileName: (f) => f,
+            getCanonicalFileName: (field) => field,
             getCurrentDirectory: () => root,
             getNewLine: () => "\n",
           }),
@@ -337,7 +337,7 @@ const checkPackedBin = (dir, manifest) => {
       encoding: "utf8",
     });
     if (packed.status !== 0) throw new Error(`pnpm pack failed: ${packed.stderr}`);
-    const tarball = readdirSync(scratch).find((f) => f.endsWith(".tgz"));
+    const tarball = readdirSync(scratch).find((field) => field.endsWith(".tgz"));
     if (tarball === undefined) throw new Error("pnpm pack produced no tarball");
 
     const installed = path.join(scratch, "node_modules", ...manifest.name.split("/"));
@@ -354,7 +354,9 @@ const checkPackedBin = (dir, manifest) => {
     const requested = [
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(manifest.peerDependencies ?? {}),
-      ...Object.keys(manifest.devDependencies ?? {}).filter((n) => n === "@effect/platform-node"),
+      ...Object.keys(manifest.devDependencies ?? {}).filter(
+        (key) => key === "@effect/platform-node",
+      ),
     ];
     // The package's own `node_modules` first, then the workspace root's, where
     // `nodeLinker: hoisted` (pnpm-workspace.yaml) puts most of them.

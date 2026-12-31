@@ -25,11 +25,11 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Column from "./Column.ts";
 import * as DType from "./DType.ts";
@@ -79,21 +79,24 @@ const panic = (operation: string, reason: string) =>
  * @since 0.6.0
  */
 export const make = (columns: Readonly<Record<string, Column.Column>>): DataFrame =>
-  fromEntries(R.toEntries(columns));
+  fromEntries(Record.toEntries(columns));
 
 const fromEntries = (entries: ReadonlyArray<readonly [string, Column.Column]>): DataFrame => {
-  const length = Option.match(Arr.head(entries), { onNone: () => 0, onSome: ([, c]) => c.length });
-  const uneven = Arr.findFirst(entries, ([, c]) => c.length !== length);
+  const length = Option.match(Array.head(entries), {
+    onNone: () => 0,
+    onSome: ([, current]) => current.length,
+  });
+  const uneven = Array.findFirst(entries, ([, current]) => current.length !== length);
   if (Option.isSome(uneven)) {
     throw panic(
       "make",
       `column ${uneven.value[0]} has ${uneven.value[1].length} rows, not ${length}`,
     );
   }
-  const names = Arr.map(entries, ([name]) => name);
-  if (Arr.dedupe(names).length !== names.length)
+  const names = Array.map(entries, ([name]) => name);
+  if (Array.dedupe(names).length !== names.length)
     throw panic("make", "column names must be distinct");
-  return { names, columns: R.fromEntries(entries), length };
+  return { names, columns: Record.fromEntries(entries), length };
 };
 
 /**
@@ -114,7 +117,7 @@ const fromEntries = (entries: ReadonlyArray<readonly [string, Column.Column]>): 
  * @since 0.6.0
  */
 export const column = (self: DataFrame, name: string): Column.Column =>
-  Option.getOrThrowWith(R.get(self.columns, name), () =>
+  Option.getOrThrowWith(Record.get(self.columns, name), () =>
     panic("column", `no column ${name}; the columns are ${self.names.join(", ")}`),
   );
 
@@ -136,7 +139,7 @@ export const column = (self: DataFrame, name: string): Column.Column =>
  * @since 0.6.0
  */
 export const select = (self: DataFrame, names: ReadonlyArray<string>): DataFrame =>
-  fromEntries(Arr.map(names, (name) => [name, column(self, name)] as const));
+  fromEntries(Array.map(names, (name) => [name, column(self, name)] as const));
 
 /**
  * `self` with `column` added as `name`, or in place of the column of that
@@ -158,13 +161,13 @@ export const select = (self: DataFrame, names: ReadonlyArray<string>): DataFrame
  */
 export const withColumn = (self: DataFrame, name: string, added: Column.Column): DataFrame =>
   fromEntries(
-    R.has(self.columns, name)
-      ? Arr.map(self.names, (n) => [n, n === name ? added : column(self, n)] as const)
-      : Arr.append(entriesOf(self), [name, added] as const),
+    Record.has(self.columns, name)
+      ? Array.map(self.names, (text) => [text, text === name ? added : column(self, text)] as const)
+      : Array.append(entriesOf(self), [name, added] as const),
   );
 
 const entriesOf = (self: DataFrame): Array<readonly [string, Column.Column]> =>
-  Arr.map(self.names, (name) => [name, column(self, name)] as const);
+  Array.map(self.names, (name) => [name, column(self, name)] as const);
 
 /**
  * The rows at `indices`, in that order; an index of `-1` gives a row of nulls.
@@ -185,11 +188,14 @@ const entriesOf = (self: DataFrame): Array<readonly [string, Column.Column]> =>
  * @since 0.6.0
  */
 export const take = (self: DataFrame, indices: Int32Array): DataFrame =>
-  Arr.match(self.names, {
+  Array.match(self.names, {
     onEmpty: () => ({ ...self, length: indices.length }),
     onNonEmpty: () =>
       fromEntries(
-        Arr.map(entriesOf(self), ([name, c]) => [name, Column.take(c, indices)] as const),
+        Array.map(
+          entriesOf(self),
+          ([name, current]) => [name, Column.take(current, indices)] as const,
+        ),
       ),
   });
 
@@ -213,12 +219,16 @@ export const take = (self: DataFrame, indices: Int32Array): DataFrame =>
  * @since 0.6.0
  */
 export const filter = (self: DataFrame, mask: Column.Column | string): DataFrame => {
-  const m = P.isString(mask) ? column(self, mask) : mask;
-  if (!P.isTagged(m, "Numeric") || m.dtype.name !== "bool" || m.length !== self.length) {
+  const currentMask = Predicate.isString(mask) ? column(self, mask) : mask;
+  if (
+    !Predicate.isTagged(currentMask, "Numeric") ||
+    currentMask.dtype.name !== "bool" ||
+    currentMask.length !== self.length
+  ) {
     throw panic("filter", `the mask must be a bool column of ${self.length} rows`);
   }
-  const { bits, all } = Bitmap.read(m.validity);
-  return take(self, Kernels.maskIndices(m.values, bits, all, self.length));
+  const { bits, all } = Bitmap.read(currentMask.validity);
+  return take(self, Kernels.maskIndices(currentMask.values, bits, all, self.length));
 };
 
 /**
@@ -238,7 +248,7 @@ const comparator = Grouping.comparator;
 const order = Kernels.order;
 const codesOf = Grouping.codesOf;
 
-const toKey = (key: string | SortKey): SortKey => (P.isString(key) ? { column: key } : key);
+const toKey = (key: string | SortKey): SortKey => (Predicate.isString(key) ? { column: key } : key);
 
 /**
  * The rows sorted by the keys in `by`, the first deciding most, stably: categories in category order, NaN after
@@ -261,8 +271,8 @@ const toKey = (key: string | SortKey): SortKey => (P.isString(key) ? { column: k
  * @since 0.6.0
  */
 export const sortBy = (self: DataFrame, by: ReadonlyArray<string | SortKey>): DataFrame => {
-  const keys = Arr.map(by, toKey);
-  const compares = Arr.map(keys, (key) =>
+  const keys = Array.map(by, toKey);
+  const compares = Array.map(keys, (key) =>
     comparator(column(self, key.column), key.descending ?? false, key.nulls === "first"),
   );
   return take(self, order(compares, Kernels.iota(self.length)));
@@ -450,22 +460,22 @@ type Groups = Grouping.Groups;
 
 const grouping = (self: DataFrame, keys: ReadonlyArray<string>, dropNulls: boolean): Groups =>
   Grouping.groups(
-    Arr.map(keys, (key) => column(self, key)),
+    Array.map(keys, (key) => column(self, key)),
     self.length,
     dropNulls,
   );
 
 const floats = (
-  n: number,
+  total: number,
   value: (g: number) => number,
   valid: (g: number) => boolean,
 ): Column.Numeric<"f64"> => {
-  const values = new Float64Array(n);
-  const validity = Bitmap.make(n);
-  Kernels.iota(n).forEach((g) => {
-    if (valid(g)) {
-      values[g] = value(g);
-      Bitmap.set(validity, g);
+  const values = new Float64Array(total);
+  const validity = Bitmap.make(total);
+  Kernels.iota(total).forEach((group) => {
+    if (valid(group)) {
+      values[group] = value(group);
+      Bitmap.set(validity, group);
     }
   });
   return Column.fromArray(DType.f64, values, { validity });
@@ -474,64 +484,70 @@ const floats = (
 const momentsOf = (
   source: Column.Column,
   groups: Int32Array,
-  n: number,
+  total: number,
   spread: boolean,
 ): Kernels.Moments => {
   const { bits, all } = Bitmap.read(source.validity);
-  const values = P.isTagged(source, "Categorical") ? source.codes : source.values;
-  return Kernels.moments(values, bits, all, groups, n, spread);
+  const values = Predicate.isTagged(source, "Categorical") ? source.codes : source.values;
+  return Kernels.moments(values, bits, all, groups, total, spread);
 };
 
 const aggregate = (
   self: DataFrame,
-  { groups, count: n }: Groups,
+  { groups, count: total }: Groups,
   name: string,
   spec: Aggregation,
   moments: Readonly<Record<string, Kernels.Moments>>,
 ): Column.Column => {
-  if (spec.op === "size") return Column.fromArray(DType.u32, Kernels.sizes(groups, n));
+  if (spec.op === "size") return Column.fromArray(DType.u32, Kernels.sizes(groups, total));
   const from = Option.getOrThrowWith(spec.column, () =>
     panic("groupBy", `${name}: ${spec.op} needs a column`),
   );
   const source = column(self, from);
-  const m = Option.getOrElse(R.get(moments, from), () => momentsOf(source, groups, n, false));
-  if (spec.op === "count") return Column.fromArray(DType.u32, m.count);
-  if (spec.op === "first") return Column.take(source, m.first);
-  if (spec.op === "last") return Column.take(source, m.last);
-  if (P.isTagged(source, "Categorical")) {
+  const orElse = Option.getOrElse(Record.get(moments, from), () =>
+    momentsOf(source, groups, total, false),
+  );
+  if (spec.op === "count") return Column.fromArray(DType.u32, orElse.count);
+  if (spec.op === "first") return Column.take(source, orElse.first);
+  if (spec.op === "last") return Column.take(source, orElse.last);
+  if (Predicate.isTagged(source, "Categorical")) {
     throw panic("groupBy", `${name}: ${spec.op} needs a numeric column`);
   }
-  return numeric(spec.op, source, groups, m);
+  return numeric(spec.op, source, groups, orElse);
 };
 
 const numeric = (
   op: "sum" | "mean" | "min" | "max" | "var" | "std",
   source: Column.Numeric,
   groups: Int32Array,
-  m: Kernels.Moments,
+  moments: Kernels.Moments,
 ): Column.Column => {
-  const n = m.count.length;
-  const spread = (g: number) => (m.m2[g] ?? 0) / ((m.count[g] ?? 0) - 1);
-  const several = (g: number) => (m.count[g] ?? 0) > 1;
+  const countLength = moments.count.length;
+  const spread = (group: number) => (moments.m2[group] ?? 0) / ((moments.count[group] ?? 0) - 1);
+  const several = (group: number) => (moments.count[group] ?? 0) > 1;
   return Match.value(op).pipe(
     Match.when("sum", () =>
       floats(
-        n,
-        (g) => m.sum[g] ?? 0,
+        countLength,
+        (group) => moments.sum[group] ?? 0,
         () => true,
       ),
     ),
     Match.when("mean", () =>
       floats(
-        n,
-        (g) => m.mean[g] ?? 0,
-        (g) => (m.count[g] ?? 0) > 0,
+        countLength,
+        (group) => moments.mean[group] ?? 0,
+        (group) => (moments.count[group] ?? 0) > 0,
       ),
     ),
-    Match.when("var", () => floats(n, spread, several)),
-    Match.when("std", () => floats(n, (g) => Math.sqrt(spread(g)), several)),
-    Match.when("min", () => Column.take(source, extremeRows(source, groups, n, m.min))),
-    Match.when("max", () => Column.take(source, extremeRows(source, groups, n, m.max))),
+    Match.when("var", () => floats(countLength, spread, several)),
+    Match.when("std", () => floats(countLength, (group) => Math.sqrt(spread(group)), several)),
+    Match.when("min", () =>
+      Column.take(source, extremeRows(source, groups, countLength, moments.min)),
+    ),
+    Match.when("max", () =>
+      Column.take(source, extremeRows(source, groups, countLength, moments.max)),
+    ),
     Match.exhaustive,
   );
 };
@@ -540,14 +556,19 @@ const numeric = (
 const extremeRows = (
   source: Column.Numeric,
   groups: Int32Array,
-  n: number,
+  total: number,
   extreme: Float64Array,
 ): Int32Array => {
-  const rows = new Int32Array(n).fill(-1);
+  const rows = new Int32Array(total).fill(-1);
   const { bits, all } = Bitmap.read(source.validity);
-  groups.forEach((g, i) => {
-    if (g >= 0 && rows[g] < 0 && (all || Bitmap.get(bits, i)) && source.values[i] === extreme[g]) {
-      rows[g] = i;
+  groups.forEach((group, index) => {
+    if (
+      group >= 0 &&
+      rows[group] < 0 &&
+      (all || Bitmap.get(bits, index)) &&
+      source.values[index] === extreme[group]
+    ) {
+      rows[group] = index;
     }
   });
   return rows;
@@ -585,22 +606,22 @@ export const groupBy = (
   aggregations: Readonly<Record<string, Aggregation>>,
   options?: { readonly nullKeys?: "drop" | "keep" },
 ): DataFrame => {
-  const g = grouping(self, keys, options?.nullKeys !== "keep");
-  const specs = R.values(aggregations);
-  const spread = Arr.some(specs, (spec) => spec.op === "var" || spec.op === "std");
+  const groups = grouping(self, keys, options?.nullKeys !== "keep");
+  const specs = Record.values(aggregations);
+  const spread = Array.some(specs, (spec) => spec.op === "var" || spec.op === "std");
   // Each column's statistics once, however many aggregations read them.
-  const moments = R.fromEntries(
-    Arr.map(
-      Arr.dedupe(Arr.getSomes(Arr.map(specs, (spec) => spec.column))),
-      (name) => [name, momentsOf(column(self, name), g.groups, g.count, spread)] as const,
+  const moments = Record.fromEntries(
+    Array.map(
+      Array.dedupe(Array.getSomes(Array.map(specs, (spec) => spec.column))),
+      (name) => [name, momentsOf(column(self, name), groups.groups, groups.count, spread)] as const,
     ),
   );
   return fromEntries(
-    Arr.appendAll(
-      Arr.map(keys, (key) => [key, Column.take(column(self, key), g.firstRows)] as const),
-      Arr.map(
-        R.toEntries(aggregations),
-        ([name, spec]) => [name, aggregate(self, g, name, spec, moments)] as const,
+    Array.appendAll(
+      Array.map(keys, (key) => [key, Column.take(column(self, key), groups.firstRows)] as const),
+      Array.map(
+        Record.toEntries(aggregations),
+        ([name, spec]) => [name, aggregate(self, groups, name, spec, moments)] as const,
       ),
     ),
   );
@@ -640,57 +661,65 @@ export const join = (
 ): DataFrame => {
   const how = options.how ?? "inner";
   const suffix = options.suffix ?? "_right";
-  const keys = Arr.map(options.on, (key) => {
-    const a = column(self, key);
-    const b = column(right, key);
+  const keys = Array.map(options.on, (key) => {
+    const columnResult = column(self, key);
+    const second = column(right, key);
     if (
-      a._tag !== b._tag ||
-      (P.isTagged(a, "Numeric") && P.isTagged(b, "Numeric") && a.dtype.name !== b.dtype.name)
+      columnResult._tag !== second._tag ||
+      (Predicate.isTagged(columnResult, "Numeric") &&
+        Predicate.isTagged(second, "Numeric") &&
+        columnResult.dtype.name !== second.dtype.name)
     ) {
       throw panic("join", `key ${key} has a different type on each side`);
     }
-    return [key, Column.concat(a, b)] as const;
+    return [key, Column.concat(columnResult, second)] as const;
   });
-  const { groups, count: n } = Kernels.combine(
-    Arr.map(keys, ([, c]) => codesOf(c)),
+  const { groups, count: total } = Kernels.combine(
+    Array.map(keys, ([, current]) => codesOf(current)),
     self.length + right.length,
     true,
   );
   const pairs = Kernels.joinPairs(
     groups.subarray(0, self.length),
     groups.subarray(self.length),
-    n,
+    total,
     how,
   );
-  const keyRows = pairs.left.map((l, k) => (l >= 0 ? l : self.length + pairs.right[k]));
-  const rest = (frame: DataFrame) => Arr.filter(frame.names, (name) => !options.on.includes(name));
+  const keyRows = pairs.left.map((leftEntry, index) =>
+    leftEntry >= 0 ? leftEntry : self.length + pairs.right[index],
+  );
+  const rest = (frame: DataFrame) =>
+    Array.filter(frame.names, (name) => !options.on.includes(name));
   return fromEntries([
-    ...Arr.map(keys, ([key, c]) => [key, Column.take(c, keyRows)] as const),
-    ...Arr.map(rest(self), (name) => [name, Column.take(column(self, name), pairs.left)] as const),
-    ...Arr.map(
+    ...Array.map(keys, ([key, current]) => [key, Column.take(current, keyRows)] as const),
+    ...Array.map(
+      rest(self),
+      (name) => [name, Column.take(column(self, name), pairs.left)] as const,
+    ),
+    ...Array.map(
       rest(right),
       (name) =>
         [
-          R.has(self.columns, name) ? `${name}${suffix}` : name,
+          Record.has(self.columns, name) ? `${name}${suffix}` : name,
           Column.take(column(right, name), pairs.right),
         ] as const,
     ),
   ]);
 };
 
-const label = (v: Option.Option<Column.Value>): string =>
-  Option.getOrElse(Option.map(v, String), () => "");
+const label = (option: Option.Option<Column.Value>): string =>
+  Option.getOrElse(Option.map(option, String), () => "");
 
-const levels = (c: Column.Column): Column.Column => {
-  if (P.isTagged(c, "Categorical")) {
-    return Column.fromCodes(c.categories, Kernels.iota(c.categories.length));
+const levels = (current: Column.Column): Column.Column => {
+  if (Predicate.isTagged(current, "Categorical")) {
+    return Column.fromCodes(current.categories, Kernels.iota(current.categories.length));
   }
-  const { codes, cardinality } = codesOf(c);
+  const { codes, cardinality } = codesOf(current);
   const firstRows = new Int32Array(cardinality).fill(-1);
-  codes.forEach((code, i) => {
-    if (code >= 0 && firstRows[code] < 0) firstRows[code] = i;
+  codes.forEach((code, index) => {
+    if (code >= 0 && firstRows[code] < 0) firstRows[code] = index;
   });
-  return Column.take(c, order([comparator(c, false, false)], firstRows));
+  return Column.take(current, order([comparator(current, false, false)], firstRows));
 };
 
 /**
@@ -716,14 +745,18 @@ const levels = (c: Column.Column): Column.Column => {
  * @since 0.6.0
  */
 export const crossing = (columns: Readonly<Record<string, Column.Column>>): DataFrame => {
-  const each = Arr.map(R.toEntries(columns), ([name, c]) => [name, levels(c)] as const);
-  const span = (from: number) => Arr.reduce(Arr.drop(each, from), 1, (n, [, l]) => n * l.length);
+  const each = Array.map(
+    Record.toEntries(columns),
+    ([name, current]) => [name, levels(current)] as const,
+  );
+  const span = (from: number) =>
+    Array.reduce(Array.drop(each, from), 1, (result, [, left]) => result * left.length);
   const total = span(0);
   return fromEntries(
-    Arr.map(each, ([name, l], k) => {
-      const stride = span(k + 1);
-      const indices = Kernels.iota(total).map((row) => Math.floor(row / stride) % l.length);
-      return [name, Column.take(l, indices)] as const;
+    Array.map(each, ([name, left], index) => {
+      const stride = span(index + 1);
+      const indices = Kernels.iota(total).map((row) => Math.floor(row / stride) % left.length);
+      return [name, Column.take(left, indices)] as const;
     }),
   );
 };
@@ -768,20 +801,20 @@ export const pivot = (
   const long = groupBy(self, [...options.index, options.columns], { value: spec });
   const rows = grouping(long, options.index, true);
   const across = column(long, options.columns);
-  const names = Arr.map(Column.toArray(levels(across)), label);
-  const position = R.fromEntries(Arr.map(names, (name, k) => [name, k] as const));
-  const cells = Arr.map(names, () => new Int32Array(rows.count).fill(-1));
-  Column.toArray(across).forEach((v, i) => {
-    const k = Option.getOrElse(R.get(position, label(v)), () => 0);
-    cells[k][rows.groups[i]] = i;
+  const names = Array.map(Column.toArray(levels(across)), label);
+  const position = Record.fromEntries(Array.map(names, (name, index) => [name, index] as const));
+  const cells = Array.map(names, () => new Int32Array(rows.count).fill(-1));
+  Column.toArray(across).forEach((option, index) => {
+    const orElse = Option.getOrElse(Record.get(position, label(option)), () => 0);
+    cells[orElse][rows.groups[index]] = index;
   });
   const value = column(long, "value");
   return fromEntries([
-    ...Arr.map(
+    ...Array.map(
       options.index,
       (key) => [key, Column.take(column(long, key), rows.firstRows)] as const,
     ),
-    ...Arr.map(names, (name, k) => [name, Column.take(value, cells[k])] as const),
+    ...Array.map(names, (name, index) => [name, Column.take(value, cells[index])] as const),
   ]);
 };
 
@@ -803,9 +836,12 @@ export const pivot = (
  * @since 0.6.0
  */
 export const toRows = (self: DataFrame): Array<Row> => {
-  const columns = Arr.map(entriesOf(self), ([name, c]) => [name, Column.toArray(c)] as const);
-  return Arr.map(Arr.fromIterable(Kernels.iota(self.length)), (i) =>
-    R.fromEntries(Arr.map(columns, ([name, values]) => [name, values[i]] as const)),
+  const columns = Array.map(
+    entriesOf(self),
+    ([name, current]) => [name, Column.toArray(current)] as const,
+  );
+  return Array.map(Array.fromIterable(Kernels.iota(self.length)), (index) =>
+    Record.fromEntries(Array.map(columns, ([name, values]) => [name, values[index]] as const)),
   );
 };
 
@@ -830,7 +866,9 @@ export const rowSchema = (
   self: DataFrame,
 ): Schema.Struct<Record<string, Schema.Option<Schema.Top>>> =>
   Schema.Struct(
-    R.fromEntries(Arr.map(entriesOf(self), ([name, c]) => [name, Column.schema(c)] as const)),
+    Record.fromEntries(
+      Array.map(entriesOf(self), ([name, current]) => [name, Column.schema(current)] as const),
+    ),
   );
 
 /**
@@ -858,16 +896,20 @@ export const fromRows = (
   types: Readonly<Record<string, DType.DType | "categorical">>,
   rows: Iterable<Row>,
 ): DataFrame => {
-  const all = Arr.fromIterable(rows);
+  const all = Array.fromIterable(rows);
   return make(
-    R.map(types, (type, name) => {
-      const values = Arr.map(all, (row) => Option.flatten(R.get(row, name)));
+    Record.map(types, (type, name) => {
+      const values = Array.map(all, (row) => Option.flatten(Record.get(row, name)));
       if (type === "categorical") {
-        return Column.categorical(Arr.map(values, (v) => Option.filter(v, P.isString)));
+        return Column.categorical(
+          Array.map(values, (value) => Option.filter(value, Predicate.isString)),
+        );
       }
       return Column.fromOptions(
         type,
-        Arr.map(values, (v) => Option.filter(v, (x): x is number | boolean => !P.isString(x))),
+        Array.map(values, (value) =>
+          Option.filter(value, (item): item is number | boolean => !Predicate.isString(item)),
+        ),
       );
     }),
   );

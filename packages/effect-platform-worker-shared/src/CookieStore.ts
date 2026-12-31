@@ -10,7 +10,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect";
 import * as Cookies from "effect/http/Cookies";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -281,8 +281,8 @@ const offerChange =
   (queue: Queue.Queue<CookieChange, Cause.Done>) =>
   (event: ChangeEventLike): void => {
     Queue.offerUnsafe(queue, {
-      changed: Arr.map(event.changed ?? [], toCookie),
-      deleted: Arr.map(event.deleted ?? [], toCookie),
+      changed: Array.map(event.changed ?? [], toCookie),
+      deleted: Array.map(event.deleted ?? [], toCookie),
     });
   };
 
@@ -296,7 +296,7 @@ const overStore = (store: CookieStoreLike): CookieStoreService => ({
   getAll: (options) =>
     Effect.map(
       attempt("getAll", () => store.getAll(options ?? {})),
-      Arr.map(toCookie),
+      Array.map(toCookie),
     ),
   set: (cookie) => attempt("set", () => store.set(storeInit(cookie))),
   delete: (name, options) => attempt("delete", () => store.delete(storeTarget(name, options))),
@@ -330,7 +330,7 @@ const write = (
 
 const overDocument = (document: DocumentCookieLike): CookieStoreService => {
   const all = Effect.sync(() =>
-    Arr.map(R.toEntries(Cookies.parseHeader(document.cookie)), ([name, value]) => ({
+    Array.map(Record.toEntries(Cookies.parseHeader(document.cookie)), ([name, value]) => ({
       name,
       value,
     })),
@@ -340,7 +340,7 @@ const overDocument = (document: DocumentCookieLike): CookieStoreService => {
     get: (name) =>
       Effect.map(
         all,
-        Arr.findFirst((cookie) => cookie.name === name),
+        Array.findFirst((cookie) => cookie.name === name),
       ),
     getAll: (options) =>
       Option.match(Option.fromUndefinedOr(options?.name), {
@@ -348,7 +348,7 @@ const overDocument = (document: DocumentCookieLike): CookieStoreService => {
         onSome: (name) =>
           Effect.map(
             all,
-            Arr.filter((cookie) => cookie.name === name),
+            Array.filter((cookie) => cookie.name === name),
           ),
       }),
     set: (cookie) =>
@@ -596,7 +596,7 @@ export const cookie = <S extends Schema.Top & { readonly Encoded: string }>(
   const decode = Schema.decodeUnknownEffect(schema);
   const encode = Schema.encodeEffect(schema);
   const values = (cookies: ReadonlyArray<Cookie>) =>
-    Arr.filter(cookies, (item) => item.name === name);
+    Array.filter(cookies, (item) => item.name === name);
   return {
     get: Effect.flatMap(get(name), (found) =>
       Option.match(found, {
@@ -610,8 +610,8 @@ export const cookie = <S extends Schema.Top & { readonly Encoded: string }>(
     changes: changes.pipe(
       Stream.flatMap((change) =>
         Stream.fromIterable([
-          ...Arr.map(values(change.changed), (item) => Option.some(item.value)),
-          ...Arr.map(values(change.deleted), () => Option.none<string>()),
+          ...Array.map(values(change.changed), (item) => Option.some(item.value)),
+          ...Array.map(values(change.deleted), () => Option.none<string>()),
         ]),
       ),
       Stream.filterMapEffect((value) =>

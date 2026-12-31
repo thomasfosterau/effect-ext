@@ -9,7 +9,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -17,9 +17,9 @@ import * as Effect from "effect/Effect";
 import * as Equivalence from "effect/Equivalence";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -245,7 +245,9 @@ const fromRejection = (cause: unknown) =>
   devicesError(
     reasonOf(cause, CAPTURE_REASONS, "Failed"),
     cause,
-    P.hasProperty(cause, "constraint") && P.isString(cause.constraint) && cause.constraint !== ""
+    Predicate.hasProperty(cause, "constraint") &&
+      Predicate.isString(cause.constraint) &&
+      cause.constraint !== ""
       ? Option.some(cause.constraint)
       : Option.none(),
   );
@@ -260,7 +262,7 @@ const toDevice = (info: DeviceInfoLike): Device => ({
   label: info.label,
 });
 
-const sameDevices: Equivalence.Equivalence<ReadonlyArray<Device>> = Arr.makeEquivalence(
+const sameDevices: Equivalence.Equivalence<ReadonlyArray<Device>> = Array.makeEquivalence(
   Equivalence.Struct({
     deviceId: Equivalence.String,
     groupId: Equivalence.String,
@@ -290,7 +292,7 @@ const CONSTRAINT_NAMES: ReadonlyArray<keyof MediaTrackSupportedConstraints> = [
 
 /** Stops every track of `stream`: what closing a capture's scope does. */
 const stopAll = (stream: MediaStreamLike) =>
-  Effect.sync(() => Arr.forEach(stream.getTracks(), (track) => track.stop()));
+  Effect.sync(() => Array.forEach(stream.getTracks(), (track) => track.stop()));
 
 /**
  * Options for {@link MediaDevices}' `record`: the recorder's own options,
@@ -363,14 +365,16 @@ const capture = (run: () => Promise<MediaStreamLike>) =>
 /** The recorder's event listeners, feeding `queue`. */
 const recorderListeners = (queue: Queue.Enqueue<Blob, MediaRecorderError | Cause.Done>) => ({
   dataavailable: (event: unknown): void => {
-    if (P.hasProperty(event, "data") && event.data instanceof Blob && event.data.size > 0) {
+    if (Predicate.hasProperty(event, "data") && event.data instanceof Blob && event.data.size > 0) {
       Queue.offerUnsafe(queue, event.data);
     }
   },
   error: (event: unknown): void => {
     Queue.failCauseUnsafe(
       queue,
-      Cause.fail(recorderError("Failed", P.hasProperty(event, "error") ? event.error : event)),
+      Cause.fail(
+        recorderError("Failed", Predicate.hasProperty(event, "error") ? event.error : event),
+      ),
     );
   },
   stop: (): void => {
@@ -391,12 +395,14 @@ const recording = (
   Stream.callback<Blob, MediaRecorderError>((queue) =>
     Effect.gen(function* () {
       const { timeslice, until, ...recorderOptions } = options ?? {};
-      const listeners = R.toEntries(recorderListeners(queue));
+      const listeners = Record.toEntries(recorderListeners(queue));
       yield* Effect.acquireRelease(
         Effect.try({
           try: () => {
             const recorder = factory.make(stream, recorderOptions);
-            Arr.forEach(listeners, ([type, listener]) => recorder.addEventListener(type, listener));
+            Array.forEach(listeners, ([type, listener]) =>
+              recorder.addEventListener(type, listener),
+            );
             recorder.start(timeslice === undefined ? undefined : Duration.toMillis(timeslice));
             return recorder;
           },
@@ -404,7 +410,7 @@ const recording = (
         }),
         (recorder) =>
           Effect.sync(() => {
-            Arr.forEach(listeners, ([type, listener]) =>
+            Array.forEach(listeners, ([type, listener]) =>
               recorder.removeEventListener(type, listener),
             );
             stopIfRecording(recorder);
@@ -468,7 +474,7 @@ export const make = (
   const devices = Effect.tryPromise({
     try: () => mediaDevices.enumerateDevices(),
     catch: fromRejection,
-  }).pipe(Effect.map(Arr.map(toDevice)));
+  }).pipe(Effect.map(Array.map(toDevice)));
   const getDisplayMedia = Option.fromUndefinedOr(mediaDevices.getDisplayMedia?.bind(mediaDevices));
   return MediaDevices.of({
     supported: {
@@ -504,7 +510,7 @@ export const make = (
     ),
     supportedConstraints: Effect.sync(() => {
       const supported = mediaDevices.getSupportedConstraints();
-      return Arr.filter(CONSTRAINT_NAMES, (name) => supported[name] === true);
+      return Array.filter(CONSTRAINT_NAMES, (name) => supported[name] === true);
     }),
     isTypeSupported,
     record,

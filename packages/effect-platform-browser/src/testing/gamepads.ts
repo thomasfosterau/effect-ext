@@ -4,7 +4,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -87,7 +87,7 @@ export interface Fixture {
 const released: ButtonState = { pressed: false, touched: false, value: 0 };
 
 const repeat = <A>(count: number, value: A): ReadonlyArray<A> =>
-  count === 0 ? [] : Arr.replicate(value, count);
+  count === 0 ? [] : Array.replicate(value, count);
 
 /**
  * Builds in-memory pads: the `Gamepads` service over them, and their
@@ -127,7 +127,7 @@ export const make = (options?: Options): Fixture => {
         : Promise.resolve(answer);
     },
     reset: (): Promise<string> => {
-      Arr.forEach(held.splice(0), (stop) => stop());
+      Array.forEach(held.splice(0), (stop) => stop());
       return Promise.resolve("complete");
     },
   });
@@ -180,15 +180,15 @@ export const make = (options?: Options): Fixture => {
         }),
       press: (index, button, value = 1) =>
         change(index, ({ buttons }) => ({
-          buttons: Arr.map(buttons, (state, position) =>
+          buttons: Array.map(buttons, (state, position) =>
             position === button ? { pressed: value > 0, touched: value > 0, value } : state,
           ),
         })),
       move: (index, axis, value) =>
         change(index, ({ axes }) => ({
-          axes: Arr.map(axes, (state, position) => (position === axis ? value : state)),
+          axes: Array.map(axes, (state, position) => (position === axis ? value : state)),
         })),
-      rumbles: Effect.sync(() => Arr.copy(rumbles)),
+      rumbles: Effect.sync(() => Array.copy(rumbles)),
       rumbling: Effect.sync(() => held.length),
     }),
   };

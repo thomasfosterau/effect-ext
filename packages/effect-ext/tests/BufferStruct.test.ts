@@ -11,57 +11,65 @@ const Body = Layout.struct({ position: Vec2, mass: Layout.f32, alive: Layout.boo
 describe("BufferStruct", () => {
   it.effect("make initialises fields and exposes them as properties", () =>
     Effect.gen(function* () {
-      const p = yield* BufferStruct.make(Vec2, { x: 1, y: 2 });
-      expect(p.x).toBe(1);
-      p.x += 10;
-      expect(BufferStruct.toObject(p)).toEqual({ x: 11, y: 2 });
+      const bufferStruct = yield* BufferStruct.make(Vec2, { x: 1, y: 2 });
+      expect(bufferStruct.x).toBe(1);
+      bufferStruct.x += 10;
+      expect(BufferStruct.toObject(bufferStruct)).toEqual({ x: 11, y: 2 });
       // Fields are accessors on the prototype, not own properties.
-      expect(Object.hasOwn(p, "x")).toBe(false);
-      expect(BufferStruct.isBufferStruct(p)).toBe(true);
+      expect(Object.hasOwn(bufferStruct, "x")).toBe(false);
+      expect(BufferStruct.isBufferStruct(bufferStruct)).toBe(true);
     }),
   );
 
   it.effect("make without init is zeroed", () =>
     Effect.gen(function* () {
-      const b = yield* BufferStruct.make(Body);
-      expect(BufferStruct.toObject(b)).toEqual({ position: { x: 0, y: 0 }, mass: 0, alive: false });
+      const bufferStruct = yield* BufferStruct.make(Body);
+      expect(BufferStruct.toObject(bufferStruct)).toEqual({
+        position: { x: 0, y: 0 },
+        mass: 0,
+        alive: false,
+      });
     }),
   );
 
   it.effect("nested structs are live views", () =>
     Effect.gen(function* () {
-      const b = yield* BufferStruct.make(Body, { position: { x: 1, y: 2 }, mass: 3, alive: true });
-      b.position.y = 5;
-      expect(b.position.y).toBe(5);
-      BufferStruct.set(b, "position", { x: 7, y: 8 });
-      expect(BufferStruct.get(b, "position")).toEqual({ x: 7, y: 8 });
+      const bufferStruct = yield* BufferStruct.make(Body, {
+        position: { x: 1, y: 2 },
+        mass: 3,
+        alive: true,
+      });
+      bufferStruct.position.y = 5;
+      expect(bufferStruct.position.y).toBe(5);
+      BufferStruct.set(bufferStruct, "position", { x: 7, y: 8 });
+      expect(BufferStruct.get(bufferStruct, "position")).toEqual({ x: 7, y: 8 });
     }),
   );
 
   it("view reads and writes existing memory", () => {
     const buffer = new ArrayBuffer(32);
-    const p = BufferStruct.view(Vec2, buffer, 16);
-    p.y = 3.25;
+    const bufferStruct = BufferStruct.view(Vec2, buffer, 16);
+    bufferStruct.y = 3.25;
     expect(new Float64Array(buffer)[3]).toBe(3.25);
     expect(() => BufferStruct.view(Vec2, buffer, 24)).toThrow(Panic.InvalidArgumentError);
   });
 
   it.effect("pipe, get, set and assign", () =>
     Effect.gen(function* () {
-      const p = yield* BufferStruct.make(Vec2, { x: 1, y: 2 });
-      const x = p.pipe(BufferStruct.set("x", 4), BufferStruct.get("x"));
-      expect(x).toBe(4);
-      BufferStruct.assign(p, { x: 9, y: 9 });
-      expect(BufferStruct.toObject(p)).toEqual({ x: 9, y: 9 });
+      const bufferStruct = yield* BufferStruct.make(Vec2, { x: 1, y: 2 });
+      const xValue = bufferStruct.pipe(BufferStruct.set("x", 4), BufferStruct.get("x"));
+      expect(xValue).toBe(4);
+      BufferStruct.assign(bufferStruct, { x: 9, y: 9 });
+      expect(BufferStruct.toObject(bufferStruct)).toEqual({ x: 9, y: 9 });
     }),
   );
 
   it.effect("clone copies memory", () =>
     Effect.gen(function* () {
-      const p = yield* BufferStruct.make(Vec2, { x: 1, y: 2 });
-      const q = yield* BufferStruct.clone(p);
-      q.x = 100;
-      expect(p.x).toBe(1);
+      const firstBufferStruct = yield* BufferStruct.make(Vec2, { x: 1, y: 2 });
+      const secondBufferStruct = yield* BufferStruct.clone(firstBufferStruct);
+      secondBufferStruct.x = 100;
+      expect(firstBufferStruct.x).toBe(1);
     }),
   );
 
@@ -81,7 +89,7 @@ describe("BufferStruct", () => {
   });
 
   it("is inspectable", () => {
-    const p = BufferStruct.view(Vec2, new ArrayBuffer(16));
-    expect(p.toJSON()).toEqual({ _id: "BufferStruct", x: 0, y: 0 });
+    const bufferStruct = BufferStruct.view(Vec2, new ArrayBuffer(16));
+    expect(bufferStruct.toJSON()).toEqual({ _id: "BufferStruct", x: 0, y: 0 });
   });
 });

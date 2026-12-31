@@ -473,7 +473,7 @@ export const absolute: Unary = /* @__PURE__ */ U.sameType("absolute", K.absolute
 export const square: Unary = /* @__PURE__ */ U.sameType("square", K.square);
 
 /**
- * `a` limited to `[min, max]`, element-wise, as NumPy's `clip`.
+ * `ndArray` limited to `[min, max]`, element-wise, as NumPy's `clip`.
  *
  * @example
  * ```ts
@@ -490,12 +490,12 @@ export const square: Unary = /* @__PURE__ */ U.sameType("square", K.square);
  * @since 0.6.0
  */
 export const clip = <N extends DType.Name>(
-  a: NdArray<N>,
+  ndArray: NdArray<N>,
   min: number,
   max: number,
   options?: Options,
 ): Effect.Effect<NdArray<DType.Arithmetic<N>>, Allocator.AllocationError> =>
-  U.clip(a, min, max, options);
+  U.clip(ndArray, min, max, options);
 
 /**
  * `e^a`, element-wise.
@@ -782,7 +782,7 @@ export const rint: FloatUnary = /* @__PURE__ */ U.floatType("rint", K.rint);
  * @category reductions
  * @since 0.6.0
  */
-export const sum = (a: NdArray): number => core.sumAll(a);
+export const sum = (ndArray: NdArray): number => core.sumAll(ndArray);
 
 /**
  * The arithmetic mean of every element (`NaN` for an empty array).
@@ -800,7 +800,8 @@ export const sum = (a: NdArray): number => core.sumAll(a);
  * @category reductions
  * @since 0.6.0
  */
-export const mean = (a: NdArray): number => (a.size === 0 ? Number.NaN : core.sumAll(a) / a.size);
+export const mean = (ndArray: NdArray): number =>
+  ndArray.size === 0 ? Number.NaN : core.sumAll(ndArray) / ndArray.size;
 
 /**
  * The product of every element (1 for an empty array).
@@ -818,8 +819,8 @@ export const mean = (a: NdArray): number => (a.size === 0 ? Number.NaN : core.su
  * @category reductions
  * @since 0.6.0
  */
-export const prod = (a: NdArray): number =>
-  a.size === 0 ? 1 : core.reduceAll(K.prod, a, (x, y) => x * y, 1);
+export const prod = (ndArray: NdArray): number =>
+  ndArray.size === 0 ? 1 : core.reduceAll(K.prod, ndArray, (left, right) => left * right, 1);
 
 /**
  * The smallest element, or `NaN` if any is. Panics on an empty array.
@@ -837,9 +838,14 @@ export const prod = (a: NdArray): number =>
  * @category reductions
  * @since 0.6.0
  */
-export const min = (a: NdArray): number => {
-  U.nonEmpty("Ufunc.min", a);
-  return core.reduceAll(K.min, a, (x, y) => (x !== x ? x : y !== y ? y : x < y ? x : y), 0);
+export const min = (ndArray: NdArray): number => {
+  U.nonEmpty("Ufunc.min", ndArray);
+  return core.reduceAll(
+    K.min,
+    ndArray,
+    (left, right) => (left !== left ? left : right !== right ? right : left < right ? left : right),
+    0,
+  );
 };
 
 /**
@@ -858,9 +864,14 @@ export const min = (a: NdArray): number => {
  * @category reductions
  * @since 0.6.0
  */
-export const max = (a: NdArray): number => {
-  U.nonEmpty("Ufunc.max", a);
-  return core.reduceAll(K.max, a, (x, y) => (x !== x ? x : y !== y ? y : x > y ? x : y), 0);
+export const max = (ndArray: NdArray): number => {
+  U.nonEmpty("Ufunc.max", ndArray);
+  return core.reduceAll(
+    K.max,
+    ndArray,
+    (left, right) => (left !== left ? left : right !== right ? right : left > right ? left : right),
+    0,
+  );
 };
 
 /**
@@ -880,9 +891,9 @@ export const max = (a: NdArray): number => {
  * @category reductions
  * @since 0.6.0
  */
-export const argmin = (a: NdArray): number => {
-  U.nonEmpty("Ufunc.argmin", a);
-  return core.argExtremeAll(K.argmin, a, (x, best) => x < best);
+export const argmin = (ndArray: NdArray): number => {
+  U.nonEmpty("Ufunc.argmin", ndArray);
+  return core.argExtremeAll(K.argmin, ndArray, (xValue, best) => xValue < best);
 };
 
 /**
@@ -902,9 +913,9 @@ export const argmin = (a: NdArray): number => {
  * @category reductions
  * @since 0.6.0
  */
-export const argmax = (a: NdArray): number => {
-  U.nonEmpty("Ufunc.argmax", a);
-  return core.argExtremeAll(K.argmax, a, (x, best) => x > best);
+export const argmax = (ndArray: NdArray): number => {
+  U.nonEmpty("Ufunc.argmax", ndArray);
+  return core.argExtremeAll(K.argmax, ndArray, (xValue, best) => xValue > best);
 };
 
 /**
@@ -945,12 +956,17 @@ export type SumType<N extends DType.Name> = DType.ToFloat<N>;
  * @since 0.6.0
  */
 export const sumAxis = <N extends DType.Name>(
-  a: NdArray<N>,
+  ndArray: NdArray<N>,
   axis: number,
   options?: AxisOptions,
 ): Effect.Effect<NdArray<SumType<N>>, Allocator.AllocationError> =>
-  U.alongAxis("Ufunc.sumAxis", a, axis, DType.toFloat(a.dtype), options, (x, at, out) =>
-    core.reduceAxis(K.sum, x, at, out),
+  U.alongAxis(
+    "Ufunc.sumAxis",
+    ndArray,
+    axis,
+    DType.toFloat(ndArray.dtype),
+    options,
+    (item, at, out) => core.reduceAxis(K.sum, item, at, out),
   );
 
 /**
@@ -971,15 +987,22 @@ export const sumAxis = <N extends DType.Name>(
  * @since 0.6.0
  */
 export const meanAxis = <N extends DType.Name>(
-  a: NdArray<N>,
+  ndArray: NdArray<N>,
   axis: number,
   options?: AxisOptions,
 ): Effect.Effect<NdArray<SumType<N>>, Allocator.AllocationError> =>
-  U.alongAxis("Ufunc.meanAxis", a, axis, DType.toFloat(a.dtype), options, (x, at, out) => {
-    core.reduceAxis(K.sum, x, at, out);
-    const n = x.shape[at];
-    core.scaleInPlace(out, n === 0 ? Number.NaN : 1 / n);
-  });
+  U.alongAxis(
+    "Ufunc.meanAxis",
+    ndArray,
+    axis,
+    DType.toFloat(ndArray.dtype),
+    options,
+    (item, at, out) => {
+      core.reduceAxis(K.sum, item, at, out);
+      const shapeEntry = item.shape[at];
+      core.scaleInPlace(out, shapeEntry === 0 ? Number.NaN : 1 / shapeEntry);
+    },
+  );
 
 /**
  * The products along `axis`.
@@ -999,12 +1022,17 @@ export const meanAxis = <N extends DType.Name>(
  * @since 0.6.0
  */
 export const prodAxis = <N extends DType.Name>(
-  a: NdArray<N>,
+  ndArray: NdArray<N>,
   axis: number,
   options?: AxisOptions,
 ): Effect.Effect<NdArray<SumType<N>>, Allocator.AllocationError> =>
-  U.alongAxis("Ufunc.prodAxis", a, axis, DType.toFloat(a.dtype), options, (x, at, out) =>
-    core.reduceAxis(K.prod, x, at, out),
+  U.alongAxis(
+    "Ufunc.prodAxis",
+    ndArray,
+    axis,
+    DType.toFloat(ndArray.dtype),
+    options,
+    (item, at, out) => core.reduceAxis(K.prod, item, at, out),
   );
 
 /**
@@ -1025,17 +1053,17 @@ export const prodAxis = <N extends DType.Name>(
  * @since 0.6.0
  */
 export const minAxis = <N extends DType.Name>(
-  a: NdArray<N>,
+  ndArray: NdArray<N>,
   axis: number,
   options?: AxisOptions,
 ): Effect.Effect<NdArray<N>, Allocator.AllocationError> =>
   U.alongAxis(
     "Ufunc.minAxis",
-    a,
+    ndArray,
     axis,
-    a.dtype,
+    ndArray.dtype,
     options,
-    (x, at, out) => core.reduceAxis(K.min, x, at, out),
+    (item, at, out) => core.reduceAxis(K.min, item, at, out),
     true,
   );
 
@@ -1057,17 +1085,17 @@ export const minAxis = <N extends DType.Name>(
  * @since 0.6.0
  */
 export const maxAxis = <N extends DType.Name>(
-  a: NdArray<N>,
+  ndArray: NdArray<N>,
   axis: number,
   options?: AxisOptions,
 ): Effect.Effect<NdArray<N>, Allocator.AllocationError> =>
   U.alongAxis(
     "Ufunc.maxAxis",
-    a,
+    ndArray,
     axis,
-    a.dtype,
+    ndArray.dtype,
     options,
-    (x, at, out) => core.reduceAxis(K.max, x, at, out),
+    (item, at, out) => core.reduceAxis(K.max, item, at, out),
     true,
   );
 
@@ -1089,17 +1117,17 @@ export const maxAxis = <N extends DType.Name>(
  * @since 0.6.0
  */
 export const argminAxis = (
-  a: NdArray,
+  ndArray: NdArray,
   axis: number,
   options?: AxisOptions,
 ): Effect.Effect<NdArray<"i32">, Allocator.AllocationError> =>
   U.alongAxis(
     "Ufunc.argminAxis",
-    a,
+    ndArray,
     axis,
     DType.i32,
     options,
-    (x, at, out) => core.reduceAxis(K.argmin, x, at, out),
+    (item, at, out) => core.reduceAxis(K.argmin, item, at, out),
     true,
   );
 
@@ -1121,17 +1149,17 @@ export const argminAxis = (
  * @since 0.6.0
  */
 export const argmaxAxis = (
-  a: NdArray,
+  ndArray: NdArray,
   axis: number,
   options?: AxisOptions,
 ): Effect.Effect<NdArray<"i32">, Allocator.AllocationError> =>
   U.alongAxis(
     "Ufunc.argmaxAxis",
-    a,
+    ndArray,
     axis,
     DType.i32,
     options,
-    (x, at, out) => core.reduceAxis(K.argmax, x, at, out),
+    (item, at, out) => core.reduceAxis(K.argmax, item, at, out),
     true,
   );
 
@@ -1155,23 +1183,26 @@ export const argmaxAxis = (
  * @since 0.6.0
  */
 export const cumsum = <N extends DType.Name>(
-  a: NdArray<N>,
+  ndArray: NdArray<N>,
   options?: { readonly axis?: number },
 ): Effect.Effect<NdArray<SumType<N>>, Allocator.AllocationError> => {
   const at = options?.axis;
   return at === undefined
-    ? Effect.flatMap(ravel(a), (flat) => cumsum(flat, { axis: 0 }))
+    ? Effect.flatMap(ravel(ndArray), (flat) => cumsum(flat, { axis: 0 }))
     : Effect.suspend(() => {
-        const axis = core.normaliseAxis("Ufunc.cumsum", at, a.ndim);
-        return Effect.map(core.allocate("Ufunc.cumsum", DType.toFloat(a.dtype), a.shape), (out) => {
-          core.cumsumAxis(a, axis, out);
-          return out;
-        });
+        const axis = core.normaliseAxis("Ufunc.cumsum", at, ndArray.ndim);
+        return Effect.map(
+          core.allocate("Ufunc.cumsum", DType.toFloat(ndArray.dtype), ndArray.shape),
+          (out) => {
+            core.cumsumAxis(ndArray, axis, out);
+            return out;
+          },
+        );
       });
 };
 
 /**
- * Whether `a` and `b` are equal within a tolerance everywhere, after
+ * Whether `firstNdArray` and `secondNdArray` are equal within a tolerance everywhere, after
  * broadcasting: `|a - b| <= atol + rtol * |b|`, as NumPy's `allclose`
  * (defaults `rtol = 1e-5`, `atol = 1e-8`; `NaN`s are unequal unless
  * `equalNan`).
@@ -1192,12 +1223,18 @@ export const cumsum = <N extends DType.Name>(
  * @since 0.6.0
  */
 export const allClose = (
-  a: NdArray,
-  b: NdArray,
+  firstNdArray: NdArray,
+  secondNdArray: NdArray,
   options?: {
     readonly rtol?: number;
     readonly atol?: number;
     readonly equalNan?: boolean;
   },
 ): boolean =>
-  core.allClose(a, b, options?.rtol ?? 1e-5, options?.atol ?? 1e-8, options?.equalNan ?? false);
+  core.allClose(
+    firstNdArray,
+    secondNdArray,
+    options?.rtol ?? 1e-5,
+    options?.atol ?? 1e-8,
+    options?.equalNan ?? false,
+  );

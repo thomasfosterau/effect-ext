@@ -91,8 +91,8 @@ describe("languageModelLayerUrlConfig", () => {
       ),
       Layer.provide(middlewareHttpClient),
     ),
-  )((t) => {
-    t.effect("uses the caller's config names and HttpClient middleware", () =>
+  )((test) => {
+    test.effect("uses the caller's config names and HttpClient middleware", () =>
       Effect.gen(function* () {
         const { calls, fetch } = stubFetch({
           status: 200,

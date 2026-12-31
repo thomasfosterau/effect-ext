@@ -89,11 +89,11 @@ describe("pointers", () => {
       new SchemaIssue.Pointer(["age"], new SchemaIssue.InvalidValue()),
     ]);
     const entries = pointed(composite);
-    expect(entries.map((e) => e.pointer).toSorted()).toEqual([
+    expect(entries.map((entry) => entry.pointer).toSorted()).toEqual([
       "/data/attributes/age",
       "/data/attributes/name",
     ]);
-    expect(entries.map((e) => e.tag).toSorted()).toEqual(["InvalidValue", "MissingKey"]);
+    expect(entries.map((entry) => entry.tag).toSorted()).toEqual(["InvalidValue", "MissingKey"]);
   });
 
   it("handles array index paths", () => {
@@ -148,7 +148,7 @@ describe("pointers", () => {
   // puts a `Pointer` between the `Filter` and its message-less `InvalidValue`.
   const Pair = Schema.Struct({ a: Schema.String, b: Schema.String }).check(
     Schema.makeFilter(
-      (v) => v.a === v.b || { path: ["b"], issue: new SchemaIssue.InvalidValue() },
+      (value) => value.a === value.b || { path: ["b"], issue: new SchemaIssue.InvalidValue() },
       {
         identifier: "bEqualsA",
         title: "b equals a",
@@ -175,7 +175,7 @@ describe("pointers", () => {
 
   it("keeps a pointed check's string message", () => {
     const schema = Schema.Struct({ a: Schema.String, b: Schema.String }).check(
-      Schema.makeFilter((v) => v.a === v.b || { path: ["b"], issue: "b differs" }, {
+      Schema.makeFilter((value) => value.a === value.b || { path: ["b"], issue: "b differs" }, {
         identifier: "bEqualsA",
         title: "b equals a",
         description: "a fixture check that points a string message at b",
@@ -255,7 +255,7 @@ describe("leaves — wrapper issue recursion", () => {
     ]);
     expect(
       pointed(anyOf)
-        .map((e) => e.pointer)
+        .map((pointedIssue) => pointedIssue.pointer)
         .toSorted(),
     ).toEqual(["/data/attributes/age", "/data/attributes/name"]);
   });

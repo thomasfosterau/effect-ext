@@ -11,21 +11,29 @@
 export type Vector = readonly [number, number, number];
 type Matrix = readonly [Vector, Vector, Vector];
 
-const multiply = (m: Matrix, v: Vector): Vector => [
-  m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
-  m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
-  m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
+const multiply = (matrix: Matrix, vector: Vector): Vector => [
+  matrix[0][0] * vector[0] + matrix[0][1] * vector[1] + matrix[0][2] * vector[2],
+  matrix[1][0] * vector[0] + matrix[1][1] * vector[1] + matrix[1][2] * vector[2],
+  matrix[2][0] * vector[0] + matrix[2][1] * vector[1] + matrix[2][2] * vector[2],
 ];
 
-const mapVector = (v: Vector, f: (x: number) => number): Vector => [f(v[0]), f(v[1]), f(v[2])];
+const mapVector = (vector: Vector, transform: (x: number) => number): Vector => [
+  transform(vector[0]),
+  transform(vector[1]),
+  transform(vector[2]),
+];
 
-const signed = (value: number, f: (magnitude: number) => number): number =>
-  Math.sign(value) * f(Math.abs(value));
+const signed = (value: number, transform: (magnitude: number) => number): number =>
+  Math.sign(value) * transform(Math.abs(value));
 
-const srgbToLinear = (c: number): number =>
-  signed(c, (x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-const linearToSrgb = (c: number): number =>
-  signed(c, (x) => (x > 0.0031308 ? 1.055 * x ** (1 / 2.4) - 0.055 : 12.92 * x));
+const srgbToLinear = (code: number): number =>
+  signed(code, (xValue) =>
+    xValue <= 0.04045 ? xValue / 12.92 : ((xValue + 0.055) / 1.055) ** 2.4,
+  );
+const linearToSrgb = (code: number): number =>
+  signed(code, (xValue) =>
+    xValue > 0.0031308 ? 1.055 * xValue ** (1 / 2.4) - 0.055 : 12.92 * xValue,
+  );
 
 const LINEAR_SRGB_TO_XYZ: Matrix = [
   [0.41239079926595934, 0.357584339383878, 0.1804807884018343],
@@ -114,14 +122,14 @@ const D50: Vector = [0.3457 / 0.3585, 1, (1 - 0.3457 - 0.3585) / 0.3585];
 const KAPPA = 24389 / 27;
 const EPSILON = 216 / 24389;
 
-const labToXyzD50 = ([l, a, b]: Vector): Vector => {
-  const f1 = (l + 16) / 116;
-  const f0 = a / 500 + f1;
-  const f2 = f1 - b / 200;
-  const x = f0 ** 3 > EPSILON ? f0 ** 3 : (116 * f0 - 16) / KAPPA;
-  const y = l > KAPPA * EPSILON ? f1 ** 3 : l / KAPPA;
-  const z = f2 ** 3 > EPSILON ? f2 ** 3 : (116 * f2 - 16) / KAPPA;
-  return [x * D50[0], y * D50[1], z * D50[2]];
+const labToXyzD50 = ([length, first, second]: Vector): Vector => {
+  const f1 = (length + 16) / 116;
+  const f0 = first / 500 + f1;
+  const f2 = f1 - second / 200;
+  const power = f0 ** 3 > EPSILON ? f0 ** 3 : (116 * f0 - 16) / KAPPA;
+  const quotient = length > KAPPA * EPSILON ? f1 ** 3 : length / KAPPA;
+  const zValue = f2 ** 3 > EPSILON ? f2 ** 3 : (116 * f2 - 16) / KAPPA;
+  return [power * D50[0], quotient * D50[1], zValue * D50[2]];
 };
 
 const xyzD50ToLab = (xyz: Vector): Vector => {
@@ -141,28 +149,28 @@ const xyzToOklab = (xyz: Vector): Vector =>
   multiply(LMS_TO_OKLAB, mapVector(multiply(XYZ_TO_LMS, xyz), Math.cbrt));
 
 /** Polar (lightness, chroma, hue in degrees) to rectangular (lightness, a, b). */
-const fromPolar = ([l, c, h]: Vector): Vector => [
-  l,
-  c * Math.cos((h * Math.PI) / 180),
-  c * Math.sin((h * Math.PI) / 180),
+const fromPolar = ([length, code, h]: Vector): Vector => [
+  length,
+  code * Math.cos((h * Math.PI) / 180),
+  code * Math.sin((h * Math.PI) / 180),
 ];
 
 /** Rectangular to polar, the hue in [0, 360). */
-const toPolar = ([l, a, b]: Vector): Vector => {
-  const hue = (Math.atan2(b, a) * 180) / Math.PI;
-  return [l, Math.sqrt(a ** 2 + b ** 2), ((hue % 360) + 360) % 360];
+const toPolar = ([length, first, second]: Vector): Vector => {
+  const hue = (Math.atan2(second, first) * 180) / Math.PI;
+  return [length, Math.sqrt(first ** 2 + second ** 2), ((hue % 360) + 360) % 360];
 };
 
 /** CSS Color 4 §7.1 `hslToRgb`: hue in degrees, saturation and lightness per 1%, to [0, 1]. */
-export const hslToSrgb = ([h, s, l]: Vector): Vector => {
-  const saturation = s / 100;
-  const lightness = l / 100;
-  const f = (n: number): number => {
-    const k = (n + h / 30) % 12;
-    const a = saturation * Math.min(lightness, 1 - lightness);
-    return lightness - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+export const hslToSrgb = ([h, start, length]: Vector): Vector => {
+  const saturation = start / 100;
+  const lightness = length / 100;
+  const transform = (count: number): number => {
+    const remainder = (count + h / 30) % 12;
+    const product = saturation * Math.min(lightness, 1 - lightness);
+    return lightness - product * Math.max(-1, Math.min(remainder - 3, 9 - remainder, 1));
   };
-  return [f(0), f(8), f(4)];
+  return [transform(0), transform(8), transform(4)];
 };
 
 /** CSS Color 4 §7.2 `rgbToHsl`. */
@@ -170,33 +178,33 @@ const srgbToHsl = ([red, green, blue]: Vector): Vector => {
   const max = Math.max(red, green, blue);
   const min = Math.min(red, green, blue);
   const lightness = (min + max) / 2;
-  const d = max - min;
+  const difference = max - min;
   // A difference within rounding noise is a grey (a colour converted from another space rarely is exactly).
   const saturation =
-    d < 1e-5 || lightness === 0 || lightness === 1
+    difference < 1e-5 || lightness === 0 || lightness === 1
       ? 0
       : (max - lightness) / Math.min(lightness, 1 - lightness);
-  const hue = d < 1e-5 ? 0 : hueOf(red, green, blue, max, d);
+  const hue = difference < 1e-5 ? 0 : hueOf(red, green, blue, max, difference);
   // A negative saturation (out of gamut) flips the hue.
   return saturation < 0
     ? [(hue + 180) % 360, -saturation * 100, lightness * 100]
     : [hue, saturation * 100, lightness * 100];
 };
 
-const hueOf = (red: number, green: number, blue: number, max: number, d: number): number => {
+const hueOf = (red: number, green: number, blue: number, max: number, delta: number): number => {
   const raw =
     max === red
-      ? (green - blue) / d + (green < blue ? 6 : 0)
+      ? (green - blue) / delta + (green < blue ? 6 : 0)
       : max === green
-        ? (blue - red) / d + 2
-        : (red - green) / d + 4;
+        ? (blue - red) / delta + 2
+        : (red - green) / delta + 4;
   return (((raw * 60) % 360) + 360) % 360;
 };
 
 /** CSS Color 4 §8.1 `hwbToRgb`. */
-export const hwbToSrgb = ([h, w, b]: Vector): Vector => {
-  const white = w / 100;
-  const black = b / 100;
+export const hwbToSrgb = ([h, weight, bound]: Vector): Vector => {
+  const white = weight / 100;
+  const black = bound / 100;
   if (white + black >= 1) {
     const gray = white / (white + black);
     return [gray, gray, gray];
@@ -215,18 +223,22 @@ const srgbToHwb = (rgb: Vector): Vector => {
 const REC2020_ALPHA = 1.09929682680944;
 const REC2020_BETA = 0.018053968510807;
 
-const a98ToLinear = (x: number): number => signed(x, (m) => m ** (563 / 256));
-const linearToA98 = (x: number): number => signed(x, (m) => m ** (256 / 563));
-const prophotoToLinear = (x: number): number =>
-  signed(x, (m) => (m <= 16 / 512 ? m / 16 : m ** 1.8));
-const linearToProphoto = (x: number): number =>
-  signed(x, (m) => (m >= 1 / 512 ? m ** (1 / 1.8) : 16 * m));
-const rec2020ToLinear = (x: number): number =>
-  signed(x, (m) =>
-    m < REC2020_BETA * 4.5 ? m / 4.5 : ((m + REC2020_ALPHA - 1) / REC2020_ALPHA) ** (1 / 0.45),
+const a98ToLinear = (xValue: number): number => signed(xValue, (size) => size ** (563 / 256));
+const linearToA98 = (xValue: number): number => signed(xValue, (size) => size ** (256 / 563));
+const prophotoToLinear = (xValue: number): number =>
+  signed(xValue, (size) => (size <= 16 / 512 ? size / 16 : size ** 1.8));
+const linearToProphoto = (xValue: number): number =>
+  signed(xValue, (size) => (size >= 1 / 512 ? size ** (1 / 1.8) : 16 * size));
+const rec2020ToLinear = (xValue: number): number =>
+  signed(xValue, (size) =>
+    size < REC2020_BETA * 4.5
+      ? size / 4.5
+      : ((size + REC2020_ALPHA - 1) / REC2020_ALPHA) ** (1 / 0.45),
   );
-const linearToRec2020 = (x: number): number =>
-  signed(x, (m) => (m > REC2020_BETA ? REC2020_ALPHA * m ** 0.45 - (REC2020_ALPHA - 1) : 4.5 * m));
+const linearToRec2020 = (xValue: number): number =>
+  signed(xValue, (size) =>
+    size > REC2020_BETA ? REC2020_ALPHA * size ** 0.45 - (REC2020_ALPHA - 1) : 4.5 * size,
+  );
 
 /** The interpolation spaces `color-mix()` takes, `xyz` as `xyz-d65`. */
 export type Space =
@@ -260,55 +272,58 @@ const srgbToXyz = (rgb: Vector): Vector =>
 const CONVERSIONS = {
   srgb: { toXyz: srgbToXyz, fromXyz: fromSrgbXyz },
   "srgb-linear": {
-    toXyz: (c) => multiply(LINEAR_SRGB_TO_XYZ, c),
+    toXyz: (vector) => multiply(LINEAR_SRGB_TO_XYZ, vector),
     fromXyz: (xyz) => multiply(XYZ_TO_LINEAR_SRGB, xyz),
   },
   "display-p3": {
-    toXyz: (c) => multiply(LINEAR_P3_TO_XYZ, mapVector(c, srgbToLinear)),
+    toXyz: (vector) => multiply(LINEAR_P3_TO_XYZ, mapVector(vector, srgbToLinear)),
     fromXyz: (xyz) => mapVector(multiply(XYZ_TO_LINEAR_P3, xyz), linearToSrgb),
   },
   "display-p3-linear": {
-    toXyz: (c) => multiply(LINEAR_P3_TO_XYZ, c),
+    toXyz: (vector) => multiply(LINEAR_P3_TO_XYZ, vector),
     fromXyz: (xyz) => multiply(XYZ_TO_LINEAR_P3, xyz),
   },
   "a98-rgb": {
-    toXyz: (c) => multiply(LINEAR_A98_TO_XYZ, mapVector(c, a98ToLinear)),
+    toXyz: (vector) => multiply(LINEAR_A98_TO_XYZ, mapVector(vector, a98ToLinear)),
     fromXyz: (xyz) => mapVector(multiply(XYZ_TO_LINEAR_A98, xyz), linearToA98),
   },
   "prophoto-rgb": {
-    toXyz: (c) =>
-      multiply(D50_TO_D65, multiply(LINEAR_PROPHOTO_TO_XYZ_D50, mapVector(c, prophotoToLinear))),
+    toXyz: (vector) =>
+      multiply(
+        D50_TO_D65,
+        multiply(LINEAR_PROPHOTO_TO_XYZ_D50, mapVector(vector, prophotoToLinear)),
+      ),
     fromXyz: (xyz) =>
       mapVector(multiply(XYZ_D50_TO_LINEAR_PROPHOTO, multiply(D65_TO_D50, xyz)), linearToProphoto),
   },
   rec2020: {
-    toXyz: (c) => multiply(LINEAR_REC2020_TO_XYZ, mapVector(c, rec2020ToLinear)),
+    toXyz: (vector) => multiply(LINEAR_REC2020_TO_XYZ, mapVector(vector, rec2020ToLinear)),
     fromXyz: (xyz) => mapVector(multiply(XYZ_TO_LINEAR_REC2020, xyz), linearToRec2020),
   },
   "xyz-d50": {
-    toXyz: (c) => multiply(D50_TO_D65, c),
+    toXyz: (vector) => multiply(D50_TO_D65, vector),
     fromXyz: (xyz) => multiply(D65_TO_D50, xyz),
   },
-  "xyz-d65": { toXyz: (c) => c, fromXyz: (xyz) => xyz },
+  "xyz-d65": { toXyz: (vector) => vector, fromXyz: (xyz) => xyz },
   lab: {
-    toXyz: (c) => multiply(D50_TO_D65, labToXyzD50(c)),
+    toXyz: (vector) => multiply(D50_TO_D65, labToXyzD50(vector)),
     fromXyz: (xyz) => xyzD50ToLab(multiply(D65_TO_D50, xyz)),
   },
   lch: {
-    toXyz: (c) => multiply(D50_TO_D65, labToXyzD50(fromPolar(c))),
+    toXyz: (vector) => multiply(D50_TO_D65, labToXyzD50(fromPolar(vector))),
     fromXyz: (xyz) => toPolar(xyzD50ToLab(multiply(D65_TO_D50, xyz))),
   },
   oklab: { toXyz: oklabToXyz, fromXyz: xyzToOklab },
   oklch: {
-    toXyz: (c) => oklabToXyz(fromPolar(c)),
+    toXyz: (vector) => oklabToXyz(fromPolar(vector)),
     fromXyz: (xyz) => toPolar(xyzToOklab(xyz)),
   },
   hsl: {
-    toXyz: (c) => srgbToXyz(hslToSrgb(c)),
+    toXyz: (vector) => srgbToXyz(hslToSrgb(vector)),
     fromXyz: (xyz) => srgbToHsl(fromSrgbXyz(xyz)),
   },
   hwb: {
-    toXyz: (c) => srgbToXyz(hwbToSrgb(c)),
+    toXyz: (vector) => srgbToXyz(hwbToSrgb(vector)),
     fromXyz: (xyz) => srgbToHwb(fromSrgbXyz(xyz)),
   },
 } satisfies { readonly [S in Space]: Conversion };

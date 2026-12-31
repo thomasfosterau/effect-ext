@@ -4,10 +4,10 @@
  * README), through a converter to the suite's JSON representation.
  */
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { StructuredField as SF } from "@thomasfosterau/effect-ext";
@@ -69,25 +69,27 @@ type Vector = typeof Vector.Type;
 
 const decodeVectors = Schema.decodeUnknownSync(Schema.Array(Vector));
 const suite = (files: Readonly<Record<string, ReadonlyArray<Schema.Json>>>) =>
-  Arr.flatMap(R.toEntries(files), ([file, vectors]) =>
-    Arr.map(decodeVectors(vectors), (vector) => ({ file, ...vector })),
+  Array.flatMap(Record.toEntries(files), ([file, vectors]) =>
+    Array.map(decodeVectors(vectors), (vector) => ({ file, ...vector })),
   );
 
 // RFC 4648 §6 base32, as the suite writes binary content.
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const base32 = (bytes: Uint8Array): string => {
-  const bits = Arr.map(Array.from(bytes), (byte) => byte.toString(2).padStart(8, "0")).join("");
-  const text = Arr.map(Arr.chunksOf(bits.split(""), 5), (chunk) =>
+  const bits = Array.map(globalThis.Array.from(bytes), (byte) =>
+    byte.toString(2).padStart(8, "0"),
+  ).join("");
+  const text = Array.map(Array.chunksOf(bits.split(""), 5), (chunk) =>
     ALPHABET.charAt(Number.parseInt(chunk.join("").padEnd(5, "0"), 2)),
   ).join("");
   return text.padEnd(Math.ceil(text.length / 8) * 8, "=");
 };
 const fromBase32 = (text: string): Uint8Array => {
-  const bits = Arr.map(text.replace(/=+$/, "").split(""), (c) =>
-    ALPHABET.indexOf(c).toString(2).padStart(5, "0"),
+  const bits = Array.map(text.replace(/=+$/, "").split(""), (part) =>
+    ALPHABET.indexOf(part).toString(2).padStart(5, "0"),
   ).join("");
   return Uint8Array.from(
-    Arr.filterMap(Arr.chunksOf(bits.split(""), 8), (chunk) =>
+    Array.filterMap(Array.chunksOf(bits.split(""), 8), (chunk) =>
       chunk.length === 8 ? Result.succeed(Number.parseInt(chunk.join(""), 2)) : Result.failVoid,
     ),
   );
@@ -104,33 +106,34 @@ const bareToJson = (value: SF.BareItem): BareJson => {
   return value;
 };
 const paramsToJson = (params: SF.Parameters) =>
-  Arr.map(Array.from(params), ([key, value]) => [key, bareToJson(value)] as const);
+  Array.map(globalThis.Array.from(params), ([key, value]) => [key, bareToJson(value)] as const);
 const itemToJson = (value: SF.Item) =>
   [bareToJson(value.value), paramsToJson(value.params)] as const;
 const memberToJson = (member: SF.Member): MemberJson =>
-  P.isTagged(member, "Item")
+  Predicate.isTagged(member, "Item")
     ? itemToJson(member)
-    : [Arr.map(member.items, itemToJson), paramsToJson(member.params)];
+    : [Array.map(member.items, itemToJson), paramsToJson(member.params)];
 
 // The suite's JSON to values: a JSON number with a fraction is a Decimal.
 const bareFromJson = (json: BareJson): SF.BareItem => {
-  if (P.isNumber(json)) return Number.isInteger(json) ? json : new SF.Decimal({ value: json });
-  if (P.isString(json) || P.isBoolean(json)) return json;
+  if (Predicate.isNumber(json))
+    return Number.isInteger(json) ? json : new SF.Decimal({ value: json });
+  if (Predicate.isString(json) || Predicate.isBoolean(json)) return json;
   const { __type: type, value } = json;
-  if (P.isNumber(value)) return DateTime.makeUnsafe(value * 1000);
+  if (Predicate.isNumber(value)) return DateTime.makeUnsafe(value * 1000);
   if (type === "token") return new SF.Token({ value });
   if (type === "displaystring") return new SF.DisplayString({ value });
   return fromBase32(value);
 };
 const paramsFromJson = (json: typeof ParamsJson.Type): SF.Parameters =>
-  new Map(Arr.map(json, ([key, value]) => [key, bareFromJson(value)] as const));
+  new Map(Array.map(json, ([key, value]) => [key, bareFromJson(value)] as const));
 const itemFromJson = ([value, params]: typeof ItemJson.Type): SF.Item =>
   SF.item(bareFromJson(value), paramsFromJson(params));
 const isBareJson = Schema.is(BareJson);
 const memberFromJson = ([value, params]: MemberJson): SF.Member =>
   isBareJson(value)
     ? itemFromJson([value, params])
-    : SF.innerList(Arr.map(value, itemFromJson), paramsFromJson(params));
+    : SF.innerList(Array.map(value, itemFromJson), paramsFromJson(params));
 
 interface Codec {
   /** Parses a field into its JSON, and serialises the parsed value again. */
@@ -159,22 +162,25 @@ const codecs: Record<Vector["header_type"], Codec> = {
   list: {
     parse: (input) =>
       Result.map(SF.parseList(input), (value) => ({
-        value: Arr.map(value, memberToJson),
+        value: Array.map(value, memberToJson),
         serialized: written(SF.serializeList(value)),
       })),
     serialize: (json) =>
-      SF.serializeList(Arr.map(Schema.decodeUnknownSync(ListJson)(json), memberFromJson)),
+      SF.serializeList(Array.map(Schema.decodeUnknownSync(ListJson)(json), memberFromJson)),
   },
   dictionary: {
     parse: (input) =>
       Result.map(SF.parseDictionary(input), (value) => ({
-        value: Arr.map(Array.from(value), ([key, member]) => [key, memberToJson(member)]),
+        value: Array.map(globalThis.Array.from(value), ([key, member]) => [
+          key,
+          memberToJson(member),
+        ]),
         serialized: written(SF.serializeDictionary(value)),
       })),
     serialize: (json) =>
       SF.serializeDictionary(
         new Map(
-          Arr.map(
+          Array.map(
             Schema.decodeUnknownSync(DictionaryJson)(json),
             ([key, member]) => [key, memberFromJson(member)] as const,
           ),
@@ -276,14 +282,14 @@ describe("StructuredField", () => {
       DateTime.makeUnsafe(1),
     ];
     expect(
-      Arr.filter(refused, (value) => Result.isSuccess(SF.serializeItem(SF.item(value)))),
+      Array.filter(refused, (value) => Result.isSuccess(SF.serializeItem(SF.item(value)))),
     ).toEqual([]);
   });
 
   it("rounds a decimal to three digits, ties to even", () => {
     const decimals = [1.0005, 1.0015, 0.00051, -0.0001, 1e-7, 999_999_999_999.9];
     expect(
-      Arr.map(decimals, (value) => written(SF.serializeItem(SF.item(new SF.Decimal({ value }))))),
+      Array.map(decimals, (value) => written(SF.serializeItem(SF.item(new SF.Decimal({ value }))))),
     ).toEqual(["1.0", "1.002", "0.001", "0.0", "0.0", "999999999999.9"]);
   });
 

@@ -26,11 +26,11 @@
  */
 
 import * as Order from "effect/Order";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as Eq from "effect/Equal";
+import * as Predicate from "effect/Predicate";
+import * as Equal from "effect/Equal";
 import type { ToolCall } from "../EvalCase.ts";
 import * as Scorer from "../Scorer.ts";
 
@@ -71,7 +71,7 @@ export interface ToolCallCorrectnessOptions {
 }
 
 const normalizeExpected = (entry: string | ExpectedToolCall): ExpectedToolCall =>
-  P.isString(entry) ? { name: entry } : entry;
+  Predicate.isString(entry) ? { name: entry } : entry;
 
 /**
  * `matchParams` only applies when the expected call actually declares
@@ -84,7 +84,7 @@ const normalizeExpected = (entry: string | ExpectedToolCall): ExpectedToolCall =
  */
 const callMatches = (expected: ExpectedToolCall, actual: ToolCall, matchParams: boolean): boolean =>
   expected.name === actual.name &&
-  (!matchParams || expected.params === undefined || Eq.equals(expected.params, actual.params));
+  (!matchParams || expected.params === undefined || Equal.equals(expected.params, actual.params));
 
 interface MatchResult {
   readonly matchedCount: number;
@@ -110,12 +110,12 @@ const processingOrder = (
   expected: ReadonlyArray<ExpectedToolCall>,
   options: { readonly ordered: boolean; readonly matchParams: boolean },
 ): ReadonlyArray<readonly [index: number, call: ExpectedToolCall]> => {
-  const entries = Arr.map(expected, (call, index) => [index, call] as const);
+  const entries = Array.map(expected, (call, index) => [index, call] as const);
   if (options.ordered || !options.matchParams) {
     return entries;
   }
   // Calls that pin params first (a stable sort keeps each group's order).
-  return Arr.sort(
+  return Array.sort(
     entries,
     Order.mapInput(
       Order.flip(Order.Boolean),
@@ -132,7 +132,7 @@ const findMatch = (
   searchFrom: number,
   matchParams: boolean,
 ): Option.Option<number> =>
-  Arr.findFirstIndex(
+  Array.findFirstIndex(
     actual,
     (call, index) =>
       index >= searchFrom && !consumed[index] && callMatches(expectedCall, call, matchParams),
@@ -153,10 +153,10 @@ const matchToolCalls = (
   actual: ReadonlyArray<ToolCall>,
   options: { readonly ordered: boolean; readonly matchParams: boolean },
 ): MatchResult => {
-  const consumed = Array.from<boolean>({ length: actual.length }).fill(false);
-  const matched = Array.from<boolean>({ length: expected.length }).fill(false);
+  const consumed = globalThis.Array.from<boolean>({ length: actual.length }).fill(false);
+  const matched = globalThis.Array.from<boolean>({ length: expected.length }).fill(false);
 
-  Arr.reduce(processingOrder(expected, options), 0, (cursor, [index, call]) => {
+  Array.reduce(processingOrder(expected, options), 0, (cursor, [index, call]) => {
     const searchFrom = options.ordered ? cursor : 0;
     return Option.match(findMatch(call, actual, consumed, searchFrom, options.matchParams), {
       onNone: () => cursor,
@@ -182,13 +182,13 @@ const describeMismatches = (
   extraActual: ReadonlyArray<ToolCall>,
 ): Option.Option<string> => {
   const parts: string[] = [];
-  if (Arr.isReadonlyArrayNonEmpty(unmatchedExpected)) {
+  if (Array.isReadonlyArrayNonEmpty(unmatchedExpected)) {
     parts.push(`missing: ${unmatchedExpected.map((call) => call.name).join(", ")}`);
   }
-  if (Arr.isReadonlyArrayNonEmpty(extraActual)) {
+  if (Array.isReadonlyArrayNonEmpty(extraActual)) {
     parts.push(`unexpected: ${extraActual.map((call) => call.name).join(", ")}`);
   }
-  return Arr.isReadonlyArrayNonEmpty(parts) ? Option.some(parts.join("; ")) : Option.none();
+  return Array.isReadonlyArrayNonEmpty(parts) ? Option.some(parts.join("; ")) : Option.none();
 };
 
 /**
@@ -217,11 +217,12 @@ export const toolCallCorrectness = (
 
         if (mode === "exact") {
           const isExact =
-            Arr.isReadonlyArrayEmpty(unmatchedExpected) && Arr.isReadonlyArrayEmpty(extraActual);
+            Array.isReadonlyArrayEmpty(unmatchedExpected) &&
+            Array.isReadonlyArrayEmpty(extraActual);
           return { score: isExact ? 1 : 0, reason };
         }
 
-        const score = Arr.isReadonlyArrayEmpty(expected) ? 1 : matchedCount / expected.length;
+        const score = Array.isReadonlyArrayEmpty(expected) ? 1 : matchedCount / expected.length;
         return { score, reason };
       }),
   });

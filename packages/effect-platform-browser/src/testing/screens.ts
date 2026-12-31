@@ -5,7 +5,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -27,7 +27,7 @@ import { make as makeScreens, type ScreenDetailedLike, Screens } from "../Screen
 export interface Options {
   readonly supported?: boolean;
   readonly allow?: boolean;
-  readonly screens?: Arr.NonEmptyReadonlyArray<Partial<ScreenDetailedLike>>;
+  readonly screens?: Array.NonEmptyReadonlyArray<Partial<ScreenDetailedLike>>;
   readonly current?: number;
 }
 
@@ -49,7 +49,7 @@ export class Control extends Context.Service<
   Control,
   {
     readonly plug: (
-      screens: Arr.NonEmptyReadonlyArray<Partial<ScreenDetailedLike>>,
+      screens: Array.NonEmptyReadonlyArray<Partial<ScreenDetailedLike>>,
       current?: number,
     ) => Effect.Effect<void>;
     readonly move: (index: number) => Effect.Effect<void>;
@@ -70,7 +70,7 @@ export interface Fixture {
   readonly control: Control["Service"];
 }
 
-const one: Arr.NonEmptyReadonlyArray<Partial<ScreenDetailedLike>> = [{}];
+const one: Array.NonEmptyReadonlyArray<Partial<ScreenDetailedLike>> = [{}];
 
 const toScreen = (input: Partial<ScreenDetailedLike>, index: number): ScreenDetailedLike => {
   const screen = {
@@ -95,16 +95,16 @@ const toScreen = (input: Partial<ScreenDetailedLike>, index: number): ScreenDeta
 
 /** The page's one `ScreenDetails`, counting its listeners. */
 class TestScreenDetails extends EventTarget {
-  screens: Arr.NonEmptyReadonlyArray<ScreenDetailedLike>;
+  screens: Array.NonEmptyReadonlyArray<ScreenDetailedLike>;
   current: number;
   listeners = 0;
-  constructor(screens: Arr.NonEmptyReadonlyArray<ScreenDetailedLike>, current: number) {
+  constructor(screens: Array.NonEmptyReadonlyArray<ScreenDetailedLike>, current: number) {
     super();
     this.screens = screens;
     this.current = current;
   }
   get currentScreen(): ScreenDetailedLike {
-    return Option.getOrElse(Arr.get(this.screens, this.current), () => this.screens[0]);
+    return Option.getOrElse(Array.get(this.screens, this.current), () => this.screens[0]);
   }
   override addEventListener(...args: Parameters<EventTarget["addEventListener"]>): void {
     this.listeners += 1;
@@ -137,7 +137,7 @@ class TestScreenDetails extends EventTarget {
 export const make = (options?: Options): Fixture => {
   const state = { allowed: options?.allow ?? true };
   const details = new TestScreenDetails(
-    Arr.map(options?.screens ?? one, toScreen),
+    Array.map(options?.screens ?? one, toScreen),
     options?.current ?? 0,
   );
   const environment = {
@@ -152,7 +152,7 @@ export const make = (options?: Options): Fixture => {
     control: Control.of({
       plug: (screens, current = 0) =>
         Effect.sync(() => {
-          details.screens = Arr.map(screens, toScreen);
+          details.screens = Array.map(screens, toScreen);
           details.current = current;
           details.dispatchEvent(new Event("screenschange"));
           details.dispatchEvent(new Event("currentscreenchange"));

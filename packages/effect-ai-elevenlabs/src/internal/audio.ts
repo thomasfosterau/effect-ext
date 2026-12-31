@@ -14,7 +14,7 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -23,8 +23,8 @@ import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
 /** Concatenates byte chunks into one contiguous `Uint8Array`. */
 export const concatBytes = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
-  const out = new Uint8Array(Arr.reduce(chunks, 0, (total, chunk) => total + chunk.length));
-  Arr.reduce(chunks, 0, (offset, chunk) => {
+  const out = new Uint8Array(Array.reduce(chunks, 0, (total, chunk) => total + chunk.length));
+  Array.reduce(chunks, 0, (offset, chunk) => {
     out.set(chunk, offset);
     return offset + chunk.length;
   });

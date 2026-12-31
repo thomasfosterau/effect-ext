@@ -60,7 +60,7 @@ export const make = (
     (buffer) => Effect.sync(() => buffer.destroy()),
   );
 
-const align4 = (n: number) => Math.ceil(n / 4) * 4;
+const align4 = (count: number) => Math.ceil(count / 4) * 4;
 
 const bytesOf = (data: ArrayBuffer | ArrayBufferView<ArrayBuffer>) =>
   data instanceof ArrayBuffer
@@ -132,7 +132,7 @@ export interface LayoutLike<A> {
 export const encode = <A>(layout: LayoutLike<A>, values: ReadonlyArray<A>): ArrayBuffer => {
   const data = new ArrayBuffer(align4(layout.size * values.length));
   const view = new DataView(data);
-  values.forEach((value, i) => layout.write(view, i * layout.size, value));
+  values.forEach((value, index) => layout.write(view, index * layout.size, value));
   return data;
 };
 
@@ -186,8 +186,9 @@ export const read = <A>(
         try: () => staging.mapAsync(MapMode.READ),
         catch: (cause) => new MapError({ label, message: String(cause) }),
       });
+
       const view = new DataView(staging.getMappedRange(0, size).slice(0));
       staging.unmap();
-      return Array.from({ length: count }, (_, i) => layout.read(view, i * layout.size));
+      return Array.from({ length: count }, (_, index) => layout.read(view, index * layout.size));
     }),
   );

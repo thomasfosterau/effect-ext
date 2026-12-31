@@ -143,6 +143,7 @@ export const make = (initial?: Fix): Effect.Effect<Fixture> =>
   Effect.gen(function* () {
     const updates = yield* PubSub.unbounded<Update>();
     const now = yield* Clock.currentTimeMillis;
+
     const state: State = {
       latest: Option.map(Option.fromUndefinedOr(initial), (fix) =>
         Result.succeed(toPosition(fix, now)),

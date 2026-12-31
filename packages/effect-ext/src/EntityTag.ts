@@ -8,10 +8,10 @@
  *
  * @since 0.18.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 import * as SchemaIssue from "effect/SchemaIssue";
@@ -56,7 +56,7 @@ export const EntityTag = Schema.Union([
  */
 export type EntityTag = typeof EntityTag.Type;
 
-const isStrong = P.isTagged("Strong");
+const isStrong = Predicate.isTagged("Strong");
 
 const make = (weak: boolean, value: string): EntityTag => ({
   _tag: weak ? "Weak" : "Strong",
@@ -160,7 +160,7 @@ export const weakEquals = (self: Etag.Etag, that: Etag.Etag): boolean => self.va
  * @since 0.18.0
  * @category models
  */
-export type Condition = "*" | Arr.NonEmptyReadonlyArray<EntityTag>;
+export type Condition = "*" | Array.NonEmptyReadonlyArray<EntityTag>;
 
 /**
  * Parses an `If-Match` or `If-None-Match` header; `None` when it is
@@ -186,10 +186,10 @@ export const parseCondition = (header: string): Option.Option<Condition> => {
   // tag or nothing: RFC 9110 §5.6.1 lets a list have empty members.
   const members = text.replaceAll(TAGS, '""').split(",");
   if (!members.every((member) => ["", '""'].includes(member.trim()))) return Option.none();
-  const tags = Array.from(text.matchAll(TAGS), ([, weak, value = ""]) =>
+  const tags = globalThis.Array.from(text.matchAll(TAGS), ([, weak, value = ""]) =>
     make(weak === "W/", value),
   );
-  return Arr.isReadonlyArrayNonEmpty(tags) ? Option.some(tags) : Option.none();
+  return Array.isReadonlyArrayNonEmpty(tags) ? Option.some(tags) : Option.none();
 };
 
 /**

@@ -16,7 +16,7 @@
 
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 import { AiError, Response } from "effect/ai";
@@ -214,7 +214,7 @@ export const make = (params: {
   );
 
 /**
- * Whether `u` is a `VoiceConversionModel` service built with {@link make}.
+ * Whether `input` is a `VoiceConversionModel` service built with {@link make}.
  *
  * @example
  * ```ts
@@ -228,7 +228,8 @@ export const make = (params: {
  *
  * @since 0.11.0
  */
-export const isVoiceConversionModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+export const isVoiceConversionModel = (input: unknown): input is Service =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Calls `convert` on the current `VoiceConversionModel` service.

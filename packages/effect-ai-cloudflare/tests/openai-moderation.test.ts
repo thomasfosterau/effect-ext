@@ -16,7 +16,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import { AiError } from "effect/ai";
 import { ModerationModel } from "@thomasfosterau/effect-ext";
@@ -42,10 +42,10 @@ const omniResult = (
   scores: Record<string, number | typeof UNASSESSED>,
 ) => ({
   flagged,
-  categories: R.map(categories, (verdict) =>
+  categories: Record.map(categories, (verdict) =>
     Option.isOption(verdict) ? Option.getOrNull(verdict) : verdict,
   ),
-  category_scores: R.map(scores, (score) =>
+  category_scores: Record.map(scores, (score) =>
     Option.isOption(score) ? Option.getOrNull(score) : score,
   ),
 });

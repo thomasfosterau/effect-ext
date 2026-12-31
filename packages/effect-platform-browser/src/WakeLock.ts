@@ -149,6 +149,7 @@ export const make = (wakeLock?: WakeLockLike): WakeLock["Service"] => {
           catch: (cause) => wakeLockError(reasonOf(cause, REJECTION_REASONS, "Failed"), cause),
         });
         const released = yield* Deferred.make<void>();
+
         const onRelease = (): void => {
           Deferred.doneUnsafe(released, Effect.void);
           sentinel.removeEventListener("release", onRelease);

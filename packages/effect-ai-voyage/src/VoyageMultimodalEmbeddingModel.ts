@@ -13,12 +13,12 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as AiError from "effect/ai/AiError";
 import {
   annotateCurrentSpan,
@@ -139,11 +139,12 @@ const partTokens = (part: Part): number =>
 const inputTokensOf = (parts: ReadonlyArray<Part>): number =>
   Math.min(
     MAX_INPUT_TOKENS,
-    Arr.reduce(parts, 0, (sum, part) => sum + partTokens(part)),
+    Array.reduce(parts, 0, (sum, part) => sum + partTokens(part)),
   );
 
-const isUrlPart = (part: Part): boolean => !P.isTagged(part, "Text") && part.data instanceof URL;
-const isBytesPart = (part: Part): boolean => !P.isTagged(part, "Text") && !isUrlPart(part);
+const isUrlPart = (part: Part): boolean =>
+  !Predicate.isTagged(part, "Text") && part.data instanceof URL;
+const isBytesPart = (part: Part): boolean => !Predicate.isTagged(part, "Text") && !isUrlPart(part);
 
 const invalidInput = (description: string): AiError.AiError =>
   AiError.make({
@@ -161,13 +162,13 @@ const check = (
   const { outputDimension } = options;
   const info = modelInfo(model);
   if (
-    P.isNotUndefined(outputDimension) &&
+    Predicate.isNotUndefined(outputDimension) &&
     Option.exists(info, ({ dimensions }) => !dimensions.includes(outputDimension))
   ) {
     return Effect.fail(invalidInput(`${model} does not offer output dimension ${outputDimension}`));
   }
   return Option.match(
-    Arr.findFirstIndex(inputs, (parts) => parts.some(isUrlPart) && parts.some(isBytesPart)),
+    Array.findFirstIndex(inputs, (parts) => parts.some(isUrlPart) && parts.some(isBytesPart)),
     {
       onNone: () => Effect.void,
       onSome: (index) =>
@@ -228,8 +229,9 @@ export const make = (
             request: { model },
             usage: { inputTokens },
           });
+
           return {
-            results: Arr.flatMap(responses, inInputOrder),
+            results: Array.flatMap(responses, inInputOrder),
             usage: { inputTokens },
             metadata: {
               voyage: {

@@ -64,6 +64,7 @@ describe("listen", () => {
       const flaky = Layer.effect(Version)(
         Effect.gen(function* () {
           yield* Effect.addFinalizer(() => Effect.sync(() => released.push("released")));
+
           attempts.push(attempts.length);
           return attempts.length === 1 ? yield* Effect.fail("no database") : { name: "v3" };
         }),

@@ -73,7 +73,7 @@ describe("RRule.parser", () => {
       }),
     );
     expect(
-      Option.flatMap(parseSync("FREQ=DAILY;UNTIL=20240229T090000").until, (u) => u.time),
+      Option.flatMap(parseSync("FREQ=DAILY;UNTIL=20240229T090000").until, (until) => until.time),
     ).toEqual(Option.some({ hour: 9, minute: 0, second: 0, utc: false }));
   });
 
@@ -100,7 +100,7 @@ describe("RRule.parser", () => {
   it("reads names and keywords in any case", () => {
     const rule = parseSync("freq=weekly;byday=mo,fr;wkst=su");
     expect(rule.freq).toBe("WEEKLY");
-    expect(rule.byDay.map((d) => d.weekday)).toEqual(["MO", "FR"]);
+    expect(rule.byDay.map((weekdayNum) => weekdayNum.weekday)).toEqual(["MO", "FR"]);
     expect(rule.weekStart).toBe("SU");
   });
 

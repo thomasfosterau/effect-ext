@@ -13,10 +13,10 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as SchemaGetter from "effect/SchemaGetter";
 import type { Score } from "./Score.ts";
@@ -130,14 +130,16 @@ const NO_SCORED_TRIALS = "no scored trials";
  * @since 0.1.0
  */
 export const lastReason = (metric: MetricAggregate): string =>
-  Arr.findLast(metric.trials, (trial) =>
-    P.isTagged(trial, "Scored")
+  Array.findLast(metric.trials, (trial) =>
+    Predicate.isTagged(trial, "Scored")
       ? Option.some(trial.score.reason ?? NO_REASON_GIVEN)
       : Option.none(),
   ).pipe(
     Option.orElse(() =>
-      Arr.findLast(metric.trials, (trial) =>
-        P.isTagged(trial, "Errored") ? Option.some(`error: ${String(trial.error)}`) : Option.none(),
+      Array.findLast(metric.trials, (trial) =>
+        Predicate.isTagged(trial, "Errored")
+          ? Option.some(`error: ${String(trial.error)}`)
+          : Option.none(),
       ),
     ),
     Option.getOrElse(() => NO_TRIALS_RECORDED),
@@ -258,29 +260,29 @@ export interface Aggregate {
  * @since 0.1.0
  */
 export const aggregate = (result: SuiteResult): Aggregate => {
-  const successfulCases = Arr.filter(
+  const successfulCases = Array.filter(
     result.cases,
     (caseResult) =>
       caseResult.taskFailures.length < caseResult.trials ||
       caseResult.metrics.some((metric) => Option.isSome(metric.summary)),
   ).length;
-  const sums = Arr.reduce(
-    Arr.flatMap(result.cases, (caseResult) => caseResult.metrics),
-    R.empty<string, { readonly sum: number; readonly cases: number }>(),
+  const sums = Array.reduce(
+    Array.flatMap(result.cases, (caseResult) => caseResult.metrics),
+    Record.empty<string, { readonly sum: number; readonly cases: number }>(),
     (acc, metric) => {
       if (Option.isNone(metric.summary)) return acc;
       const { mean } = metric.summary.value;
-      return R.set(
+      return Record.set(
         acc,
         metric.metric,
-        Option.match(R.get(acc, metric.metric), {
+        Option.match(Record.get(acc, metric.metric), {
           onNone: () => ({ sum: mean, cases: 1 }),
           onSome: (entry) => ({ sum: entry.sum + mean, cases: entry.cases + 1 }),
         }),
       );
     },
   );
-  const metrics = R.map(sums, ({ sum, cases }): MetricAggregateAcrossCases => ({
+  const metrics = Record.map(sums, ({ sum, cases }): MetricAggregateAcrossCases => ({
     mean: sum / cases,
     cases,
   }));

@@ -25,6 +25,7 @@ describe("Battery.status", () => {
           const control = yield* TestBattery.Control;
           const first = yield* Battery.status;
           const second = yield* Battery.status;
+
           return { first, same: second, requests: yield* control.requests };
         }),
         {

@@ -4,7 +4,7 @@
  * against the integer encoding, and the date-with-precision conversion.
  */
 import * as fc from "fast-check";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -23,8 +23,8 @@ const parse = (input: string): Edtf.Value => getOrFail(Edtf.parse(input));
 const reason = (input: string): string =>
   Result.match(Edtf.parse(input), { onSuccess: () => "", onFailure: (error) => error.reason });
 
-const day = (year: number, month: number, d: number): bigint =>
-  daysFromCivil(BigInt(year), month, d);
+const day = (year: number, month: number, delta: number): bigint =>
+  daysFromCivil(BigInt(year), month, delta);
 
 const unbounded = "unbounded";
 type End = bigint | typeof unbounded;
@@ -151,7 +151,7 @@ describe("Edtf.parse and Edtf.format", () => {
 
   it("points at the offending element", () => {
     const error = Result.getFailure(Edtf.parse("[1667,2004-13]"));
-    expect(Option.map(error, (e) => e.offset)).toEqual(Option.some(6));
+    expect(Option.map(error, (entry) => entry.offset)).toEqual(Option.some(6));
   });
 
   it("keeps an unspecified year that has a leap day", () => {
@@ -216,7 +216,7 @@ describe("Edtf.bounds", () => {
 
 // Arbitrary values: dates with every optional feature, intervals and sets.
 const qualifier = fc.option(fc.constantFrom("?", "~", "%"), { nil: "" });
-const year4 = fc.integer({ min: 0, max: 9999 }).map((n) => String(n).padStart(4, "0"));
+const year4 = fc.integer({ min: 0, max: 9999 }).map((count) => String(count).padStart(4, "0"));
 const plainDate = fc
   .tuple(
     fc.boolean(),
@@ -228,12 +228,12 @@ const plainDate = fc
     qualifier,
     fc.integer({ min: 0, max: 4 }),
   )
-  .map(([negative, year, month, d, withDay, q1, q2, xs]) => {
+  .map(([negative, year, month, delta, withDay, q1, q2, xs]) => {
     const sign = negative && year !== "0000" ? "-" : "";
     const masked = `${year.slice(0, 4 - xs)}${"X".repeat(xs)}`;
-    const m = month === undefined ? "" : `-${q1}${String(month).padStart(2, "0")}`;
-    const dd = month !== undefined && withDay ? `-${String(d).padStart(2, "0")}` : "";
-    return `${sign}${masked}${m}${dd}${q2}`;
+    const message = month === undefined ? "" : `-${q1}${String(month).padStart(2, "0")}`;
+    const dd = month !== undefined && withDay ? `-${String(delta).padStart(2, "0")}` : "";
+    return `${sign}${masked}${message}${dd}${q2}`;
   });
 const deepDate = fc
   .tuple(fc.boolean(), fc.bigInt({ min: 10000n, max: 10n ** 14n }), fc.integer({ min: 1, max: 5 }))
@@ -244,7 +244,7 @@ const anyDate = fc.oneof({ weight: 4, arbitrary: plainDate }, { weight: 1, arbit
 const endpoint = fc.oneof({ weight: 4, arbitrary: anyDate }, fc.constant(".."), fc.constant(""));
 const anyValue = fc.oneof(
   anyDate,
-  fc.tuple(endpoint, endpoint).map(([a, b]) => `${a}/${b}`),
+  fc.tuple(endpoint, endpoint).map(([left, right]) => `${left}/${right}`),
   fc.array(anyDate, { minLength: 1, maxLength: 4 }).map((dates) => `[${dates.join(",")}]`),
 );
 const parsed = anyValue
@@ -252,24 +252,32 @@ const parsed = anyValue
   .filter(Result.isSuccess)
   .map((result) => result.success);
 
-const compareKeys = (a: readonly [bigint, bigint], b: readonly [bigint, bigint]): number =>
-  a[0] !== b[0] ? (a[0] < b[0] ? -1 : 1) : a[1] !== b[1] ? (a[1] < b[1] ? -1 : 1) : 0;
+const compareKeys = (left: readonly [bigint, bigint], right: readonly [bigint, bigint]): number =>
+  left[0] !== right[0]
+    ? left[0] < right[0]
+      ? -1
+      : 1
+    : left[1] !== right[1]
+      ? left[1] < right[1]
+        ? -1
+        : 1
+      : 0;
 
 describe("Edtf.Order", () => {
   it("agrees with the integer encoding wherever the keys differ", () => {
     assertProperty(
-      fc.property(parsed, parsed, (a, b) => {
-        const byKey = compareKeys(Edtf.sortKey(a), Edtf.sortKey(b));
-        return byKey === 0 || Edtf.Order(a, b) === byKey;
+      fc.property(parsed, parsed, (left, right) => {
+        const byKey = compareKeys(Edtf.sortKey(left), Edtf.sortKey(right));
+        return byKey === 0 || Edtf.Order(left, right) === byKey;
       }),
     );
   });
 
   it("is a total order that matches Equivalence", () => {
     assertProperty(
-      fc.property(parsed, parsed, (a, b) => {
-        const ab = Edtf.Order(a, b);
-        return ab === -Edtf.Order(b, a) && (ab === 0) === Edtf.Equivalence(a, b);
+      fc.property(parsed, parsed, (left, right) => {
+        const ab = Edtf.Order(left, right);
+        return ab === -Edtf.Order(right, left) && (ab === 0) === Edtf.Equivalence(left, right);
       }),
     );
   });
@@ -290,11 +298,11 @@ describe("Edtf.Order", () => {
   });
 
   it("sorts open-ended and qualified values around plain ones", () => {
-    const sorted = Arr.sort(
-      Arr.map(["1985", "1984?", "../1980", "1985-04", "1985/.."], parse),
+    const sorted = Array.sort(
+      Array.map(["1985", "1984?", "../1980", "1985-04", "1985/.."], parse),
       Edtf.Order,
     );
-    expect(Arr.map(sorted, Edtf.format)).toEqual([
+    expect(Array.map(sorted, Edtf.format)).toEqual([
       "../1980",
       "1984?",
       "1985",
@@ -320,15 +328,15 @@ describe("Edtf schemas", () => {
 const dated = (
   year: number,
   month: number,
-  d: number,
+  delta: number,
   precision: number,
   calendar: Edtf.Calendar = "gregorian",
-): Edtf.Dated => ({ year, month, day: d, precision, calendar });
+): Edtf.Dated => ({ year, month, day: delta, precision, calendar });
 
 const written = (input: Edtf.Dated): string =>
   Result.match(Edtf.fromDated(input), {
     onSuccess: Edtf.format,
-    onFailure: (e) => `error: ${e.reason}`,
+    onFailure: (error) => `error: ${error.reason}`,
   });
 
 describe("Edtf.fromDated and Edtf.toDated", () => {
@@ -391,14 +399,14 @@ describe("Edtf.fromDated and Edtf.toDated", () => {
       fc.integer({ min: 1, max: 28 }),
       fc.constantFrom<Edtf.Calendar>("gregorian", "julian"),
     )
-    .map(([precision, bigYear, smallYear, month, d, calendar]) => {
+    .map(([precision, bigYear, smallYear, month, delta, calendar]) => {
       const year = precision >= 10 ? smallYear : precision >= 6 ? smallYear : bigYear;
       const unit = 10 ** Math.max(0, 9 - precision);
       const floored = Math.sign(year) * Math.floor(Math.abs(year) / unit) * unit;
       return dated(
         precision >= 9 ? year : floored,
         precision >= 10 ? month : 0,
-        precision === 11 ? d : 0,
+        precision === 11 ? delta : 0,
         precision,
         calendar,
       );
@@ -498,15 +506,12 @@ describe("relations", () => {
   });
 
   it("is certain that a value equals itself only when it is exact", () => {
-    const values = Arr.map(["1985-04-12", "1985", "1985-04-12/..", "1985-04-12/"], (input) =>
+    const values = Array.map(["1985-04-12", "1985", "1985-04-12/..", "1985-04-12/"], (input) =>
       either(input),
     );
-    expect(Arr.map(values, (value) => Edtf.relates(value, "equals", "certainly", value))).toEqual([
-      true,
-      false,
-      true,
-      false,
-    ]);
+    expect(Array.map(values, (value) => Edtf.relates(value, "equals", "certainly", value))).toEqual(
+      [true, false, true, false],
+    );
   });
 
   it("answers as trying every reading does", () => {
@@ -517,7 +522,9 @@ describe("relations", () => {
         relation,
         certainty,
         nearby,
-        (a, r, c, b) => Edtf.relates(a, r, c, b) === relatesByReadings(a, r, c, b),
+        (first, result, third, second) =>
+          Edtf.relates(first, result, third, second) ===
+          relatesByReadings(first, result, third, second),
       ),
     );
   });
@@ -529,7 +536,9 @@ describe("relations", () => {
         any,
         relation,
         any,
-        (a, r, b) => !Edtf.relates(a, r, "certainly", b) || Edtf.relates(a, r, "possibly", b),
+        (first, result, second) =>
+          !Edtf.relates(first, result, "certainly", second) ||
+          Edtf.relates(first, result, "possibly", second),
       ),
     );
   });

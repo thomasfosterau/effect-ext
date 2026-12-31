@@ -8,7 +8,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Cookies from "effect/http/Cookies";
@@ -123,11 +123,11 @@ const invalidName = (name: string): boolean => name === "" || /[=;\s]/u.test(nam
 export const make = (options?: Options): Fixture => {
   const clock = { now: options?.now ?? 0 };
   const jar: Array<StoredCookie> = [];
-  const find = (name: string) => Arr.findFirst(jar, (cookie) => cookie.name === name);
+  const find = (name: string) => Array.findFirst(jar, (cookie) => cookie.name === name);
   /** Removes `name` from the jar; whether it was there. */
   const drop = (name: string): boolean =>
     Option.exists(
-      Arr.findFirstIndex(jar, (cookie) => cookie.name === name),
+      Array.findFirstIndex(jar, (cookie) => cookie.name === name),
       (index) => jar.splice(index, 1).length === 1,
     );
   const failures: Array<string> = [];
@@ -144,8 +144,8 @@ export const make = (options?: Options): Fixture => {
       const item = (cookie: StoredCookie) => ({ name: cookie.name, value: cookie.value });
       this.dispatchEvent(
         Object.assign(new Event("change"), {
-          changed: Arr.map(changed, item),
-          deleted: Arr.map(deleted, item),
+          changed: Array.map(changed, item),
+          deleted: Array.map(deleted, item),
         }),
       );
     }
@@ -159,9 +159,9 @@ export const make = (options?: Options): Fixture => {
       }
     }
     expire(): void {
-      const expired = Arr.filter(jar, (cookie) => !live(cookie));
-      Arr.forEach(expired, (cookie) => drop(cookie.name));
-      if (Arr.isReadonlyArrayNonEmpty(expired)) this.#fire([], expired);
+      const expired = Array.filter(jar, (cookie) => !live(cookie));
+      Array.forEach(expired, (cookie) => drop(cookie.name));
+      if (Array.isReadonlyArrayNonEmpty(expired)) this.#fire([], expired);
     }
     async get(name: string) {
       this.#check();
@@ -169,7 +169,10 @@ export const make = (options?: Options): Fixture => {
     }
     async getAll(filter?: { readonly name?: string }) {
       this.#check();
-      return Arr.filter(jar, (cookie) => filter?.name === undefined || cookie.name === filter.name);
+      return Array.filter(
+        jar,
+        (cookie) => filter?.name === undefined || cookie.name === filter.name,
+      );
     }
     async set(init: Init) {
       this.#check();
@@ -198,7 +201,7 @@ export const make = (options?: Options): Fixture => {
 
   /** Stores each cookie of a `Set-Cookie` header, as `document.cookie` does. */
   const fromHeader = (header: string): void =>
-    Arr.forEach(Cookies.fromSetCookie(header).cookies, (parsed) =>
+    Array.forEach(Cookies.fromSetCookie(header).cookies, (parsed) =>
       store.store({
         name: parsed.name,
         value: parsed.valueEncoded,
@@ -213,8 +216,8 @@ export const make = (options?: Options): Fixture => {
   /** `document.cookie`: a `Cookie` header to read, a `Set-Cookie` header to write. */
   class FakeDocument implements DocumentCookieLike {
     get cookie(): string {
-      return Arr.join(
-        Arr.map(Arr.filter(jar, live), (it) => `${it.name}=${it.value}`),
+      return Array.join(
+        Array.map(Array.filter(jar, live), (it) => `${it.name}=${it.value}`),
         "; ",
       );
     }
@@ -233,7 +236,7 @@ export const make = (options?: Options): Fixture => {
           : {},
     ),
     control: Control.of({
-      jar: Effect.sync(() => Arr.filter(jar, live)),
+      jar: Effect.sync(() => Array.filter(jar, live)),
       fromServer: (cookie) =>
         Effect.sync(() =>
           store.store({

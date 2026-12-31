@@ -4,7 +4,7 @@
  * for the stored entries WACZ writers stream: their sizes are only in the
  * directory. Reading by offset is also what makes one record cheap to reach.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 
@@ -64,8 +64,8 @@ const findEnd = (bytes: Uint8Array, read: Reader): Option.Option<number> => {
   const last = bytes.byteLength - END_BYTES;
   return last < 0
     ? Option.none()
-    : Arr.findFirst(
-        Arr.range(0, Math.min(last, MAX_COMMENT_BYTES)),
+    : Array.findFirst(
+        Array.range(0, Math.min(last, MAX_COMMENT_BYTES)),
         (comment) => read.u32(last - comment) === END && read.u16(last - comment + 20) === comment,
       ).pipe(Option.map((comment) => last - comment));
 };
@@ -92,14 +92,14 @@ const directoryOf = (read: Reader, end: number): Result.Result<Directory, ZipFai
 
 /** The ZIP64 values of a directory entry, in the order its 32-bit fields are full. */
 const zip64Values = (read: Reader, at: number, length: number): ReadonlyArray<number> => {
-  const fields = Arr.unfold(at, (field) => {
+  const fields = Array.unfold(at, (field) => {
     if (field + 4 > at + length) return Option.none();
     const size = read.u16(field + 2);
     return Option.some([{ id: read.u16(field), at: field + 4, size }, field + 4 + size] as const);
   });
-  return Arr.findFirst(fields, ({ id }) => id === 1).pipe(
+  return Array.findFirst(fields, ({ id }) => id === 1).pipe(
     Option.map((field) =>
-      Arr.unfold(field.at, (value) =>
+      Array.unfold(field.at, (value) =>
         value + 8 > field.at + field.size
           ? Option.none()
           : Option.some([read.u64(value), value + 8] as const),
@@ -123,10 +123,13 @@ const entryAt = (
   const path = new TextDecoder().decode(bytes.subarray(nameAt, nameAt + nameLength));
   const small = [read.u32(at + 24), read.u32(at + 20), read.u32(at + 42)];
   const large = zip64Values(read, nameAt + nameLength, extraLength);
-  const [size = 0, stored = 0, offset = 0] = Arr.map(small, (value, index) =>
+  const [size = 0, stored = 0, offset = 0] = Array.map(small, (value, index) =>
     value === U32_MAX
       ? Option.getOrElse(
-          Arr.get(large, Arr.filter(Arr.take(small, index), (v) => v === U32_MAX).length),
+          Array.get(
+            large,
+            Array.filter(Array.take(small, index), (amount) => amount === U32_MAX).length,
+          ),
           () => value,
         )
       : value,
@@ -168,7 +171,7 @@ export const readZip = (bytes: Uint8Array): Result.Result<ReadonlyArray<ZipFile>
       return yield* fail("NotAZip", "The central directory is cut short");
     }
     const entries = yield* Result.all(
-      Arr.unfold(Option.some(directory.at), (at) =>
+      Array.unfold(Option.some(directory.at), (at) =>
         Option.map(
           Option.filter(at, (offset) => offset < directory.end),
           (offset) => {
@@ -182,8 +185,9 @@ export const readZip = (bytes: Uint8Array): Result.Result<ReadonlyArray<ZipFile>
     if (entries.length !== directory.count) {
       return yield* fail("NotAZip", `${entries.length} files where ${directory.count} are listed`);
     }
-    return Arr.filter(
-      Arr.map(entries, ({ file }) => file),
+
+    return Array.filter(
+      Array.map(entries, ({ file }) => file),
       ({ path }) => !path.endsWith("/"),
     );
   });

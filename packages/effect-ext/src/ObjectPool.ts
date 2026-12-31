@@ -87,8 +87,8 @@ class ObjectPoolImpl<A extends object> implements ObjectPool<A> {
     this.checked = options?.checked ?? false;
   }
 
-  private readonly recycleSelf = (a: A): void => {
-    if (Recyclable.isRecyclable(a)) Recyclable.recycle(a);
+  private readonly recycleSelf = (value: A): void => {
+    if (Recyclable.isRecyclable(value)) Recyclable.recycle(value);
   };
 
   get capacity(): number {
@@ -96,19 +96,19 @@ class ObjectPoolImpl<A extends object> implements ObjectPool<A> {
   }
 
   readonly take = (): A => {
-    let a = this.instances[this.taken];
-    if (a === undefined) {
-      a = this.build();
+    let instance = this.instances[this.taken];
+    if (instance === undefined) {
+      instance = this.build();
       if (this.recycle === unresolved) {
-        this.recycle = Recyclable.isRecyclable(a) ? this.recycleSelf : noRecycle;
+        this.recycle = Recyclable.isRecyclable(instance) ? this.recycleSelf : noRecycle;
       }
-      this.instances.push(a);
+      this.instances.push(instance);
     } else {
-      this.recycle(a);
+      this.recycle(instance);
     }
     this.taken++;
-    if (this.checked) this.stamps.set(a, this.generation);
-    return a;
+    if (this.checked) this.stamps.set(instance, this.generation);
+    return instance;
   };
 
   readonly reset = (): void => {
@@ -116,7 +116,8 @@ class ObjectPoolImpl<A extends object> implements ObjectPool<A> {
     this.generation++;
   };
 
-  readonly isCurrent = (a: A): boolean => !this.checked || this.stamps.get(a) === this.generation;
+  readonly isCurrent = (value: A): boolean =>
+    !this.checked || this.stamps.get(value) === this.generation;
 
   readonly drop = (): void => {
     this.instances.length = 0;
@@ -279,11 +280,11 @@ export const resetAfter: {
 );
 
 /**
- * Returns `a`, throwing a `Panic.InvalidArgumentError` if it was not taken
+ * Returns `value`, throwing a `Panic.InvalidArgumentError` if it was not taken
  * from `pool` since its last reset: an instance kept past a reset, which the
  * next `take` would hand to someone else. Once a `take` has handed it out
  * again it is current, for its new taker and an old one alike. Checks only a pool made with
- * `checked`; for any other it returns `a` at no cost.
+ * `checked`; for any other it returns `value` at no cost.
  *
  * @example
  * ```ts
@@ -303,8 +304,8 @@ export const resetAfter: {
  * @since 0.8.0
  * @category operations
  */
-export const checkUnsafe = <A extends object>(pool: ObjectPool<A>, a: A): A => {
-  if (pool.isCurrent(a)) return a;
+export const checkUnsafe = <A extends object>(pool: ObjectPool<A>, value: A): A => {
+  if (pool.isCurrent(value)) return value;
   throw new InvalidArgumentError({
     operation: "ObjectPool.checkUnsafe",
     reason: `the value was not taken since the pool's last reset (generation ${pool.generation})`,

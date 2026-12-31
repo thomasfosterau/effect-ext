@@ -21,6 +21,7 @@ export const pictureInPictureContract = <R>(
             const fiber = yield* Effect.forkDetach(PictureInPicture.closed(opened), {
               startImmediately: true,
             });
+
             return [opened, opened.closed, fiber] as const;
           }),
         );

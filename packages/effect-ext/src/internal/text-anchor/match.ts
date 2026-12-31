@@ -6,7 +6,7 @@
  * indices throughout.
  */
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { minErrors, search } from "./approx.ts";
 import { ceilBoundary, floorBoundary } from "./offsets.ts";
 
@@ -32,7 +32,7 @@ const POSITION_WEIGHT = 2;
 const TOTAL_WEIGHT = QUOTE_WEIGHT + PREFIX_WEIGHT + SUFFIX_WEIGHT + POSITION_WEIGHT;
 
 const similarity = (text: string, pattern: string): number =>
-  Str.isEmpty(pattern) ? 1 : 1 - minErrors(text, pattern) / pattern.length;
+  String.isEmpty(pattern) ? 1 : 1 - minErrors(text, pattern) / pattern.length;
 
 const score = (
   text: string,
@@ -48,7 +48,7 @@ const score = (
   );
   const suffixScore = similarity(text.slice(end, end + quote.suffix.length), quote.suffix);
   const positionScore =
-    quote.hint < 0 || Str.isEmpty(text) ? 1 : 1 - Math.abs(start - quote.hint) / text.length;
+    quote.hint < 0 || String.isEmpty(text) ? 1 : 1 - Math.abs(start - quote.hint) / text.length;
   return (
     (QUOTE_WEIGHT * quoteScore +
       PREFIX_WEIGHT * prefixScore +
@@ -58,8 +58,13 @@ const score = (
   );
 };
 
-const better = (a: Option.Option<QuoteMatch>, b: QuoteMatch): Option.Option<QuoteMatch> =>
-  Option.isSome(a) && a.value.score >= b.score ? a : Option.some(b);
+const better = (
+  option: Option.Option<QuoteMatch>,
+  quoteMatch: QuoteMatch,
+): Option.Option<QuoteMatch> =>
+  Option.isSome(option) && option.value.score >= quoteMatch.score
+    ? option
+    : Option.some(quoteMatch);
 
 /** The best-scoring exact occurrence of the quote. */
 export const bestExact = (text: string, quote: QuoteInput): Option.Option<QuoteMatch> => {

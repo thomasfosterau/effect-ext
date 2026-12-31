@@ -6,10 +6,10 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import { reasonOf, settled as promiseSettled } from "./internal/dom.ts";
@@ -198,7 +198,7 @@ export const animate = (
   keyframes: Keyframes,
   options?: number | AnimateOptions,
 ): Effect.Effect<void, AnimationError> => {
-  const { commit = false, ...timing } = P.isNumber(options)
+  const { commit = false, ...timing } = Predicate.isNumber(options)
     ? { duration: options }
     : (options ?? {});
   return Effect.acquireUseRelease(
@@ -247,7 +247,7 @@ export const settled = (
 ): Effect.Effect<void> =>
   Effect.suspend(() =>
     Effect.forEach(
-      Arr.filter(element.getAnimations({ subtree: options.subtree ?? false }), ends),
+      Array.filter(element.getAnimations({ subtree: options.subtree ?? false }), ends),
       (animation) => promiseSettled(() => animation.finished),
       { concurrency: "unbounded", discard: true },
     ),

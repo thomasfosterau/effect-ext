@@ -1,6 +1,6 @@
 /** `BrowserTesting`'s `TestPerformance`: the in-memory timeline behaves as the platform's does. */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -10,7 +10,7 @@ import * as Performance from "@thomasfosterau/effect-platform-worker-shared/Perf
 import { TestPerformance } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 
 const names = (entries: ReadonlyArray<Performance.EntryLike>) =>
-  Arr.map(
+  Array.map(
     entries,
     (entry) => `${entry.entryType}:${entry.name}@${entry.startTime}+${entry.duration}`,
   );
@@ -84,7 +84,7 @@ describe("TestPerformance", () => {
       );
       const marks = yield* Effect.forkChild(Stream.runHead(Performance.observe("mark")));
       yield* Effect.repeat(control.observing, { until: (types) => types.length === 3 });
-      expect(Arr.sort(yield* control.observing, Order.String)).toStrictEqual([
+      expect(Array.sort(yield* control.observing, Order.String)).toStrictEqual([
         "mark",
         "paint",
         "paint",

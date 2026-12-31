@@ -4,7 +4,7 @@
  * a URL is one statement, so two isolates that find the same link enqueue it
  * once, and a run never claims more than its `max_pages`.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -72,7 +72,7 @@ INSERT INTO releases
   (url, newsroom, title, description, image, published_at, schema_types, source, first_seen_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
 ON CONFLICT (url) DO UPDATE SET
-  ${Arr.join(Arr.map(["title", "description", "image", "published_at"], merge), ",\n  ")},
+  ${Array.join(Array.map(["title", "description", "image", "published_at"], merge), ",\n  ")},
   schema_types = CASE WHEN excluded.source = 'page' THEN excluded.schema_types ELSE releases.schema_types END,
   source = CASE WHEN releases.source = 'feed' THEN 'feed' ELSE excluded.source END,
   updated_at = excluded.updated_at`;
@@ -143,8 +143,8 @@ const encodeRelease = Schema.encodeUnknownEffect(ReleaseRow);
 const failed = (operation: string) => (cause: unknown) =>
   new D1Failed({ operation, message: String(cause) });
 
-const run = <A>(operation: string, f: () => Promise<A>) =>
-  Effect.tryPromise({ try: f, catch: failed(operation) });
+const run = <A>(operation: string, transform: () => Promise<A>) =>
+  Effect.tryPromise({ try: transform, catch: failed(operation) });
 
 /** Rows, checked against what the query selects. */
 const decode = <S extends Schema.Top>(operation: string, row: S, rows: ReadonlyArray<unknown>) =>
@@ -166,7 +166,7 @@ export const make = <Statement extends D1StatementLike<Statement>>(
 ): CrawlDb["Service"] => {
   /** D1 runs a batch as one transaction; an empty one is refused. */
   const batch = (operation: string, statements: Array<Statement>) =>
-    Arr.isArrayNonEmpty(statements)
+    Array.isArrayNonEmpty(statements)
       ? run(operation, () => db.batch(statements))
       : Effect.succeed([]);
 
@@ -190,7 +190,7 @@ export const make = <Statement extends D1StatementLike<Statement>>(
           db.prepare("SELECT url, max_pages, max_depth FROM newsrooms WHERE url = ?1").bind(url),
           NewsroomRow,
         ),
-        (rows) => Option.map(Arr.head(rows), settings),
+        (rows) => Option.map(Array.head(rows), settings),
       ),
     newsrooms: Effect.map(
       query(
@@ -198,12 +198,12 @@ export const make = <Statement extends D1StatementLike<Statement>>(
         db.prepare("SELECT url, max_pages, max_depth FROM newsrooms"),
         NewsroomRow,
       ),
-      Arr.map(settings),
+      Array.map(settings),
     ),
     claim: (foundOn, newsroom, tasks, nowMillis) =>
       Effect.flatMap(
         batch("claim", [
-          ...Arr.map(tasks, (task) =>
+          ...Array.map(tasks, (task) =>
             db.prepare(CLAIM).bind(task.url, newsroom, task.depth, nowMillis, foundOn),
           ),
           db.prepare(PENDING).bind(foundOn, newsroom),
@@ -213,7 +213,7 @@ export const make = <Statement extends D1StatementLike<Statement>>(
             "claim",
             TaskRow,
             Option.getOrElse(
-              Option.flatMap(Arr.last(results), (last) => Option.fromNullishOr(last.results)),
+              Option.flatMap(Array.last(results), (last) => Option.fromNullishOr(last.results)),
               () => [],
             ),
           ),
@@ -237,7 +237,7 @@ export const make = <Statement extends D1StatementLike<Statement>>(
           Effect.asVoid(
             batch(
               "saveReleases",
-              Arr.map(rows, (row) =>
+              Array.map(rows, (row) =>
                 db
                   .prepare(SAVE_RELEASE)
                   .bind(

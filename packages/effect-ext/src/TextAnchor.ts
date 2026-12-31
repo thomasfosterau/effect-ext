@@ -39,11 +39,11 @@
  *
  * @since 0.11.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { bestApproximate, bestExact, type QuoteMatch } from "./internal/text-anchor/match.ts";
 import {
   codePointLength,
@@ -640,24 +640,26 @@ const anchorQuoteAndPosition = (
   position: Option.Option<TextPositionSelector>,
   options: Required<AnchorOptions>,
 ): Result.Result<IndexMatch, AnchorError> => {
-  const held = Option.flatMap(position, (p) => positionRange(text, p));
+  const held = Option.flatMap(position, (textPositionSelector) =>
+    positionRange(text, textPositionSelector),
+  );
   if (Option.isNone(quote)) {
     return Option.match(held, {
       onNone: () => notFound,
       onSome: (range) => Result.succeed({ ...range, method: "position", score: 1 }),
     });
   }
-  const q = quote.value;
-  if (Option.isSome(held) && text.slice(held.value.start, held.value.end) === q.exact) {
+  const value = quote.value;
+  if (Option.isSome(held) && text.slice(held.value.start, held.value.end) === value.exact) {
     return Result.succeed({ ...held.value, method: "position", score: 1 });
   }
   const input = {
-    exact: q.exact,
-    prefix: q.prefix ?? "",
-    suffix: q.suffix ?? "",
+    exact: value.exact,
+    prefix: value.prefix ?? "",
+    suffix: value.suffix ?? "",
     hint: Option.match(held, { onNone: () => -1, onSome: (range) => range.start }),
   };
-  if (Str.isEmpty(q.exact)) return notFound;
+  if (String.isEmpty(value.exact)) return notFound;
   return Option.match(bestExact(text, input), {
     onSome: (exact) => Result.succeed(fromQuote(exact)),
     onNone: () =>
@@ -671,14 +673,14 @@ const anchorQuoteAndPosition = (
   });
 };
 
-const weakest = (a: IndexMatch, b: IndexMatch): Pick<IndexMatch, "method" | "score"> => ({
+const weakest = (left: IndexMatch, right: IndexMatch): Pick<IndexMatch, "method" | "score"> => ({
   method:
-    a.method === "fuzzy" || b.method === "fuzzy"
+    left.method === "fuzzy" || right.method === "fuzzy"
       ? "fuzzy"
-      : a.method === "quote" || b.method === "quote"
+      : left.method === "quote" || right.method === "quote"
         ? "quote"
         : "position",
-  score: Math.min(a.score, b.score),
+  score: Math.min(left.score, right.score),
 });
 
 const anchorIn = (
@@ -686,17 +688,18 @@ const anchorIn = (
   selectors: ReadonlyArray<Selector>,
   options: Required<AnchorOptions>,
 ): Result.Result<IndexMatch, AnchorError> => {
-  const quote = Arr.findFirst(
+  const quote = Array.findFirst(
     selectors,
-    (s): s is TextQuoteSelector => s.type === "TextQuoteSelector",
+    (selector): selector is TextQuoteSelector => selector.type === "TextQuoteSelector",
   );
-  const position = Arr.findFirst(
+  const position = Array.findFirst(
     selectors,
-    (s): s is TextPositionSelector => s.type === "TextPositionSelector",
+    (selector): selector is TextPositionSelector => selector.type === "TextPositionSelector",
   );
-  const range = Arr.findFirst(
+  const range = Array.findFirst(
     selectors,
-    (s): s is RangeSelector => s.type === "RangeSelector" && isTextSelector(s),
+    (selector): selector is RangeSelector =>
+      selector.type === "RangeSelector" && isTextSelector(selector),
   );
   const primary: Option.Option<Selector> = Option.orElse(
     Option.orElse(quote, () => position),
@@ -775,7 +778,7 @@ export const anchor = (
   options?: AnchorOptions,
 ): Result.Result<Anchored, AnchorError> =>
   Result.map(
-    anchorIn(text, Arr.ensure(selectors), {
+    anchorIn(text, Array.ensure(selectors), {
       maxErrorRate: options?.maxErrorRate ?? 0.5,
       minScore: options?.minScore ?? 0.6,
     }),

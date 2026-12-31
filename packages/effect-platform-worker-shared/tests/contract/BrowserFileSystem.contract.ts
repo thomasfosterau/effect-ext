@@ -4,7 +4,7 @@
  * directory, since OPFS outlives a test.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import type * as Layer from "effect/Layer";
@@ -21,6 +21,7 @@ const workspace = Effect.fn("workspace")(function* () {
   const dir = `/contract-${run}-${(counter += 1)}`;
   yield* fs.makeDirectory(dir);
   yield* Effect.addFinalizer(() => Effect.ignore(fs.remove(dir, { recursive: true })));
+
   return { fs, dir };
 });
 
@@ -47,7 +48,7 @@ export const browserFileSystemContract = (
         const { fs, dir } = yield* workspace();
         yield* fs.makeDirectory(`${dir}/a/b`, { recursive: true });
         yield* fs.writeFileString(`${dir}/a/one.txt`, "1");
-        expect(Arr.sort(yield* fs.readDirectory(`${dir}/a`), Order.String)).toStrictEqual([
+        expect(Array.sort(yield* fs.readDirectory(`${dir}/a`), Order.String)).toStrictEqual([
           "b",
           "one.txt",
         ]);

@@ -56,5 +56,6 @@ export const observe = <A, E, R>(
       ),
     );
     yield* Effect.raceFirst(Deferred.await(started), Effect.asVoid(Fiber.await(fiber)));
+
     return fiber;
   });

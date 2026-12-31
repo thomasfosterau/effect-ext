@@ -201,7 +201,9 @@ describe("Har.recordClient", () => {
       );
       yield* client.get("https://example.com/empty");
       const entries = yield* recorded;
-      expect(entries.map((e) => [e.request.postData, e.request.bodySize])).toStrictEqual([
+      expect(
+        entries.map((value) => [value.request.postData, value.request.bodySize]),
+      ).toStrictEqual([
         [{ mimeType: "image/png", text: "/w==" }, 1],
         [{ mimeType: "application/octet-stream", comment: "Stream body not recorded" }, -1],
         [{ mimeType: "text/plain", text: "raw text" }, 8],
@@ -251,6 +253,7 @@ const serve = (
       Effect.provideService(HttpServerRequest.HttpServerRequest, request),
     );
     const [first] = yield* recorded;
+
     return first;
   }).pipe(Effect.provide(Har.layerRecorder));
 
@@ -370,7 +373,9 @@ describe("Har.replayClient", () => {
     Effect.gen(function* () {
       const recording = yield* Har.recordClient(stub(() => new Response("recorded")));
       yield* recording.get("https://example.com/a");
-      const replayed = Har.replayClient(yield* Effect.flatMap(Har.Recorder, (r) => r.har(CREATOR)));
+      const replayed = Har.replayClient(
+        yield* Effect.flatMap(Har.Recorder, (result) => result.har(CREATOR)),
+      );
       const response = yield* replayed.get("https://example.com/a");
       expect(yield* response.text).toBe("recorded");
     }).pipe(Effect.provide(Har.layerRecorder)),

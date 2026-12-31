@@ -348,6 +348,7 @@ const openDevice = (
       onSome: (alternate) =>
         attempt("open", () => device.selectAlternateInterface(options.interface, alternate)),
     });
+
     const call = <A>(operation: Operation, run: () => Promise<A>): Effect.Effect<A, UsbError> =>
       Effect.suspend(() =>
         state.closed

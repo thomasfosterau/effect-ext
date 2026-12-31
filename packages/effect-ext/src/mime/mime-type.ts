@@ -5,13 +5,13 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 import * as SchemaIssue from "effect/SchemaIssue";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 /* oxlint-disable effect/avoid-schema-suffix, effect/require-schema-type-alias */
 /**
@@ -79,7 +79,9 @@ const collectUntil = (input: string, start: number, stops: string): readonly [st
   // UTF-16 offsets throughout, like every other cursor here: a stop is ASCII,
   // and `indexOf` counts code units, so a supplementary character cannot
   // shift the cursor.
-  const ends = Array.from(stops, (stop) => input.indexOf(stop, start)).filter((at) => at >= 0);
+  const ends = globalThis.Array.from(stops, (stop) => input.indexOf(stop, start)).filter(
+    (at) => at >= 0,
+  );
   const end = Math.min(input.length, ...ends);
   return [input.slice(start, end), end];
 };
@@ -97,7 +99,7 @@ const parameterAt = (
   // Validated before lowercasing: Unicode lowercasing maps the Kelvin sign
   // (U+212A) to ASCII `k`, which would make an invalid name look valid.
   const nameIsToken = TOKEN.test(rawName);
-  const name = Str.toLowerCase(rawName);
+  const name = String.toLowerCase(rawName);
   if (afterName >= input.length || input[afterName] === ";") return [Option.none(), afterName];
   const valueStart = afterName + 1;
   if (valueStart >= input.length) return [Option.none(), input.length];
@@ -111,7 +113,7 @@ const parameterAt = (
           const [raw, afterValue] = collectUntil(input, valueStart, ";");
           return [raw.replace(TRAILING_HTTP_WHITESPACE, ""), afterValue] as const;
         })();
-  const unquotedEmpty = input[valueStart] !== '"' && Str.isEmpty(value);
+  const unquotedEmpty = input[valueStart] !== '"' && String.isEmpty(value);
   return unquotedEmpty || !nameIsToken || !QUOTED_STRING_TOKEN.test(value)
     ? [Option.none(), next]
     : [Option.some([name, value] as const), next];
@@ -155,8 +157,8 @@ export const parse = (input: string): Option.Option<MimeType> => {
     });
   }
   return Option.some({
-    type: Str.toLowerCase(type),
-    subtype: Str.toLowerCase(subtype),
+    type: String.toLowerCase(type),
+    subtype: String.toLowerCase(subtype),
     parameters,
   });
 };
@@ -219,9 +221,9 @@ export const essence = (mimeType: MimeType): string => `${mimeType.type}/${mimeT
  * @category accessors
  */
 export const parameter = (mimeType: MimeType, name: string): Option.Option<string> => {
-  const key = Str.toLowerCase(name);
+  const key = String.toLowerCase(name);
   return Option.map(
-    Arr.findFirst(mimeType.parameters, ([existing]) => existing === key),
+    Array.findFirst(mimeType.parameters, ([existing]) => existing === key),
     ([, value]) => value,
   );
 };

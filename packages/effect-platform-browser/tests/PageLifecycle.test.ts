@@ -1,6 +1,6 @@
 /** Unit tests for `PageLifecycle`, driven through `TestPageLifecycle`. */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -97,7 +97,7 @@ describe("PageLifecycle.onHide", () => {
       yield* control.hide(true);
       yield* control.show(true);
       yield* control.hide(true);
-      expect(Arr.length(logged)).toBe(2);
+      expect(Array.length(logged)).toBe(2);
     }).pipe(Effect.provide(Layer.merge(TestPageLifecycle.layer(), Logger.layer([logger]))));
   });
 });

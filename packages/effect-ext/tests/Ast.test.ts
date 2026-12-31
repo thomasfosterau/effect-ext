@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { Ast } from "@thomasfosterau/effect-ext";
 
@@ -29,7 +29,9 @@ const Person = Schema.Struct({
   summary: Schema.optionalKey(Schema.OptionFromNullOr(Schema.String)),
 });
 
-const byKey = R.fromEntries(Ast.fieldTraits(Person.fields).map((traits) => [traits.key, traits]));
+const byKey = Record.fromEntries(
+  Ast.fieldTraits(Person.fields).map((traits) => [traits.key, traits]),
+);
 
 describe("fieldTraits", () => {
   it("recovers a plain field", () => {
@@ -64,7 +66,7 @@ describe("fieldTraits", () => {
 
   it("preserves declaration order", () => {
     expect(Ast.fieldTraits(Person.fields).map((traits) => traits.key)).toEqual(
-      R.keys(Person.fields),
+      Record.keys(Person.fields),
     );
   });
 });

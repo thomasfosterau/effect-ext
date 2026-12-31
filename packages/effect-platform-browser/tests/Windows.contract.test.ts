@@ -13,6 +13,7 @@ windowsContract(
       Effect.provideService(Windows.Windows, other.windows),
       Effect.forkScoped,
     );
+
     return {
       self: self.window,
       origin: self.origin,

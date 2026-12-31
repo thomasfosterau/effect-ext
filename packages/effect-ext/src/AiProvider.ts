@@ -20,7 +20,7 @@
  * @since 0.11.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -29,10 +29,10 @@ import type * as Sse from "effect/encoding/Sse";
 import { dual } from "effect/Function";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Redacted from "effect/Redacted";
 import type * as Schema from "effect/Schema";
 import * as AiError from "effect/ai/AiError";
@@ -217,26 +217,27 @@ export interface ErrorMappers {
 export const makeErrorMappers = (options: ErrorMapperOptions): ErrorMappers => {
   const { module, provider } = options;
 
-  const metadataKey = options.metadataKey ?? Str.toLowerCase(provider);
-  const extraHeaders: ReadonlyArray<string> = Arr.map(
+  const metadataKey = options.metadataKey ?? String.toLowerCase(provider);
+  const extraHeaders: ReadonlyArray<string> = Array.map(
     options.rateLimitHeaders ?? [],
-    Str.toLowerCase,
+    String.toLowerCase,
   );
   const isRateLimitHeader = (name: string): boolean =>
     name.startsWith("ratelimit-") ||
     name.startsWith("x-ratelimit-") ||
-    Arr.contains(extraHeaders, name);
+    Array.contains(extraHeaders, name);
 
   const reasonFromResponse = Effect.fnUntraced(function* (response: FailedResponse) {
     const { status, headers } = response;
     const body = Option.getOrUndefined(response.body);
     const http = { response: { status, headers: yield* redactHeaders(headers) }, body };
     const retryAfter = yield* retryAfterFromHeaders(headers);
+
     if (status === 429 || (status === 503 && Option.isSome(retryAfter))) {
-      const rateLimit = R.filter(headers, (_, name) => isRateLimitHeader(name));
+      const rateLimit = Record.filter(headers, (_, name) => isRateLimitHeader(name));
       return new AiError.RateLimitError({
         retryAfter: Option.getOrUndefined(retryAfter),
-        metadata: R.isEmptyRecord(rateLimit) ? {} : { [metadataKey]: { ...rateLimit } },
+        metadata: Record.isEmptyRecord(rateLimit) ? {} : { [metadataKey]: { ...rateLimit } },
         http,
       });
     }
@@ -321,7 +322,7 @@ export const optionalField = <K extends string, V>(
 ): { readonly [P in K]?: V } =>
   Option.match(value, {
     onNone: () => ({}),
-    onSome: (present) => R.singleton(key, present),
+    onSome: (present) => Record.singleton(key, present),
   });
 
 /**
@@ -355,14 +356,14 @@ export const batchByWeight = <A>(
   },
 ): ReadonlyArray<ReadonlyArray<A>> => {
   const groupOf = options.group ?? (() => "");
-  const batches = Arr.reduce(
+  const batches = Array.reduce(
     items,
-    Arr.empty<{ readonly items: Array<A>; readonly group: string; weight: number }>(),
+    Array.empty<{ readonly items: Array<A>; readonly group: string; weight: number }>(),
     (acc, item) => {
       const weight = options.weight(item);
       const group = groupOf(item);
       const open = Option.filter(
-        Arr.last(acc),
+        Array.last(acc),
         (last) =>
           last.group === group &&
           last.items.length < options.maxItems &&
@@ -377,7 +378,7 @@ export const batchByWeight = <A>(
       return acc;
     },
   );
-  return Arr.map(batches, (batch) => batch.items);
+  return Array.map(batches, (batch) => batch.items);
 };
 
 /**
@@ -407,7 +408,7 @@ export const fileToImageUrl = (part: Pick<Prompt.FilePart, "data" | "mediaType">
   if (data instanceof URL) {
     return data.href;
   }
-  if (P.isString(data)) {
+  if (Predicate.isString(data)) {
     return data.startsWith("data:") || data.startsWith("http")
       ? data
       : `data:${mediaType};base64,${data}`;

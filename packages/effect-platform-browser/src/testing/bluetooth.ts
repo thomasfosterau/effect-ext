@@ -8,7 +8,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -204,7 +204,7 @@ export class TestService implements ServiceLike {
   constructor(info: ServiceInfo, server: TestGattServer) {
     this.uuid = canonicalUuid(info.uuid);
     this.#server = server;
-    this.characteristics = Arr.map(
+    this.characteristics = Array.map(
       info.characteristics ?? [],
       (characteristic) => new TestCharacteristic(characteristic, server),
     );
@@ -214,7 +214,7 @@ export class TestService implements ServiceLike {
     if (!this.#server.connected) return rejection("NetworkError", "the device is not connected");
     const uuid = canonicalUuid(characteristic);
     return Option.match(
-      Arr.findFirst(this.characteristics, (entry) => entry.uuid === uuid),
+      Array.findFirst(this.characteristics, (entry) => entry.uuid === uuid),
       {
         onNone: () => rejection("NotFoundError", `no characteristic ${uuid}`),
         onSome: (found) => Promise.resolve(found),
@@ -239,7 +239,7 @@ export class TestGattServer implements GattServerLike {
 
   constructor(services: ReadonlyArray<ServiceInfo>, device: TestBluetoothDevice) {
     this.#device = device;
-    this.services = Arr.map(services, (service) => new TestService(service, this));
+    this.services = Array.map(services, (service) => new TestService(service, this));
   }
 
   get connected(): boolean {
@@ -255,8 +255,8 @@ export class TestGattServer implements GattServerLike {
   disconnect(): void {
     if (!this.#connected) return;
     this.#connected = false;
-    Arr.forEach(this.services, (service) =>
-      Arr.forEach(service.characteristics, (characteristic) => characteristic.reset()),
+    Array.forEach(this.services, (service) =>
+      Array.forEach(service.characteristics, (characteristic) => characteristic.reset()),
     );
     this.#device.dispatchEvent(new Event("gattserverdisconnected"));
   }
@@ -265,7 +265,7 @@ export class TestGattServer implements GattServerLike {
     if (!this.#connected) return rejection("NetworkError", "the device is not connected");
     const uuid = canonicalUuid(service);
     return Option.match(
-      Arr.findFirst(this.services, (entry) => entry.uuid === uuid),
+      Array.findFirst(this.services, (entry) => entry.uuid === uuid),
       {
         onNone: () => rejection("NotFoundError", `no service ${uuid}`),
         onSome: (found) => Promise.resolve(found),
@@ -301,9 +301,9 @@ export class TestBluetoothDevice extends EventTarget {
   /** The characteristic `characteristic` of the service `service`, where the tree has it. */
   characteristic(service: Uuid, characteristic: Uuid): Option.Option<TestCharacteristic> {
     return Option.flatMap(
-      Arr.findFirst(this.gatt.services, (entry) => entry.uuid === canonicalUuid(service)),
+      Array.findFirst(this.gatt.services, (entry) => entry.uuid === canonicalUuid(service)),
       (found) =>
-        Arr.findFirst(
+        Array.findFirst(
           found.characteristics,
           (entry) => entry.uuid === canonicalUuid(characteristic),
         ),

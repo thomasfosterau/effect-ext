@@ -28,8 +28,8 @@
  * @since 0.5.0
  */
 import * as Effect from "effect/Effect";
-import * as Fn from "effect/Function";
-import * as P from "effect/Predicate";
+import * as Function from "effect/Function";
+import * as Predicate from "effect/Predicate";
 import * as EffectRandom from "effect/Random";
 import { Mulberry32 as Mulberry32Impl, Pcg32, Philox } from "./internal/random/generators.ts";
 import { philoxKeyed } from "./internal/random/philox.ts";
@@ -107,7 +107,7 @@ export interface Keyed {
 }
 
 const seedWords = (operation: string, seed: Seed): readonly [number, number] => {
-  if (P.isNumber(seed) && !(Number.isSafeInteger(seed) && seed >= 0)) {
+  if (Predicate.isNumber(seed) && !(Number.isSafeInteger(seed) && seed >= 0)) {
     throw new InvalidArgumentError({
       operation,
       reason: `seed must be a non-negative safe integer or a string, got ${seed}`,
@@ -226,11 +226,11 @@ export const mix: (seed: number, a: number, b: number, c: number) => number = mi
  * @since 0.5.0
  */
 export const keyedMix = (seed: number): Keyed => {
-  const s = seed >>> 0;
+  const shifted = seed >>> 0;
   return {
     algorithm: "mix",
-    u32: (a, b, c) => mixHash(s, a, b, c),
-    double: (a, b, c) => toDouble32(mixHash(s, a, b, c)),
+    u32: (first, second, third) => mixHash(shifted, first, second, third),
+    double: (first, second, third) => toDouble32(mixHash(shifted, first, second, third)),
   };
 };
 
@@ -254,11 +254,12 @@ export const keyedPhilox = (seed: Seed, options?: StreamOptions): Keyed => {
   const [k1, k0] = seedWords("Random.keyedPhilox", seed);
   const [, stream] = seedWords("Random.keyedPhilox", options?.stream ?? 0);
   const block = new Uint32Array(4);
-  const draw = (a: number, b: number, c: number) => philoxKeyed(k0, k1, a, b, c, stream, block);
+  const draw = (first: number, second: number, third: number) =>
+    philoxKeyed(k0, k1, first, second, third, stream, block);
   return {
     algorithm: "philox4x32-10",
     u32: draw,
-    double: (a, b, c) => toDouble32(draw(a, b, c)),
+    double: (first, second, third) => toDouble32(draw(first, second, third)),
   };
 };
 
@@ -345,7 +346,7 @@ export const toEffectRandom = (generator: Generator): EffectRandom.Random => ({
 export const withGenerator: {
   (generator: Generator): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   <A, E, R>(self: Effect.Effect<A, E, R>, generator: Generator): Effect.Effect<A, E, R>;
-} = Fn.dual(
+} = Function.dual(
   2,
   <A, E, R>(self: Effect.Effect<A, E, R>, generator: Generator): Effect.Effect<A, E, R> =>
     Effect.provideService(self, EffectRandom.Random, toEffectRandom(generator)),

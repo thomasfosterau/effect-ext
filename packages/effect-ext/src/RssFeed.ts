@@ -11,7 +11,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { element, escapeXml, optionalElement, XML_DECLARATION } from "./internal/xml.ts";
@@ -131,7 +131,7 @@ export const renderRssItem = (base: Origin.Origin, item: RssItem): string => {
     optionalElement("description", item.description),
     optionalElement("content:encoded", item.content),
     optionalElement("author", item.author),
-    ...Arr.map(item.categories ?? [], (category) => element("category", category)),
+    ...Array.map(item.categories ?? [], (category) => element("category", category)),
     guid(url, item),
     optionalDate("pubDate", item.publishedAt),
     "</item>",
@@ -175,7 +175,7 @@ export const renderRss = (channel: RssChannel, items: Iterable<RssItem>): string
     optionalElement("copyright", channel.copyright),
     optionalDate("lastBuildDate", channel.lastBuildDate),
     optionalElement("ttl", channel.ttl === undefined ? undefined : String(channel.ttl)),
-    ...Arr.map(Arr.fromIterable(items), (item) => renderRssItem(channel.base, item)),
+    ...Array.map(Array.fromIterable(items), (item) => renderRssItem(channel.base, item)),
     "</channel></rss>",
   ].join("");
 };

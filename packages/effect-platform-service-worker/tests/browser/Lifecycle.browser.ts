@@ -5,9 +5,9 @@
  * protocol, so those cases run in Chromium only.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schedule from "effect/Schedule";
 // Types `cdp()` as Playwright's session.
 
@@ -54,7 +54,7 @@ const eventually = <A>(effect: Effect.Effect<A, string>) =>
 const notes = (kind: string) =>
   attempt(async () => {
     const requests = await (await caches.open(`log-${kind}`)).keys();
-    return Arr.map(requests, (request) =>
+    return Array.map(requests, (request) =>
       decodeURIComponent(new URL(request.url).search.slice(1)),
     ).toSorted();
   });
@@ -62,7 +62,7 @@ const notes = (kind: string) =>
 const noted = (kind: string, entry: string) =>
   eventually(
     Effect.flatMap(notes(kind), (entries) =>
-      Arr.contains(entries, entry) ? Effect.void : Effect.fail(`no ${entry}`),
+      Array.contains(entries, entry) ? Effect.void : Effect.fail(`no ${entry}`),
     ),
   );
 
@@ -72,7 +72,7 @@ interface DevToolsSession {
 
 /** Vitest types its session as an empty interface; Playwright's has `send`. */
 const isDevToolsSession = (session: unknown): session is DevToolsSession =>
-  P.hasProperty(session, "send") && P.isFunction(session.send);
+  Predicate.hasProperty(session, "send") && Predicate.isFunction(session.send);
 
 const devTools = (method: string) =>
   Effect.suspend(() => {
@@ -112,6 +112,7 @@ const navigate = (kind: string, page = "answer") =>
 const discards = (kind: string) =>
   Effect.gen(function* () {
     const ended = yield* outcome(yield* register(kind));
+
     return { ended, notes: yield* notes(kind) };
   });
 

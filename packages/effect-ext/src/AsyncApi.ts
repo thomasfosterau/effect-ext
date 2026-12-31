@@ -13,13 +13,13 @@
  *
  * @since 0.5.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as JsonPointer from "effect/JsonPointer";
 import type * as JsonSchema from "effect/JsonSchema";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import * as Rpc from "effect/rpc/Rpc";
@@ -470,7 +470,7 @@ const addSome =
 const operationDocs = (
   context: Context.Context<never>,
 ): Pick<AsyncAPIOperation, "title" | "summary" | "description" | "tags" | "externalDocs"> => ({
-  ...R.getSomes({
+  ...Record.getSomes({
     title: Context.getOption(context, Title),
     summary: Context.getOption(context, Summary),
     description: Context.getOption(context, Description),
@@ -579,16 +579,16 @@ export const fromRpcGroup = <R extends Rpc.Any>(
   const builder = makeBuilder();
   const operationKey = keyAllocator();
 
-  const rpcs = Arr.filter(
-    Arr.filter(Arr.fromIterable(group.requests.values()), Rpc.isRpc),
+  const rpcs = Array.filter(
+    Array.filter(Array.fromIterable(group.requests.values()), Rpc.isRpc),
     (rpc) =>
       !Context.getOrElse(Context.merge(group.annotations, rpc.annotations), Exclude, () => false),
   );
-  const contracts = Arr.map(rpcs, (rpc) => {
+  const contracts = Array.map(rpcs, (rpc) => {
     const stream = Option.liftPredicate(rpc.successSchema, RpcSchema.isStreamSchema);
     const item = Option.match(stream, {
       onNone: () => rpc.successSchema,
-      onSome: (s) => s.success,
+      onSome: (state) => state.success,
     });
     return {
       rpc,
@@ -607,12 +607,12 @@ export const fromRpcGroup = <R extends Rpc.Any>(
           sampled: Schema.optionalKey(Schema.Boolean),
         }),
       ),
-      chunk: Option.map(stream, (s) =>
+      chunk: Option.map(stream, (state) =>
         builder.register(
           Schema.Struct({
             _tag: Schema.tag("Chunk"),
             requestId: RequestId,
-            values: Schema.NonEmptyArray(s.success),
+            values: Schema.NonEmptyArray(state.success),
           }),
         ),
       ),
@@ -628,7 +628,10 @@ export const fromRpcGroup = <R extends Rpc.Any>(
         : Option.some(builder.register(rpc.payloadSchema)),
       success: isVoid(item) ? Option.none() : Option.some(builder.register(item)),
       error: Option.liftPredicate(
-        Option.match(stream, { onNone: (): Schema.Top => rpc.errorSchema, onSome: (s) => s.error }),
+        Option.match(stream, {
+          onNone: (): Schema.Top => rpc.errorSchema,
+          onSome: (state) => state.error,
+        }),
         (error) => !SchemaAST.isNever(error.ast),
       ).pipe(Option.map(builder.register)),
     };
@@ -660,7 +663,7 @@ export const fromRpcGroup = <R extends Rpc.Any>(
   const byRequestId = { location: "$message.payload#/requestId" };
 
   const operations: Record<string, AsyncAPIOperation> = {};
-  Arr.forEach(contracts, (contract) => {
+  Array.forEach(contracts, (contract) => {
     const tag = contract.rpc._tag;
     const request = addMessage(`${tag}.Request`, {
       name: `${tag}.Request`,
@@ -691,7 +694,7 @@ export const fromRpcGroup = <R extends Rpc.Any>(
       "x-effect-rpc": {
         tag,
         stream: Option.isSome(contract.stream),
-        ...R.getSomes({
+        ...Record.getSomes({
           payload: Option.map(contract.payload, schema),
           success: Option.map(contract.success, schema),
           error: Option.map(contract.error, schema),
@@ -724,7 +727,7 @@ export const fromRpcGroup = <R extends Rpc.Any>(
       }),
     };
   };
-  if (Arr.some(contracts, (contract) => Option.isSome(contract.stream))) {
+  if (Array.some(contracts, (contract) => Option.isSome(contract.stream))) {
     control(
       "Ack",
       "receive",
@@ -760,7 +763,7 @@ export const fromRpcGroup = <R extends Rpc.Any>(
 
   const channel: AsyncAPIChannel = {
     address: options.channel?.address ?? "/rpc",
-    ...R.getSomes({
+    ...Record.getSomes({
       title: Option.fromUndefinedOr(options.channel?.title),
       summary: Option.fromUndefinedOr(options.channel?.summary),
       description: Option.fromUndefinedOr(options.channel?.description),
@@ -780,7 +783,7 @@ const document = (
   components: AsyncAPIComponents,
 ): AsyncAPISpec => ({
   asyncapi: ASYNCAPI_VERSION,
-  ...R.getSomes({ id: Option.fromUndefinedOr(options.id) }),
+  ...Record.getSomes({ id: Option.fromUndefinedOr(options.id) }),
   info: options.info,
   ...Option.match(Option.fromUndefinedOr(options.servers), {
     onNone: () => ({}),
@@ -795,7 +798,7 @@ const document = (
 /** `components.schemas`, left out when nothing is shared. */
 const sharedSchemas = (
   schemas: Readonly<Record<string, JsonSchema.JsonSchema>>,
-): Pick<AsyncAPIComponents, "schemas"> => (R.isEmptyRecord(schemas) ? {} : { schemas });
+): Pick<AsyncAPIComponents, "schemas"> => (Record.isEmptyRecord(schemas) ? {} : { schemas });
 
 /**
  * A schema's members when it is a union decoded member by member, else the
@@ -805,7 +808,7 @@ const members = (schema: Schema.Top): ReadonlyArray<Schema.Top> =>
   SchemaAST.isNever(schema.ast)
     ? []
     : SchemaAST.isUnion(schema.ast) && schema.ast.encoding === undefined
-      ? Arr.map(schema.ast.types, (ast) => Schema.make(ast))
+      ? Array.map(schema.ast.types, (ast) => Schema.make(ast))
       : [schema];
 
 /**
@@ -842,8 +845,8 @@ export const fromSocketApi = (
   const channelKey = keyAllocator();
   const operationKey = keyAllocator();
   const side = (schema: Schema.Top) =>
-    Arr.map(members(schema), (member) => ({ member, index: builder.register(member) }));
-  const endpoints = Arr.map(apis, (api) => ({
+    Array.map(members(schema), (member) => ({ member, index: builder.register(member) }));
+  const endpoints = Array.map(apis, (api) => ({
     api,
     id: channelKey(api.name),
     client: side(api.client),
@@ -854,26 +857,26 @@ export const fromSocketApi = (
   const channels: Record<string, AsyncAPIChannel> = {};
   const operations: Record<string, AsyncAPIOperation> = {};
 
-  Arr.forEach(endpoints, ({ api, id, client, server }) => {
+  Array.forEach(endpoints, ({ api, id, client, server }) => {
     const channelRef = ref(JsonPointer.formatUriFragment(["channels", id]));
     const channelMessages: Record<string, AsyncAPIReference> = {};
     const describe = (
       entries: ReadonlyArray<{ readonly member: Schema.Top; readonly index: number }>,
       fallback: string,
     ) =>
-      Arr.map(entries, ({ member, index }, i) => {
+      Array.map(entries, ({ member, index }, position) => {
         const payload = compiled.schemas[index] ?? {};
         const name = Option.getOrElse(
           Option.orElse(Option.fromUndefinedOr(SchemaAST.resolveIdentifier(member.ast)), () =>
             discriminant(payload, compiled.components),
           ),
-          () => (entries.length === 1 ? fallback : `${fallback}${i + 1}`),
+          () => (entries.length === 1 ? fallback : `${fallback}${position + 1}`),
         );
         const key = builder.messageKey(name);
         messages[key] = {
           name,
           payload,
-          ...R.getSomes({
+          ...Record.getSomes({
             title: Option.fromUndefinedOr(SchemaAST.resolveTitle(member.ast)),
             description: Option.fromUndefinedOr(SchemaAST.resolveDescription(member.ast)),
           }),
@@ -917,5 +920,5 @@ export const fromSocketApi = (
  * @since 0.5.0
  * @category guards
  */
-export const isReference = (u: unknown): u is AsyncAPIReference =>
-  P.hasProperty(u, "$ref") && P.isString(u.$ref);
+export const isReference = (input: unknown): input is AsyncAPIReference =>
+  Predicate.hasProperty(input, "$ref") && Predicate.isString(input.$ref);

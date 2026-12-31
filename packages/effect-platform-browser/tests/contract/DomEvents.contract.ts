@@ -3,7 +3,7 @@
  * and in each browser. Every case builds its own nodes.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
@@ -27,16 +27,16 @@ export const domEventsContract = (label: string): void => {
     it.live("events delivers every event, in order, lossless", () =>
       Effect.gen(function* () {
         const { child } = yield* tree;
-        const sent = Arr.makeBy(50, () => new Event("ping"));
+        const sent = Array.makeBy(50, () => new Event("ping"));
         const fiber = yield* DomEvents.events(child, "ping").pipe(
           Stream.take(sent.length),
           Stream.runCollect,
           Effect.forkChild,
         );
         yield* Effect.sleep("10 millis");
-        Arr.forEach(sent, (event) => child.dispatchEvent(event));
+        Array.forEach(sent, (event) => child.dispatchEvent(event));
         const received = yield* Fiber.join(fiber);
-        expect(received.every((event, i) => event === sent[i])).toBe(true);
+        expect(received.every((event, index) => event === sent[index])).toBe(true);
         expect(received).toHaveLength(sent.length);
       }).pipe(Effect.scoped),
     );

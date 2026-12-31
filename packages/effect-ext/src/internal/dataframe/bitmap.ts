@@ -11,12 +11,12 @@ export const bytes = (length: number): number => (length + 7) >> 3;
 export const make = (length: number): Uint8Array => new Uint8Array(bytes(length));
 
 /** Whether bit `i` is set. */
-export const get = (bitmap: Uint8Array, i: number): boolean =>
-  ((bitmap[i >> 3] >> (i & 7)) & 1) === 1;
+export const get = (bitmap: Uint8Array, index: number): boolean =>
+  ((bitmap[index >> 3] >> (index & 7)) & 1) === 1;
 
-/** Sets bit `i`. */
-export const set = (bitmap: Uint8Array, i: number): void => {
-  bitmap[i >> 3] |= 1 << (i & 7);
+/** Sets bit `index`. */
+export const set = (bitmap: Uint8Array, index: number): void => {
+  bitmap[index >> 3] |= 1 << (index & 7);
 };
 
 /** An empty bitmap, standing in for "every element is valid" in a hot loop. */
@@ -33,13 +33,13 @@ export const read = (
 
 /** Drops a bitmap whose every bit up to `length` is set. */
 export const normalise = (bitmap: Uint8Array, length: number): Option.Option<Uint8Array> => {
-  for (let i = 0; i < length; i++) if (!get(bitmap, i)) return Option.some(bitmap);
+  for (let index = 0; index < length; index++) if (!get(bitmap, index)) return Option.some(bitmap);
   return Option.none();
 };
 
 /** How many of the first `length` bits are clear. */
 export const countNulls = (bitmap: Uint8Array, length: number): number => {
   let nulls = 0;
-  for (let i = 0; i < length; i++) if (!get(bitmap, i)) nulls++;
+  for (let index = 0; index < length; index++) if (!get(bitmap, index)) nulls++;
   return nulls;
 };

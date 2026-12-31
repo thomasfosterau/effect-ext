@@ -26,14 +26,14 @@
  * @since 0.1.0
  */
 import * as Panic from "./Panic.ts";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { format } from "effect/Formatter";
 import { dual } from "effect/Function";
 import { NodeInspectSymbol } from "effect/Inspectable";
 import * as Option from "effect/Option";
 import { pipeArguments, type Pipeable } from "effect/Pipeable";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import type * as Scope from "effect/Scope";
 import * as Allocator from "./Allocator.ts";
@@ -166,7 +166,7 @@ class VecImpl<A, L extends Layout.Layout<A>> implements Vec<A, L> {
   [Symbol.iterator](): Iterator<A> {
     return indexed(
       () => this.len,
-      (i) => this.read(i),
+      (index) => this.read(index),
     );
   }
 
@@ -175,7 +175,7 @@ class VecImpl<A, L extends Layout.Layout<A>> implements Vec<A, L> {
   }
 
   toJSON() {
-    return { _id: "Vec" as const, layout: this.layout._tag, values: Array.from(this) };
+    return { _id: "Vec" as const, layout: this.layout._tag, values: globalThis.Array.from(this) };
   }
 
   toString() {
@@ -228,7 +228,8 @@ const isIndex = (self: VecImpl<any, any>, index: number) =>
  * @since 0.1.0
  * @category guards
  */
-export const isVec = (u: unknown): u is Vec<unknown> => P.hasProperty(u, TypeId);
+export const isVec = (input: unknown): input is Vec<unknown> =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Creates an empty vector using the current allocator. Memory is only
@@ -315,8 +316,9 @@ export const fromIterable = <L extends Layout.Any>(
   layout: L,
   elements: Iterable<Layout.Type<L>>,
 ): Effect.Effect<Vec<Layout.Type<L>, L>, Allocator.AllocationError> =>
-  Effect.tap(make(layout, { capacity: Array.isArray(elements) ? elements.length : 0 }), (self) =>
-    extend(self, elements),
+  Effect.tap(
+    make(layout, { capacity: globalThis.Array.isArray(elements) ? elements.length : 0 }),
+    (self) => extend(self, elements),
   );
 
 /**
@@ -340,14 +342,14 @@ export const fromIterable = <L extends Layout.Any>(
  */
 export const free = <A, L extends Layout.Layout<A>>(self: Vec<A, L>): Effect.Effect<void> =>
   Effect.sync(() => {
-    const s = impl(self);
-    if (Option.isSome(s.block)) {
-      s.allocator.deallocate(s.block.value);
-      s.block = Option.none();
-      s.view = emptyView;
+    const vecImpl = impl(self);
+    if (Option.isSome(vecImpl.block)) {
+      vecImpl.allocator.deallocate(vecImpl.block.value);
+      vecImpl.block = Option.none();
+      vecImpl.view = emptyView;
     }
-    s.cap = 0;
-    s.len = 0;
+    vecImpl.cap = 0;
+    vecImpl.len = 0;
   });
 
 /**
@@ -430,8 +432,8 @@ export const get: {
   (index: number): <A, L extends Layout.Layout<A>>(self: Vec<A, L>) => Option.Option<A>;
   <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number): Option.Option<A>;
 } = dual(2, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number) => {
-  const s = impl(self);
-  return isIndex(s, index) ? Option.some(s.read(index)) : Option.none();
+  const vecImpl = impl(self);
+  return isIndex(vecImpl, index) ? Option.some(vecImpl.read(index)) : Option.none();
 });
 
 /**
@@ -456,9 +458,9 @@ export const getUnsafe: {
   (index: number): <A, L extends Layout.Layout<A>>(self: Vec<A, L>) => A;
   <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number): A;
 } = dual(2, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number) => {
-  const s = impl(self);
-  checkIndex(s, index);
-  return s.read(index);
+  const vecImpl = impl(self);
+  checkIndex(vecImpl, index);
+  return vecImpl.read(index);
 });
 
 /**
@@ -485,9 +487,9 @@ export const set: {
   <A>(index: number, value: A): <L extends Layout.Layout<A>>(self: Vec<A, L>) => boolean;
   <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number, value: A): boolean;
 } = dual(3, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number, value: A) => {
-  const s = impl(self);
-  if (!isIndex(s, index)) return false;
-  s.write(index, value);
+  const vecImpl = impl(self);
+  if (!isIndex(vecImpl, index)) return false;
+  vecImpl.write(index, value);
   return true;
 });
 
@@ -514,9 +516,9 @@ export const setUnsafe: {
   <A>(index: number, value: A): <L extends Layout.Layout<A>>(self: Vec<A, L>) => void;
   <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number, value: A): void;
 } = dual(3, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number, value: A) => {
-  const s = impl(self);
-  checkIndex(s, index);
-  s.write(index, value);
+  const vecImpl = impl(self);
+  checkIndex(vecImpl, index);
+  vecImpl.write(index, value);
 });
 
 /**
@@ -558,9 +560,9 @@ export const at: {
 } = dual(
   2,
   <F extends Layout.Fields>(self: Vec<Layout.StructType<F>, Layout.Struct<F>>, index: number) => {
-    const s = impl(self);
-    return isIndex(s, index)
-      ? Option.some(BufferStruct.view(s.layout, s.view, index * s.stride))
+    const vecImpl = impl(self);
+    return isIndex(vecImpl, index)
+      ? Option.some(BufferStruct.view(vecImpl.layout, vecImpl.view, index * vecImpl.stride))
       : Option.none();
   },
 );
@@ -664,10 +666,10 @@ export const shrinkToFit = <A, L extends Layout.Layout<A>>(
   self: Vec<A, L>,
 ): Effect.Effect<void, Allocator.AllocationError> =>
   Effect.suspend(() => {
-    const s = impl(self);
-    if (Option.isNone(s.block) || s.len === s.capacity) return Effect.void;
-    if (s.len === 0) return free(self);
-    return Effect.fromResult(s.resize(s.len));
+    const vecImpl = impl(self);
+    if (Option.isNone(vecImpl.block) || vecImpl.len === vecImpl.capacity) return Effect.void;
+    if (vecImpl.len === 0) return free(self);
+    return Effect.fromResult(vecImpl.resize(vecImpl.len));
   });
 
 /**
@@ -700,10 +702,10 @@ export const push: {
   ): Effect.Effect<void, Allocator.AllocationError>;
 } = dual(2, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, value: A) =>
   Effect.suspend(() => {
-    const s = impl(self);
-    const result = s.reserve(1);
+    const vecImpl = impl(self);
+    const result = vecImpl.reserve(1);
     if (Result.isFailure(result)) return Effect.fail(result.failure);
-    s.write(s.len++, value);
+    vecImpl.write(vecImpl.len++, value);
     return Effect.void;
   }),
 );
@@ -741,12 +743,12 @@ export const pushResult: {
     value: A,
   ): Result.Result<void, Allocator.AllocationError>;
 } = dual(2, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, value: A) => {
-  const s = impl(self);
-  if (s.len >= s.cap) {
-    const result = s.reserve(1);
+  const vecImpl = impl(self);
+  if (vecImpl.len >= vecImpl.cap) {
+    const result = vecImpl.reserve(1);
     if (Result.isFailure(result)) return result;
   }
-  s.pushUnsafe(value);
+  vecImpl.pushUnsafe(value);
   return Result.void;
 });
 
@@ -807,11 +809,11 @@ export const setLenUnsafe: {
   (length: number): <A, L extends Layout.Layout<A>>(self: Vec<A, L>) => void;
   <A, L extends Layout.Layout<A>>(self: Vec<A, L>, length: number): void;
 } = dual(2, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, newLength: number) => {
-  const s = impl(self);
-  if (!Number.isSafeInteger(newLength) || newLength < 0 || newLength > s.cap) {
-    throw new Panic.CapacityError({ type: "Vec", length: newLength, capacity: s.cap });
+  const vecImpl = impl(self);
+  if (!Number.isSafeInteger(newLength) || newLength < 0 || newLength > vecImpl.cap) {
+    throw new Panic.CapacityError({ type: "Vec", length: newLength, capacity: vecImpl.cap });
   }
-  s.len = newLength;
+  vecImpl.len = newLength;
 });
 
 /**
@@ -846,11 +848,11 @@ export const extend: {
   ): Effect.Effect<void, Allocator.AllocationError>;
 } = dual(2, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, elements: Iterable<A>) =>
   Effect.suspend(() => {
-    const s = impl(self);
-    const values = Arr.fromIterable(elements);
-    const result = s.reserve(values.length);
+    const vecImpl = impl(self);
+    const values = Array.fromIterable(elements);
+    const result = vecImpl.reserve(values.length);
     if (Result.isFailure(result)) return Effect.fail(result.failure);
-    values.forEach((value) => s.write(s.len++, value));
+    values.forEach((value) => vecImpl.write(vecImpl.len++, value));
     return Effect.void;
   }),
 );
@@ -891,15 +893,23 @@ export const insert: {
   ): Effect.Effect<void, Allocator.AllocationError>;
 } = dual(3, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number, value: A) =>
   Effect.suspend(() => {
-    const s = impl(self);
-    if (!Number.isSafeInteger(index) || index < 0 || index > s.len) {
-      return Effect.die(new Panic.IndexOutOfBoundsError({ type: "Vec", index, length: s.len }));
+    const vecImpl = impl(self);
+    if (!Number.isSafeInteger(index) || index < 0 || index > vecImpl.len) {
+      return Effect.die(
+        new Panic.IndexOutOfBoundsError({ type: "Vec", index, length: vecImpl.len }),
+      );
     }
-    const result = s.reserve(1);
+    const result = vecImpl.reserve(1);
     if (Result.isFailure(result)) return Effect.fail(result.failure);
-    s.bytes().copyWithin((index + 1) * s.stride, index * s.stride, s.len * s.stride);
-    s.write(index, value);
-    s.len++;
+    vecImpl
+      .bytes()
+      .copyWithin(
+        (index + 1) * vecImpl.stride,
+        index * vecImpl.stride,
+        vecImpl.len * vecImpl.stride,
+      );
+    vecImpl.write(index, value);
+    vecImpl.len++;
     return Effect.void;
   }),
 );
@@ -924,9 +934,9 @@ export const insert: {
  * @category mutations
  */
 export const pop = <A, L extends Layout.Layout<A>>(self: Vec<A, L>): Option.Option<A> => {
-  const s = impl(self);
-  if (s.len === 0) return Option.none();
-  return Option.some(s.read(--s.len));
+  const vecImpl = impl(self);
+  if (vecImpl.len === 0) return Option.none();
+  return Option.some(vecImpl.read(--vecImpl.len));
 };
 
 /**
@@ -952,11 +962,13 @@ export const remove: {
   (index: number): <A, L extends Layout.Layout<A>>(self: Vec<A, L>) => Option.Option<A>;
   <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number): Option.Option<A>;
 } = dual(2, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number) => {
-  const s = impl(self);
-  if (!isIndex(s, index)) return Option.none();
-  const value = s.read(index);
-  s.bytes().copyWithin(index * s.stride, (index + 1) * s.stride, s.len * s.stride);
-  s.len--;
+  const vecImpl = impl(self);
+  if (!isIndex(vecImpl, index)) return Option.none();
+  const value = vecImpl.read(index);
+  vecImpl
+    .bytes()
+    .copyWithin(index * vecImpl.stride, (index + 1) * vecImpl.stride, vecImpl.len * vecImpl.stride);
+  vecImpl.len--;
   return Option.some(value);
 });
 
@@ -988,12 +1000,14 @@ export const swapRemove: {
   (index: number): <A, L extends Layout.Layout<A>>(self: Vec<A, L>) => Option.Option<A>;
   <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number): Option.Option<A>;
 } = dual(2, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, index: number) => {
-  const s = impl(self);
-  if (!isIndex(s, index)) return Option.none();
-  const value = s.read(index);
-  const last = --s.len;
+  const vecImpl = impl(self);
+  if (!isIndex(vecImpl, index)) return Option.none();
+  const value = vecImpl.read(index);
+  const last = --vecImpl.len;
   if (index !== last) {
-    s.bytes().copyWithin(index * s.stride, last * s.stride, (last + 1) * s.stride);
+    vecImpl
+      .bytes()
+      .copyWithin(index * vecImpl.stride, last * vecImpl.stride, (last + 1) * vecImpl.stride);
   }
   return Option.some(value);
 });
@@ -1021,8 +1035,8 @@ export const truncate: {
   (length: number): <A, L extends Layout.Layout<A>>(self: Vec<A, L>) => void;
   <A, L extends Layout.Layout<A>>(self: Vec<A, L>, length: number): void;
 } = dual(2, <A, L extends Layout.Layout<A>>(self: Vec<A, L>, newLength: number) => {
-  const s = impl(self);
-  if (newLength < s.len) s.len = Math.max(0, Math.floor(newLength));
+  const vecImpl = impl(self);
+  if (newLength < vecImpl.len) vecImpl.len = Math.max(0, Math.floor(newLength));
 });
 
 /**
@@ -1065,7 +1079,7 @@ export const clear = <A, L extends Layout.Layout<A>>(self: Vec<A, L>): void => {
  * @category converters
  */
 export const toArray = <A, L extends Layout.Layout<A>>(self: Vec<A, L>): Array<A> =>
-  Array.from(self);
+  globalThis.Array.from(self);
 
 /**
  * The raw bytes of the elements (a view, not a copy). Invalidated when the
@@ -1086,8 +1100,8 @@ export const toArray = <A, L extends Layout.Layout<A>>(self: Vec<A, L>): Array<A
  * @category converters
  */
 export const bytes = <A, L extends Layout.Layout<A>>(self: Vec<A, L>): Uint8Array => {
-  const s = impl(self);
-  return s.bytes().subarray(0, s.len * s.stride);
+  const vecImpl = impl(self);
+  return vecImpl.bytes().subarray(0, vecImpl.len * vecImpl.stride);
 };
 
 /**
@@ -1112,10 +1126,10 @@ export const bytes = <A, L extends Layout.Layout<A>>(self: Vec<A, L>): Uint8Arra
 export const typedArray = <L extends Layout.AnyPrimitive>(
   self: Vec<Layout.Type<L>, L>,
 ): Layout.TypedArrayOf<L> => {
-  const s = impl(self);
-  return Option.match(s.block, {
-    onNone: () => new s.layout.TypedArray(new ArrayBuffer(0), 0, 0),
-    onSome: (block) => new s.layout.TypedArray(block.buffer, block.byteOffset, s.len),
+  const vecImpl = impl(self);
+  return Option.match(vecImpl.block, {
+    onNone: () => new vecImpl.layout.TypedArray(new ArrayBuffer(0), 0, 0),
+    onSome: (block) => new vecImpl.layout.TypedArray(block.buffer, block.byteOffset, vecImpl.len),
   });
 };
 
@@ -1148,9 +1162,9 @@ export const typedArray = <L extends Layout.AnyPrimitive>(
 export const spareCapacity = <L extends Layout.AnyPrimitive>(
   self: Vec<Layout.Type<L>, L>,
 ): Layout.TypedArrayOf<L> => {
-  const s = impl(self);
-  const spare = s.spare();
-  return new s.layout.TypedArray(spare.buffer, spare.byteOffset, spare.length);
+  const vecImpl = impl(self);
+  const spare = vecImpl.spare();
+  return new vecImpl.layout.TypedArray(spare.buffer, spare.byteOffset, spare.length);
 };
 
 /**
@@ -1180,7 +1194,7 @@ export const spareCapacity = <L extends Layout.AnyPrimitive>(
  * @category converters
  */
 export const spareBytes = <A, L extends Layout.Layout<A>>(self: Vec<A, L>): Uint8Array => {
-  const s = impl(self);
-  const spare = s.spare();
-  return new Uint8Array(spare.buffer, spare.byteOffset, spare.length * s.stride);
+  const vecImpl = impl(self);
+  const spare = vecImpl.spare();
+  return new Uint8Array(spare.buffer, spare.byteOffset, spare.length * vecImpl.stride);
 };

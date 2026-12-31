@@ -12,7 +12,8 @@ export function* iterateWhile<A>(
   cont: (a: A) => boolean,
   next: (a: A) => A,
 ): IterableIterator<A> {
-  for (let x = start; cont(x); x = next(x)) yield x;
+  for (let currentStart = start; cont(currentStart); currentStart = next(currentStart))
+    yield currentStart;
 }
 
 /**
@@ -23,8 +24,8 @@ export function* iterateWhile<A>(
  * @internal
  */
 export function* evenlySpaced(start: number, end: number, count: number): IterableIterator<number> {
-  for (let k = 0; k < count; k++)
-    yield k === count - 1 ? end : start + ((end - start) * k) / (count - 1);
+  for (let position = 0; position < count; position++)
+    yield position === count - 1 ? end : start + ((end - start) * position) / (count - 1);
 }
 
 /**
@@ -34,11 +35,11 @@ export function* evenlySpaced(start: number, end: number, count: number): Iterab
 export const foldWhileSome = <A, B>(
   values: Iterable<A>,
   initial: B,
-  f: (acc: B, a: A) => Option.Option<B>,
+  transform: (acc: B, a: A) => Option.Option<B>,
 ) => {
   let acc = initial;
-  for (const a of values) {
-    const next = f(acc, a);
+  for (const value of values) {
+    const next = transform(acc, value);
     if (Option.isNone(next)) return next;
     acc = next.value;
   }
@@ -51,12 +52,12 @@ export const foldWhileSome = <A, B>(
  */
 export const powBySquaring = <A>(one: A, mul: (x: A, y: A) => A, base: A, exp: number): A => {
   let result = one;
-  let b = base;
-  let e = exp;
-  while (e > 0) {
-    if (e % 2 === 1) result = mul(result, b);
-    e = Math.floor(e / 2);
-    if (e > 0) b = mul(b, b);
+  let currentBase = base;
+  let currentExp = exp;
+  while (currentExp > 0) {
+    if (currentExp % 2 === 1) result = mul(result, currentBase);
+    currentExp = Math.floor(currentExp / 2);
+    if (currentExp > 0) currentBase = mul(currentBase, currentBase);
   }
   return result;
 };
@@ -68,15 +69,15 @@ export interface EuclidOps<A> {
 }
 
 /** Euclid's algorithm over `x, y` (callers pass absolute values). @internal */
-export const euclid = <A>(I: EuclidOps<A>, a: A, b: A): A => {
-  let x = a;
-  let y = b;
-  while (!I.isZero(y)) {
-    const r = I.rem(x, y);
-    x = y;
-    y = r;
+export const euclid = <A>(euclidOps: EuclidOps<A>, first: A, second: A): A => {
+  let item = first;
+  let other = second;
+  while (!euclidOps.isZero(other)) {
+    const remResult = euclidOps.rem(item, other);
+    item = other;
+    other = remResult;
   }
-  return x;
+  return item;
 };
 
 /** The operations the extended Euclidean algorithm needs. @internal */
@@ -94,18 +95,24 @@ export interface ExtendedEuclidOps<A> {
  * non-zero remainder and its Bézout coefficients. @internal
  */
 export const extendedEuclid = <A>(
-  I: ExtendedEuclidOps<A>,
-  a: A,
-  b: A,
+  extendedEuclidOps: ExtendedEuclidOps<A>,
+  first: A,
+  second: A,
 ): readonly [r: A, s: A, t: A] => {
-  let [oldR, r] = [a, b];
-  let [oldS, s] = [I.one, I.zero];
-  let [oldT, t] = [I.zero, I.one];
-  while (!I.isZero(r)) {
-    const q = I.div(oldR, r);
-    [oldR, r] = [r, I.sub(oldR, I.mul(q, r))];
-    [oldS, s] = [s, I.sub(oldS, I.mul(q, s))];
-    [oldT, t] = [t, I.sub(oldT, I.mul(q, t))];
+  let [oldR, result] = [first, second];
+  let [oldS, state] = [extendedEuclidOps.one, extendedEuclidOps.zero];
+  let [oldT, target] = [extendedEuclidOps.zero, extendedEuclidOps.one];
+  while (!extendedEuclidOps.isZero(result)) {
+    const divResult = extendedEuclidOps.div(oldR, result);
+    [oldR, result] = [
+      result,
+      extendedEuclidOps.sub(oldR, extendedEuclidOps.mul(divResult, result)),
+    ];
+    [oldS, state] = [state, extendedEuclidOps.sub(oldS, extendedEuclidOps.mul(divResult, state))];
+    [oldT, target] = [
+      target,
+      extendedEuclidOps.sub(oldT, extendedEuclidOps.mul(divResult, target)),
+    ];
   }
   return [oldR, oldS, oldT];
 };

@@ -19,7 +19,7 @@
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Canonical from "./internal/canonical-string.ts";
 import * as LanguageTag from "./langtag/language-tag.ts";
@@ -266,7 +266,7 @@ export const preferences = (self: Locale): Preferences => {
   const locale = toIntl(self);
   // `numeric` reads `false` both when it is off and when it is not stated.
   const stated = KEYS.filter((key) => locale[key] !== undefined && locale[key] !== false);
-  return R.fromEntries(stated.map((key) => [key, locale[key]]));
+  return Record.fromEntries(stated.map((key) => [key, locale[key]]));
 };
 
 /**

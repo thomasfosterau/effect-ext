@@ -248,7 +248,8 @@ const consumeRules = (
 };
 
 const isImportantIdent = (value: ComponentValue): boolean =>
-  value._tag === "Ident" && value.value.replace(/[A-Z]/g, (c) => c.toLowerCase()) === "important";
+  value._tag === "Ident" &&
+  value.value.replace(/[A-Z]/g, (character) => character.toLowerCase()) === "important";
 
 /** §5.4.6: a declaration from an ident and the component values after it. */
 const consumeDeclaration = (

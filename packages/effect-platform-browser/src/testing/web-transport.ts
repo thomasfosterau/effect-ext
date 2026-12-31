@@ -6,7 +6,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -106,7 +106,7 @@ class Link {
     return new TransformStream<A, A>(
       {
         start: (controller) => {
-          this.#controllers = Arr.append(this.#controllers, controller);
+          this.#controllers = Array.append(this.#controllers, controller);
         },
       },
       strategy,
@@ -114,18 +114,18 @@ class Link {
     );
   }
   end(info: CloseInfoLike): void {
-    Arr.forEach(this.#settle, ({ end }) => end(info));
+    Array.forEach(this.#settle, ({ end }) => end(info));
     this.#fail(sessionError("the session is closed"));
   }
   lose(message: string): void {
     const cause = sessionError(message);
-    Arr.forEach(this.#settle, ({ lose }) => lose(cause));
+    Array.forEach(this.#settle, ({ lose }) => lose(cause));
     this.#fail(cause);
   }
   #fail(cause: Error): void {
     const controllers = this.#controllers;
     this.#controllers = [];
-    Arr.forEach(controllers, (controller) => controller.error(cause));
+    Array.forEach(controllers, (controller) => controller.error(cause));
   }
 }
 
@@ -247,7 +247,7 @@ export const make = (options?: Options): Effect.Effect<Fixture> =>
         refuseNext: Effect.sync(() => {
           refusal.next = true;
         }),
-        drop: Effect.sync(() => Arr.forEach(links, (link) => link.lose("the network went"))),
+        drop: Effect.sync(() => Array.forEach(links, (link) => link.lose("the network went"))),
       }),
     };
   });

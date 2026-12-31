@@ -4,7 +4,7 @@
  * reads back what its formatter writes.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -42,7 +42,7 @@ const fuzzRuns = Config.Int("FUZZ_RUNS").pipe(Config.withDefault(400));
 /** Far above what 20,000 characters take, far below exponential time. */
 const SLOW_MS = 3000;
 
-type Samples = Arr.NonEmptyReadonlyArray<string>;
+type Samples = Array.NonEmptyReadonlyArray<string>;
 
 /**
  * Runs `check` on mutations of `samples` and fails with the seeds it returns
@@ -50,7 +50,7 @@ type Samples = Arr.NonEmptyReadonlyArray<string>;
  */
 const fuzz = <E>(samples: Samples, check: (text: string) => Effect.Effect<boolean, E>) =>
   Effect.gen(function* () {
-    const seeds = Arr.range(1, yield* fuzzRuns);
+    const seeds = Array.range(1, yield* fuzzRuns);
     const failing = yield* Effect.filter(seeds, (seed) =>
       Effect.suspend(() => {
         const start = performance.now();
@@ -69,6 +69,7 @@ const readsBack =
   (text: string) =>
     Effect.gen(function* () {
       const written = format(yield* parse(text));
+
       return format(yield* Effect.orDie(parse(written))) === written;
     });
 

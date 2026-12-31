@@ -7,7 +7,7 @@
  * case; {@link canonicalCase} puts it back.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 
 /** One extension: its singleton and the subtags after it, lowercase. */
@@ -66,7 +66,7 @@ const GRANDFATHERED: ReadonlyArray<string> = [
 
 /** The registered form of a grandfathered tag, matched case-insensitively. */
 const grandfathered = (lower: string): Option.Option<string> =>
-  Arr.findFirst(GRANDFATHERED, (tag) => tag.toLowerCase() === lower);
+  Array.findFirst(GRANDFATHERED, (tag) => tag.toLowerCase() === lower);
 
 const ALPHA = /^[a-z]+$/;
 
@@ -84,7 +84,7 @@ const PRIVATEUSE = /^x(?<privateuse>(?:-[a-z0-9]{1,8})+)$/;
 
 /** `-a-b-c` → `["a", "b", "c"]`; `""` or `undefined` → `[]`. */
 const subtagsOf = (group: Option.Option<string>): ReadonlyArray<string> =>
-  Arr.filter(Option.getOrElse(group, () => "").split("-"), (subtag) => subtag !== "");
+  Array.filter(Option.getOrElse(group, () => "").split("-"), (subtag) => subtag !== "");
 
 /** A singleton: one alphanumeric character other than `x`, which opens private use. */
 const isSingleton = (subtag: string): boolean => subtag.length === 1 && subtag !== "x";
@@ -93,13 +93,13 @@ const NO_EXTENSIONS: ReadonlyArray<ExtensionParts> = [];
 
 /** `-u-ca-chinese-a-foo` → one entry per singleton, with the subtags after it. */
 const extensionsOf = (group: Option.Option<string>): ReadonlyArray<ExtensionParts> =>
-  Arr.reduce(subtagsOf(group), NO_EXTENSIONS, (found, subtag) => {
+  Array.reduce(subtagsOf(group), NO_EXTENSIONS, (found, subtag) => {
     if (isSingleton(subtag)) return [...found, { singleton: subtag, subtags: [] }];
-    const last = Arr.last(found);
+    const last = Array.last(found);
     return Option.match(last, {
       onNone: () => found,
       onSome: (extension) => [
-        ...Arr.dropRight(found, 1),
+        ...Array.dropRight(found, 1),
         { singleton: extension.singleton, subtags: [...extension.subtags, subtag] },
       ],
     });

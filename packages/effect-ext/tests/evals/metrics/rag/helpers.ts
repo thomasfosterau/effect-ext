@@ -62,6 +62,7 @@ export const makeJudgeStub = (
         }),
       streamText: () => Stream.die("streamText is not used by the RAG metrics"),
     });
+
     return { model, calls };
   });
 

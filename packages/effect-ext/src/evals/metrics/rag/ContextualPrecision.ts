@@ -26,7 +26,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { LanguageModel } from "effect/ai";
@@ -58,7 +58,7 @@ export const weightedCumulativePrecision = (relevance: ReadonlyArray<boolean>): 
   const relevantCount = relevance.filter(Boolean).length;
   if (relevantCount === 0) return 0;
 
-  const { sum } = Arr.reduce(
+  const { sum } = Array.reduce(
     relevance,
     { sum: 0, runningRelevant: 0 },
     (state, isRelevant, position) =>
@@ -73,7 +73,7 @@ export const weightedCumulativePrecision = (relevance: ReadonlyArray<boolean>): 
 };
 
 const summarizePrecisionVerdicts = (verdicts: ReadonlyArray<Verdict>): string => {
-  if (Arr.isReadonlyArrayEmpty(verdicts)) return "No retrieved context to evaluate.";
+  if (Array.isReadonlyArrayEmpty(verdicts)) return "No retrieved context to evaluate.";
 
   let relevantCount = 0;
   const irrelevant: string[] = [];
@@ -92,7 +92,7 @@ const summarizePrecisionVerdicts = (verdicts: ReadonlyArray<Verdict>): string =>
   });
 
   const summary = `${relevantCount}/${verdicts.length} retrieved chunks relevant.`;
-  return Arr.isReadonlyArrayNonEmpty(irrelevant) ? [summary, ...irrelevant].join("\n") : summary;
+  return Array.isReadonlyArrayNonEmpty(irrelevant) ? [summary, ...irrelevant].join("\n") : summary;
 };
 
 /**
@@ -123,7 +123,7 @@ export const contextualPrecision = <Case extends RagCase = RagCase>(
         const expected = yield* requireExpected(name, evalCase);
         const retrievedContext = yield* requireRetrievedContext(name, evalCase);
 
-        if (Arr.isReadonlyArrayEmpty(retrievedContext)) {
+        if (Array.isReadonlyArrayEmpty(retrievedContext)) {
           return {
             score: 0,
             reason: "No retrieved context to evaluate.",

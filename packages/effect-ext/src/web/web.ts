@@ -12,17 +12,17 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import { pipe } from "effect/Function";
 import * as Headers from "effect/http/Headers";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 
 /**
  * The spellings Title-Case gets wrong, keyed by lower-cased name.
  */
-const IRREGULAR_HEADER_NAMES: R.ReadonlyRecord<string, string> = {
+const IRREGULAR_HEADER_NAMES: Record.ReadonlyRecord<string, string> = {
   dnt: "DNT",
   etag: "ETag",
   te: "TE",
@@ -39,10 +39,12 @@ const IRREGULAR_HEADER_NAMES: R.ReadonlyRecord<string, string> = {
  * with the few irregular names spelled as their specifications do.
  */
 const canonicalHeaderName = (name: string): string => {
-  const lower = Str.toLowerCase(name);
+  const lower = String.toLowerCase(name);
   return pipe(
-    R.get(IRREGULAR_HEADER_NAMES, lower),
-    Option.getOrElse(() => pipe(Str.split(lower, "-"), Arr.map(Str.capitalize), Arr.join("-"))),
+    Record.get(IRREGULAR_HEADER_NAMES, lower),
+    Option.getOrElse(() =>
+      pipe(String.split(lower, "-"), Array.map(String.capitalize), Array.join("-")),
+    ),
   );
 };
 
@@ -109,7 +111,7 @@ export const updateWebHeaders = (
 ): Response => {
   const previous = Headers.fromInput(response.headers);
   const changes = headerChanges(previous, policy(previous));
-  if (Arr.isReadonlyArrayEmpty(changes.set) && Arr.isReadonlyArrayEmpty(changes.remove)) {
+  if (Array.isReadonlyArrayEmpty(changes.set) && Array.isReadonlyArrayEmpty(changes.remove)) {
     return response;
   }
   const stamped = new Response(response.body, response);

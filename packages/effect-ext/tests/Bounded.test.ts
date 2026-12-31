@@ -20,13 +20,13 @@
 
 import { describe, expect, it } from "vite-plus/test";
 import * as Exit from "effect/Exit";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Bounded } from "@thomasfosterau/effect-ext";
 
-const A = "00000000-0000-4000-8000-000000000000";
-const B = "00000000-0000-4000-8000-000000000001";
+const firstText = "00000000-0000-4000-8000-000000000000";
+const secondText = "00000000-0000-4000-8000-000000000001";
 
 const accepts = (schema: Schema.Codec<unknown, unknown>, value: Schema.Json): boolean =>
   Exit.isSuccess(Schema.decodeExit(schema)(value));
@@ -88,8 +88,8 @@ describe("pageLimit / PageOffset", () => {
 
   it("has no default page cap", () => {
     // packages/effect-ext/AGENTS.md: a page cap is a parameter, never a default.
-    expect(R.keys(Bounded)).not.toContain("PageLimit");
-    expect(R.keys(Bounded)).not.toContain("MAX_PAGE_LIMIT");
+    expect(Record.keys(Bounded)).not.toContain("PageLimit");
+    expect(Record.keys(Bounded)).not.toContain("MAX_PAGE_LIMIT");
   });
 });
 
@@ -160,7 +160,7 @@ describe("requiredPagination — the required window", () => {
 describe("FlatQuery parity", () => {
   it("pagination decodes offset before limit, as FlatQuery does", () => {
     const decoded = Schema.decodeSync(Schema.Struct(Bounded.pagination({ maxLimit: 100 })))({});
-    expect(R.keys(decoded)).toEqual(["offset", "limit"]);
+    expect(Record.keys(decoded)).toEqual(["offset", "limit"]);
   });
 
   it("the id-list bound is FlatQuery's DEFAULT_MAX_ID_LIST", () => {
@@ -168,12 +168,17 @@ describe("FlatQuery parity", () => {
   });
 
   it("IdList keeps repeats by default, as FlatQuery's does", () => {
-    expect(Schema.decodeSync(Bounded.IdList)(`${A},${A}`)).toEqual([A, A]);
+    expect(Schema.decodeSync(Bounded.IdList)(`${firstText},${firstText}`)).toEqual([
+      firstText,
+      firstText,
+    ]);
   });
 
   it("IdList re-encodes to exactly the wire value it decoded", () => {
-    const decoded = Schema.decodeSync(Bounded.IdList)(`${B},${A},${B}`);
-    expect(Schema.encodeSync(Bounded.IdList)(decoded)).toBe(`${B},${A},${B}`);
+    const decoded = Schema.decodeSync(Bounded.IdList)(`${secondText},${firstText},${secondText}`);
+    expect(Schema.encodeSync(Bounded.IdList)(decoded)).toBe(
+      `${secondText},${firstText},${secondText}`,
+    );
   });
 });
 
@@ -181,44 +186,46 @@ describe("IdList — the filter[ids] codec", () => {
   const decode = Schema.decodeUnknownSync(Bounded.IdList);
 
   it("decodes a comma-separated string", () => {
-    expect(decode(`${A},${B}`)).toEqual([A, B]);
+    expect(decode(`${firstText},${secondText}`)).toEqual([firstText, secondText]);
   });
 
   it("decodes a repeated query key, which UrlParams reports as an array", () => {
     // `effect/http`'s `UrlParams.toRecord` maps a key seen once to a
     // string and a repeated key to an array; a schema accepting only one of
     // the two 400s on a perfectly ordinary request.
-    expect(decode([A, B])).toEqual([A, B]);
+    expect(decode([firstText, secondText])).toEqual([firstText, secondText]);
   });
 
   it("refuses an empty list and a non-UUID member", () => {
     // An empty list would render as `id IN ()`, which Postgres rejects.
     expect(accepts(Bounded.IdList, "")).toBe(false);
     expect(accepts(Bounded.IdList, [])).toBe(false);
-    expect(accepts(Bounded.IdList, `${A},nonsense`)).toBe(false);
+    expect(accepts(Bounded.IdList, `${firstText},nonsense`)).toBe(false);
   });
 
   it("is bounded, so a hostile filter cannot drive an arbitrarily wide IN", () => {
-    const many = Array.from({ length: Bounded.DEFAULT_MAX_ID_LIST + 1 }, () => A).join(",");
+    const many = Array.from({ length: Bounded.DEFAULT_MAX_ID_LIST + 1 }, () => firstText).join(",");
     expect(accepts(Bounded.IdList, many)).toBe(false);
-    const most = Array.from({ length: Bounded.DEFAULT_MAX_ID_LIST }, () => A).join(",");
+    const most = Array.from({ length: Bounded.DEFAULT_MAX_ID_LIST }, () => firstText).join(",");
     expect(accepts(Bounded.IdList, most)).toBe(true);
   });
 
   it("keeps the bound on the decoded side too, so encoding an empty list fails", () => {
     expect(Schema.is(Schema.toType(Bounded.IdList))([])).toBe(false);
-    expect(Schema.is(Schema.toType(Bounded.IdList))([A])).toBe(true);
+    expect(Schema.is(Schema.toType(Bounded.IdList))([firstText])).toBe(true);
     expect(() => Schema.encodeUnknownSync(Bounded.IdList)([])).toThrow(Schema.SchemaError);
   });
 
   it("encodes back to the comma-separated wire string", () => {
-    expect(Schema.encodeSync(Bounded.IdList)([A, B])).toBe(`${A},${B}`);
+    expect(Schema.encodeSync(Bounded.IdList)([firstText, secondText])).toBe(
+      `${firstText},${secondText}`,
+    );
   });
 
   it("takes a caller-chosen bound", () => {
     const Two = Bounded.idList({ maxLength: Option.some(2) });
-    expect(accepts(Two, `${A},${B}`)).toBe(true);
-    expect(accepts(Two, `${A},${B},${A}`)).toBe(false);
+    expect(accepts(Two, `${firstText},${secondText}`)).toBe(true);
+    expect(accepts(Two, `${firstText},${secondText},${firstText}`)).toBe(false);
   });
 });
 
@@ -226,16 +233,19 @@ describe("idList({ dedupe: Option.some(true) })", () => {
   const Deduped = Bounded.idList({ dedupe: Option.some(true) });
 
   it("drops repeated ids, keeping first-occurrence order", () => {
-    expect(Schema.decodeSync(Deduped)(`${B},${A},${B}`)).toEqual([B, A]);
+    expect(Schema.decodeSync(Deduped)(`${secondText},${firstText},${secondText}`)).toEqual([
+      secondText,
+      firstText,
+    ]);
   });
 
   it("encodes the de-duplicated list back to the wire string", () => {
-    expect(Schema.encodeSync(Deduped)([B, A])).toBe(`${B},${A}`);
+    expect(Schema.encodeSync(Deduped)([secondText, firstText])).toBe(`${secondText},${firstText}`);
   });
 
   it("checks the bound on the list as sent, before dropping repeats", () => {
     const Two = Bounded.idList({ maxLength: Option.some(2), dedupe: Option.some(true) });
-    expect(accepts(Two, `${A},${A},${A}`)).toBe(false);
-    expect(Schema.decodeSync(Two)(`${A},${A}`)).toEqual([A]);
+    expect(accepts(Two, `${firstText},${firstText},${firstText}`)).toBe(false);
+    expect(Schema.decodeSync(Two)(`${firstText},${firstText}`)).toEqual([firstText]);
   });
 });

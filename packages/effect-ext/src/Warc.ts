@@ -10,7 +10,7 @@
  *
  * @since 0.5.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as DateTime from "effect/DateTime";
@@ -18,11 +18,11 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Stream from "effect/Stream";
 import type * as Headers from "effect/http/Headers";
 import type * as HttpClient from "effect/http/HttpClient";
@@ -109,9 +109,9 @@ export class WarcError extends Schema.TaggedError<WarcError, { readonly brand: u
  * @category getters
  */
 export const field = (record: WarcRecord, name: string): Option.Option<string> => {
-  const wanted = Str.toLowerCase(name);
+  const wanted = String.toLowerCase(name);
   return Option.map(
-    Arr.findFirst(record.fields, ([candidate]) => Str.toLowerCase(candidate) === wanted),
+    Array.findFirst(record.fields, ([candidate]) => String.toLowerCase(candidate) === wanted),
     ([, value]) => value,
   );
 };
@@ -127,8 +127,8 @@ const latin1 = () => new TextDecoder("latin1");
 const encodeText = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 const concat = (parts: ReadonlyArray<Uint8Array>): Uint8Array<ArrayBuffer> => {
-  const out = new Uint8Array(Arr.reduce(parts, 0, (size, part) => size + part.byteLength));
-  Arr.reduce(parts, 0, (at, part) => {
+  const out = new Uint8Array(Array.reduce(parts, 0, (size, part) => size + part.byteLength));
+  Array.reduce(parts, 0, (at, part) => {
     out.set(part, at);
     return at + part.byteLength;
   });
@@ -159,7 +159,7 @@ interface LastStop {
 }
 
 const hasMagic = (bytes: Uint8Array, at: number): boolean =>
-  Arr.every(MAGIC, (byte, index) => at + index >= bytes.byteLength || bytes[at + index] === byte);
+  Array.every(MAGIC, (byte, index) => at + index >= bytes.byteLength || bytes[at + index] === byte);
 
 const VERSIONS = { "WARC/1.0": "1.0", "WARC/1.1": "1.1" } as const satisfies Record<
   string,
@@ -170,10 +170,13 @@ const isVersionLine = (line: string): line is keyof typeof VERSIONS => line in V
 
 /** Header lines, continuation lines (a leading space or tab) folded into the one before. */
 const foldLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Arr.reduce(lines, Arr.empty<string>(), (folded, line) =>
-    (Str.startsWith(" ")(line) || Str.startsWith("\t")(line)) && Arr.isArrayNonEmpty(folded)
-      ? Arr.append(Arr.initNonEmpty(folded), `${Arr.lastNonEmpty(folded)} ${Str.trim(line)}`)
-      : Arr.append(folded, line),
+  Array.reduce(lines, Array.empty<string>(), (folded, line) =>
+    (String.startsWith(" ")(line) || String.startsWith("\t")(line)) && Array.isArrayNonEmpty(folded)
+      ? Array.append(
+          Array.initNonEmpty(folded),
+          `${Array.lastNonEmpty(folded)} ${String.trim(line)}`,
+        )
+      : Array.append(folded, line),
   );
 
 const parseFields = (
@@ -181,13 +184,13 @@ const parseFields = (
   offset: number,
 ): Result.Result<ReadonlyArray<readonly [string, string]>, WarcError> =>
   Result.all(
-    Arr.map(foldLines(lines), (line) => {
+    Array.map(foldLines(lines), (line) => {
       const colon = line.indexOf(":");
       return colon <= 0
         ? Result.fail(failure("MalformedField", offset, `Not a "name: value" field: ${line}`))
         : Result.succeed([
-            Str.trim(line.slice(0, colon)),
-            Str.trim(line.slice(colon + 1)),
+            String.trim(line.slice(0, colon)),
+            String.trim(line.slice(colon + 1)),
           ] as const);
     }),
   );
@@ -223,9 +226,9 @@ const step = (bytes: Uint8Array, at: number, base: number): Step => {
         })
       : Step.Pending({ at, need: available + 1 });
   }
-  const headerLines = Str.split(utf8().decode(window.subarray(0, headerEnd)), CRLF);
-  const versionLine = Arr.headNonEmpty(headerLines);
-  const lines = Arr.tailNonEmpty(headerLines);
+  const headerLines = String.split(utf8().decode(window.subarray(0, headerEnd)), CRLF);
+  const versionLine = Array.headNonEmpty(headerLines);
+  const lines = Array.tailNonEmpty(headerLines);
   if (!isVersionLine(versionLine)) {
     return Step.Failed({
       error: failure("UnsupportedVersion", base + at, `Unsupported version: ${versionLine}`),
@@ -255,7 +258,7 @@ const step = (bytes: Uint8Array, at: number, base: number): Step => {
 /** The records from the start of `bytes`, and the first step that is not one. */
 const scan = (bytes: Uint8Array, base: number) => {
   const last: LastStop = { stop: Step.End({ at: 0 }) };
-  const records = Arr.unfold(0, (at) => {
+  const records = Array.unfold(0, (at) => {
     const found = step(bytes, at, base);
     if (Step.$is("Record")(found)) return Option.some([found.record, found.next] as const);
     last.stop = found;
@@ -326,19 +329,19 @@ const decodeChunk = (
   if (state.failed || chunk.byteLength === 0) return [state, []];
   const held = {
     ...state,
-    chunks: Arr.append(state.chunks, chunk),
+    chunks: Array.append(state.chunks, chunk),
     size: state.size + chunk.byteLength,
   };
   if (held.size < held.need) return [held, []];
   const bytes = concat(held.chunks);
   const { records, stop } = scan(bytes, held.base);
-  const read = Arr.map(records, Result.succeed);
+  const read = Array.map(records, Result.succeed);
   return Match.valueTags(stop, {
     Failed: ({
       error,
     }): readonly [DecodeState, ReadonlyArray<Result.Result<WarcRecord, WarcError>>] => [
       { ...held, failed: true },
-      Arr.append(read, Result.fail(error)),
+      Array.append(read, Result.fail(error)),
     ],
     Pending: ({ at, need }) => [rest(held.base, bytes, at, need), read] as const,
     End: ({ at }) => [rest(held.base, bytes, at, 1), read] as const,
@@ -401,19 +404,19 @@ export const decodeStream = <E, R>(
  * @category encoding
  */
 export const encode = (record: WarcRecord): Uint8Array<ArrayBuffer> => {
-  const length = String(record.block.byteLength);
+  const length = globalThis.String(record.block.byteLength);
   const hasLength = Option.isSome(field(record, "Content-Length"));
-  const fields = Arr.map(record.fields, ([name, value]) =>
-    Str.toLowerCase(name) === "content-length"
+  const fields = Array.map(record.fields, ([name, value]) =>
+    String.toLowerCase(name) === "content-length"
       ? ([name, length] as const)
       : ([name, value] as const),
   );
-  const lines = Arr.map(
-    hasLength ? fields : Arr.append(fields, ["Content-Length", length] as const),
+  const lines = Array.map(
+    hasLength ? fields : Array.append(fields, ["Content-Length", length] as const),
     ([name, value]) => `${name}: ${value}${CRLF}`,
   );
   return concat([
-    encodeText(`WARC/${record.version}${CRLF}${Arr.join(lines, "")}${CRLF}`),
+    encodeText(`WARC/${record.version}${CRLF}${Array.join(lines, "")}${CRLF}`),
     record.block,
     encodeText(`${CRLF}${CRLF}`),
   ]);
@@ -438,7 +441,7 @@ export const encode = (record: WarcRecord): Uint8Array<ArrayBuffer> => {
  * @category encoding
  */
 export const encodeAll = (records: Iterable<WarcRecord>): Uint8Array<ArrayBuffer> =>
-  concat(Arr.map(Arr.fromIterable(records), encode));
+  concat(Array.map(Array.fromIterable(records), encode));
 
 const newRecordId = Effect.sync(() => `<urn:uuid:${globalThis.crypto.randomUUID()}>`);
 
@@ -481,7 +484,8 @@ export const makeRecord = (options: {
     const version = options.version ?? "1.1";
     const date = options.date ?? (yield* DateTime.now);
     const id = options.id ?? (yield* newRecordId);
-    const block = P.isString(options.block) ? encodeText(options.block) : options.block;
+
+    const block = Predicate.isString(options.block) ? encodeText(options.block) : options.block;
     const iso = DateTime.formatIso(DateTime.toUtc(date));
     return {
       version,
@@ -490,10 +494,10 @@ export const makeRecord = (options: {
         ["WARC-Record-ID", id],
         ["WARC-Date", version === "1.0" ? iso.replace(/\.\d+Z$/, "Z") : iso],
         ...(options.fields ?? []),
-        ...(P.isString(options.contentType)
+        ...(Predicate.isString(options.contentType)
           ? [["Content-Type", options.contentType] as const]
           : []),
-        ["Content-Length", String(block.byteLength)],
+        ["Content-Length", globalThis.String(block.byteLength)],
       ],
       block,
     };
@@ -525,11 +529,11 @@ export const warcinfo = (options: {
   makeRecord({
     type: "warcinfo",
     contentType: "application/warc-fields",
-    block: Arr.join(
-      Arr.map(options.fields, ([name, value]) => `${name}: ${value}${CRLF}`),
+    block: Array.join(
+      Array.map(options.fields, ([name, value]) => `${name}: ${value}${CRLF}`),
       "",
     ),
-    fields: P.isString(options.filename) ? [["WARC-Filename", options.filename]] : [],
+    fields: Predicate.isString(options.filename) ? [["WARC-Filename", options.filename]] : [],
     version: options.version ?? "1.1",
   });
 
@@ -574,7 +578,7 @@ export const makeRecorder: Effect.Effect<Recorder["Service"]> = Effect.map(
   Ref.make<ReadonlyArray<WarcRecord>>([]),
   (ref) =>
     Recorder.of({
-      add: (more) => Ref.update(ref, Arr.appendAll(more)),
+      add: (more) => Ref.update(ref, Array.appendAll(more)),
       records: Ref.get(ref),
       clear: Ref.set(ref, []),
       bytes: Effect.map(Ref.get(ref), encodeAll),
@@ -605,11 +609,11 @@ const httpHeaderLines = (
   pairs: ReadonlyArray<readonly [string, string]>,
   body: Uint8Array,
 ): string =>
-  Arr.join(
-    Arr.map(
-      Arr.append(
-        Arr.filter(pairs, ([name]) => !Arr.contains(FRAMING, Str.toLowerCase(name))),
-        ["content-length", String(body.byteLength)] as const,
+  Array.join(
+    Array.map(
+      Array.append(
+        Array.filter(pairs, ([name]) => !Array.contains(FRAMING, String.toLowerCase(name))),
+        ["content-length", globalThis.String(body.byteLength)] as const,
       ),
       ([name, value]) => `${name}: ${value}${CRLF}`,
     ),
@@ -620,14 +624,16 @@ const httpHeaderLines = (
 const targetUri = (exchange: Exchange): Effect.Effect<string> =>
   Effect.map(redactedQuery(exchange.query), (pairs) => {
     const url = new URL(exchange.url, "http://localhost");
-    if (Arr.isReadonlyArrayNonEmpty(pairs)) {
-      url.search = new URLSearchParams(Arr.map(pairs, ([name, value]) => [name, value])).toString();
+    if (Array.isReadonlyArrayNonEmpty(pairs)) {
+      url.search = new URLSearchParams(
+        Array.map(pairs, ([name, value]) => [name, value]),
+      ).toString();
     }
     return url.href;
   });
 
 const declaresBody = (headers: Headers.Headers): boolean =>
-  P.isString(headers["transfer-encoding"]) ||
+  Predicate.isString(headers["transfer-encoding"]) ||
   Option.exists(Option.fromUndefinedOr(headers["content-length"]), (length) => length !== "0");
 
 /** The request and response records of one exchange, response first. */
@@ -639,9 +645,9 @@ const recordsOf = (
     const target = yield* targetUri(exchange);
     const url = new URL(target, "http://localhost");
     const requestHeaders = yield* redactedHeaders(exchange.requestHeaders);
-    const withHost = Arr.some(requestHeaders, ([name]) => Str.toLowerCase(name) === "host")
+    const withHost = Array.some(requestHeaders, ([name]) => String.toLowerCase(name) === "host")
       ? requestHeaders
-      : Arr.prepend(requestHeaders, ["host", url.host] as const);
+      : Array.prepend(requestHeaders, ["host", url.host] as const);
     const requestBody = bodyBytes(exchange.requestBody);
     const requestBytes = Option.getOrElse(requestBody, () => new Uint8Array());
     const requestTruncated =
@@ -689,6 +695,7 @@ const recordsOf = (
         requestBytes,
       ]),
     });
+
     return [response, request];
   });
 

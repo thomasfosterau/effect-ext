@@ -8,11 +8,11 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -56,7 +56,7 @@ const fixture = <A>(load: () => Promise<A>) =>
 
 /** Each operation's key, stream flag and whether it has an error schema. */
 const rpcSummary = (spec: AsyncApi.AsyncAPISpec) =>
-  R.collect(spec.operations ?? {}, (key, operation) => [
+  Record.collect(spec.operations ?? {}, (key, operation) => [
     key,
     inline(operation)?.["x-effect-rpc"]?.stream,
     inline(operation)?.["x-effect-rpc"]?.error === undefined,
@@ -126,7 +126,7 @@ describe("generate", () => {
       expect(generated.Chat.name).toBe("chat");
       expect(generated.Chat.address).toBe("/chat");
       const regenerated = AsyncApi.fromSocketApi([generated.Chat], { info });
-      expect(R.keys(inline(regenerated.channels?.chat)?.messages ?? {})).toEqual([
+      expect(Record.keys(inline(regenerated.channels?.chat)?.messages ?? {})).toEqual([
         "Say",
         "Leave",
         "Said",
@@ -319,7 +319,7 @@ describe("reading a hand-written document", () => {
     }),
   );
 
-  Arr.forEach(refusals, ([label, spec, message]) =>
+  Array.forEach(refusals, ([label, spec, message]) =>
     it.effect(`refuses ${label}`, () =>
       Effect.map(failure(spec), (failed) => {
         expect(failed).toContain(message);

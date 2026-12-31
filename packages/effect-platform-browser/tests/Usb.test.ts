@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 import { Usb } from "@thomasfosterau/effect-platform-worker-shared";
 import { TestUsb } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
@@ -22,7 +22,7 @@ const outcome = <A>(call: () => Promise<A>): Effect.Effect<string> =>
   Effect.match(
     Effect.tryPromise({
       try: call,
-      catch: (cause) => (P.hasProperty(cause, "name") ? String(cause.name) : "unnamed"),
+      catch: (cause) => (Predicate.hasProperty(cause, "name") ? String(cause.name) : "unnamed"),
     }),
     { onFailure: (name) => name, onSuccess: () => "resolved" },
   );
@@ -160,6 +160,7 @@ describe("TestUsb", () => {
           const handle = yield* Usb.open(device, { configuration: 1, interface: 0 });
           const fiber = yield* Effect.forkDetach(Effect.flip(handle.transferIn(1, 8)));
           yield* Effect.yieldNow;
+
           return fiber;
         }),
       );

@@ -4,7 +4,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Option from "effect/Option";
 import { parse } from "./accept-language.ts";
 import { lookup, matchesBasic } from "./language-range.ts";
@@ -40,13 +40,13 @@ export const negotiateLanguage = <A extends string>(
   header?: string,
 ): Option.Option<A> => {
   const preferences = header === undefined ? [] : parse(header);
-  const accepted = Arr.filter(preferences, (preference) => preference.quality > 0);
-  const refused = Arr.filter(preferences, (preference) => preference.quality === 0);
-  const candidates = Arr.filter(
+  const accepted = Array.filter(preferences, (preference) => preference.quality > 0);
+  const refused = Array.filter(preferences, (preference) => preference.quality === 0);
+  const candidates = Array.filter(
     available,
-    (tag) => !Arr.some(refused, (preference) => matchesBasic(preference.range, tag)),
+    (tag) => !Array.some(refused, (preference) => matchesBasic(preference.range, tag)),
   );
-  return Arr.findFirst(accepted, (preference) =>
-    preference.range === "*" ? Arr.head(candidates) : lookup([preference.range], candidates),
+  return Array.findFirst(accepted, (preference) =>
+    preference.range === "*" ? Array.head(candidates) : lookup([preference.range], candidates),
   );
 };

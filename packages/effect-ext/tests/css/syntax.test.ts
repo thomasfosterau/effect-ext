@@ -4,10 +4,10 @@
  * through a converter to the suite's JSON representation of the AST.
  */
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AnPlusB, Syntax, Token } from "@thomasfosterau/effect-ext/Css";
 
@@ -35,8 +35,10 @@ const numeric = (
 /** A component value in the suite's representation, plus the error item it records after an unterminated string or URL. */
 const toJsonItems = (value: ComponentValue): ReadonlyArray<Json> => {
   const json = toJson(value);
-  if (P.isTagged(value, "String") && value.unterminated) return [json, ["error", "eof-in-string"]];
-  if (P.isTagged(value, "Url") && value.unterminated) return [json, ["error", "eof-in-url"]];
+  if (Predicate.isTagged(value, "String") && value.unterminated)
+    return [json, ["error", "eof-in-string"]];
+  if (Predicate.isTagged(value, "Url") && value.unterminated)
+    return [json, ["error", "eof-in-url"]];
   return [json];
 };
 
@@ -94,12 +96,12 @@ const item = (
   });
 
 const one = (value: ComponentValue | Syntax.SyntaxError): Json =>
-  P.isTagged(value, "SyntaxError") ? ["error", value.kind] : toJson(value);
+  Predicate.isTagged(value, "SyntaxError") ? ["error", value.kind] : toJson(value);
 
 /** The suite's alternating input / expected pairs. */
 const pairs = (fixture: ReadonlyArray<unknown>): ReadonlyArray<readonly [string, unknown]> =>
   fixture.flatMap((input, index) =>
-    index % 2 === 0 && P.isString(input) ? [[input, fixture[index + 1]] as const] : [],
+    index % 2 === 0 && Predicate.isString(input) ? [[input, fixture[index + 1]] as const] : [],
   );
 
 // `stylesheet_bytes.json` is not run: the parsers take text, and decoding bytes
@@ -130,7 +132,9 @@ describe("css-parsing-tests", () => {
       "An+B",
       anPlusB,
       (css: string) =>
-        Option.getOrNull(Option.map(AnPlusB.parse(css), ([a, b]) => [num(a), num(b)])),
+        Option.getOrNull(
+          Option.map(AnPlusB.parse(css), ([first, second]) => [num(first), num(second)]),
+        ),
     ],
   ] as const)("%s", (_, fixture, run) => {
     const cases = pairs(fixture);
@@ -156,10 +160,10 @@ describe("error offsets", () => {
 
 /** The nesting depth of a component value, measured without recursion. */
 const depthOf = (value: Option.Option<Token.ComponentValue>): number =>
-  Arr.unfold(value, (current) =>
+  Array.unfold(value, (current) =>
     Option.flatMap(current, (node) =>
-      P.isTagged(node, "Block") || P.isTagged(node, "Func")
-        ? Option.some([node, Arr.head(node.value)] as const)
+      Predicate.isTagged(node, "Block") || Predicate.isTagged(node, "Func")
+        ? Option.some([node, Array.head(node.value)] as const)
         : Option.none(),
     ),
   ).length;
@@ -169,7 +173,7 @@ describe("deep nesting", () => {
     "parses 100000 levels of %s without overflowing the stack",
     (open) => {
       const css = open.repeat(100_000);
-      expect(depthOf(Arr.head(Syntax.parseComponentValueList(css)))).toBe(100_000);
+      expect(depthOf(Array.head(Syntax.parseComponentValueList(css)))).toBe(100_000);
     },
   );
 

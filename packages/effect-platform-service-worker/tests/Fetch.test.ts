@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -117,7 +117,7 @@ describe("isCacheable", () => {
     expect(isCacheable(get(), new Response("", { status: 206 }))).toBe(false);
     expect(isCacheable(get(), Response.error())).toBe(false);
     expect(isCacheable(get(), new Response("ok", { headers: { vary: " * " } }))).toBe(false);
-    Arr.forEach(
+    Array.forEach(
       ["no-store", "private, no-store", "No-Store , max-age=0", "no-store=1"],
       (value) => {
         expect(
@@ -136,26 +136,32 @@ describe("isCacheable", () => {
 
 describe("cacheFirst", () => {
   it("serves a hit without the network", async () => {
-    const h = harness(offline);
-    await (await h.storage.open("assets")).put(URL_A, new Response("cached"));
-    const response = await h.run(cacheFirst({ cacheName: "assets" })(new Request(URL_A)));
+    const harnessResult = harness(offline);
+    await (await harnessResult.storage.open("assets")).put(URL_A, new Response("cached"));
+    const response = await harnessResult.run(
+      cacheFirst({ cacheName: "assets" })(new Request(URL_A)),
+    );
     expect(await response.text()).toBe("cached");
-    expect(h.network.calls).toHaveLength(0);
+    expect(harnessResult.network.calls).toHaveLength(0);
   });
 
   it("fetches a miss and writes it back in the background", async () => {
-    const h = harness(async () => new Response("fresh"));
-    const response = await h.run(cacheFirst({ cacheName: "assets" })(new Request(URL_A)));
+    const harnessResult = harness(async () => new Response("fresh"));
+    const response = await harnessResult.run(
+      cacheFirst({ cacheName: "assets" })(new Request(URL_A)),
+    );
     expect(await response.text()).toBe("fresh");
-    await h.lifetime.settle();
-    expect(await h.cached("assets", URL_A)).toBe("fresh");
+    await harnessResult.lifetime.settle();
+    expect(await harnessResult.cached("assets", URL_A)).toBe("fresh");
   });
 
   it("writes back only what `cacheable` accepts", async () => {
-    const h = harness(async () => new Response("", { status: 500 }));
-    const response = await h.run(cacheFirst({ cacheName: "assets" })(new Request(URL_A)));
+    const harnessResult = harness(async () => new Response("", { status: 500 }));
+    const response = await harnessResult.run(
+      cacheFirst({ cacheName: "assets" })(new Request(URL_A)),
+    );
     expect(response.status).toBe(500);
-    expect(await h.lifetime.settle()).toHaveLength(0);
+    expect(await harnessResult.lifetime.settle()).toHaveLength(0);
 
     const custom = harness(async () => new Response("", { status: 500 }));
     await custom.run(
@@ -166,16 +172,18 @@ describe("cacheFirst", () => {
   });
 
   it("passes matchOptions to the cache", async () => {
-    const h = harness(offline);
-    await (await h.storage.open("assets")).put(URL_A, new Response("cached"));
+    const harnessResult = harness(offline);
+    await (await harnessResult.storage.open("assets")).put(URL_A, new Response("cached"));
     const strategy = cacheFirst({ cacheName: "assets", matchOptions: { ignoreSearch: true } });
-    const response = await h.run(strategy(new Request(`${URL_A}?v=2`)));
+    const response = await harnessResult.run(strategy(new Request(`${URL_A}?v=2`)));
     expect(await response.text()).toBe("cached");
   });
 
   it("fails with FetchFailed when the miss cannot be fetched", async () => {
-    const h = harness(offline);
-    const error = await h.run(Effect.flip(cacheFirst({ cacheName: "assets" })(new Request(URL_A))));
+    const harnessResult = harness(offline);
+    const error = await harnessResult.run(
+      Effect.flip(cacheFirst({ cacheName: "assets" })(new Request(URL_A))),
+    );
     expect(error).toBeInstanceOf(FetchFailed);
     expect(error).toMatchObject({ url: URL_A });
   });
@@ -193,37 +201,41 @@ const slow = (ms: number) => (_request: Request, init?: RequestInit) =>
 
 describe("networkFirst", () => {
   it("serves the network and writes it back", async () => {
-    const h = harness(async () => new Response("fresh"));
-    await (await h.storage.open("pages")).put(URL_A, new Response("stale"));
-    const response = await h.run(networkFirst({ cacheName: "pages" })(new Request(URL_A)));
+    const harnessResult = harness(async () => new Response("fresh"));
+    await (await harnessResult.storage.open("pages")).put(URL_A, new Response("stale"));
+    const response = await harnessResult.run(
+      networkFirst({ cacheName: "pages" })(new Request(URL_A)),
+    );
     expect(await response.text()).toBe("fresh");
-    await h.lifetime.settle();
-    expect(await h.cached("pages", URL_A)).toBe("fresh");
+    await harnessResult.lifetime.settle();
+    expect(await harnessResult.cached("pages", URL_A)).toBe("fresh");
   });
 
   it("falls back to the cache when the network fails", async () => {
-    const h = harness(offline);
-    await (await h.storage.open("pages")).put(URL_A, new Response("stale"));
-    const response = await h.run(networkFirst({ cacheName: "pages" })(new Request(URL_A)));
+    const harnessResult = harness(offline);
+    await (await harnessResult.storage.open("pages")).put(URL_A, new Response("stale"));
+    const response = await harnessResult.run(
+      networkFirst({ cacheName: "pages" })(new Request(URL_A)),
+    );
     expect(await response.text()).toBe("stale");
   });
 
   it("fails with the network's FetchFailed when the cache misses too", async () => {
-    const h = harness(offline);
-    const error = await h.run(
+    const harnessResult = harness(offline);
+    const error = await harnessResult.run(
       Effect.flip(networkFirst({ cacheName: "pages" })(new Request(URL_A))),
     );
     expect(error).toBeInstanceOf(FetchFailed);
   });
 
   it("serves the cache once the timeout elapses, aborting the network", async () => {
-    const h = harness(slow(5_000));
-    await (await h.storage.open("pages")).put(URL_A, new Response("stale"));
+    const harnessResult = harness(slow(5_000));
+    await (await harnessResult.storage.open("pages")).put(URL_A, new Response("stale"));
     const strategy = networkFirst({ cacheName: "pages", timeout: "20 millis" });
-    const response = await h.run(strategy(new Request(URL_A)));
+    const response = await harnessResult.run(strategy(new Request(URL_A)));
     expect(await response.text()).toBe("stale");
     expect(
-      Option.fromUndefinedOr(h.network.calls[0]).pipe(
+      Option.fromUndefinedOr(harnessResult.network.calls[0]).pipe(
         Option.flatMap((call) => call.init),
         Option.map((init) => init.signal?.aborted),
       ),
@@ -231,70 +243,72 @@ describe("networkFirst", () => {
   });
 
   it("keeps waiting on the network when the timeout elapses on a miss", async () => {
-    const h = harness(slow(60));
+    const harnessResult = harness(slow(60));
     const strategy = networkFirst({ cacheName: "pages", timeout: "10 millis" });
-    const response = await h.run(strategy(new Request(URL_A)));
+    const response = await harnessResult.run(strategy(new Request(URL_A)));
     expect(await response.text()).toBe("fresh");
   });
 
   it("serves the network when it beats the timeout", async () => {
-    const h = harness(async () => new Response("fresh"));
-    await (await h.storage.open("pages")).put(URL_A, new Response("stale"));
+    const harnessResult = harness(async () => new Response("fresh"));
+    await (await harnessResult.storage.open("pages")).put(URL_A, new Response("stale"));
     const strategy = networkFirst({ cacheName: "pages", timeout: "1 second" });
-    expect(await (await h.run(strategy(new Request(URL_A)))).text()).toBe("fresh");
+    expect(await (await harnessResult.run(strategy(new Request(URL_A)))).text()).toBe("fresh");
   });
 
   it("fails fast when the network fails before the timeout on a miss", async () => {
-    const h = harness(offline);
+    const harnessResult = harness(offline);
     const strategy = networkFirst({ cacheName: "pages", timeout: "1 minute" });
-    const error = await h.run(Effect.flip(strategy(new Request(URL_A))));
+    const error = await harnessResult.run(Effect.flip(strategy(new Request(URL_A))));
     expect(error).toBeInstanceOf(FetchFailed);
   });
 });
 
 describe("staleWhileRevalidate", () => {
   it("serves the hit and revalidates it in the background", async () => {
-    const h = harness(async () => new Response("v2"));
-    await (await h.storage.open("avatars")).put(URL_A, new Response("v1"));
-    const response = await h.run(
+    const harnessResult = harness(async () => new Response("v2"));
+    await (await harnessResult.storage.open("avatars")).put(URL_A, new Response("v1"));
+    const response = await harnessResult.run(
       staleWhileRevalidate({ cacheName: "avatars" })(new Request(URL_A)),
     );
     expect(await response.text()).toBe("v1");
-    await h.lifetime.settle();
-    expect(h.network.calls).toHaveLength(1);
-    expect(await h.cached("avatars", URL_A)).toBe("v2");
+    await harnessResult.lifetime.settle();
+    expect(harnessResult.network.calls).toHaveLength(1);
+    expect(await harnessResult.cached("avatars", URL_A)).toBe("v2");
   });
 
   it("fetches a miss", async () => {
-    const h = harness(async () => new Response("v1"));
-    const response = await h.run(
+    const harnessResult = harness(async () => new Response("v1"));
+    const response = await harnessResult.run(
       staleWhileRevalidate({ cacheName: "avatars" })(new Request(URL_A)),
     );
     expect(await response.text()).toBe("v1");
-    await h.lifetime.settle();
-    expect(await h.cached("avatars", URL_A)).toBe("v1");
+    await harnessResult.lifetime.settle();
+    expect(await harnessResult.cached("avatars", URL_A)).toBe("v1");
   });
 
   it("keeps the hit when revalidation fails, and never surfaces the failure", async () => {
-    const h = harness(offline);
-    await (await h.storage.open("avatars")).put(URL_A, new Response("v1"));
-    const response = await h.run(
+    const harnessResult = harness(offline);
+    await (await harnessResult.storage.open("avatars")).put(URL_A, new Response("v1"));
+    const response = await harnessResult.run(
       staleWhileRevalidate({ cacheName: "avatars" })(new Request(URL_A)),
     );
     expect(await response.text()).toBe("v1");
-    const [exit] = await h.lifetime.settle();
+    const [exit] = await harnessResult.lifetime.settle();
     expect(exit !== undefined && Exit.isFailure(exit)).toBe(true);
-    expect(await h.cached("avatars", URL_A)).toBe("v1");
+    expect(await harnessResult.cached("avatars", URL_A)).toBe("v1");
   });
 });
 
 describe("cacheOnly and networkOnly", () => {
   it("cacheOnly serves a hit and fails a miss with CacheMiss", async () => {
-    const h = harness(offline);
-    await (await h.storage.open("shell")).put(URL_A, new Response("shell"));
+    const harnessResult = harness(offline);
+    await (await harnessResult.storage.open("shell")).put(URL_A, new Response("shell"));
     const strategy = cacheOnly({ cacheName: "shell" });
-    expect(await (await h.run(strategy(new Request(URL_A)))).text()).toBe("shell");
-    const miss = await h.run(Effect.flip(strategy(new Request("https://example.com/b"))));
+    expect(await (await harnessResult.run(strategy(new Request(URL_A)))).text()).toBe("shell");
+    const miss = await harnessResult.run(
+      Effect.flip(strategy(new Request("https://example.com/b"))),
+    );
     expect(miss).toMatchObject({
       _tag: "CacheMiss",
       cacheName: "shell",
@@ -303,40 +317,47 @@ describe("cacheOnly and networkOnly", () => {
   });
 
   it("networkOnly fetches and writes nothing", async () => {
-    const h = harness(async () => new Response("live"));
-    expect(await (await h.run(networkOnly(new Request(URL_A)))).text()).toBe("live");
-    expect(await h.lifetime.settle()).toHaveLength(0);
-    expect(await h.run(cacheNames)).toStrictEqual([]);
+    const harnessResult = harness(async () => new Response("live"));
+    expect(await (await harnessResult.run(networkOnly(new Request(URL_A)))).text()).toBe("live");
+    expect(await harnessResult.lifetime.settle()).toHaveLength(0);
+    expect(await harnessResult.run(cacheNames)).toStrictEqual([]);
   });
 });
 
 describe("precache", () => {
   it("installs every URL, fetched past the HTTP cache", async () => {
-    const h = harness(async (request) => new Response(request.url));
-    await h.run(precache("shell-v1", [URL_A, new URL("https://example.com/b")]));
-    expect(h.network.calls.map(({ request }) => request.cache)).toStrictEqual(["reload", "reload"]);
-    expect(await h.cached("shell-v1", URL_A)).toBe(URL_A);
-    expect(await h.cached("shell-v1", "https://example.com/b")).toBe("https://example.com/b");
+    const harnessResult = harness(async (request) => new Response(request.url));
+    await harnessResult.run(precache("shell-v1", [URL_A, new URL("https://example.com/b")]));
+    expect(harnessResult.network.calls.map(({ request }) => request.cache)).toStrictEqual([
+      "reload",
+      "reload",
+    ]);
+    expect(await harnessResult.cached("shell-v1", URL_A)).toBe(URL_A);
+    expect(await harnessResult.cached("shell-v1", "https://example.com/b")).toBe(
+      "https://example.com/b",
+    );
   });
 
   it("writes nothing when any URL is not a 200", async () => {
-    const h = harness(async (request) =>
+    const harnessResult = harness(async (request) =>
       request.url.endsWith("/b") ? new Response("", { status: 404 }) : new Response("ok"),
     );
-    const error = await h.run(Effect.flip(precache("shell-v1", [URL_A, "https://example.com/b"])));
+    const error = await harnessResult.run(
+      Effect.flip(precache("shell-v1", [URL_A, "https://example.com/b"])),
+    );
     expect(error).toMatchObject({
       _tag: "PrecacheRejected",
       url: "https://example.com/b",
       status: 404,
     });
-    expect(await h.run(cacheNames)).toStrictEqual([]);
+    expect(await harnessResult.run(cacheNames)).toStrictEqual([]);
   });
 
   it("writes nothing when any URL fails to fetch", async () => {
-    const h = harness(offline);
-    const error = await h.run(Effect.flip(precache("shell-v1", [URL_A])));
+    const harnessResult = harness(offline);
+    const error = await harnessResult.run(Effect.flip(precache("shell-v1", [URL_A])));
     expect(error).toBeInstanceOf(FetchFailed);
-    expect(await h.run(cacheNames)).toStrictEqual([]);
+    expect(await harnessResult.run(cacheNames)).toStrictEqual([]);
   });
 });
 
@@ -495,6 +516,7 @@ describe("EventLifetime default", () => {
           Deferred.succeed(ran, undefined).pipe(Effect.andThen(Effect.fail("boom"))),
         );
         yield* Deferred.await(ran).pipe(Effect.timeout("1 second"));
+
         return "answered";
       }),
     );

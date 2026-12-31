@@ -40,6 +40,7 @@ describe("Locks.acquire", () => {
           }),
         );
         const after = yield* locks.query;
+
         return { during, after };
       });
       expect(result.during.held).toStrictEqual([
@@ -57,7 +58,7 @@ describe("Locks.acquire", () => {
       const order = yield* Effect.gen(function* () {
         const log: Array<string> = [];
         const releaseA = yield* Deferred.make<void>();
-        const a = yield* Effect.forkChild(
+        const firstFiber = yield* Effect.forkChild(
           Effect.scoped(
             Effect.gen(function* () {
               yield* tabA.acquire("x");
@@ -68,7 +69,7 @@ describe("Locks.acquire", () => {
           ),
         );
         yield* until(tabA, (snapshot) => snapshot.held.length === 1);
-        const b = yield* Effect.forkChild(
+        const secondFiber = yield* Effect.forkChild(
           Effect.scoped(
             Effect.gen(function* () {
               yield* tabB.acquire("x");
@@ -83,8 +84,9 @@ describe("Locks.acquire", () => {
         ]);
         log.push("release");
         yield* Deferred.succeed(releaseA, undefined);
-        yield* Fiber.join(a);
-        yield* Fiber.join(b);
+        yield* Fiber.join(firstFiber);
+        yield* Fiber.join(secondFiber);
+
         return log;
       });
       expect(order).toStrictEqual(["a:start", "release", "a:end", "b:start"]);
@@ -128,6 +130,7 @@ describe("Locks.acquire", () => {
         const pending = (yield* locks.query).pending;
         // The scope's finalizer waits for the release to be reported.
         yield* Fiber.interrupt(holder);
+
         return { pending, final: yield* locks.query };
       });
       expect(after.pending).toStrictEqual([]);
@@ -164,6 +167,7 @@ describe("Locks.tryAcquire / withLockIfAvailable", () => {
           const first = yield* tabA.tryAcquire("leader");
           const second = yield* tabB.tryAcquire("leader");
           const shared = yield* tabB.tryAcquire("other", { mode: "shared" });
+
           return { first, second, shared, snapshot: yield* tabA.query };
         }),
       );
@@ -182,6 +186,7 @@ describe("Locks.tryAcquire / withLockIfAvailable", () => {
           Locks.withLockIfAvailable("job"),
           Locks.withLock("job"),
         );
+
         return { free, busy };
       });
       const result = yield* Effect.provide(program(), TestLocks.layer());
@@ -195,6 +200,7 @@ describe("Locks.withLock", () => {
     Effect.gen(function* () {
       const program = Effect.fn("program")(function* () {
         const failed = yield* Effect.flip(Effect.fail("boom").pipe(Locks.withLock("w")));
+
         return { failed, snapshot: yield* Locks.query };
       });
       const result = yield* Effect.provide(program(), TestLocks.layer());
@@ -236,11 +242,13 @@ describe("Locks.withLock", () => {
           const holder = yield* Effect.scoped(
             Effect.gen(function* () {
               yield* thief.acquire("session", { steal: true });
+
               return (yield* thief.query).held;
             }),
           );
           const error = yield* Effect.flip(Fiber.join(victim));
           yield* Deferred.await(interrupted);
+
           return { holder, error };
         });
         expect(result.holder).toStrictEqual([
@@ -283,6 +291,7 @@ describe("Locks without a lock manager", () => {
           const ran = locks.supported
             ? yield* Effect.succeed("ran").pipe(Locks.withLock("live-layer-test"))
             : "skipped";
+
           return { supported: locks.supported, ran };
         }),
         Locks.layer,
@@ -440,6 +449,7 @@ describe("Locks grant races", () => {
         Effect.gen(function* () {
           // The acquire times out inside a scope that stays open.
           const timedOut = yield* Effect.timeoutOption(locks.acquire("x"), "1 millis");
+
           // The browser's grant task runs only now.
           grantNext();
           return { timedOut, held: outcomes[0] };

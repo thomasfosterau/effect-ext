@@ -234,6 +234,7 @@ const bounded = <E, R>(
       if (Option.isNone(body)) {
         return yield* new ResponseTooLarge({ url: request.url, maxBytes });
       }
+
       return rebuild(request, response.status, { ...response.headers }, body.value);
     }).pipe(
       Effect.timeoutOrElse({
@@ -330,6 +331,7 @@ const pacedClient = <E, R>(
         const after = yield* Effect.clockWith((clock) => clock.currentTimeMillis);
         const throttle = throttleOf(response, after, options.throttlePause, options.maxRetryAfter);
         if (Option.isSome(throttle)) yield* pause(origin, throttle.value);
+
         return response;
       }).pipe(withOriginPermit(origin));
     }),
@@ -550,6 +552,7 @@ export const layer = (
     Effect.gen(function* () {
       const client = yield* make(options);
       const stores = yield* Effect.context<PacingStore | HttpCacheStore>();
+
       return HttpClient.transformResponse(client, Effect.provideContext(stores));
     }),
   );

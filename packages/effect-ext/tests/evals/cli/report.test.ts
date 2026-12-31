@@ -50,8 +50,8 @@ const passingReport: CliReport = {
   passed: true,
 };
 
-layer(Path.layer)("Report.writeJsonReport", (t) => {
-  t.effect("writes the report as JSON, ensuring the parent directory exists first", () =>
+layer(Path.layer)("Report.writeJsonReport", (test) => {
+  test.effect("writes the report as JSON, ensuring the parent directory exists first", () =>
     Effect.gen(function* () {
       const created: Array<string> = [];
       const written: Array<{ path: string; content: string }> = [];
@@ -95,7 +95,7 @@ layer(Path.layer)("Report.writeJsonReport", (t) => {
     }),
   );
 
-  t.effect("does not create a directory when the output path has no directory component", () =>
+  test.effect("does not create a directory when the output path has no directory component", () =>
     Effect.gen(function* () {
       let createCalled = false;
       const written: Array<{ path: string; content: string }> = [];
@@ -120,7 +120,7 @@ layer(Path.layer)("Report.writeJsonReport", (t) => {
     }),
   );
 
-  t.effect("logs a warning instead of failing when the write itself fails", () =>
+  test.effect("logs a warning instead of failing when the write itself fails", () =>
     Effect.gen(function* () {
       const testFs = FileSystem.makeNoop({
         makeDirectory: () => Effect.void,
@@ -143,7 +143,7 @@ layer(Path.layer)("Report.writeJsonReport", (t) => {
     }),
   );
 
-  t.effect("writes the comparison to the job summary, with the cases that regressed", () =>
+  test.effect("writes the comparison to the job summary, with the cases that regressed", () =>
     Effect.gen(function* () {
       let summary = "";
       yield* writeGithubSummary(
@@ -200,7 +200,7 @@ layer(Path.layer)("Report.writeJsonReport", (t) => {
     }),
   );
 
-  t.effect("logs a warning instead of failing when the JUnit write fails", () =>
+  test.effect("logs a warning instead of failing when the JUnit write fails", () =>
     Effect.gen(function* () {
       expect(
         yield* writeJunitReport("junit.xml", passingReport).pipe(

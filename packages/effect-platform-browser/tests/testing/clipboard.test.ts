@@ -21,6 +21,7 @@ describe("TestClipboard", () => {
           yield* control.setText("pasted by the user");
           const pasted = yield* clipboard.readString;
           yield* clipboard.clear;
+
           return { seeded, written, pasted, cleared: yield* control.text };
         }),
         TestClipboard.layer("seed"),
@@ -41,6 +42,7 @@ describe("TestClipboard", () => {
       const items: ClipboardItems = [];
       const result = yield* Effect.gen(function* () {
         yield* clipboard.write(items);
+
         return {
           read: yield* clipboard.read,
           items: yield* control.items,
@@ -67,6 +69,7 @@ describe("TestClipboard", () => {
         );
         yield* control.setDenied(false);
         yield* clipboard.writeString("ok");
+
         return { messages: errors.map((error) => error.message), text: yield* control.text };
       });
       expect(result).toStrictEqual({

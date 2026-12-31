@@ -13,7 +13,7 @@ import type {
   FileHandleLike,
 } from "@thomasfosterau/effect-platform-worker-shared/BrowserFileSystem";
 import * as MemoryFileSystemHandle from "@thomasfosterau/effect-platform-worker-shared/MemoryFileSystemHandle";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -52,7 +52,7 @@ export interface Options {
  * @category models
  */
 export type Response =
-  | { readonly kind: "pick"; readonly paths: Arr.NonEmptyReadonlyArray<string> }
+  | { readonly kind: "pick"; readonly paths: Array.NonEmptyReadonlyArray<string> }
   | { readonly kind: "cancel" }
   | { readonly kind: "deny" };
 
@@ -105,7 +105,7 @@ export class Control extends Context.Service<
   Control,
   {
     readonly disk: FileSystem.FileSystem;
-    readonly pick: (paths: Arr.NonEmptyReadonlyArray<string>) => Effect.Effect<void>;
+    readonly pick: (paths: Array.NonEmptyReadonlyArray<string>) => Effect.Effect<void>;
     readonly cancel: Effect.Effect<void>;
     readonly deny: Effect.Effect<void>;
     readonly stored: (path: string) => Effect.Effect<DirectoryHandleLike>;
@@ -132,16 +132,16 @@ export interface Fixture {
 }
 
 const directoryAt = (root: DirectoryHandleLike, parts: ReadonlyArray<string>, create: boolean) =>
-  Arr.reduce(parts, Promise.resolve(root), (parent, name) =>
+  Array.reduce(parts, Promise.resolve(root), (parent, name) =>
     parent.then((directory) => directory.getDirectoryHandle(name, { create })),
   );
 
 const fileAt = (root: DirectoryHandleLike, path: string, create: boolean) => {
   const parts = BrowserFileSystem.segments(path);
-  return directoryAt(root, Arr.dropRight(parts, 1), create).then((parent) =>
+  return directoryAt(root, Array.dropRight(parts, 1), create).then((parent) =>
     // The root has no name: `""` rejects as the platform does.
     parent.getFileHandle(
-      Option.getOrElse(Arr.last(parts), () => ""),
+      Option.getOrElse(Array.last(parts), () => ""),
       { create },
     ),
   );
@@ -225,7 +225,7 @@ export const make = (options?: Options): Fixture => {
     return wrapped;
   };
   /** The next response, as a promise of the paths picked. */
-  const respond = (request: Request): Promise<Arr.NonEmptyReadonlyArray<string>> => {
+  const respond = (request: Request): Promise<Array.NonEmptyReadonlyArray<string>> => {
     requests.push(request);
     const response = queue.shift() ?? { kind: "cancel" };
     if (response.kind === "pick") return Promise.resolve(response.paths);
@@ -239,15 +239,15 @@ export const make = (options?: Options): Fixture => {
     showOpenFilePicker: (open) =>
       respond({ method: "open", options: Option.fromUndefinedOr(open) }).then(
         (paths): Promise<ReadonlyArray<FileHandleLike>> =>
-          Promise.all(Arr.map(paths, (path) => fileAt(root, path, false).then(permittedFile))),
+          Promise.all(Array.map(paths, (path) => fileAt(root, path, false).then(permittedFile))),
       ),
     showSaveFilePicker: (save) =>
       respond({ method: "save", options: Option.fromUndefinedOr(save) }).then((paths) =>
-        fileAt(root, Arr.headNonEmpty(paths), true).then(permittedFile),
+        fileAt(root, Array.headNonEmpty(paths), true).then(permittedFile),
       ),
     showDirectoryPicker: (directory) =>
       respond({ method: "directory", options: Option.fromUndefinedOr(directory) }).then((paths) =>
-        directoryAt(root, BrowserFileSystem.segments(Arr.headNonEmpty(paths)), true).then(
+        directoryAt(root, BrowserFileSystem.segments(Array.headNonEmpty(paths)), true).then(
           (picked) => permittedDirectory(picked, "granted"),
         ),
       ),

@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { Bluetooth } from "@thomasfosterau/effect-platform-browser";
@@ -17,7 +17,7 @@ const outcome = <A>(call: () => Promise<A>): Effect.Effect<string> =>
   Effect.match(
     Effect.tryPromise({
       try: call,
-      catch: (cause) => (P.hasProperty(cause, "name") ? String(cause.name) : "unnamed"),
+      catch: (cause) => (Predicate.hasProperty(cause, "name") ? String(cause.name) : "unnamed"),
     }),
     { onFailure: (name) => name, onSuccess: () => "resolved" },
   );

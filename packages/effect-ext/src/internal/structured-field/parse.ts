@@ -6,7 +6,7 @@
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Base64 from "effect/encoding/Base64";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import {
   Decimal,
@@ -39,12 +39,18 @@ export const catchInvalid = <A>(evaluate: () => A): Result.Result<A, Invalid> =>
     },
   });
 
-const isDigit = (c: string): boolean => c >= "0" && c <= "9";
-const isAlpha = (c: string): boolean => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
-const isLcAlpha = (c: string): boolean => c >= "a" && c <= "z";
-const isTchar = (c: string): boolean => isAlpha(c) || isDigit(c) || "!#$%&'*+-.^_`|~".includes(c);
-const isBase64 = (c: string): boolean =>
-  isAlpha(c) || isDigit(c) || c === "+" || c === "/" || c === "=";
+const isDigit = (character: string): boolean => character >= "0" && character <= "9";
+const isAlpha = (character: string): boolean =>
+  (character >= "a" && character <= "z") || (character >= "A" && character <= "Z");
+const isLcAlpha = (character: string): boolean => character >= "a" && character <= "z";
+const isTchar = (character: string): boolean =>
+  isAlpha(character) || isDigit(character) || "!#$%&'*+-.^_`|~".includes(character);
+const isBase64 = (character: string): boolean =>
+  isAlpha(character) ||
+  isDigit(character) ||
+  character === "+" ||
+  character === "/" ||
+  character === "=";
 
 class Cursor {
   index = 0;
@@ -62,9 +68,9 @@ class Cursor {
   }
 
   next(): string {
-    const c = this.input.charAt(this.index);
+    const character = this.input.charAt(this.index);
     this.index += 1;
-    return c;
+    return character;
   }
 
   fail(message: string): never {
@@ -86,8 +92,8 @@ const parseKey = (cursor: Cursor): string => {
     cursor.fail("a key must start with a lowercase letter or *");
   let key = "";
   while (!cursor.done) {
-    const c = cursor.peek();
-    if (!isLcAlpha(c) && !isDigit(c) && !"_-.*".includes(c)) break;
+    const peekText = cursor.peek();
+    if (!isLcAlpha(peekText) && !isDigit(peekText) && !"_-.*".includes(peekText)) break;
     key += cursor.next();
   }
   return key;
@@ -137,18 +143,18 @@ const parseString = (cursor: Cursor): string => {
   cursor.index += 1;
   let value = "";
   while (!cursor.done) {
-    const c = cursor.next();
-    if (c === "\\") {
+    const nextText = cursor.next();
+    if (nextText === "\\") {
       if (cursor.done) cursor.fail("a string ends in an escape");
       const escaped = cursor.next();
       if (escaped !== '"' && escaped !== "\\") cursor.fail('only " and \\ may be escaped');
       value += escaped;
-    } else if (c === '"') {
+    } else if (nextText === '"') {
       return value;
-    } else if (c < " " || c > "~") {
+    } else if (nextText < " " || nextText > "~") {
       cursor.fail("a string holds only printable ASCII");
     } else {
-      value += c;
+      value += nextText;
     }
   }
   return cursor.fail("a string is not closed");
@@ -157,8 +163,8 @@ const parseString = (cursor: Cursor): string => {
 const parseToken = (cursor: Cursor): Token => {
   let value = "";
   while (!cursor.done) {
-    const c = cursor.peek();
-    if (!isTchar(c) && c !== ":" && c !== "/") break;
+    const peekText = cursor.peek();
+    if (!isTchar(peekText) && peekText !== ":" && peekText !== "/") break;
     value += cursor.next();
   }
   return new Token({ value });
@@ -181,38 +187,40 @@ const parseBinary = (cursor: Cursor): Uint8Array => {
 
 const parseBoolean = (cursor: Cursor): boolean => {
   cursor.index += 1;
-  const c = cursor.next();
-  if (c === "1") return true;
-  if (c === "0") return false;
+  const nextText = cursor.next();
+  if (nextText === "1") return true;
+  if (nextText === "0") return false;
   return cursor.fail("a boolean is ?0 or ?1");
 };
 
 const parseDate = (cursor: Cursor): DateTime.Utc => {
   cursor.index += 1;
   const value = parseNumber(cursor);
-  if (!P.isNumber(value)) cursor.fail("a date is an integer");
+  if (!Predicate.isNumber(value)) cursor.fail("a date is an integer");
   return Option.getOrElse(DateTime.make(value * 1000), () =>
     cursor.fail("a date is outside the range a DateTime holds"),
   );
 };
 
-const hex = (c: string): boolean => isDigit(c) || (c >= "a" && c <= "f");
+const hex = (character: string): boolean =>
+  isDigit(character) || (character >= "a" && character <= "f");
 
 const parseDisplayString = (cursor: Cursor): DisplayString => {
   cursor.index += 1;
   if (cursor.next() !== '"') cursor.fail('a display string starts with %"');
   const bytes: Array<number> = [];
   while (!cursor.done) {
-    const c = cursor.next();
-    if (c < " " || c > "~") cursor.fail("a display string holds only printable ASCII");
-    if (c === "%") {
+    const nextText = cursor.next();
+    if (nextText < " " || nextText > "~")
+      cursor.fail("a display string holds only printable ASCII");
+    if (nextText === "%") {
       const pair = cursor.input.slice(cursor.index, cursor.index + 2);
       if (pair.length < 2 || !hex(pair.charAt(0)) || !hex(pair.charAt(1))) {
         cursor.fail("a display string escape is two lowercase hex digits");
       }
       cursor.index += 2;
       bytes.push(Number.parseInt(pair, 16));
-    } else if (c === '"') {
+    } else if (nextText === '"') {
       const decoded = Result.try(() =>
         new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bytes)),
       );
@@ -221,21 +229,21 @@ const parseDisplayString = (cursor: Cursor): DisplayString => {
         onSuccess: (value) => new DisplayString({ value }),
       });
     } else {
-      bytes.push(c.charCodeAt(0));
+      bytes.push(nextText.charCodeAt(0));
     }
   }
   return cursor.fail("a display string is not closed");
 };
 
 function parseBareItem(cursor: Cursor): BareItem {
-  const c = cursor.peek();
-  if (c === "-" || isDigit(c)) return parseNumber(cursor);
-  if (c === '"') return parseString(cursor);
-  if (c === "*" || isAlpha(c)) return parseToken(cursor);
-  if (c === ":") return parseBinary(cursor);
-  if (c === "?") return parseBoolean(cursor);
-  if (c === "@") return parseDate(cursor);
-  if (c === "%") return parseDisplayString(cursor);
+  const peekText = cursor.peek();
+  if (peekText === "-" || isDigit(peekText)) return parseNumber(cursor);
+  if (peekText === '"') return parseString(cursor);
+  if (peekText === "*" || isAlpha(peekText)) return parseToken(cursor);
+  if (peekText === ":") return parseBinary(cursor);
+  if (peekText === "?") return parseBoolean(cursor);
+  if (peekText === "@") return parseDate(cursor);
+  if (peekText === "%") return parseDisplayString(cursor);
   return cursor.fail("not an item");
 }
 
@@ -254,8 +262,9 @@ const parseInnerList = (cursor: Cursor): InnerList => {
       return { _tag: "InnerList", items, params: parseParameters(cursor) };
     }
     items.push(parseItem(cursor));
-    const c = cursor.peek();
-    if (c !== " " && c !== ")") cursor.fail("inner list members are separated by spaces");
+    const peekText = cursor.peek();
+    if (peekText !== " " && peekText !== ")")
+      cursor.fail("inner list members are separated by spaces");
   }
   return cursor.fail("an inner list is not closed");
 };

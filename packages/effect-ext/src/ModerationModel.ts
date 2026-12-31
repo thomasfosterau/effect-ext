@@ -26,12 +26,12 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { AiError, LanguageModel, type Prompt, Response } from "effect/ai";
 
@@ -244,7 +244,7 @@ const emptyResponse = (): ModerationResponse =>
   });
 
 const isEmptyPartList = (input: ModerationInput): boolean =>
-  !P.isString(input) && Arr.isReadonlyArrayEmpty(input);
+  !Predicate.isString(input) && Array.isReadonlyArrayEmpty(input);
 
 const mapProviderResponse = (
   inputCount: number,
@@ -257,8 +257,8 @@ const mapProviderResponse = (
       ),
     );
   }
-  const outOfRange = Arr.findFirst(response.results, (result) =>
-    Arr.findFirst(R.toEntries(result.categories), ([category, score]) =>
+  const outOfRange = Array.findFirst(response.results, (result) =>
+    Array.findFirst(Record.toEntries(result.categories), ([category, score]) =>
       !Number.isFinite(score) || score < 0 || score > 1
         ? Option.some(
             `Provider returned score ${score} for category '${category}', expected a value between 0 and 1`,
@@ -269,7 +269,7 @@ const mapProviderResponse = (
   if (Option.isSome(outOfRange)) {
     return Effect.fail(invalidProviderResponse(outOfRange.value));
   }
-  const results = Arr.map(
+  const results = Array.map(
     response.results,
     (result) =>
       new ModerationResult({
@@ -317,9 +317,9 @@ export const make = (params: {
     ModerationModel.of({
       [TypeId]: TypeId,
       moderate: (options) =>
-        (Arr.isReadonlyArrayEmpty(options.inputs)
+        (Array.isReadonlyArrayEmpty(options.inputs)
           ? Effect.succeed(emptyResponse())
-          : Arr.some(options.inputs, isEmptyPartList)
+          : Array.some(options.inputs, isEmptyPartList)
             ? Effect.fail(invalidUserInput("A moderation input must not be an empty part list"))
             : params
                 .moderate({ inputs: options.inputs })
@@ -361,7 +361,7 @@ const PROMPT_HEADER: ReadonlyArray<string> = [
   "Inputs:",
 ];
 
-const isTextInput = (input: ModerationInput): input is string => P.isString(input);
+const isTextInput = (input: ModerationInput): input is string => Predicate.isString(input);
 
 /**
  * The prompt for a batch. A text-only batch is one string. A batch with a
@@ -372,20 +372,20 @@ const isTextInput = (input: ModerationInput): input is string => P.isString(inpu
  * prompt, so content under screening cannot pose as instructions.
  */
 const buildModeratePrompt = (options: ProviderOptions): Prompt.RawInput => {
-  if (Arr.every(options.inputs, isTextInput)) {
+  if (Array.every(options.inputs, isTextInput)) {
     return [
       ...PROMPT_HEADER,
-      ...Arr.map(options.inputs, (input, index) => `${index + 1}. ${encodeJsonString(input)}`),
+      ...Array.map(options.inputs, (input, index) => `${index + 1}. ${encodeJsonString(input)}`),
     ].join("\n");
   }
-  const content: Array<Prompt.UserMessagePartEncoded> = Arr.flatMap(
+  const content: Array<Prompt.UserMessagePartEncoded> = Array.flatMap(
     options.inputs,
     (input, index): Array<Prompt.UserMessagePartEncoded> =>
       isTextInput(input)
         ? [{ type: "text", text: `${index + 1}. ${encodeJsonString(input)}` }]
         : [
             { type: "text", text: `${index + 1}.` },
-            ...Arr.map(input, (part): Prompt.UserMessagePartEncoded =>
+            ...Array.map(input, (part): Prompt.UserMessagePartEncoded =>
               part.type === "text" ? { type: "text", text: encodeJsonString(part.text) } : part,
             ),
           ],
@@ -398,7 +398,7 @@ const buildModeratePrompt = (options: ProviderOptions): Prompt.RawInput => {
 
 /** The model id a `LanguageModel` reported in its response metadata, if any. */
 const responseModelId = (content: ReadonlyArray<Response.AnyPart>): Option.Option<string> =>
-  Arr.findFirst(content, (part) =>
+  Array.findFirst(content, (part) =>
     part.type === "response-metadata" ? Option.fromUndefinedOr(part.modelId) : Option.none(),
   );
 
@@ -442,7 +442,7 @@ export const fromLanguageModel: Effect.Effect<Service, never, LanguageModel.Lang
             })
             .pipe(
               Effect.map((response): ProviderResponse => ({
-                results: Arr.map(response.value.results, (result) => ({
+                results: Array.map(response.value.results, (result) => ({
                   isFlagged: result.isFlagged,
                   categories: result.categories,
                   flags: undefined,
@@ -456,7 +456,7 @@ export const fromLanguageModel: Effect.Effect<Service, never, LanguageModel.Lang
   );
 
 /**
- * Whether `u` is a `ModerationModel` service built with {@link make}.
+ * Whether `input` is a `ModerationModel` service built with {@link make}.
  *
  * @example
  * ```ts
@@ -470,7 +470,8 @@ export const fromLanguageModel: Effect.Effect<Service, never, LanguageModel.Lang
  *
  * @since 0.11.0
  */
-export const isModerationModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+export const isModerationModel = (input: unknown): input is Service =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Calls `moderate` on the current `ModerationModel` service.

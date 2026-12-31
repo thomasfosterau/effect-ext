@@ -26,7 +26,7 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import type * as Inspectable from "effect/Inspectable";
 import * as Option from "effect/Option";
@@ -283,8 +283,8 @@ export const arange = <N extends DType.Name>(
         reason: `step must be finite and non-zero, got ${step}`,
       });
     }
-    const n = Math.max(0, Math.ceil((stop - start) / step));
-    return Effect.map(core.allocate("NdArray.arange", dtype, [n]), (out) => {
+    const largest = Math.max(0, Math.ceil((stop - start) / step));
+    return Effect.map(core.allocate("NdArray.arange", dtype, [largest]), (out) => {
       core.arange(out, start, step);
       return out;
     });
@@ -319,7 +319,7 @@ export const linspace = <N extends DType.Name>(
   });
 
 /**
- * The `n` by `n` identity matrix.
+ * The `count` by `count` identity matrix.
  *
  * @example
  * ```ts
@@ -335,11 +335,11 @@ export const linspace = <N extends DType.Name>(
  */
 export const eye = <N extends DType.Name>(
   dtype: DType.DType<N>,
-  n: number,
+  count: number,
 ): Effect.Effect<NdArray<N>, Allocator.AllocationError> =>
-  Effect.map(core.allocate("NdArray.eye", dtype, [n, n]), (out) => {
-    Arr.forEach(Arr.range(0, n - 1), (i) => {
-      if (n > 0) out.data[i * (n + 1)] = 1;
+  Effect.map(core.allocate("NdArray.eye", dtype, [count, count]), (out) => {
+    Array.forEach(Array.range(0, count - 1), (index) => {
+      if (count > 0) out.data[index * (count + 1)] = 1;
     });
     return out;
   });
@@ -458,7 +458,7 @@ export const reshape = <N extends DType.Name>(
     const target = core.resolveShape("NdArray.reshape", self.size, shape);
     return Option.match(core.reshapeStrides(self, target), {
       onSome: (strides) => Effect.succeed(core.view(self, target, strides, self.offset)),
-      onNone: () => Effect.flatMap(copy(self), (c) => reshape(c, target)),
+      onNone: () => Effect.flatMap(copy(self), (ndArray) => reshape(ndArray, target)),
     });
   });
 
@@ -600,8 +600,8 @@ export const expandDims = <N extends DType.Name>(self: NdArray<N>, axis: number)
 export const squeeze = <N extends DType.Name>(self: NdArray<N>, axis?: number): NdArray<N> => {
   const drop =
     axis === undefined
-      ? (_: number, i: number) => self.shape[i] === 1
-      : (_: number, i: number) => i === at;
+      ? (_: number, index: number) => self.shape[index] === 1
+      : (_: number, index: number) => index === at;
   const at = axis === undefined ? -1 : core.normaliseAxis("NdArray.squeeze", axis, self.ndim);
   if (at >= 0 && self.shape[at] !== 1) {
     throw new InvalidArgumentError({
@@ -611,8 +611,8 @@ export const squeeze = <N extends DType.Name>(self: NdArray<N>, axis?: number): 
   }
   return core.view(
     self,
-    self.shape.filter((n, i) => !drop(n, i)),
-    self.strides.filter((n, i) => !drop(n, i)),
+    self.shape.filter((shapeEntry, index) => !drop(shapeEntry, index)),
+    self.strides.filter((stride, index) => !drop(stride, index)),
     self.offset,
   );
 };
@@ -790,7 +790,9 @@ export const take = <N extends DType.Name>(
     ? Effect.flatMap(ravel(self), (flat) => take(flat, indices, { axis: 0 }))
     : Effect.suspend(() => {
         const axis = core.normaliseAxis("NdArray.take", at, self.ndim);
-        const shape = self.shape.map((n, i) => (i === axis ? indices.length : n));
+        const shape = self.shape.map((shapeEntry, index) =>
+          index === axis ? indices.length : shapeEntry,
+        );
         return Effect.map(core.allocate("NdArray.take", self.dtype, shape), (out) => {
           core.takeAxis(self, indices, axis, out);
           return out;
@@ -799,7 +801,7 @@ export const take = <N extends DType.Name>(
 };
 
 /**
- * Elements of `x` where `condition` holds and of `y` elsewhere, all three
+ * Elements of `item` where `condition` holds and of `other` elsewhere, all three
  * broadcast together, as NumPy's `where`. The result's element type is
  * `promote(x, y)`; a number operand takes the other's type.
  *
@@ -819,22 +821,25 @@ export const take = <N extends DType.Name>(
  */
 export const where = (
   condition: NdArray<"bool">,
-  x: NdArray | number,
-  y: NdArray | number,
+  item: NdArray | number,
+  other: NdArray | number,
 ): Effect.Effect<NdArray, Allocator.AllocationError> =>
   Effect.suspend(() => {
-    const dtype = core.whereType(x, y);
-    const shapes = [condition.shape, ...[x, y].filter(core.isNdArray).map((a) => a.shape)];
+    const dtype = core.whereType(item, other);
+    const shapes = [
+      condition.shape,
+      ...[item, other].filter(core.isNdArray).map((ndArray) => ndArray.shape),
+    ];
     const shape = core.broadcastShapes("NdArray.where", shapes);
-    const operand = (v: NdArray | number) =>
-      core.isNdArray(v) ? core.ensure(v, dtype) : Effect.succeed(core.scalar(dtype, v));
+    const operand = (value: NdArray | number) =>
+      core.isNdArray(value) ? core.ensure(value, dtype) : Effect.succeed(core.scalar(dtype, value));
     return Effect.flatMap(
-      Effect.all([operand(x), operand(y), core.allocate("NdArray.where", dtype, shape)], {
+      Effect.all([operand(item), operand(other), core.allocate("NdArray.where", dtype, shape)], {
         concurrency: 1,
       }),
-      ([a, b, out]) =>
+      ([firstNdArray, secondNdArray, out]) =>
         Effect.sync(() => {
-          core.runWhere(condition, a, b, out);
+          core.runWhere(condition, firstNdArray, secondNdArray, out);
           return out;
         }),
     );

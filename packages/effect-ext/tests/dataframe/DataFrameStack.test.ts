@@ -1,39 +1,41 @@
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Column from "@thomasfosterau/effect-ext/Column";
 import * as DataFrame from "@thomasfosterau/effect-ext/DataFrame";
 import * as DataFrameStack from "@thomasfosterau/effect-ext/DataFrameStack";
 import * as DType from "@thomasfosterau/effect-ext/DType";
 import { frames } from "./fixtures.ts";
 
-const fixture = R.fromEntries(frames.wide);
+const fixture = Record.fromEntries(frames.wide);
 const column = (name: string) => fixture[name] ?? [];
 
 const wide = DataFrame.make({
-  division: Column.categorical(column("division").map((v) => Option.filter(v, P.isString))),
+  division: Column.categorical(
+    column("division").map((option) => Option.filter(option, Predicate.isString)),
+  ),
   year: Column.fromOptions(
     DType.i32,
-    column("year").map((v) => Option.filter(v, P.isNumber)),
+    column("year").map((option) => Option.filter(option, Predicate.isNumber)),
   ),
   alp: Column.fromOptions(
     DType.f64,
-    column("alp").map((v) => Option.filter(v, P.isNumber)),
+    column("alp").map((option) => Option.filter(option, Predicate.isNumber)),
   ),
   lib: Column.fromOptions(
     DType.f64,
-    column("lib").map((v) => Option.filter(v, P.isNumber)),
+    column("lib").map((option) => Option.filter(option, Predicate.isNumber)),
   ),
   grn: Column.fromOptions(
     DType.f64,
-    column("grn").map((v) => Option.filter(v, P.isNumber)),
+    column("grn").map((option) => Option.filter(option, Predicate.isNumber)),
   ),
 });
 
 const columnsOf = (frame: DataFrame.DataFrame) =>
-  Arr.map(frame.names, (name) => [name, Column.toArray(DataFrame.column(frame, name))] as const);
+  Array.map(frame.names, (name) => [name, Column.toArray(DataFrame.column(frame, name))] as const);
 
 const long = { index: ["division", "year"], variable: "party", value: "share" } as const;
 
@@ -56,8 +58,8 @@ describe("DataFrameStack", () => {
       melted,
       Column.fromArray(
         DType.bool,
-        Uint8Array.from(Column.toArray(DataFrame.column(melted, "share")), (v) =>
-          Option.isSome(v) ? 1 : 0,
+        Uint8Array.from(Column.toArray(DataFrame.column(melted, "share")), (option) =>
+          Option.isSome(option) ? 1 : 0,
         ),
       ),
     );
@@ -70,9 +72,9 @@ describe("DataFrameStack", () => {
         }),
       ),
     ).toEqual(
-      Arr.map(["division", "alp", "lib", "grn"], (name) => [
+      Array.map(["division", "alp", "lib", "grn"], (name) => [
         name,
-        R.fromEntries(frames.unstack)[name] ?? [],
+        Record.fromEntries(frames.unstack)[name] ?? [],
       ]),
     );
   });
@@ -84,7 +86,7 @@ describe("DataFrameStack", () => {
       b: Column.fromIterable(DType.u16, [60000]),
     });
     const value = DataFrame.column(DataFrameStack.melt(mixed, { index: ["id"] }), "value");
-    expect(P.isTagged(value, "Numeric") && value.dtype.name).toBe("i32");
+    expect(Predicate.isTagged(value, "Numeric") && value.dtype.name).toBe("i32");
     expect(Column.toArray(value)).toEqual([Option.some(-2), Option.some(60000)]);
     const labels = DataFrame.make({
       a: Column.categorical(["x"]),

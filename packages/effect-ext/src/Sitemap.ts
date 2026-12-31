@@ -12,12 +12,12 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -133,11 +133,12 @@ export const escapeXml = (value: string): string =>
  * @category rendering
  */
 export const lastmodOf = (value: unknown): Option.Option<string> => {
-  if (P.isDate(value))
+  if (Predicate.isDate(value))
     return Number.isNaN(value.getTime())
       ? Option.none()
       : Option.some(value.toISOString().slice(0, 10));
-  if (P.isString(value) && /^\d{4}-\d{2}-\d{2}/.test(value)) return Option.some(value.slice(0, 10));
+  if (Predicate.isString(value) && /^\d{4}-\d{2}-\d{2}/.test(value))
+    return Option.some(value.slice(0, 10));
   return Option.none();
 };
 
@@ -206,7 +207,7 @@ export const URLSET_CLOSE = `</urlset>`;
 export const renderSitemap = (base: Origin.Origin, entries: Iterable<SitemapUrl>): string =>
   [
     URLSET_OPEN,
-    ...Arr.map(Arr.fromIterable(entries), (entry) => renderUrl(base, entry)),
+    ...Array.map(Array.fromIterable(entries), (entry) => renderUrl(base, entry)),
     URLSET_CLOSE,
   ].join("");
 
@@ -246,7 +247,7 @@ export const sitemapStream = <E, R>(
       // One string per upstream chunk: a `ReadableStream` chunk per `<url>`
       // makes Node's response assembly superlinear in the entry count.
       Stream.mapArray(entries, (chunk) => [
-        Arr.map(chunk, (entry) => renderUrl(base, entry)).join(""),
+        Array.map(chunk, (entry) => renderUrl(base, entry)).join(""),
       ]),
     ),
     Stream.succeed(URLSET_CLOSE),
@@ -303,7 +304,7 @@ export const chunkSitemap = (
   entries: ReadonlyArray<SitemapUrl>,
   size: number = SITEMAP_MAX_URLS,
 ): ReadonlyArray<ReadonlyArray<SitemapUrl>> =>
-  Arr.isReadonlyArrayEmpty(entries) ? [] : Arr.chunksOf(entries, size);
+  Array.isReadonlyArrayEmpty(entries) ? [] : Array.chunksOf(entries, size);
 
 /**
  * A `sitemap.xml` index over several sitemap files, each a site-root-relative
@@ -325,7 +326,7 @@ export const chunkSitemap = (
 export const renderSitemapIndex = (base: Origin.Origin, sitemaps: Iterable<SitemapUrl>): string =>
   [
     `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
-    ...Arr.map(Arr.fromIterable(sitemaps), (sitemap) => {
+    ...Array.map(Array.fromIterable(sitemaps), (sitemap) => {
       const loc = escapeXml(UrlPath.on(sitemap.path, base));
       const lastmod =
         sitemap.lastmod === undefined ? "" : `<lastmod>${escapeXml(sitemap.lastmod)}</lastmod>`;
@@ -433,7 +434,7 @@ export const FEED_ITEM_LIMIT = 50;
 export const buildJsonFeed = (
   options: JsonFeedOptions,
   entries: ReadonlyArray<FeedEntry>,
-): JsonFeed => JsonFeedDocument.buildJsonFeed(options, Arr.map(entries, jsonFeedEntry));
+): JsonFeed => JsonFeedDocument.buildJsonFeed(options, Array.map(entries, jsonFeedEntry));
 
 /** An ISO 8601 wire timestamp as a `DateTime`, or `None` when it does not parse. */
 const timestamp = (iso: string): Option.Option<DateTime.Utc> => DateTime.make(iso);
@@ -603,7 +604,7 @@ export const purgeCacheTags = (
   ctx: Option.Option<CachePurgeContext>,
   tags: ReadonlyArray<string>,
 ): Effect.Effect<void> => {
-  if (Arr.isReadonlyArrayEmpty(tags)) return Effect.void;
+  if (Array.isReadonlyArrayEmpty(tags)) return Effect.void;
   const cache = Option.flatMapNullishOr(ctx, (context) => context.cache);
   if (Option.isNone(cache)) return Effect.void;
   return Effect.tryPromise({
@@ -615,7 +616,7 @@ export const purgeCacheTags = (
         ? Effect.void
         : logErrorEvent("cache-purge.rejected", {
             tags,
-            errors: Arr.map(result.errors, asLogValue),
+            errors: Array.map(result.errors, asLogValue),
           }),
     ),
     Effect.catch((cause) => logErrorEvent("cache-purge.failed", { tags, cause })),

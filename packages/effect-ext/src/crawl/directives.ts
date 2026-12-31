@@ -6,11 +6,11 @@
  *
  * @since 0.7.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Headers from "effect/http/Headers";
 
 /**
@@ -105,14 +105,14 @@ interface ParseState {
 }
 
 const directiveOf = (agent: Option.Option<string>, text: string): Option.Option<Scoped> => {
-  const trimmed = Str.trim(text);
+  const trimmed = String.trim(text);
   if (trimmed === "") return Option.none();
   const prefixed = PREFIXED.exec(trimmed);
-  const name = Str.toLowerCase(prefixed?.[1] ?? trimmed);
+  const name = String.toLowerCase(prefixed?.[1] ?? trimmed);
   return Option.some({
     agent,
     name,
-    value: Option.fromNullishOr(prefixed?.[2]).pipe(Option.map(Str.trim)),
+    value: Option.fromNullishOr(prefixed?.[2]).pipe(Option.map(String.trim)),
   });
 };
 
@@ -123,46 +123,47 @@ const directiveOf = (agent: Option.Option<string>, text: string): Option.Option<
  * date (`Wednesday, 25-Jun-2025 …`).
  */
 const step = (state: ParseState, part: string): ParseState => {
-  const trimmed = Str.trim(part);
+  const trimmed = String.trim(part);
   const prefixed = PREFIXED.exec(trimmed);
   const head = prefixed?.[1];
-  if (head !== undefined && !HashSet.has(VALUED, Str.toLowerCase(head))) {
+  if (head !== undefined && !HashSet.has(VALUED, String.toLowerCase(head))) {
     const agent = Option.some(head);
     return {
       agent,
       entries: Option.match(directiveOf(agent, prefixed?.[2] ?? ""), {
         onNone: () => state.entries,
-        onSome: (entry) => Arr.append(state.entries, entry),
+        onSome: (entry) => Array.append(state.entries, entry),
       }),
     };
   }
-  const last = Arr.last(state.entries);
-  const lowered = Str.toLowerCase(trimmed);
+  const last = Array.last(state.entries);
+  const lowered = String.toLowerCase(trimmed);
   if (
     Option.isSome(last) &&
     last.value.name === "unavailable_after" &&
     !HashMap.has(FLAGS, lowered) &&
-    !HashSet.has(VALUED, Str.toLowerCase(Str.split(lowered, ":")[0] ?? ""))
+    !HashSet.has(VALUED, String.toLowerCase(String.split(lowered, ":")[0] ?? ""))
   ) {
     const joined = Option.map(last.value.value, (date) => `${date}, ${trimmed}`);
     return {
       ...state,
-      entries: Arr.append(Arr.dropRight(state.entries, 1), { ...last.value, value: joined }),
+      entries: Array.append(Array.dropRight(state.entries, 1), { ...last.value, value: joined }),
     };
   }
   return Option.match(directiveOf(state.agent, trimmed), {
     onNone: () => state,
-    onSome: (entry) => ({ ...state, entries: Arr.append(state.entries, entry) }),
+    onSome: (entry) => ({ ...state, entries: Array.append(state.entries, entry) }),
   });
 };
 
 const INITIAL: ParseState = { agent: Option.none(), entries: [] };
 
 const parseValue = (value: string): ReadonlyArray<Scoped> =>
-  Arr.reduce(Str.split(value, ","), INITIAL, step).entries;
+  Array.reduce(String.split(value, ","), INITIAL, step).entries;
 
 /** Product-token equality, both sides reduced to their leading `[A-Za-z_-]` run. */
-const tokenOf = (agent: string): string => Str.toLowerCase(/^[A-Za-z_-]*/.exec(agent)?.[0] ?? "");
+const tokenOf = (agent: string): string =>
+  String.toLowerCase(/^[A-Za-z_-]*/.exec(agent)?.[0] ?? "");
 
 const applies =
   (token: string) =>
@@ -179,11 +180,11 @@ const apply = (directives: Directives, entry: Scoped): Directives => {
       : directives;
   }
   const flags: ReadonlyArray<Flag> = Option.getOrElse(HashMap.get(FLAGS, entry.name), () => []);
-  return Arr.reduce(flags, directives, (acc, flag) => ({ ...acc, [flag]: true }));
+  return Array.reduce(flags, directives, (acc, flag) => ({ ...acc, [flag]: true }));
 };
 
 const collect = (entries: ReadonlyArray<Scoped>, token: string, base: Directives): Directives =>
-  Arr.reduce(Arr.filter(entries, applies(token)), base, apply);
+  Array.reduce(Array.filter(entries, applies(token)), base, apply);
 
 /**
  * The most restrictive reading of two sets of directives: a flag either
@@ -275,7 +276,7 @@ export const fromHeaders = (headers: Headers.Headers, token: string): Directives
  * @category parsing
  */
 export const fromMeta = (name: string, content: string, token: string): Directives => {
-  const lowered = Str.toLowerCase(Str.trim(name));
+  const lowered = String.toLowerCase(String.trim(name));
   if (lowered !== "robots" && tokenOf(lowered) !== tokenOf(token)) return empty;
   return collect(parseValue(content), token, empty);
 };

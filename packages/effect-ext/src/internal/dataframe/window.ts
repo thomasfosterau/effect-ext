@@ -23,7 +23,7 @@ export interface Frame {
 }
 
 const extreme = (
-  x: Float64Array,
+  inputs: Float64Array,
   rows: Int32Array,
   from: number,
   to: number,
@@ -38,26 +38,30 @@ const extreme = (
   let hi = from;
   let nobs = 0;
   let lo = from;
-  for (let k = from; k < to; k++) {
-    const start = Math.max(from, k - frame.offset);
-    const end = Math.min(to, k - frame.offset + frame.width);
+  for (let position = from; position < to; position++) {
+    const start = Math.max(from, position - frame.offset);
+    const end = Math.min(to, position - frame.offset + frame.width);
     for (; hi < end; hi++) {
-      const v = x[rows[hi]];
-      if (Number.isNaN(v)) continue;
+      const value = inputs[rows[hi]];
+      if (Number.isNaN(value)) continue;
       nobs++;
-      while (tail > head && (max ? x[rows[deque[tail - 1]]] <= v : x[rows[deque[tail - 1]]] >= v))
+      while (
+        tail > head &&
+        (max ? inputs[rows[deque[tail - 1]]] <= value : inputs[rows[deque[tail - 1]]] >= value)
+      )
         tail--;
       deque[tail++] = hi;
     }
-    for (; lo < start; lo++) if (!Number.isNaN(x[rows[lo]])) nobs--;
+    for (; lo < start; lo++) if (!Number.isNaN(inputs[rows[lo]])) nobs--;
     while (tail > head && deque[head] < start) head++;
-    out[rows[k]] = nobs >= frame.minPeriods && tail > head ? x[rows[deque[head]]] : Number.NaN;
+    out[rows[position]] =
+      nobs >= frame.minPeriods && tail > head ? inputs[rows[deque[head]]] : Number.NaN;
   }
 };
 
 /** A rolling or expanding aggregation of one group into `out`. */
 export const rolling = (
-  x: Float64Array,
+  inputs: Float64Array,
   rows: Int32Array,
   from: number,
   to: number,
@@ -66,7 +70,7 @@ export const rolling = (
   out: Float64Array,
 ): void => {
   if (op === "min" || op === "max") {
-    extreme(x, rows, from, to, frame, out, op === "max");
+    extreme(inputs, rows, from, to, frame, out, op === "max");
     return;
   }
   let nobs = 0;
@@ -77,62 +81,62 @@ export const rolling = (
   let ssqdm = 0;
   let lo = from;
   let hi = from;
-  const add = (v: number): void => {
+  const add = (value: number): void => {
     nobs++;
-    const y = v - addComp;
-    const t = sum + y;
-    addComp = t - sum - y;
-    sum = t;
-    const delta = v - mean;
+    const difference = value - addComp;
+    const target = sum + difference;
+    addComp = target - sum - difference;
+    sum = target;
+    const delta = value - mean;
     mean += delta / nobs;
     ssqdm += ((nobs - 1) * delta * delta) / nobs;
   };
-  const remove = (v: number): void => {
+  const remove = (value: number): void => {
     nobs--;
-    const y = -v - removeComp;
-    const t = sum + y;
-    removeComp = t - sum - y;
-    sum = t;
+    const difference = -value - removeComp;
+    const target = sum + difference;
+    removeComp = target - sum - difference;
+    sum = target;
     if (nobs === 0) {
       mean = 0;
       ssqdm = 0;
       return;
     }
-    const delta = v - mean;
+    const delta = value - mean;
     mean -= delta / nobs;
     ssqdm -= ((nobs + 1) * delta * delta) / nobs;
   };
-  for (let k = from; k < to; k++) {
-    const start = Math.max(from, k - frame.offset);
-    const end = Math.min(to, k - frame.offset + frame.width);
+  for (let position = from; position < to; position++) {
+    const start = Math.max(from, position - frame.offset);
+    const end = Math.min(to, position - frame.offset + frame.width);
     for (; hi < end; hi++) {
-      const v = x[rows[hi]];
-      if (!Number.isNaN(v)) add(v);
+      const value = inputs[rows[hi]];
+      if (!Number.isNaN(value)) add(value);
     }
     for (; lo < start; lo++) {
-      const v = x[rows[lo]];
-      if (!Number.isNaN(v)) remove(v);
+      const value = inputs[rows[lo]];
+      if (!Number.isNaN(value)) remove(value);
     }
     if (op === "count") {
-      out[rows[k]] = end - start >= frame.minPeriods ? nobs : Number.NaN;
+      out[rows[position]] = end - start >= frame.minPeriods ? nobs : Number.NaN;
       continue;
     }
     if (nobs < frame.minPeriods || nobs === 0) {
-      out[rows[k]] = Number.NaN;
+      out[rows[position]] = Number.NaN;
       continue;
     }
-    if (op === "sum") out[rows[k]] = sum;
-    else if (op === "mean") out[rows[k]] = sum / nobs;
+    if (op === "sum") out[rows[position]] = sum;
+    else if (op === "mean") out[rows[position]] = sum / nobs;
     else {
       const variance = nobs > 1 ? Math.max(0, ssqdm / (nobs - 1)) : Number.NaN;
-      out[rows[k]] = op === "var" ? variance : Math.sqrt(variance);
+      out[rows[position]] = op === "var" ? variance : Math.sqrt(variance);
     }
   }
 };
 
 /** pandas' `ewm(...).mean()` of one group. */
 export const ewmMean = (
-  x: Float64Array,
+  inputs: Float64Array,
   rows: Int32Array,
   from: number,
   to: number,
@@ -148,23 +152,23 @@ export const ewmMean = (
   let weighted = Number.NaN;
   let oldWeight = 1;
   let nobs = 0;
-  for (let k = from; k < to; k++) {
-    const v = x[rows[k]];
-    const observed = !Number.isNaN(v);
+  for (let position = from; position < to; position++) {
+    const value = inputs[rows[position]];
+    const observed = !Number.isNaN(value);
     if (observed) nobs++;
-    if (k === from) weighted = v;
+    if (position === from) weighted = value;
     else if (!Number.isNaN(weighted)) {
       if (observed || !ignoreNulls) {
         oldWeight *= oldFactor;
         if (observed) {
-          if (weighted !== v) {
-            weighted = (oldWeight * weighted + newWeight * v) / (oldWeight + newWeight);
+          if (weighted !== value) {
+            weighted = (oldWeight * weighted + newWeight * value) / (oldWeight + newWeight);
           }
           oldWeight = adjust ? oldWeight + newWeight : 1;
         }
       }
-    } else if (observed) weighted = v;
-    out[rows[k]] = nobs >= minp ? weighted : Number.NaN;
+    } else if (observed) weighted = value;
+    out[rows[position]] = nobs >= minp ? weighted : Number.NaN;
   }
 };
 
@@ -176,33 +180,33 @@ export type Method = "average" | "min" | "max" | "first" | "dense";
  * `sorted` is the group's observed positions, stably sorted by value.
  */
 const rank = (
-  x: Float64Array,
+  inputs: Float64Array,
   rows: Int32Array,
   sorted: Int32Array,
   method: Method,
   out: Float64Array,
 ): void => {
   let dense = 0;
-  let i = 0;
-  while (i < sorted.length) {
-    let j = i + 1;
-    const v = x[rows[sorted[i]]];
-    while (j < sorted.length && x[rows[sorted[j]]] === v) j++;
+  let index = 0;
+  while (index < sorted.length) {
+    let sum = index + 1;
+    const value = inputs[rows[sorted[index]]];
+    while (sum < sorted.length && inputs[rows[sorted[sum]]] === value) sum++;
     dense++;
-    for (let k = i; k < j; k++) {
-      const r =
+    for (let position = index; position < sum; position++) {
+      const quotient =
         method === "average"
-          ? (i + j + 1) / 2
+          ? (index + sum + 1) / 2
           : method === "min"
-            ? i + 1
+            ? index + 1
             : method === "max"
-              ? j
+              ? sum
               : method === "first"
-                ? k + 1
+                ? position + 1
                 : dense;
-      out[rows[sorted[k]]] = r;
+      out[rows[sorted[position]]] = quotient;
     }
-    i = j;
+    index = sum;
   }
 };
 
@@ -214,13 +218,18 @@ export const floats = (
   length: number,
 ): Float64Array => {
   const out = new Float64Array(length);
-  for (let i = 0; i < length; i++) out[i] = all || Bitmap.get(bits, i) ? values[i] : Number.NaN;
+  for (let index = 0; index < length; index++)
+    out[index] = all || Bitmap.get(bits, index) ? values[index] : Number.NaN;
   return out;
 };
 
 /** Calls `f` with each group's `[from, to)` range of positions. */
-export const byGroup = (offsets: Int32Array, f: (from: number, to: number) => void): void => {
-  for (let g = 0; g + 1 < offsets.length; g++) f(offsets[g], offsets[g + 1]);
+export const byGroup = (
+  offsets: Int32Array,
+  transform: (from: number, to: number) => void,
+): void => {
+  for (let group = 0; group + 1 < offsets.length; group++)
+    transform(offsets[group], offsets[group + 1]);
 };
 
 /** For each row, the row `periods` before it in its group, or `-1`. */
@@ -232,9 +241,9 @@ export const shiftIndices = (
 ): Int32Array => {
   const out = new Int32Array(length).fill(-1);
   byGroup(offsets, (from, to) => {
-    for (let k = from; k < to; k++) {
-      const source = k - periods;
-      if (source >= from && source < to) out[rows[k]] = rows[source];
+    for (let position = from; position < to; position++) {
+      const source = position - periods;
+      if (source >= from && source < to) out[rows[position]] = rows[source];
     }
   });
   return out;
@@ -242,7 +251,7 @@ export const shiftIndices = (
 
 /** Ranks within every group. */
 export const rankAll = (
-  x: Float64Array,
+  inputs: Float64Array,
   rows: Int32Array,
   offsets: Int32Array,
   method: Method,
@@ -252,10 +261,11 @@ export const rankAll = (
   const sign = descending ? -1 : 1;
   byGroup(offsets, (from, to) => {
     const observed: Array<number> = [];
-    for (let k = from; k < to; k++) if (!Number.isNaN(x[rows[k]])) observed.push(k);
+    for (let position = from; position < to; position++)
+      if (!Number.isNaN(inputs[rows[position]])) observed.push(position);
     const sorted = Int32Array.from(observed).sort(
-      (a, b) => sign * (x[rows[a]] - x[rows[b]]) || a - b,
+      (left, right) => sign * (inputs[rows[left]] - inputs[rows[right]]) || left - right,
     );
-    rank(x, rows, sorted, method, out);
+    rank(inputs, rows, sorted, method, out);
   });
 };

@@ -13,7 +13,7 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -298,6 +298,7 @@ const openPort = (
           );
         }),
     );
+
     const live = <A>(operation: Operation, read: () => A | null): Effect.Effect<A, SerialError> =>
       Effect.suspend(() =>
         state.closed
@@ -326,6 +327,7 @@ const openPort = (
         Effect.gen(function* () {
           yield* readPermit(reading);
           const readable = yield* live("read", () => port.readable);
+
           return Stream.fromReadableStream({
             evaluate: () => readable,
             onError: (cause) => failure("read", reasonOf(cause, REASONS, "Failed"), cause),
@@ -392,13 +394,13 @@ export const make = (serial?: SerialLike): SerialService =>
   });
 
 /** TypeScript's own `Serial` types its events' target no closer than `EventTarget`. */
-const isSerial = (value: unknown): value is SerialLike => P.hasProperty(value, "getPorts");
+const isSerial = (value: unknown): value is SerialLike => Predicate.hasProperty(value, "getPorts");
 
 /** The ambient `navigator.serial` (a window's or a dedicated worker's), where it has one. */
 const ambient = (): SerialService => {
   const scope: unknown = globalThis;
   const serial =
-    P.hasProperty(scope, "navigator") && P.hasProperty(scope.navigator, "serial")
+    Predicate.hasProperty(scope, "navigator") && Predicate.hasProperty(scope.navigator, "serial")
       ? scope.navigator.serial
       : undefined;
   return make(isSerial(serial) ? serial : undefined);

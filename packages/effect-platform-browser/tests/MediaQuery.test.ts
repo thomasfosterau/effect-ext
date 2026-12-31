@@ -21,6 +21,7 @@ describe("MediaQuery", () => {
           yield* control.set("(min-width: 40rem)", true);
           yield* control.set("(max-width: 10rem)", true);
           yield* control.set("(min-width: 40rem)", false);
+
           return {
             seen: yield* Fiber.join(seen),
             narrow: yield* MediaQuery.matches("(max-width: 10rem)"),

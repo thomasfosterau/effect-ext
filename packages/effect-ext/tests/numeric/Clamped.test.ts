@@ -25,15 +25,15 @@ describe("Clamped", () => {
   });
 
   it("saturating arithmetic", () => {
-    const v = Volume.make(10);
-    expect(Volume.add(v, 5)).toBe(11);
-    expect(Volume.sub(5)(v)).toBe(5);
-    expect(Volume.mul(v, -1)).toBe(0);
-    expect(Volume.div(v, 3)).toBe(3);
-    expect(() => Volume.div(v, 0)).toThrow(/by zero/);
-    expect(Volume.map(v, (n) => n * n)).toBe(11);
-    expect(Volume.checkedAdd(v, 1)).toEqual(Option.some(11));
-    expect(Volume.checkedAdd(v, 2)).toEqual(Option.none());
+    const volume = Volume.make(10);
+    expect(Volume.add(volume, 5)).toBe(11);
+    expect(Volume.sub(5)(volume)).toBe(5);
+    expect(Volume.mul(volume, -1)).toBe(0);
+    expect(Volume.div(volume, 3)).toBe(3);
+    expect(() => Volume.div(volume, 0)).toThrow(/by zero/);
+    expect(Volume.map(volume, (count) => count * count)).toBe(11);
+    expect(Volume.checkedAdd(volume, 1)).toEqual(Option.some(11));
+    expect(Volume.checkedAdd(volume, 2)).toEqual(Option.none());
   });
 
   it("wrapping", () => {
@@ -45,10 +45,13 @@ describe("Clamped", () => {
     expect(Volume.wrap(-1)).toBe(11);
     expect(Volume.wrappingSub(Volume.make(0), 1)).toBe(11);
     fc.assert(
-      fc.property(fc.double({ noNaN: true, noDefaultInfinity: true, min: -1e9, max: 1e9 }), (x) => {
-        expect(Hue.is(Hue.wrap(x))).toBe(true);
-        expect(Hue.is(Hue.make(x))).toBe(true);
-      }),
+      fc.property(
+        fc.double({ noNaN: true, noDefaultInfinity: true, min: -1e9, max: 1e9 }),
+        (xValue) => {
+          expect(Hue.is(Hue.wrap(xValue))).toBe(true);
+          expect(Hue.is(Hue.make(xValue))).toBe(true);
+        },
+      ),
     );
   });
 
@@ -117,14 +120,14 @@ describe("Clamped: remaining branches", () => {
       fc.property(
         fc.double({ min: 0, max: 360, noNaN: true }),
         fc.double({ min: -400, max: 400, noNaN: true }),
-        (a, b) => {
-          const h = Hue.make(a);
-          const exactSub = h - b;
-          expect(Hue.checkedSub(h, b)).toEqual(
+        (left, right) => {
+          const hue = Hue.make(left);
+          const exactSub = hue - right;
+          expect(Hue.checkedSub(hue, right)).toEqual(
             exactSub >= 0 && exactSub <= 360 ? Option.some(exactSub + 0) : Option.none(),
           );
-          const exactAdd = h + b;
-          expect(Hue.checkedAdd(b)(h)).toEqual(
+          const exactAdd = hue + right;
+          expect(Hue.checkedAdd(right)(hue)).toEqual(
             exactAdd >= 0 && exactAdd <= 360 ? Option.some(exactAdd + 0) : Option.none(),
           );
         },
@@ -141,8 +144,8 @@ describe("Clamped: remaining branches", () => {
     expect(Hue.fromResult(12.5)).toEqual(Result.succeed(12.5));
     expect(Object.is(getSuccess(Hue.fromResult(-0)), 0)).toBe(true);
     expect(Object.is(Hue.make(-0), 0)).toBe(true);
-    const e = getFailure(Volume.fromResult(-1));
-    expect([e._tag, e.message]).toEqual([
+    const failure = getFailure(Volume.fromResult(-1));
+    expect([failure._tag, failure.message]).toEqual([
       "OutOfRangeError",
       "ClampedInt[0, 11]: -1 is not a valid value in range [0, 11]",
     ]);

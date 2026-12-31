@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import { describeLayerPerTest, layerPerTest } from "./helpers/layerPerTest.ts";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Order from "effect/Order";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
@@ -67,8 +67,8 @@ const echoTask = Runner.makeTask<string, string>({
   run: (golden) => Effect.succeed(golden),
 });
 
-describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — end to end", (t) => {
-  t.effect("runs every golden through the task and every metric, bounded concurrency", () =>
+describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — end to end", (test) => {
+  test.effect("runs every golden through the task and every metric, bounded concurrency", () =>
     Effect.gen(function* () {
       const suite = Runner.makeSuite({
         name: "greetings",
@@ -87,14 +87,14 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — end to end", (t) =>
     }),
   );
 
-  t.effect("fails the case when the metric's score misses its threshold", () =>
+  test.effect("fails the case when the metric's score misses its threshold", () =>
     Effect.gen(function* () {
       const suite = Runner.makeSuite({
         name: "mismatches",
         dataset: Dataset.fromArray("mismatches", ["Bonjour"]),
         task: Runner.makeTask<string, string>({
           id: "shout@v1",
-          run: (g) => Effect.succeed(g.toUpperCase()),
+          run: (text) => Effect.succeed(text.toUpperCase()),
         }),
         metrics: [exactMatchMetric],
       });
@@ -107,7 +107,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — end to end", (t) =>
     }),
   );
 
-  t.effect("propagates a dataset failure rather than swallowing it", () =>
+  test.effect("propagates a dataset failure rather than swallowing it", () =>
     Effect.gen(function* () {
       class DatasetError {
         readonly _tag = "DatasetError";
@@ -127,8 +127,8 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — end to end", (t) =>
   );
 });
 
-describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — trials", (t) => {
-  t.effect("aggregates mean/variance/min/max and exposes every per-trial score", () =>
+describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — trials", (test) => {
+  test.effect("aggregates mean/variance/min/max and exposes every per-trial score", () =>
     Effect.gen(function* () {
       const scores = [0.6, 0.8, 1];
       let call = 0;
@@ -159,7 +159,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — trials", (t) => {
     }),
   );
 
-  t.effect("keeps every trial's task output and duration beside its scores", () =>
+  test.effect("keeps every trial's task output and duration beside its scores", () =>
     Effect.gen(function* () {
       const suite = Runner.makeSuite({
         name: "outputs",
@@ -177,7 +177,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — trials", (t) => {
     }),
   );
 
-  t.effect("clamps a non-positive trials option to 1 instead of running zero trials", () =>
+  test.effect("clamps a non-positive trials option to 1 instead of running zero trials", () =>
     Effect.gen(function* () {
       let taskCalls = 0;
       const suite = Runner.makeSuite({
@@ -205,8 +205,8 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — trials", (t) => {
   );
 });
 
-describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — retry", (t) => {
-  t.effect("retries a retryable AiError and eventually succeeds", () =>
+describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — retry", (test) => {
+  test.effect("retries a retryable AiError and eventually succeeds", () =>
     Effect.gen(function* () {
       let attempts = 0;
       const flakyMetric = Metric.makeMetric({
@@ -223,6 +223,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — retry", (t) => {
                   reason: new AiError.RateLimitError({}),
                 });
               }
+
               return { score: 1 };
             }),
         }),
@@ -244,7 +245,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — retry", (t) => {
     }),
   );
 
-  t.effect("waits at least an error's retryAfter under the default schedule", () =>
+  test.effect("waits at least an error's retryAfter under the default schedule", () =>
     Effect.gen(function* () {
       const attemptedAt: Array<number> = [];
       const firstAttempt = yield* Deferred.make<void>();
@@ -263,6 +264,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — retry", (t) => {
                   reason: new AiError.RateLimitError({ retryAfter: Duration.seconds(10) }),
                 });
               }
+
               return { score: 1 };
             }),
         }),
@@ -289,7 +291,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — retry", (t) => {
     }),
   );
 
-  t.effect("does not retry a non-retryable AiError, surfacing it as an Errored trial", () =>
+  test.effect("does not retry a non-retryable AiError, surfacing it as an Errored trial", () =>
     Effect.gen(function* () {
       let attempts = 0;
       const authFailingMetric = Metric.makeMetric({
@@ -324,7 +326,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — retry", (t) => {
     }),
   );
 
-  t.effect("does not retry the task when its error is not an AiError", () =>
+  test.effect("does not retry the task when its error is not an AiError", () =>
     Effect.gen(function* () {
       let attempts = 0;
       const suite = Runner.makeSuite({
@@ -361,6 +363,7 @@ const makeFlakyOnceMetric = () => {
         Effect.gen(function* () {
           call++;
           if (call === 1) return yield* Effect.fail(new TaskError("first trial fails"));
+
           return { score: 1 };
         }),
     }),
@@ -368,50 +371,53 @@ const makeFlakyOnceMetric = () => {
   });
 };
 
-describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — ignore vs fail metric errors", (t) => {
-  t.effect("fails the case on any metric error by default (ignoreErrors: false)", () =>
-    Effect.gen(function* () {
-      const suite = Runner.makeSuite({
-        name: "strict-errors",
-        dataset: Dataset.fromArray("strict-errors", ["Bonjour"]),
-        task: echoTask,
-        metrics: [makeFlakyOnceMetric()],
-      });
+describeLayerPerTest(Cache.layerMemory)(
+  "Runner.runSuite — ignore vs fail metric errors",
+  (test) => {
+    test.effect("fails the case on any metric error by default (ignoreErrors: false)", () =>
+      Effect.gen(function* () {
+        const suite = Runner.makeSuite({
+          name: "strict-errors",
+          dataset: Dataset.fromArray("strict-errors", ["Bonjour"]),
+          task: echoTask,
+          metrics: [makeFlakyOnceMetric()],
+        });
 
-      const result = yield* Runner.runSuite(suite, { trials: 3 });
+        const result = yield* Runner.runSuite(suite, { trials: 3 });
 
-      expect(result.cases[0]?.metrics[0]?.errorCount).toBe(1);
-      expect(result.cases[0]?.metrics[0]?.passed).toBe(false);
-      expect(result.cases[0]?.passed).toBe(false);
-    }),
-  );
+        expect(result.cases[0]?.metrics[0]?.errorCount).toBe(1);
+        expect(result.cases[0]?.metrics[0]?.passed).toBe(false);
+        expect(result.cases[0]?.passed).toBe(false);
+      }),
+    );
 
-  t.effect("excludes errored trials from the aggregate when ignoreErrors: true", () =>
-    Effect.gen(function* () {
-      const suite = Runner.makeSuite({
-        name: "ignored-errors",
-        dataset: Dataset.fromArray("ignored-errors", ["Bonjour"]),
-        task: echoTask,
-        metrics: [makeFlakyOnceMetric()],
-      });
+    test.effect("excludes errored trials from the aggregate when ignoreErrors: true", () =>
+      Effect.gen(function* () {
+        const suite = Runner.makeSuite({
+          name: "ignored-errors",
+          dataset: Dataset.fromArray("ignored-errors", ["Bonjour"]),
+          task: echoTask,
+          metrics: [makeFlakyOnceMetric()],
+        });
 
-      const result = yield* Runner.runSuite(suite, { trials: 3, ignoreErrors: true });
+        const result = yield* Runner.runSuite(suite, { trials: 3, ignoreErrors: true });
 
-      const metric = result.cases[0]?.metrics[0];
-      expect(metric?.errorCount).toBe(1);
-      expect(statOf("mean", metric)).toBe(1);
-      expect(metric?.passed).toBe(true);
-      expect(result.cases[0]?.passed).toBe(true);
-    }),
-  );
-});
+        const metric = result.cases[0]?.metrics[0];
+        expect(metric?.errorCount).toBe(1);
+        expect(statOf("mean", metric)).toBe(1);
+        expect(metric?.passed).toBe(true);
+        expect(result.cases[0]?.passed).toBe(true);
+      }),
+    );
+  },
+);
 
 const storeFailure = (method: string) =>
   Effect.fail(new Cache.KeyValueStore.KeyValueStoreError({ message: "store down", method }));
 
 describe("Runner.runSuite — caching", () => {
-  layerPerTest(Cache.layerMemory)((t) => {
-    t.effect("makes zero further scorer/task calls on a repeat run against the same cache", () =>
+  layerPerTest(Cache.layerMemory)((test) => {
+    test.effect("makes zero further scorer/task calls on a repeat run against the same cache", () =>
       Effect.gen(function* () {
         let taskCalls = 0;
         let metricCalls = 0;
@@ -447,6 +453,7 @@ describe("Runner.runSuite — caching", () => {
         const [first, second] = yield* Effect.gen(function* () {
           const r1 = yield* Runner.runSuite(suite);
           const r2 = yield* Runner.runSuite(suite);
+
           return [r1, r2] as const;
         });
 
@@ -458,7 +465,7 @@ describe("Runner.runSuite — caching", () => {
       }),
     );
 
-    t.effect("treats an unparseable cache entry as a miss, re-running the task and metric", () =>
+    test.effect("treats an unparseable cache entry as a miss, re-running the task and metric", () =>
       Effect.gen(function* () {
         let taskCalls = 0;
         let metricCalls = 0;
@@ -551,6 +558,7 @@ describe("Runner.runSuite — caching", () => {
         const [first, second] = yield* Effect.gen(function* () {
           const firstRun = yield* Runner.runSuite(suite);
           const secondRun = yield* Runner.runSuite(suite);
+
           return [firstRun, secondRun] as const;
         }).pipe(Effect.provideService(Cache.KeyValueStore.KeyValueStore, failingStore));
 
@@ -560,8 +568,8 @@ describe("Runner.runSuite — caching", () => {
       }),
   );
 
-  layerPerTest(Cache.layerMemory)((t) => {
-    t.effect("bypassCache: true skips the cache, making a fresh call on every run", () =>
+  layerPerTest(Cache.layerMemory)((test) => {
+    test.effect("bypassCache: true skips the cache, making a fresh call on every run", () =>
       Effect.gen(function* () {
         let metricCalls = 0;
         const countingMetric = Metric.makeMetric({
@@ -618,6 +626,7 @@ describe("Runner.makeSuite — heterogeneous metrics", () => {
       evaluate: () =>
         Effect.gen(function* () {
           const service = yield* ServiceA;
+
           return { score: yield* service.rate() };
         }),
     }),
@@ -631,14 +640,15 @@ describe("Runner.makeSuite — heterogeneous metrics", () => {
       evaluate: () =>
         Effect.gen(function* () {
           const service = yield* ServiceB;
+
           return { score: yield* service.rate() };
         }),
     }),
     threshold: Threshold.strict,
   });
 
-  layerPerTest(Cache.layerMemory)((t) => {
-    t.effect(
+  layerPerTest(Cache.layerMemory)((test) => {
+    test.effect(
       "infers the union of E/R across metrics with different E/R, no explicit array annotation",
       () =>
         Effect.gen(function* () {
@@ -659,15 +669,15 @@ describe("Runner.makeSuite — heterogeneous metrics", () => {
 
           expect(result.passed).toBe(true);
           expect(
-            Arr.sort(result.cases[0]?.metrics.map((metric) => metric.metric) ?? [], Order.String),
+            Array.sort(result.cases[0]?.metrics.map((metric) => metric.metric) ?? [], Order.String),
           ).toEqual(["metric-a", "metric-b"]);
         }),
     );
   });
 });
 
-describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — reporters", (t) => {
-  t.effect("invokes every reporter exactly once with the final result", () =>
+describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — reporters", (test) => {
+  test.effect("invokes every reporter exactly once with the final result", () =>
     Effect.gen(function* () {
       const reports: Array<string> = [];
       const suite = Runner.makeSuite({
@@ -690,7 +700,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runSuite — reporters", (t) => 
         ],
       });
 
-      expect(Arr.sort(reports, Order.String)).toEqual(["a:reported", "b:reported"]);
+      expect(Array.sort(reports, Order.String)).toEqual(["a:reported", "b:reported"]);
     }),
   );
 });

@@ -11,7 +11,7 @@ const matching = (pattern: RegExp) =>
   Arbitrary.schema(Schema.String.check(Schema.isPattern(pattern)));
 
 const name = matching(/^[A-Za-z][A-Za-z0-9-]{0,15}$/).pipe(
-  Arbitrary.filter((n) => n.toLowerCase() !== "content-length"),
+  Arbitrary.filter((text) => text.toLowerCase() !== "content-length"),
 );
 const value = matching(/^[!-~]([ -~]{0,30}[!-~])?$/);
 
@@ -26,7 +26,7 @@ const record = Arbitrary.all({
 });
 
 const withoutLength = (fields: Warc.WarcRecord["fields"]) =>
-  fields.filter(([n]) => n.toLowerCase() !== "content-length");
+  fields.filter(([text]) => text.toLowerCase() !== "content-length");
 
 const neverDies = (input: Uint8Array) =>
   Effect.map(
@@ -42,12 +42,12 @@ describe("Warc properties", () => {
       Effect.gen(function* () {
         const read = yield* Warc.parse(Warc.encodeAll(records));
         expect(
-          read.map((r) => ({
-            version: r.version,
-            fields: withoutLength(r.fields),
-            block: r.block,
+          read.map((warcRecord) => ({
+            version: warcRecord.version,
+            fields: withoutLength(warcRecord.fields),
+            block: warcRecord.block,
           })),
-        ).toStrictEqual(records.map((r) => ({ ...r, fields: [...r.fields] })));
+        ).toStrictEqual(records.map((result) => ({ ...result, fields: [...result.fields] })));
       }),
   );
 

@@ -56,6 +56,7 @@ const makeJudgeStub = (
         }),
       streamText: () => Stream.die("streamText is not used by gEval"),
     });
+
     return { model, calls };
   });
 

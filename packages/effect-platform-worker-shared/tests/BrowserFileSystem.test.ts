@@ -249,6 +249,7 @@ describe("make", () => {
         Effect.gen(function* () {
           const made = yield* fs.makeTempDirectoryScoped();
           yield* fs.writeFileString(`${made}/inner.txt`, "x");
+
           return [made, yield* fs.makeTempFileScoped()] as const;
         }),
       );

@@ -8,7 +8,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -128,7 +128,7 @@ const viaMessageChannel = (Channel: MessageChannelConstructorLike): Macrotask =>
   const state = { channel: Option.none<Channel>() };
   const run = (): void => {
     const next = pending.shift();
-    if (Arr.isReadonlyArrayEmpty(pending))
+    if (Array.isReadonlyArrayEmpty(pending))
       Option.map(state.channel, ({ port1 }) => port1.unref?.());
     if (next !== undefined && !next.cancelled) next.task();
   };
@@ -143,7 +143,7 @@ const viaMessageChannel = (Channel: MessageChannelConstructorLike): Macrotask =>
   return (task) => {
     const entry: Pending = { task, cancelled: false };
     const channel = open();
-    if (Arr.isReadonlyArrayEmpty(pending)) channel.port1.ref?.();
+    if (Array.isReadonlyArrayEmpty(pending)) channel.port1.ref?.();
     pending.push(entry);
     channel.port2.postMessage(undefined);
     return () => {

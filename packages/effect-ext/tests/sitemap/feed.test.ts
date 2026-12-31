@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import {
@@ -76,7 +76,7 @@ describe("buildJsonFeed", () => {
   });
 
   it("omits title and summary when null or absent (not null-valued keys)", () => {
-    Arr.forEach(
+    Array.forEach(
       [
         makeEntry({ title: null, summary: null }),
         {
@@ -103,7 +103,7 @@ describe("buildJsonFeed", () => {
         updatedAt: FIXED_DATE_MODIFIED,
       },
     ]).items;
-    expect(Arr.map(items, (item) => item.content_text)).toStrictEqual([
+    expect(Array.map(items, (item) => item.content_text)).toStrictEqual([
       "A summary.",
       "A test post",
       "",

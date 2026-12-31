@@ -20,17 +20,18 @@ export interface Occurrence {
  * `pattern.length`.
  */
 export const search = (text: string, pattern: string, maxErrors: number): Array<Occurrence> => {
-  const m = pattern.length;
+  const count = pattern.length;
   const out: Array<Occurrence> = [];
-  if (m === 0 || maxErrors >= m) return out;
+  if (count === 0 || maxErrors >= count) return out;
   const column: Column = {
-    cost: Int32Array.from({ length: m + 1 }, (_, i) => i),
-    start: new Int32Array(m + 1),
+    cost: Int32Array.from({ length: count + 1 }, (_, index) => index),
+    start: new Int32Array(count + 1),
   };
   let last = maxErrors;
-  for (let j = 1; j <= text.length; j++) {
-    last = advance(column, pattern, text.charCodeAt(j - 1), j, last, maxErrors);
-    if (last === m) out.push({ start: column.start[m], end: j, errors: column.cost[m] });
+  for (let innerIndex = 1; innerIndex <= text.length; innerIndex++) {
+    last = advance(column, pattern, text.charCodeAt(innerIndex - 1), innerIndex, last, maxErrors);
+    if (last === count)
+      out.push({ start: column.start[count], end: innerIndex, errors: column.cost[count] });
   }
   return out;
 };
@@ -42,57 +43,62 @@ interface Column {
 }
 
 /**
- * Moves `column` on by one text character `c` ending at `j`, computing rows
- * up to one past `last` (the deepest row within `k` before), and returns
- * the deepest row within `k` now.
+ * Moves `column` on by one text character `code` ending at `innerIndex`, computing rows
+ * up to one past `last` (the deepest row within `position` before), and returns
+ * the deepest row within `position` now.
  */
 const advance = (
   column: Column,
   pattern: string,
-  c: number,
-  j: number,
+  code: number,
+  innerIndex: number,
   last: number,
-  k: number,
+  position: number,
 ): number => {
   const { cost, start } = column;
   let diagCost = cost[0];
   let diagStart = start[0];
   cost[0] = 0;
-  start[0] = j;
+  start[0] = innerIndex;
   const rows = Math.min(last + 1, pattern.length);
-  for (let i = 1; i <= rows; i++) {
-    const upCost = i > last ? k + 1 : cost[i];
-    const upStart = start[i];
-    const substitute = diagCost + (pattern.charCodeAt(i - 1) === c ? 0 : 1);
-    const skipPattern = cost[i - 1] + 1;
+  for (let index = 1; index <= rows; index++) {
+    const upCost = index > last ? position + 1 : cost[index];
+    const upStart = start[index];
+    const substitute = diagCost + (pattern.charCodeAt(index - 1) === code ? 0 : 1);
+    const skipPattern = cost[index - 1] + 1;
     const skipText = upCost + 1;
     const best = Math.min(substitute, skipPattern, skipText);
-    start[i] = best === substitute ? diagStart : best === skipPattern ? start[i - 1] : upStart;
-    cost[i] = best;
+    start[index] =
+      best === substitute ? diagStart : best === skipPattern ? start[index - 1] : upStart;
+    cost[index] = best;
     diagCost = upCost;
     diagStart = upStart;
   }
   let deepest = rows;
-  while (deepest > 0 && cost[deepest] > k) deepest--;
+  while (deepest > 0 && cost[deepest] > position) deepest--;
   return deepest;
 };
 
 /** The fewest edits that turn `pattern` into some substring of `text`. */
 export const minErrors = (text: string, pattern: string): number => {
-  const m = pattern.length;
-  if (m === 0) return 0;
-  const cost = new Int32Array(m + 1);
-  for (let i = 0; i <= m; i++) cost[i] = i;
-  let best = m;
-  for (let j = 1; j <= text.length; j++) {
-    const c = text.charCodeAt(j - 1);
+  const count = pattern.length;
+  if (count === 0) return 0;
+  const cost = new Int32Array(count + 1);
+  for (let index = 0; index <= count; index++) cost[index] = index;
+  let best = count;
+  for (let innerIndex = 1; innerIndex <= text.length; innerIndex++) {
+    const code = text.charCodeAt(innerIndex - 1);
     let diag = cost[0];
-    for (let i = 1; i <= m; i++) {
-      const up = cost[i];
-      cost[i] = Math.min(diag + (pattern.charCodeAt(i - 1) === c ? 0 : 1), cost[i - 1] + 1, up + 1);
+    for (let index = 1; index <= count; index++) {
+      const up = cost[index];
+      cost[index] = Math.min(
+        diag + (pattern.charCodeAt(index - 1) === code ? 0 : 1),
+        cost[index - 1] + 1,
+        up + 1,
+      );
       diag = up;
     }
-    if (cost[m] < best) best = cost[m];
+    if (cost[count] < best) best = cost[count];
   }
   return best;
 };

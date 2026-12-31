@@ -33,8 +33,8 @@
  */
 
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 
 // ---------------------------------------------------------------------------
@@ -251,9 +251,9 @@ export const match =
     readonly onAssign: (value: A) => B;
   }): ((state: TriState<A>) => B) =>
   (state) =>
-    P.isTagged(state, "Assign")
+    Predicate.isTagged(state, "Assign")
       ? cases.onAssign(state.value)
-      : P.isTagged(state, "Clear")
+      : Predicate.isTagged(state, "Clear")
         ? cases.onClear()
         : cases.onCarryForward();
 
@@ -335,9 +335,9 @@ export function toNullOrFields<I extends { readonly [key: string]: unknown }>(
 // exactly `input`'s own keys and replaces each `Option` value with its value
 // or `null`.
 export function toNullOrFields(
-  input: R.ReadonlyRecord<string, unknown>,
-): R.ReadonlyRecord<string, unknown> {
-  return R.map(input, (value) => (Option.isOption(value) ? Option.getOrNull(value) : value));
+  input: Record.ReadonlyRecord<string, unknown>,
+): Record.ReadonlyRecord<string, unknown> {
+  return Record.map(input, (value) => (Option.isOption(value) ? Option.getOrNull(value) : value));
 }
 
 /**

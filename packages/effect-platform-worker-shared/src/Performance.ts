@@ -8,15 +8,15 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -287,7 +287,7 @@ export const make = (environment: PerformanceEnvironment): PerformanceService =>
   const Observer = Option.fromUndefinedOr(environment.observer);
   const entryTypes = Option.match(Observer, {
     onNone: () => [],
-    onSome: (self) => Arr.fromIterable(self.supportedEntryTypes),
+    onSome: (self) => Array.fromIterable(self.supportedEntryTypes),
   });
   return {
     supported: {
@@ -305,7 +305,7 @@ export const make = (environment: PerformanceEnvironment): PerformanceService =>
       record("measure", performance, (self) => self.measure(name, options ?? {})),
     observe: (type, options) =>
       Option.match(
-        Option.filter(Observer, () => Arr.contains(entryTypes, type)),
+        Option.filter(Observer, () => Array.contains(entryTypes, type)),
         {
           onNone: () => Stream.fail(failure("observe", "Unsupported", type)),
           onSome: (self) => observeWith(self, type, options),
@@ -483,13 +483,16 @@ const toTimeline = (nanos: bigint, timeOrigin: number): number =>
   Number(nanos / NANOS_PER_MICRO) / 1000 - timeOrigin;
 
 const isCloneable = (value: unknown): value is string | number | boolean | bigint =>
-  P.isString(value) || P.isNumber(value) || P.isBoolean(value) || P.isBigInt(value);
+  Predicate.isString(value) ||
+  Predicate.isNumber(value) ||
+  Predicate.isBoolean(value) ||
+  Predicate.isBigInt(value);
 
 const cloneableDetail = (
   attributes: ReadonlyMap<string, unknown>,
 ): Record<string, string | number | boolean | bigint> =>
-  R.fromEntries(
-    Arr.filterMap(Arr.fromIterable(attributes), ([key, value]) =>
+  Record.fromEntries(
+    Array.filterMap(Array.fromIterable(attributes), ([key, value]) =>
       isCloneable(value) ? Result.succeed([key, value] as const) : Result.failVoid,
     ),
   );

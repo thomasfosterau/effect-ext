@@ -9,15 +9,15 @@
  * @since 0.15.0
  */
 import type * as PlatformAdapter from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { ambientClipboardItem } from "./internal/globals.ts";
 
 /**
@@ -81,10 +81,12 @@ export interface PastesOptions {
 }
 
 const fill = (transfer: DataTransfer, data: DragData): void => {
-  Arr.forEach(R.toEntries(data.formats ?? {}), ([type, value]) => transfer.setData(type, value));
+  Array.forEach(Record.toEntries(data.formats ?? {}), ([type, value]) =>
+    transfer.setData(type, value),
+  );
   if (data.text !== undefined) transfer.setData("text/plain", data.text);
   if (data.html !== undefined) transfer.setData("text/html", data.html);
-  Arr.forEach(data.files ?? [], (file) => transfer.items.add(file));
+  Array.forEach(data.files ?? [], (file) => transfer.items.add(file));
 };
 
 /** `onEvent` on each of `types` for as long as the scope is open. */
@@ -94,9 +96,9 @@ const listening = (
   onEvent: Parameters<PlatformAdapter.EventTargetLike["addEventListener"]>[1],
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.acquireRelease(
-    Effect.sync(() => Arr.forEach(types, (type) => target.addEventListener(type, onEvent))),
+    Effect.sync(() => Array.forEach(types, (type) => target.addEventListener(type, onEvent))),
     () =>
-      Effect.sync(() => Arr.forEach(types, (type) => target.removeEventListener(type, onEvent))),
+      Effect.sync(() => Array.forEach(types, (type) => target.removeEventListener(type, onEvent))),
   );
 
 /**
@@ -169,14 +171,14 @@ const readPaste = (event: ClipboardEvent): Pasted => {
   const read = (type: string) =>
     Option.filter(
       Option.map(transfer, (data) => data.getData(type)),
-      Str.isNonEmpty,
+      String.isNonEmpty,
     );
   return {
     text: read("text/plain"),
     html: read("text/html"),
     files: Option.match(transfer, {
       onNone: () => [],
-      onSome: (data) => Arr.fromIterable(data.files),
+      onSome: (data) => Array.fromIterable(data.files),
     }),
   };
 };

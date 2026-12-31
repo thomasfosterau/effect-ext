@@ -8,10 +8,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -31,25 +31,29 @@ const asJson = (spec: AsyncApi.AsyncAPISpec): unknown => decodeJson(encodeJson(s
 
 /** Every `$ref` string in a JSON value. */
 const refs = (value: unknown): ReadonlyArray<string> =>
-  Arr.isArray(value)
-    ? Arr.flatMap(value, refs)
-    : P.isObject(value)
-      ? Arr.flatMap(R.toEntries(value), ([key, member]) =>
-          key === "$ref" && P.isString(member) ? [member] : refs(member),
+  Array.isArray(value)
+    ? Array.flatMap(value, refs)
+    : Predicate.isObject(value)
+      ? Array.flatMap(Record.toEntries(value), ([key, member]) =>
+          key === "$ref" && Predicate.isString(member) ? [member] : refs(member),
         )
       : [];
 
 const resolvePointer = (document: unknown, ref: string): Option.Option<unknown> =>
-  Arr.reduce(
-    Arr.map(ref.slice(2).split("/"), (segment) => segment.replace(/~1/g, "/").replace(/~0/g, "~")),
+  Array.reduce(
+    Array.map(ref.slice(2).split("/"), (segment) =>
+      segment.replace(/~1/g, "/").replace(/~0/g, "~"),
+    ),
     Option.some(document),
     (node, segment) =>
-      Option.flatMap(node, (value) => (P.isObject(value) ? R.get(value, segment) : Option.none())),
+      Option.flatMap(node, (value) =>
+        Predicate.isObject(value) ? Record.get(value, segment) : Option.none(),
+      ),
   );
 
 const expectRefsResolve = (spec: AsyncApi.AsyncAPISpec) => {
   const json = asJson(spec);
-  Arr.forEach(refs(json), (ref) => {
+  Array.forEach(refs(json), (ref) => {
     expect(ref.startsWith("#/"), ref).toBe(true);
     expect(Option.isSome(resolvePointer(json, ref)), ref).toBe(true);
   });
@@ -91,7 +95,7 @@ describe("fromRpcGroup", () => {
     expect(spec.id).toBe("urn:example:users");
     expect(inline(spec.servers?.local)?.host).toBe("localhost:8080");
     expect(spec.defaultContentType).toBe("application/json");
-    expect(R.keys(spec.channels ?? {})).toEqual(["rpc"]);
+    expect(Record.keys(spec.channels ?? {})).toEqual(["rpc"]);
     expect(inline(spec.channels?.rpc)?.address).toBe("/rpc");
     expectRefsResolve(spec);
   });
@@ -134,8 +138,8 @@ describe("fromRpcGroup", () => {
   });
 
   it("emits a schema shared by several RPCs once", () => {
-    const schemas = R.keys(spec.components?.schemas ?? {});
-    expect(Arr.filter(schemas, (key) => key.startsWith("User"))).toHaveLength(1);
+    const schemas = Record.keys(spec.components?.schemas ?? {});
+    expect(Array.filter(schemas, (key) => key.startsWith("User"))).toHaveLength(1);
   });
 
   it("applies annotations and honours exclude", () => {
@@ -148,7 +152,7 @@ describe("fromRpcGroup", () => {
   });
 
   it("describes the protocol's control messages, with Ack only for streams", () => {
-    const operations = R.keys(spec.operations ?? {});
+    const operations = Record.keys(spec.operations ?? {});
     expect(operations).toEqual(
       expect.arrayContaining([
         "effect.rpc.Ack",
@@ -215,8 +219,14 @@ describe("fromSocketApi", () => {
   });
 
   it("names messages by identifier, then discriminant, then a fallback", () => {
-    expect(R.keys(inline(spec.channels?.chat)?.messages ?? {})).toEqual(["Say", "Leave", "said"]);
-    expect(R.keys(inline(spec.channels?.feed)?.messages ?? {})).toEqual(["feed.ServerMessage"]);
+    expect(Record.keys(inline(spec.channels?.chat)?.messages ?? {})).toEqual([
+      "Say",
+      "Leave",
+      "said",
+    ]);
+    expect(Record.keys(inline(spec.channels?.feed)?.messages ?? {})).toEqual([
+      "feed.ServerMessage",
+    ]);
     const said = spec.components?.messages?.said;
     expect(said !== undefined && !AsyncApi.isReference(said) && said.description).toBe(
       "A message someone said",
@@ -239,9 +249,9 @@ describe("fromSocketApi", () => {
     const twice = AsyncApi.fromSocketApi([Chat, SocketApi.annotate(Chat, { title: "Again" })], {
       info,
     });
-    expect(R.keys(twice.channels ?? {})).toEqual(["chat", "chat_2"]);
+    expect(Record.keys(twice.channels ?? {})).toEqual(["chat", "chat_2"]);
     expect(inline(twice.channels?.chat_2)?.title).toBe("Again");
-    expect(R.keys(twice.components?.messages ?? {})).toEqual(
+    expect(Record.keys(twice.components?.messages ?? {})).toEqual(
       expect.arrayContaining(["Say", "Say_2"]),
     );
     expectRefsResolve(twice);

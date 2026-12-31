@@ -29,15 +29,15 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Csv from "effect/encoding/Csv";
 import * as Column from "./Column.ts";
 import * as DataFrame from "./DataFrame.ts";
@@ -144,7 +144,7 @@ export const boolean = (options?: { readonly nullable?: boolean }): Field => ({
   decode: (text) =>
     Result.map(
       fromSchema(Booleans)(text),
-      (v) => v === "1" || Str.toLowerCase(String(v)) === "true",
+      (value) => value === "1" || String.toLowerCase(globalThis.String(value)) === "true",
     ),
 });
 
@@ -227,7 +227,7 @@ export class DataFrameCsvError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("DataFrameCsvError", { issues: Schema.Array(CsvIssue), total: Schema.Int }) {
   override get message(): string {
-    const shown = Arr.map(this.issues, (issue) => {
+    const shown = Array.map(this.issues, (issue) => {
       const what = issue.cell === "" ? "" : ` ("${issue.cell}")`;
       return `record ${issue.record}, ${issue.column}${what}: ${issue.message}`;
     });
@@ -272,8 +272,8 @@ const header = (
   names: Csv.Row,
   report: (issue: CsvIssue) => void,
 ): void => {
-  const positions = Arr.map(R.keys(fields), (name) => [name, names.indexOf(name)] as const);
-  Arr.forEach(positions, ([name, position]) => {
+  const positions = Array.map(Record.keys(fields), (name) => [name, names.indexOf(name)] as const);
+  Array.forEach(positions, ([name, position]) => {
     if (position < 0) {
       report({ record: builder.record, column: name, cell: "", message: "is not in the header" });
     }
@@ -290,7 +290,7 @@ const row = (
   report: (issue: CsvIssue) => void,
 ): void => {
   const record = builder.record;
-  Arr.forEach(positions, ([name, position]) => {
+  Array.forEach(positions, ([name, position]) => {
     const field = fields[name];
     const out = builder.values[name];
     if (field === undefined || out === undefined || position < 0) return;
@@ -323,11 +323,11 @@ const build = (
   values: Readonly<Record<string, ReadonlyArray<Option.Option<Column.Value>>>>,
 ): DataFrame.DataFrame =>
   DataFrame.make(
-    R.map(fields, (field, name) => {
+    Record.map(fields, (field, name) => {
       const cells = values[name] ?? [];
       if (field.type === "categorical") {
         return Column.categorical(
-          Arr.map(cells, (v) => Option.filter(v, P.isString)),
+          Array.map(cells, (option) => Option.filter(option, Predicate.isString)),
           Option.match(field.categories, {
             onNone: () => ({}),
             onSome: (categories) => ({ categories }),
@@ -336,7 +336,9 @@ const build = (
       }
       return Column.fromOptions(
         field.type,
-        Arr.map(cells, (v) => Option.filter(v, (x): x is number | boolean => !P.isString(x))),
+        Array.map(cells, (option) =>
+          Option.filter(option, (value): value is number | boolean => !Predicate.isString(value)),
+        ),
       );
     }),
   );
@@ -378,7 +380,7 @@ export const decode = <E, R>(
       (): Builder => ({
         record: 0,
         positions: Option.none(),
-        values: R.map(fields, () => []),
+        values: Record.map(fields, () => []),
         issues: [],
         total: 0,
       }),
@@ -403,7 +405,7 @@ export const decode = <E, R>(
 };
 
 const cell = (value: Option.Option<Column.Value>): string =>
-  Option.match(value, { onNone: () => "", onSome: String });
+  Option.match(value, { onNone: () => "", onSome: globalThis.String });
 
 /**
  * A frame as CSV text: a header, then a record per row, each ending with
@@ -430,11 +432,11 @@ export const encode = (
   self: DataFrame.DataFrame,
   options?: { readonly delimiter?: string },
 ): Stream.Stream<string> => {
-  const columns = Arr.map(self.names, (name) => Column.toArray(DataFrame.column(self, name)));
+  const columns = Array.map(self.names, (name) => Column.toArray(DataFrame.column(self, name)));
   return Stream.concat(
     Stream.make(self.names),
-    Stream.map(Stream.range(0, self.length - 1), (i) =>
-      Arr.map(columns, (values) => cell(values[i] ?? Option.none())),
+    Stream.map(Stream.range(0, self.length - 1), (index) =>
+      Array.map(columns, (values) => cell(values[index] ?? Option.none())),
     ),
   ).pipe(
     Stream.pipeThroughChannel(

@@ -15,7 +15,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as FixedInt from "./FixedInt.ts";
 import * as I8_ from "./I8.ts";
 import * as I16_ from "./I16.ts";
@@ -70,26 +70,26 @@ export interface SaturatingInt<A> extends Integral<A>, Signed<A>, Bounded<A> {
  * @since 0.1.0
  */
 export const make = <A extends number | bigint>(
-  T: FixedInt.FixedInt<A, any>,
+  fixedInt: FixedInt.FixedInt<A, any>,
 ): SaturatingInt<A> => ({
-  zero: T.zero,
-  one: T.one,
-  minValue: T.MIN,
-  maxValue: T.MAX,
-  isZero: T.isZero,
-  isOne: T.isOne,
-  Equivalence: T.Equivalence,
-  Order: T.Order,
-  add: T.saturatingAdd,
-  sub: T.saturatingSub,
-  mul: T.saturatingMul,
-  div: T.saturatingDiv,
-  rem: T.wrappingRem,
-  negate: T.saturatingNeg,
-  abs: T.saturatingAbs,
-  signum: T.signum,
-  pow: T.saturatingPow,
-  from: T.saturatingFrom,
+  zero: fixedInt.zero,
+  one: fixedInt.one,
+  minValue: fixedInt.MIN,
+  maxValue: fixedInt.MAX,
+  isZero: fixedInt.isZero,
+  isOne: fixedInt.isOne,
+  Equivalence: fixedInt.Equivalence,
+  Order: fixedInt.Order,
+  add: fixedInt.saturatingAdd,
+  sub: fixedInt.saturatingSub,
+  mul: fixedInt.saturatingMul,
+  div: fixedInt.saturatingDiv,
+  rem: fixedInt.wrappingRem,
+  negate: fixedInt.saturatingNeg,
+  abs: fixedInt.saturatingAbs,
+  signum: fixedInt.signum,
+  pow: fixedInt.saturatingPow,
+  from: fixedInt.saturatingFrom,
 });
 
 /**
@@ -99,9 +99,9 @@ export const make = <A extends number | bigint>(
  * @since 0.1.0
  */
 export const sum =
-  <A>(T: SaturatingOps<A> & { readonly zero: A }) =>
+  <A>(target: SaturatingOps<A> & { readonly zero: A }) =>
   (values: Iterable<A>): A =>
-    Arr.reduce(values, T.zero, (acc, a) => T.saturatingAdd(acc, a));
+    Array.reduce(values, target.zero, (acc, value) => target.saturatingAdd(acc, value));
 
 /**
  * Saturating arithmetic for `I8` (Rust's `Saturating<i8>`).

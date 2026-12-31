@@ -8,7 +8,7 @@
  * @since 0.15.0
  */
 import type * as PlatformAdapter from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -187,7 +187,7 @@ const transitionError = (cause: unknown): ViewTransitionError => {
 };
 
 const typesOf = (transition: ViewTransitionLike): ReadonlyArray<string> =>
-  Arr.fromIterable(transition.types ?? []);
+  Array.fromIterable(transition.types ?? []);
 
 /** What `read` makes of each `type` event that has a transition, read inside the event. */
 const crossDocument = <K extends "pagereveal" | "pageswap", A>(
@@ -219,8 +219,8 @@ const startWith = (
   const attempt = (argument: Parameters<StartViewTransition>[0]) =>
     Result.try({ try: () => start(argument), catch: identity });
   return (
-    Arr.isReadonlyArrayNonEmpty(types)
-      ? Result.orElse(attempt({ update, types: Arr.copy(types) }), (cause) =>
+    Array.isReadonlyArrayNonEmpty(types)
+      ? Result.orElse(attempt({ update, types: Array.copy(types) }), (cause) =>
           cause instanceof TypeError ? attempt(update) : Result.fail(cause),
         )
       : attempt(update)
@@ -255,7 +255,7 @@ const animated = (
           },
           onSuccess: (started) => {
             state.latest = Option.some(started);
-            Arr.forEach(
+            Array.forEach(
               [started.updateCallbackDone, started.ready, started.finished],
               ignoreRejection,
             );

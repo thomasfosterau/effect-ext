@@ -13,7 +13,7 @@
  * @since 0.11.0
  */
 import * as TextAnchor from "@thomasfosterau/effect-ext/TextAnchor";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -65,7 +65,7 @@ export interface DescribeOptions extends TextAnchor.DescribeOptions {
 const ID = /^-?[A-Za-z_][\w-]*$/;
 
 const cssForId = (id: string): string =>
-  ID.test(id) ? `#${id}` : `[id="${id.replace(/["\\]/g, (c) => `\\${c}`)}"]`;
+  ID.test(id) ? `#${id}` : `[id="${id.replace(/["\\]/g, (character) => `\\${character}`)}"]`;
 
 const pointSelector = (
   root: Element,
@@ -243,7 +243,10 @@ const elementFor = (root: Element, selector: TextAnchor.Selector): Option.Option
     selector.type === "FragmentSelector" &&
     (selector.conformsTo === undefined || HTML_FRAGMENT.test(selector.conformsTo))
   ) {
-    return Arr.findFirst(root.querySelectorAll("[id]"), (element) => element.id === selector.value);
+    return Array.findFirst(
+      root.querySelectorAll("[id]"),
+      (element) => element.id === selector.value,
+    );
   }
   return Option.none();
 };
@@ -320,13 +323,13 @@ export const anchor = (
   selectors: TextAnchor.Selector | ReadonlyArray<TextAnchor.Selector>,
   options?: TextAnchor.AnchorOptions,
 ): Result.Result<Anchored, TextAnchor.AnchorError> => {
-  const all = Arr.ensure(selectors);
+  const all = Array.ensure(selectors);
   const found = anchorText(root, all, options);
   if (Result.isSuccess(found) || found.failure.reason !== "NoTextSelector") return found;
-  const results = Arr.map(all, (selector) => anchorElement(root, selector, options));
+  const results = Array.map(all, (selector) => anchorElement(root, selector, options));
   return Option.getOrElse(
-    Option.orElse(Arr.findFirst(results, Result.isSuccess), () =>
-      Arr.findFirst(
+    Option.orElse(Array.findFirst(results, Result.isSuccess), () =>
+      Array.findFirst(
         results,
         (result) => Result.isFailure(result) && result.failure.reason === "NotFound",
       ),
@@ -392,7 +395,7 @@ const wrap = (
   ranges: ReadonlyArray<Range>,
   options?: HighlightOptions,
 ): ReadonlyArray<Element> =>
-  Arr.flatMap(ranges, (range) =>
+  Array.flatMap(ranges, (range) =>
     wrapRange(range, options?.tagName ?? "mark", {
       "data-highlight": name,
       ...(options?.className !== undefined && { class: options.className }),

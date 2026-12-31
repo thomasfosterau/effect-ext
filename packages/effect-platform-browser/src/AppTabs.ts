@@ -14,7 +14,7 @@
  *
  * @since 0.11.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -346,27 +346,27 @@ const toPage = (page: PageInput): Page => ({
   image: Option.fromUndefinedOr(page.image),
 });
 
-const shown = (tab: Tab): Entry => Arr.getUnsafe(tab.entries, tab.index);
+const shown = (tab: Tab): Entry => Array.getUnsafe(tab.entries, tab.index);
 
 const currentTab = (tabs: Tabs): Option.Option<Tab> =>
-  Option.flatMap(tabs.current, (id) => Arr.findFirst(tabs.tabs, (tab) => tab.id === id));
+  Option.flatMap(tabs.current, (id) => Array.findFirst(tabs.tabs, (tab) => tab.id === id));
 
 const findTab = (tabs: Tabs, id: number): Effect.Effect<Tab, AppTabsError> =>
-  Effect.fromOption(Arr.findFirst(tabs.tabs, (tab) => tab.id === id)).pipe(
+  Effect.fromOption(Array.findFirst(tabs.tabs, (tab) => tab.id === id)).pipe(
     Effect.mapError(() => tabsError("NotFound", `no tab ${id}`)),
   );
 
 const putTab = (tabs: Tabs, tab: Tab): Tabs => ({
   ...tabs,
-  tabs: Arr.map(tabs.tabs, (other) => (other.id === tab.id ? tab : other)),
+  tabs: Array.map(tabs.tabs, (other) => (other.id === tab.id ? tab : other)),
 });
 
 /** `tab` showing its entry at `index`, that entry patched and stamped `now`. */
 const showAt = (tab: Tab, index: number, now: number, patch: Partial<Entry>): Tab => ({
   ...tab,
   index,
-  entries: Arr.map(tab.entries, (entry, i) =>
-    i === index ? { ...entry, ...patch, shownAt: now } : entry,
+  entries: Array.map(tab.entries, (entry, position) =>
+    position === index ? { ...entry, ...patch, shownAt: now } : entry,
   ),
 });
 
@@ -381,7 +381,7 @@ const goTo = (tab: Tab): Go => ({ url: shown(tab).url, replace: true });
 const addTab = (tabs: Tabs, page: Page, now: number): readonly [Tab, Tabs] => {
   const [entry, next] = freshEntry({ ...tabs, nextId: tabs.nextId + 1 }, page, now);
   const tab: Tab = { id: tabs.nextId, entries: [entry], index: 0 };
-  return [tab, { ...next, tabs: Arr.append(next.tabs, tab), current: Option.some(tab.id) }];
+  return [tab, { ...next, tabs: Array.append(next.tabs, tab), current: Option.some(tab.id) }];
 };
 
 /** `page` after the shown entry of `tab`, dropping the entries after it. */
@@ -389,7 +389,7 @@ const pushEntry = (tabs: Tabs, tab: Tab, page: Page, now: number): readonly [Tab
   const [entry, next] = freshEntry(tabs, page, now);
   const pushed: Tab = {
     ...tab,
-    entries: Arr.append(Arr.take(tab.entries, tab.index + 1), entry),
+    entries: Array.append(Array.take(tab.entries, tab.index + 1), entry),
     index: tab.index + 1,
   };
   return [pushed, putTab(next, pushed)];
@@ -404,7 +404,7 @@ const replaceEntry = (tabs: Tabs, tab: Tab, page: Page, now: number): readonly [
   const [entry, next] = freshEntry(tabs, page, now);
   const replaced: Tab = {
     ...tab,
-    entries: Arr.map(tab.entries, (other, i) => (i === tab.index ? entry : other)),
+    entries: Array.map(tab.entries, (other, index) => (index === tab.index ? entry : other)),
   };
   return [replaced, putTab(next, replaced)];
 };
@@ -420,10 +420,10 @@ interface Located {
 
 const locate = (tabs: Tabs, tag: Tag): Option.Option<Located> =>
   Option.flatMap(
-    Arr.findFirst(tabs.tabs, (tab) => tab.id === tag.tab),
+    Array.findFirst(tabs.tabs, (tab) => tab.id === tag.tab),
     (tab) =>
       Option.map(
-        Arr.findFirstIndex(tab.entries, (entry) => entry.id === tag.entry),
+        Array.findFirstIndex(tab.entries, (entry) => entry.id === tag.entry),
         (index) => ({ tag, tab, index }),
       ),
   );
@@ -473,33 +473,33 @@ const byShownAt = Order.mapInput(Order.Number, (tab: Tab) => shown(tab).shownAt)
 
 /** Drops the oldest entries, the least recently shown tabs and the oldest closed tabs past the limits. */
 const enforce = (tabs: Tabs, limits: Limits): Tabs => {
-  const capped = Arr.map(tabs.tabs, (tab): Tab => {
+  const capped = Array.map(tabs.tabs, (tab): Tab => {
     const excess = Math.max(0, tab.entries.length - limits.maxEntries);
     return {
       ...tab,
       // Only a push grows a tab, and it shows its last entry, which is kept.
-      entries: Arr.append(
-        Arr.drop(Arr.dropRight(tab.entries, 1), excess),
-        Arr.lastNonEmpty(tab.entries),
+      entries: Array.append(
+        Array.drop(Array.dropRight(tab.entries, 1), excess),
+        Array.lastNonEmpty(tab.entries),
       ),
       index: Math.max(0, tab.index - excess),
     };
   });
-  const others = Arr.filter(capped, (tab) => !Option.contains(tabs.current, tab.id));
-  const dropped = Arr.map(
-    Arr.take(Arr.sort(others, byShownAt), capped.length - limits.maxTabs),
+  const others = Array.filter(capped, (tab) => !Option.contains(tabs.current, tab.id));
+  const dropped = Array.map(
+    Array.take(Array.sort(others, byShownAt), capped.length - limits.maxTabs),
     (tab) => tab.id,
   );
   return {
     ...tabs,
-    tabs: Arr.filter(capped, (tab) => !Arr.contains(dropped, tab.id)),
-    closed: Arr.takeRight(tabs.closed, limits.maxClosed),
+    tabs: Array.filter(capped, (tab) => !Array.contains(dropped, tab.id)),
+    closed: Array.takeRight(tabs.closed, limits.maxClosed),
   };
 };
 
 const entryKeys = (tabs: Tabs): ReadonlyArray<string> =>
-  Arr.flatMap(Arr.appendAll(tabs.tabs, tabs.closed), (tab: Tab) =>
-    Arr.map(tab.entries, (entry) => `${tab.id}/${entry.id}`),
+  Array.flatMap(Array.appendAll(tabs.tabs, tabs.closed), (tab: Tab) =>
+    Array.map(tab.entries, (entry) => `${tab.id}/${entry.id}`),
   );
 
 const storageError = (cause: KeyValueStore.KeyValueStoreError) =>
@@ -558,10 +558,11 @@ export const make = (
             yield* Effect.mapError(store.set("tabs", json), storageError);
             const kept = entryKeys(next);
             yield* Effect.forEach(
-              Arr.filter(entryKeys(tabs), (key) => !Arr.contains(kept, key)),
+              Array.filter(entryKeys(tabs), (key) => !Array.contains(kept, key)),
               (key) => Effect.mapError(store.remove(`captured/${key}`), storageError),
               { concurrency: 1, discard: true },
             );
+
             return [answer, next] as const;
           }),
         ),
@@ -571,12 +572,12 @@ export const make = (
       run((tabs, now) => Effect.succeed(step(tabs, now)));
 
     const withCurrent = (
-      f: (tab: Tab, tabs: Tabs, now: number) => readonly [Option.Option<Go>, Tabs],
+      transform: (tab: Tab, tabs: Tabs, now: number) => readonly [Option.Option<Go>, Tabs],
     ) =>
       pure((tabs, now) =>
         Option.match(currentTab(tabs), {
           onNone: () => [Option.none<Go>(), tabs] as const,
-          onSome: (tab) => f(tab, tabs, now),
+          onSome: (tab) => transform(tab, tabs, now),
         }),
       );
 
@@ -594,8 +595,8 @@ export const make = (
           Option.none(),
           putTab(tabs, {
             ...tab,
-            entries: Arr.map(tab.entries, (entry, i) =>
-              i === tab.index ? { ...entry, ...patch } : entry,
+            entries: Array.map(tab.entries, (entry, index) =>
+              index === tab.index ? { ...entry, ...patch } : entry,
             ),
           }),
         ]),
@@ -603,9 +604,9 @@ export const make = (
 
     const checkTag = (tag: Tag) =>
       Effect.flatMap(SubscriptionRef.get(ref), (tabs) =>
-        Arr.some(
-          Arr.appendAll(tabs.tabs, tabs.closed),
-          (tab) => tab.id === tag.tab && Arr.some(tab.entries, (entry) => entry.id === tag.entry),
+        Array.some(
+          Array.appendAll(tabs.tabs, tabs.closed),
+          (tab) => tab.id === tag.tab && Array.some(tab.entries, (entry) => entry.id === tag.entry),
         )
           ? Effect.void
           : Effect.fail(tabsError("NotFound", `no entry ${tag.tab}/${tag.entry}`)),
@@ -640,11 +641,11 @@ export const make = (
       move: (id, to) =>
         run((tabs) =>
           Effect.map(findTab(tabs, id), (tab) => {
-            const others = Arr.filter(tabs.tabs, (other) => other.id !== id);
+            const others = Array.filter(tabs.tabs, (other) => other.id !== id);
             const at = Math.min(Math.max(0, to), others.length);
             return [
               undefined,
-              { ...tabs, tabs: [...Arr.take(others, at), tab, ...Arr.drop(others, at)] },
+              { ...tabs, tabs: [...Array.take(others, at), tab, ...Array.drop(others, at)] },
             ] as const;
           }),
         ),
@@ -652,11 +653,15 @@ export const make = (
         run((tabs) =>
           Effect.map(findTab(tabs, id), (tab) => {
             const position = tabs.tabs.indexOf(tab);
-            const remaining = Arr.remove(tabs.tabs, position);
-            const closed: Tabs = { ...tabs, tabs: remaining, closed: Arr.append(tabs.closed, tab) };
+            const remaining = Array.remove(tabs.tabs, position);
+            const closed: Tabs = {
+              ...tabs,
+              tabs: remaining,
+              closed: Array.append(tabs.closed, tab),
+            };
             if (!Option.contains(tabs.current, id)) return [Option.none<Go>(), closed] as const;
-            const neighbour = Option.orElse(Arr.get(remaining, position), () =>
-              Arr.get(remaining, position - 1),
+            const neighbour = Option.orElse(Array.get(remaining, position), () =>
+              Array.get(remaining, position - 1),
             );
             return [
               Option.map(neighbour, goTo),
@@ -670,14 +675,14 @@ export const make = (
           {
             ...tabs,
             tabs: [],
-            closed: Arr.appendAll(tabs.closed, tabs.tabs),
+            closed: Array.appendAll(tabs.closed, tabs.tabs),
             current: Option.none(),
           },
         ]),
       ),
       restore: run((tabs, now) =>
         Effect.map(
-          Effect.mapError(Effect.fromOption(Arr.last(tabs.closed)), () =>
+          Effect.mapError(Effect.fromOption(Array.last(tabs.closed)), () =>
             tabsError("NotFound", "no closed tab to restore"),
           ),
           (tab) => {
@@ -686,8 +691,8 @@ export const make = (
               goTo(restored),
               {
                 ...tabs,
-                tabs: Arr.append(tabs.tabs, restored),
-                closed: Arr.dropRight(tabs.closed, 1),
+                tabs: Array.append(tabs.tabs, restored),
+                closed: Array.dropRight(tabs.closed, 1),
                 current: Option.some(tab.id),
               },
             ] as const;

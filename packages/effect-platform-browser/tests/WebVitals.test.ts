@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -129,7 +129,7 @@ describe("WebVitals folds", () => {
   });
 
   it("CLS closes a window once it spans 5s", () => {
-    const steady = Arr.map(Arr.range(0, 5), (step) => shift(step * 900, 0.02));
+    const steady = Array.map(Array.range(0, 5), (step) => shift(step * 900, 0.02));
     // 0–4500ms fit one window (six shifts); the seventh, at 5400ms, starts another.
     const value = valueOf(WebVitals.cumulativeLayoutShift, [...steady, shift(5400, 0.02)]);
     expect(Option.map(value, (sum) => Number(sum.toFixed(2)))).toStrictEqual(Option.some(0.12));
@@ -157,7 +157,7 @@ describe("WebVitals folds", () => {
         event(0, 900),
       ]),
     ).toStrictEqual(Option.some(120));
-    const many = Arr.map(Arr.range(1, 60), (id) => event(id, id === 60 ? 1000 : id * 5));
+    const many = Array.map(Array.range(1, 60), (id) => event(id, id === 60 ? 1000 : id * 5));
     expect(valueOf(WebVitals.interactionToNextPaint, many)).toStrictEqual(Option.some(295));
     expect(valueOf(WebVitals.interactionToNextPaint, [event(0, 300)])).toStrictEqual(Option.none());
   });
@@ -171,7 +171,7 @@ describe("WebVitals.observe", () => {
       const fiber = yield* Effect.forkChild(
         Stream.runCollect(Stream.take(WebVitals.observe(WebVitals.largestContentfulPaint), 2)),
       );
-      yield* Effect.repeat(control.observing, { until: Arr.isReadonlyArrayNonEmpty });
+      yield* Effect.repeat(control.observing, { until: Array.isReadonlyArrayNonEmpty });
       // An earlier candidate changes nothing; a later one is the new value.
       yield* control.record([lcp(900)]);
       yield* control.record([lcp(4200)]);
@@ -233,7 +233,7 @@ describe("WebVitals.all and report", () => {
       );
       const names = yield* Effect.repeat(Ref.get(seen), { until: (all) => all.length === 5 });
       yield* Fiber.interrupt(fiber);
-      expect(Arr.sort(names, Order.String)).toStrictEqual([
+      expect(Array.sort(names, Order.String)).toStrictEqual([
         "CLS=0.04",
         "FCP=600",
         "INP=64",

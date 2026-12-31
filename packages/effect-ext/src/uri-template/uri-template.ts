@@ -14,11 +14,11 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
@@ -203,13 +203,13 @@ const expression = (body: string, position: number): Result.Result<Part, Templat
   const list = body.slice(operator.length);
   // Each variable's position: after the `{`, the operator, and the specs before it.
   const specs = list.split(",");
-  const offsets = Arr.scan(
+  const offsets = Array.scan(
     specs,
     position + 1 + operator.length,
     (offset, spec) => offset + spec.length + 1,
   );
   return Result.map(
-    Result.all(Arr.map(specs, (spec, index) => variableSpec(spec, offsets[index] ?? position))),
+    Result.all(Array.map(specs, (spec, index) => variableSpec(spec, offsets[index] ?? position))),
     (variables): Part => ({ _tag: "Expression", operator, variables, position }),
   );
 };
@@ -241,10 +241,13 @@ const token = (match: RegExpMatchArray): Result.Result<Part, TemplateError> => {
  * @category parsing
  */
 export const parse = (source: string): Result.Result<UriTemplate, TemplateError> =>
-  Result.map(Result.all(Arr.map(Arr.fromIterable(source.matchAll(TOKENS)), token)), (parts) => ({
-    source,
-    parts,
-  }));
+  Result.map(
+    Result.all(Array.map(Array.fromIterable(source.matchAll(TOKENS)), token)),
+    (parts) => ({
+      source,
+      parts,
+    }),
+  );
 
 /**
  * The names of every variable a template uses, each once, in order of
@@ -263,9 +266,11 @@ export const parse = (source: string): Result.Result<UriTemplate, TemplateError>
  * @category accessors
  */
 export const variables = (template: UriTemplate): ReadonlyArray<string> =>
-  Arr.dedupe(
-    Arr.flatMap(template.parts, (part) =>
-      P.isTagged(part, "Expression") ? Arr.map(part.variables, (variable) => variable.name) : [],
+  Array.dedupe(
+    Array.flatMap(template.parts, (part) =>
+      Predicate.isTagged(part, "Expression")
+        ? Array.map(part.variables, (variable) => variable.name)
+        : [],
     ),
   );
 
@@ -297,7 +302,7 @@ const named = (behaviour: Behaviour, name: string, value: string): string =>
 const expandString = (behaviour: Behaviour, spec: VariableSpec, value: string): string => {
   const truncated = Option.match(spec.prefix, {
     onNone: () => value,
-    onSome: (length) => Array.from(value).slice(0, length).join(""),
+    onSome: (length) => globalThis.Array.from(value).slice(0, length).join(""),
   });
   const encoded = behaviour.encode(truncated);
   return behaviour.named ? named(behaviour, spec.name, encoded) : encoded;
@@ -308,9 +313,9 @@ const expandList = (
   spec: VariableSpec,
   items: ReadonlyArray<string>,
 ): string => {
-  const encoded = Arr.map(items, behaviour.encode);
+  const encoded = Array.map(items, behaviour.encode);
   if (spec.explode) {
-    return Arr.map(encoded, (item) =>
+    return Array.map(encoded, (item) =>
       behaviour.named ? named(behaviour, spec.name, item) : item,
     ).join(behaviour.separator);
   }
@@ -323,21 +328,21 @@ const expandPairs = (
   spec: VariableSpec,
   pairs: ReadonlyArray<readonly [string, string]>,
 ): string => {
-  const encoded = Arr.map(
+  const encoded = Array.map(
     pairs,
     ([key, value]) => [behaviour.encode(key), behaviour.encode(value)] as const,
   );
   if (spec.explode) {
-    return Arr.map(encoded, ([key, value]) =>
+    return Array.map(encoded, ([key, value]) =>
       behaviour.named ? named(behaviour, key, value) : `${key}=${value}`,
     ).join(behaviour.separator);
   }
-  const joined = Arr.flatMap(encoded, (pair) => pair).join(",");
+  const joined = Array.flatMap(encoded, (pair) => pair).join(",");
   return behaviour.named ? `${spec.name}=${joined}` : joined;
 };
 
 const isList = (value: Value): value is ReadonlyArray<string | number | boolean> =>
-  Array.isArray(value);
+  globalThis.Array.isArray(value);
 
 /** A composite value's expansion: a prefix modifier on one is an error. */
 const composite = (
@@ -364,40 +369,40 @@ const expandVariable = (
 ): Result.Result<Option.Option<string>, TemplateError> => {
   if (value === null || value === undefined) return UNDEFINED;
   if (isList(value)) {
-    return Arr.match(value, {
+    return Array.match(value, {
       onEmpty: () => UNDEFINED,
       onNonEmpty: (items) =>
-        composite(spec, position, () => expandList(behaviour, spec, Arr.map(items, String))),
+        composite(spec, position, () => expandList(behaviour, spec, Array.map(items, String))),
     });
   }
-  if (!P.isObject(value)) {
+  if (!Predicate.isObject(value)) {
     return Result.succeed(Option.some(expandString(behaviour, spec, String(value))));
   }
-  return Arr.match(R.toEntries(value), {
+  return Array.match(Record.toEntries(value), {
     onEmpty: () => UNDEFINED,
     onNonEmpty: (pairs) =>
       composite(spec, position, () =>
         expandPairs(
           behaviour,
           spec,
-          Arr.map(pairs, ([key, item]) => [key, String(item)] as const),
+          Array.map(pairs, ([key, item]) => [key, String(item)] as const),
         ),
       ),
   });
 };
 
 const expandPart = (part: Part, values: Variables): Result.Result<string, TemplateError> => {
-  if (P.isTagged(part, "Literal")) return Result.succeed(encodeReserved(part.text));
+  if (Predicate.isTagged(part, "Literal")) return Result.succeed(encodeReserved(part.text));
   const behaviour = BEHAVIOUR[part.operator];
   return Result.map(
     Result.all(
-      Arr.map(part.variables, (spec) =>
+      Array.map(part.variables, (spec) =>
         expandVariable(behaviour, spec, values[spec.name], part.position),
       ),
     ),
     (expanded) => {
-      const defined = Arr.getSomes(expanded);
-      return Arr.isReadonlyArrayNonEmpty(defined)
+      const defined = Array.getSomes(expanded);
+      return Array.isReadonlyArrayNonEmpty(defined)
         ? behaviour.first + defined.join(behaviour.separator)
         : "";
     },
@@ -426,7 +431,7 @@ export const expand = (
   template: UriTemplate,
   values: Variables,
 ): Result.Result<string, TemplateError> =>
-  Result.map(Result.all(Arr.map(template.parts, (part) => expandPart(part, values))), (parts) =>
+  Result.map(Result.all(Array.map(template.parts, (part) => expandPart(part, values))), (parts) =>
     parts.join(""),
   );
 
@@ -458,19 +463,20 @@ export const UriTemplateFromString: Schema.Codec<UriTemplate, string> = Schema.S
   Schema.decodeTo(
     Schema.declare(
       (input): input is UriTemplate =>
-        P.hasProperty(input, "source") &&
-        P.isString(input.source) &&
-        P.hasProperty(input, "parts") &&
-        Array.isArray(input.parts),
+        Predicate.hasProperty(input, "source") &&
+        Predicate.isString(input.source) &&
+        Predicate.hasProperty(input, "parts") &&
+        globalThis.Array.isArray(input.parts),
       { expected: "a parsed URI template" },
     ),
     {
       decode: SchemaGetter.transformEffect((source: string) =>
-        Result.match(parse(source), {
-          onSuccess: Effect.succeed,
-          onFailure: (error) =>
-            Effect.fail(new SchemaIssue.InvalidValue({ message: error.message }, source)),
-        }),
+        Effect.fromResult(
+          Result.mapError(
+            parse(source),
+            (error) => new SchemaIssue.InvalidValue({ message: error.message }, source),
+          ),
+        ),
       ),
       encode: SchemaGetter.transform((template: UriTemplate) => template.source),
     },

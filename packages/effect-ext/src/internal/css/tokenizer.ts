@@ -5,7 +5,7 @@
  * plus the `unicode-range` and attribute-matcher tokens of the 2014 one).
  */
 /* oxlint-disable effect/imperative-loops, effect/no-length-comparison, effect/prefer-arr-match, effect/prefer-match-over-switch, effect/no-known-value-widening -- a transcription of the specification's tokenizer state machine: a cursor over code points, consumed one at a time, is the algorithm as written. */
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type { Token } from "../../css/token.ts";
 
 /** A token and the code-point offset in the preprocessed input it starts at. */
@@ -37,15 +37,16 @@ const preprocess = (input: string): ReadonlyArray<number> => {
   return out;
 };
 
-const isDigit = (c: number): boolean => c >= 0x30 && c <= 0x39;
-const isHex = (c: number): boolean =>
-  isDigit(c) || (c >= 0x41 && c <= 0x46) || (c >= 0x61 && c <= 0x66);
-const isLetter = (c: number): boolean => (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a);
-const isNameStart = (c: number): boolean => isLetter(c) || c >= 0x80 || c === 0x5f;
-const isName = (c: number): boolean => isNameStart(c) || isDigit(c) || c === 0x2d;
-const isWhitespace = (c: number): boolean => c === LF || c === 0x09 || c === 0x20;
-const isNonPrintable = (c: number): boolean =>
-  (c >= 0 && c <= 0x08) || c === 0x0b || (c >= 0x0e && c <= 0x1f) || c === 0x7f;
+const isDigit = (code: number): boolean => code >= 0x30 && code <= 0x39;
+const isHex = (code: number): boolean =>
+  isDigit(code) || (code >= 0x41 && code <= 0x46) || (code >= 0x61 && code <= 0x66);
+const isLetter = (code: number): boolean =>
+  (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a);
+const isNameStart = (code: number): boolean => isLetter(code) || code >= 0x80 || code === 0x5f;
+const isName = (code: number): boolean => isNameStart(code) || isDigit(code) || code === 0x2d;
+const isWhitespace = (code: number): boolean => code === LF || code === 0x09 || code === 0x20;
+const isNonPrintable = (code: number): boolean =>
+  (code >= 0 && code <= 0x08) || code === 0x0b || (code >= 0x0e && code <= 0x1f) || code === 0x7f;
 
 /** §4.3.8: whether two code points start a valid escape. */
 const isValidEscape = (first: number, second: number): boolean => first === 0x5c && second !== LF;
@@ -72,9 +73,12 @@ const isBadUrlPoint = (point: number): boolean =>
   point === 0x22 || point === 0x27 || point === 0x28 || isNonPrintable(point);
 
 /** Whether a code point is a quotation mark (`"` or `'`). */
-const isQuote = (c: number) => c === 0x22 || c === 0x27;
+const isQuote = (code: number) => code === 0x22 || code === 0x27;
 
-const delim = (point: number): Token => ({ _tag: "Delim", value: String.fromCodePoint(point) });
+const delim = (point: number): Token => ({
+  _tag: "Delim",
+  value: globalThis.String.fromCodePoint(point),
+});
 
 const fixed = (token: Token) => (): Token => token;
 
@@ -94,8 +98,8 @@ export const tokenize = (text: string): ReadonlyArray<Located> => {
     const first = next();
     if (first === EOF) return 0xfffd;
     if (!isHex(first)) return first;
-    let hex = String.fromCodePoint(first);
-    while (hex.length < 6 && isHex(at(0))) hex += String.fromCodePoint(next());
+    let hex = globalThis.String.fromCodePoint(first);
+    while (hex.length < 6 && isHex(at(0))) hex += globalThis.String.fromCodePoint(next());
     if (isWhitespace(at(0))) next();
     const value = Number.parseInt(hex, 16);
     return value === 0 || (value >= 0xd800 && value <= 0xdfff) || value > 0x10ffff ? 0xfffd : value;
@@ -107,10 +111,10 @@ export const tokenize = (text: string): ReadonlyArray<Located> => {
     for (;;) {
       const point = at(0);
       if (isName(point)) {
-        name += String.fromCodePoint(next());
+        name += globalThis.String.fromCodePoint(next());
       } else if (isValidEscape(point, at(1))) {
         next();
-        name += String.fromCodePoint(consumeEscaped());
+        name += globalThis.String.fromCodePoint(consumeEscaped());
       } else {
         return name;
       }
@@ -120,7 +124,7 @@ export const tokenize = (text: string): ReadonlyArray<Located> => {
   /** The run of digits at the cursor. */
   const consumeDigits = (): string => {
     let digits = "";
-    while (isDigit(at(0))) digits += String.fromCodePoint(next());
+    while (isDigit(at(0))) digits += globalThis.String.fromCodePoint(next());
     return digits;
   };
 
@@ -130,11 +134,12 @@ export const tokenize = (text: string): ReadonlyArray<Located> => {
     (isDigit(at(1)) || ((at(1) === 0x2b || at(1) === 0x2d) && isDigit(at(2))));
 
   /** A fraction or an exponent: its two leading code points, then digits. */
-  const consumeTail = (): string => String.fromCodePoint(next(), next()) + consumeDigits();
+  const consumeTail = (): string =>
+    globalThis.String.fromCodePoint(next(), next()) + consumeDigits();
 
   /** §4.3.12: a number's representation, value and type. */
   const consumeNumber = () => {
-    const sign = at(0) === 0x2b || at(0) === 0x2d ? String.fromCodePoint(next()) : "";
+    const sign = at(0) === 0x2b || at(0) === 0x2d ? globalThis.String.fromCodePoint(next()) : "";
     const integer = sign + consumeDigits();
     const fraction = at(0) === 0x2e && isDigit(at(1)) ? consumeTail() : "";
     const exponent = startsExponent() ? consumeTail() : "";
@@ -142,7 +147,7 @@ export const tokenize = (text: string): ReadonlyArray<Located> => {
     return {
       representation,
       value: Number(representation),
-      isInteger: Str.isEmpty(fraction) && Str.isEmpty(exponent),
+      isInteger: String.isEmpty(fraction) && String.isEmpty(exponent),
     };
   };
 
@@ -193,7 +198,7 @@ export const tokenize = (text: string): ReadonlyArray<Located> => {
       if (isWhitespace(point)) return consumeUrlWhitespace(value);
       if (isBadUrlPoint(point)) return badUrl();
       if (point === 0x5c && !isValidEscape(point, at(0))) return badUrl();
-      value += String.fromCodePoint(point === 0x5c ? consumeEscaped() : point);
+      value += globalThis.String.fromCodePoint(point === 0x5c ? consumeEscaped() : point);
     }
   };
 
@@ -222,7 +227,7 @@ export const tokenize = (text: string): ReadonlyArray<Located> => {
       next();
       return "";
     }
-    return String.fromCodePoint(consumeEscaped());
+    return globalThis.String.fromCodePoint(consumeEscaped());
   };
 
   /** §4.3.5: a string, after its opening quote. */
@@ -236,14 +241,14 @@ export const tokenize = (text: string): ReadonlyArray<Located> => {
         position -= 1;
         return { _tag: "BadString" };
       }
-      value += point === 0x5c ? consumeStringEscape() : String.fromCodePoint(point);
+      value += point === 0x5c ? consumeStringEscape() : globalThis.String.fromCodePoint(point);
     }
   };
 
   /** The 2014 edition's unicode-range token, after `U+`. */
   const consumeUnicodeRange = (): Token => {
     let digits = "";
-    while (digits.length < 6 && isHex(at(0))) digits += String.fromCodePoint(next());
+    while (digits.length < 6 && isHex(at(0))) digits += globalThis.String.fromCodePoint(next());
     let wildcards = 0;
     while (digits.length + wildcards < 6 && at(0) === 0x3f) {
       next();
@@ -260,7 +265,8 @@ export const tokenize = (text: string): ReadonlyArray<Located> => {
     if (at(0) === 0x2d && isHex(at(1))) {
       next();
       let endDigits = "";
-      while (endDigits.length < 6 && isHex(at(0))) endDigits += String.fromCodePoint(next());
+      while (endDigits.length < 6 && isHex(at(0)))
+        endDigits += globalThis.String.fromCodePoint(next());
       return { _tag: "UnicodeRange", start, end: Number.parseInt(endDigits, 16) };
     }
     return { _tag: "UnicodeRange", start, end: start };

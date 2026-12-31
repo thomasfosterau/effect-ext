@@ -9,7 +9,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import { CanvasUnavailable } from "./GpuError.ts";
 import { GpuDevice, Navigator } from "./Gpu.ts";
 
@@ -47,7 +47,8 @@ export class GpuCanvas extends Context.Service<GpuCanvas, Canvas>()(
 ) {}
 
 const isGpuContext = (context: unknown): context is GPUCanvasContext =>
-  P.hasProperty(context, "getCurrentTexture") && P.hasProperty(context, "configure");
+  Predicate.hasProperty(context, "getCurrentTexture") &&
+  Predicate.hasProperty(context, "configure");
 
 /** The canvas's `webgpu` context, if it gives one. */
 const webgpuContext = (canvas: CanvasLike): Option.Option<GPUCanvasContext> =>
@@ -93,6 +94,7 @@ export const layer = (
         ),
         (ctx) => Effect.sync(() => ctx.unconfigure()),
       );
+
       return { canvas, context, format };
     }),
   );

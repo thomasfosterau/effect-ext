@@ -1,5 +1,5 @@
 import { describe, expect, it, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
@@ -78,20 +78,20 @@ describe("Kernel", () => {
   });
 
   it("panics on inputs that do not fit", () => {
-    const v = signature(DType.f32, [4]);
+    const signatureResult = signature(DType.f32, [4]);
     expect(() => Kernel.output(Kernel.unary("exp"), [])).toThrow(Panic.InvalidArgumentError);
-    expect(() => Kernel.output(Kernel.binary("add"), [v, signature(DType.f32, [3])])).toThrow(
+    expect(() =>
+      Kernel.output(Kernel.binary("add"), [signatureResult, signature(DType.f32, [3])]),
+    ).toThrow(Panic.InvalidArgumentError);
+    expect(() => Kernel.output(Kernel.reduce("sum", { axis: 1 }), [signatureResult])).toThrow(
       Panic.InvalidArgumentError,
     );
-    expect(() => Kernel.output(Kernel.reduce("sum", { axis: 1 }), [v])).toThrow(
+    expect(() => Kernel.output(Kernel.cumsum({ axis: 2 }), [signatureResult])).toThrow(
       Panic.InvalidArgumentError,
     );
-    expect(() => Kernel.output(Kernel.cumsum({ axis: 2 }), [v])).toThrow(
-      Panic.InvalidArgumentError,
-    );
-    expect(() => Kernel.output(Kernel.histogram({ bins: 2, min: 1, max: 1 }), [v])).toThrow(
-      Panic.InvalidArgumentError,
-    );
+    expect(() =>
+      Kernel.output(Kernel.histogram({ bins: 2, min: 1, max: 1 }), [signatureResult]),
+    ).toThrow(Panic.InvalidArgumentError);
   });
 
   it.effect("is data: it decodes from and encodes to JSON-shaped values", () =>
@@ -128,12 +128,14 @@ describe("ComputeBackend.cpu", () => {
   it.effect("fills with exactly Random's keyed Philox draws", () =>
     Effect.gen(function* () {
       const draws = Random.keyedPhilox("turnout", { stream: "seat" });
-      const expected = Arr.makeBy(40, (i) => draws.u32(i, 7, 9));
+      const expected = Array.makeBy(40, (index) => draws.u32(index, 7, 9));
       expect(yield* fill("u32")).toEqual(expected);
-      expect(yield* fill("f64")).toEqual(Arr.makeBy(40, (i) => draws.double(i, 7, 9)));
+      expect(yield* fill("f64")).toEqual(Array.makeBy(40, (index) => draws.double(index, 7, 9)));
       const singles = yield* fill("f32");
-      expect(singles).toEqual(Arr.map(expected, (w) => (w >>> 8) / 2 ** 24));
-      expect(Arr.every(singles, (x) => Number(x) >= 0 && Number(x) < 1)).toBe(true);
+      expect(singles).toEqual(Array.map(expected, (weight) => (weight >>> 8) / 2 ** 24));
+      expect(Array.every(singles, (single) => Number(single) >= 0 && Number(single) < 1)).toBe(
+        true,
+      );
     }),
   );
 
@@ -218,7 +220,7 @@ describe("ComputeConformance", () => {
       const mismatches = yield* ComputeConformance.verify({
         filter: (name) => name.startsWith("binary add f32"),
       }).pipe(Effect.provideService(ComputeBackend.ComputeBackend, wrong));
-      expect(Arr.map(mismatches, (m) => m.name)).toEqual([
+      expect(Array.map(mismatches, (mismatch) => mismatch.name)).toEqual([
         "binary add f32, broadcast [64, 1] by [33]",
       ]);
       expect(mismatches[0]?.reason).toMatch(/^element 0: expected/);
@@ -226,16 +228,18 @@ describe("ComputeConformance", () => {
   );
 });
 
-layer(ComputeBackend.layer(reshaping))("ComputeConformance on an installed backend", (t) => {
-  t.effect("reports outputs of the wrong shape", () =>
+layer(ComputeBackend.layer(reshaping))("ComputeConformance on an installed backend", (test) => {
+  test.effect("reports outputs of the wrong shape", () =>
     Effect.map(
       ComputeConformance.verify({ filter: (name) => name === "reduce sum i32" }),
       (mismatches) =>
-        expect(Arr.map(mismatches, (m) => m.reason)).toEqual(["expected f64 [], got f64 [1]"]),
+        expect(Array.map(mismatches, (mismatch) => mismatch.reason)).toEqual([
+          "expected f64 [], got f64 [1]",
+        ]),
     ),
   );
 
-  t.effect("skips cases with an element type the backend does not hold", () =>
+  test.effect("skips cases with an element type the backend does not hold", () =>
     Effect.map(
       ComputeConformance.verify({
         filter: (name) => name === "reduce sum i32",

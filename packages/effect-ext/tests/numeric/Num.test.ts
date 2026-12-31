@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as fc from "fast-check";
@@ -12,9 +12,12 @@ import { U64 } from "@thomasfosterau/effect-ext/U64";
 import { DomainError } from "@thomasfosterau/effect-ext/ArithmeticError";
 
 /** Trial division up to the square root, as an obviously correct reference for `isPrime`. */
-const isPrimeReference = (n: number) =>
-  n >= 2 &&
-  Arr.every(Arr.range(2, Math.max(2, Math.floor(Math.sqrt(n)))), (d) => d * d > n || n % d !== 0);
+const isPrimeReference = (count: number) =>
+  count >= 2 &&
+  Array.every(
+    Array.range(2, Math.max(2, Math.floor(Math.sqrt(count)))),
+    (delta) => delta * delta > count || count % delta !== 0,
+  );
 
 describe("Num", () => {
   it("generic folds", () => {
@@ -44,37 +47,37 @@ describe("Num", () => {
 });
 
 describe("Integer", () => {
-  const I = Num.bigint;
+  const bigint = Num.bigint;
   it("gcd / lcm", () => {
-    expect(Integer.gcd(I)(12n, -18n)).toBe(6n);
-    expect(Integer.gcd(I)(0n, 0n)).toBe(0n);
-    expect(Integer.lcm(I)(4n, -6n)).toBe(12n);
-    expect(Integer.lcm(I)(0n, 6n)).toBe(0n);
+    expect(Integer.gcd(bigint)(12n, -18n)).toBe(6n);
+    expect(Integer.gcd(bigint)(0n, 0n)).toBe(0n);
+    expect(Integer.lcm(bigint)(4n, -6n)).toBe(12n);
+    expect(Integer.lcm(bigint)(0n, 6n)).toBe(0n);
   });
   it.each([
     [240n, 46n],
     [-7n, 3n],
     [0n, 5n],
     [17n, -51n],
-  ] as const)("extendedGcd(%s, %s) gives Bézout coefficients", (a, b) => {
-    const { gcd, x, y } = Integer.extendedGcd(I)(a, b);
-    expect(a * x + b * y).toBe(gcd);
-    expect(gcd).toBe(Integer.gcd(I)(a, b));
+  ] as const)("extendedGcd(%s, %s) gives Bézout coefficients", (first, index) => {
+    const { gcd, x: xValue, y: yValue } = Integer.extendedGcd(bigint)(first, index);
+    expect(first * xValue + index * yValue).toBe(gcd);
+    expect(gcd).toBe(Integer.gcd(bigint)(first, index));
   });
   it("floored / ceiled division", () => {
-    expect(Integer.divFloor(I)(-7n, 2n)).toBe(-4n);
-    expect(Integer.modFloor(I)(-7n, 2n)).toBe(1n);
-    expect(Integer.modFloor(I)(7n, -2n)).toBe(-1n);
-    expect(Integer.divCeil(I)(7n, 2n)).toBe(4n);
-    expect(Integer.divCeil(I)(-7n, 2n)).toBe(-3n);
-    expect(Integer.divRem(I)(-7n, 2n)).toEqual([-3n, -1n]);
-    expect(Integer.nextMultipleOf(I)(10n, 4n)).toBe(12n);
-    expect(Integer.nextMultipleOf(I)(12n, 4n)).toBe(12n);
-    expect(Integer.prevMultipleOf(I)(10n, 4n)).toBe(8n);
-    expect(Integer.isEven(I)(4n)).toBe(true);
-    expect(Integer.isOdd(I)(-3n)).toBe(true);
-    expect(Integer.isMultipleOf(I)(0n, 0n)).toBe(true);
-    expect(Integer.isMultipleOf(I)(9n, 3n)).toBe(true);
+    expect(Integer.divFloor(bigint)(-7n, 2n)).toBe(-4n);
+    expect(Integer.modFloor(bigint)(-7n, 2n)).toBe(1n);
+    expect(Integer.modFloor(bigint)(7n, -2n)).toBe(-1n);
+    expect(Integer.divCeil(bigint)(7n, 2n)).toBe(4n);
+    expect(Integer.divCeil(bigint)(-7n, 2n)).toBe(-3n);
+    expect(Integer.divRem(bigint)(-7n, 2n)).toEqual([-3n, -1n]);
+    expect(Integer.nextMultipleOf(bigint)(10n, 4n)).toBe(12n);
+    expect(Integer.nextMultipleOf(bigint)(12n, 4n)).toBe(12n);
+    expect(Integer.prevMultipleOf(bigint)(10n, 4n)).toBe(8n);
+    expect(Integer.isEven(bigint)(4n)).toBe(true);
+    expect(Integer.isOdd(bigint)(-3n)).toBe(true);
+    expect(Integer.isMultipleOf(bigint)(0n, 0n)).toBe(true);
+    expect(Integer.isMultipleOf(bigint)(9n, 3n)).toBe(true);
   });
   it("roots", () => {
     expect(Integer.sqrt(10n ** 40n + 1n)).toEqual(Option.some(10n ** 20n));
@@ -96,9 +99,9 @@ describe("Integer", () => {
     expect(Integer.modInverse(2n, 4n)).toEqual(Option.none());
   });
   it("isPrime", () => {
-    const upTo5000 = Arr.makeBy(5001, (i) => i);
-    expect(Arr.map(upTo5000, (i) => Integer.isPrime(BigInt(i)))).toEqual(
-      Arr.map(upTo5000, isPrimeReference),
+    const upTo5000 = Array.makeBy(5001, (index) => index);
+    expect(Array.map(upTo5000, (index) => Integer.isPrime(BigInt(index)))).toEqual(
+      Array.map(upTo5000, isPrimeReference),
     );
     expect(Integer.isPrime(2n ** 61n - 1n)).toBe(true);
     expect(Integer.isPrime(2n ** 61n + 1n)).toBe(false);
@@ -108,56 +111,67 @@ describe("Integer", () => {
 
 describe("Num instances: every member", () => {
   it("number", () => {
-    const N = Num.number;
-    expect([N.zero, N.one, N.minValue, N.maxValue]).toEqual([0, 1, -Infinity, Infinity]);
-    expect([N.isZero(0), N.isZero(-0), N.isZero(1)]).toEqual([true, true, false]);
-    expect([N.isOne(1), N.isOne(0)]).toEqual([true, false]);
-    expect(N.add(1, 2)).toBe(3);
-    expect(N.sub(1, 3)).toBe(-2);
-    expect(N.sub(3)(1)).toBe(-2);
-    expect(N.mul(2, 3)).toBe(6);
-    expect(N.recip(4)).toBe(0.25);
-    expect(N.recip(-0)).toBe(-Infinity);
-    expect(N.negate(2)).toBe(-2);
-    expect(Object.is(N.negate(0), -0)).toBe(true);
-    expect(N.abs(-2)).toBe(2);
-    expect(N.Equivalence(1, 1)).toBe(true);
-    expect(N.Order(1, 2)).toBe(-1);
+    const numNumber = Num.number;
+    expect([numNumber.zero, numNumber.one, numNumber.minValue, numNumber.maxValue]).toEqual([
+      0,
+      1,
+      -Infinity,
+      Infinity,
+    ]);
+    expect([numNumber.isZero(0), numNumber.isZero(-0), numNumber.isZero(1)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect([numNumber.isOne(1), numNumber.isOne(0)]).toEqual([true, false]);
+    expect(numNumber.add(1, 2)).toBe(3);
+    expect(numNumber.sub(1, 3)).toBe(-2);
+    expect(numNumber.sub(3)(1)).toBe(-2);
+    expect(numNumber.mul(2, 3)).toBe(6);
+    expect(numNumber.recip(4)).toBe(0.25);
+    expect(numNumber.recip(-0)).toBe(-Infinity);
+    expect(numNumber.negate(2)).toBe(-2);
+    expect(Object.is(numNumber.negate(0), -0)).toBe(true);
+    expect(numNumber.abs(-2)).toBe(2);
+    expect(numNumber.Equivalence(1, 1)).toBe(true);
+    expect(numNumber.Order(1, 2)).toBe(-1);
     // Rust's f64::signum: NaN -> NaN; here ±0 keeps its sign (num-traits `Signed::signum`).
-    expect(N.signum(Number.NaN)).toBeNaN();
-    expect([N.signum(5), N.signum(-5), N.signum(Infinity)]).toEqual([1, -1, 1]);
-    expect(Object.is(N.signum(0), 0)).toBe(true);
-    expect(Object.is(N.signum(-0), -0)).toBe(true);
+    expect(numNumber.signum(Number.NaN)).toBeNaN();
+    expect([numNumber.signum(5), numNumber.signum(-5), numNumber.signum(Infinity)]).toEqual([
+      1, -1, 1,
+    ]);
+    expect(Object.is(numNumber.signum(0), 0)).toBe(true);
+    expect(Object.is(numNumber.signum(-0), -0)).toBe(true);
   });
   it("bigint", () => {
-    const Z = Num.bigint;
-    expect([Z.isZero(0n), Z.isZero(1n)]).toEqual([true, false]);
-    expect([Z.isOne(1n), Z.isOne(-1n), Z.isOne(0n)]).toEqual([true, false, false]);
-    expect(Z.sub(5n, 7n)).toBe(-2n);
-    expect(Z.mul(-3n, 4n)).toBe(-12n);
-    expect(Z.div(-7n, 2n)).toBe(-3n);
-    expect(Z.rem(-7n, 2n)).toBe(-1n);
-    expect(Z.negate(5n)).toBe(-5n);
-    expect(Z.negate(-5n)).toBe(5n);
-    expect([Z.abs(-5n), Z.abs(5n), Z.abs(0n)]).toEqual([5n, 5n, 0n]);
-    expect([Z.signum(7n), Z.signum(-7n), Z.signum(0n)]).toEqual([1n, -1n, 0n]);
+    const bigint = Num.bigint;
+    expect([bigint.isZero(0n), bigint.isZero(1n)]).toEqual([true, false]);
+    expect([bigint.isOne(1n), bigint.isOne(-1n), bigint.isOne(0n)]).toEqual([true, false, false]);
+    expect(bigint.sub(5n, 7n)).toBe(-2n);
+    expect(bigint.mul(-3n, 4n)).toBe(-12n);
+    expect(bigint.div(-7n, 2n)).toBe(-3n);
+    expect(bigint.rem(-7n, 2n)).toBe(-1n);
+    expect(bigint.negate(5n)).toBe(-5n);
+    expect(bigint.negate(-5n)).toBe(5n);
+    expect([bigint.abs(-5n), bigint.abs(5n), bigint.abs(0n)]).toEqual([5n, 5n, 0n]);
+    expect([bigint.signum(7n), bigint.signum(-7n), bigint.signum(0n)]).toEqual([1n, -1n, 0n]);
     fc.assert(
-      fc.property(fc.bigInt(), (n) => {
-        expect(Z.mul(Z.signum(n), Z.abs(n))).toBe(n);
-        expect(Z.add(n, Z.negate(n))).toBe(0n);
+      fc.property(fc.bigInt(), (count) => {
+        expect(bigint.mul(bigint.signum(count), bigint.abs(count))).toBe(count);
+        expect(bigint.add(count, bigint.negate(count))).toBe(0n);
       }),
     );
   });
 });
 
 /** Floor of the k-th root of n >= 0 by bisection, an obviously correct reference. */
-const rootRef = (n: bigint, k: bigint): bigint => {
+const rootRef = (count: bigint, position: bigint): bigint => {
   const go = (lo: bigint, hi: bigint): bigint => {
     if (lo >= hi) return lo;
     const mid = (lo + hi + 1n) / 2n;
-    return mid ** k <= n ? go(mid, hi) : go(lo, mid - 1n);
+    return mid ** position <= count ? go(mid, hi) : go(lo, mid - 1n);
   };
-  return go(0n, n);
+  return go(0n, count);
 };
 
 describe("Integer: remaining branches", () => {
@@ -166,11 +180,13 @@ describe("Integer: remaining branches", () => {
       fc.property(
         fc.bigInt({ min: 0n, max: 10n ** 30n }),
         fc.integer({ min: 1, max: 7 }),
-        (n, k) => {
-          expect(Integer.nthRoot(n, k)).toEqual(Option.some(rootRef(n, BigInt(k))));
-          expect(Integer.nthRoot(-n, 3)).toEqual(Option.some(-rootRef(n, 3n)));
-          expect(Integer.cbrt(n)).toBe(rootRef(n, 3n));
-          expect(Integer.cbrt(-n)).toBe(-rootRef(n, 3n) + 0n);
+        (count, position) => {
+          expect(Integer.nthRoot(count, position)).toEqual(
+            Option.some(rootRef(count, BigInt(position))),
+          );
+          expect(Integer.nthRoot(-count, 3)).toEqual(Option.some(-rootRef(count, 3n)));
+          expect(Integer.cbrt(count)).toBe(rootRef(count, 3n));
+          expect(Integer.cbrt(-count)).toBe(-rootRef(count, 3n) + 0n);
         },
       ),
       { numRuns: 200 },
@@ -186,9 +202,13 @@ describe("Integer: remaining branches", () => {
   });
   it("binomial is symmetric", () => {
     fc.assert(
-      fc.property(fc.bigInt({ min: 0n, max: 60n }), fc.bigInt({ min: 0n, max: 60n }), (n, k) => {
-        expect(Integer.binomial(n, k)).toBe(Integer.binomial(n, n - k));
-      }),
+      fc.property(
+        fc.bigInt({ min: 0n, max: 60n }),
+        fc.bigInt({ min: 0n, max: 60n }),
+        (count, position) => {
+          expect(Integer.binomial(count, position)).toBe(Integer.binomial(count, count - position));
+        },
+      ),
     );
     // C(10, 7) = C(10, 3) = 120
     expect(Integer.binomial(10n, 7n)).toBe(120n);

@@ -3,13 +3,13 @@
  * identity beside it, one page fetched and read, and HTML helpers over
  * effect-xml's WHATWG parser.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Headers from "effect/http/Headers";
 import type * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
@@ -87,11 +87,12 @@ export const fetchPage = (
     if (response.status < 200 || response.status >= 300) {
       return yield* new PageUnavailable({ url, status: response.status });
     }
+
     return {
       url: response.request.url,
       mediaType: Option.match(Headers.get(response.headers, "content-type"), {
         onNone: () => "",
-        onSome: (value) => Str.toLowerCase(Str.trim(value.split(";")[0] ?? "")),
+        onSome: (value) => String.toLowerCase(String.trim(value.split(";")[0] ?? "")),
       }),
       body: yield* response.text,
       directives: Directives.fromHeaders(response.headers, identity.token),
@@ -117,14 +118,15 @@ export const readHtml = (page: Page) =>
   Effect.gen(function* () {
     const identity = yield* CrawlerIdentity;
     const document = yield* Html.parseDocument(page.body);
+
     const root = document.documentElement;
     const base = Option.getOrElse(
-      Option.flatMap(Arr.head(root.descendants("base")), (element) =>
+      Option.flatMap(Array.head(root.descendants("base")), (element) =>
         Option.flatMap(element.attribute("href"), (href) => Url.parse(href, page.url)),
       ),
       () => page.url,
     );
-    const directives = Arr.reduce(root.descendants("meta"), page.directives, (all, meta) =>
+    const directives = Array.reduce(root.descendants("meta"), page.directives, (all, meta) =>
       Option.match(Option.all([meta.attribute("name"), meta.attribute("content")]), {
         onNone: () => all,
         onSome: ([name, content]) =>
@@ -136,7 +138,7 @@ export const readHtml = (page: Page) =>
 
 /** `href` resolved against `base`, without its fragment, if it is an http(s) URL. */
 export const resolveHref = (base: string, href: string): Option.Option<string> =>
-  Option.flatMap(Url.parse(Str.trim(href), base), (resolved) => {
+  Option.flatMap(Url.parse(String.trim(href), base), (resolved) => {
     const url = new URL(resolved);
     if (url.protocol !== "http:" && url.protocol !== "https:") return Option.none();
     url.hash = "";
@@ -149,12 +151,12 @@ export const hrefs = (
   name: string,
   keep: (element: Html.HtmlElement) => boolean,
 ): ReadonlyArray<string> =>
-  Arr.getSomes(
-    Arr.map(Arr.filter(html.document.documentElement.descendants(name), keep), (element) =>
+  Array.getSomes(
+    Array.map(Array.filter(html.document.documentElement.descendants(name), keep), (element) =>
       Option.flatMap(element.attribute("href"), (href) => resolveHref(html.base, href)),
     ),
   );
 
 /** Whether an attribute holding a space-separated token list (`rel`) has `token`. */
 export const hasToken = (value: Option.Option<string>, token: string): boolean =>
-  Option.exists(value, (tokens) => Str.toLowerCase(tokens).split(/\s+/).includes(token));
+  Option.exists(value, (tokens) => String.toLowerCase(tokens).split(/\s+/).includes(token));

@@ -9,8 +9,8 @@
  */
 /* oxlint-disable effect/avoid-direct-tag-checks, effect/prefer-match-over-switch -- CSS Syntax 3 §9 serialises token by token: one token-type dispatch per token, as the tokenizer and parser do (see syntax.ts). */
 import * as HashSet from "effect/HashSet";
-import * as P from "effect/Predicate";
-import * as Str from "effect/String";
+import * as Predicate from "effect/Predicate";
+import * as String from "effect/String";
 import type { AtRule, Declaration, QualifiedRule, SyntaxError } from "./syntax.ts";
 import type { ComponentValue } from "./token.ts";
 
@@ -34,7 +34,7 @@ const isNameCodePoint = (codePoint: number): boolean =>
 const nameCodePoint = (codePoint: number): string => {
   if (codePoint === 0) return "�";
   if (isControl(codePoint)) return escapeCodePoint(codePoint);
-  const char = String.fromCodePoint(codePoint);
+  const char = globalThis.String.fromCodePoint(codePoint);
   return isNameCodePoint(codePoint) ? char : `\\${char}`;
 };
 
@@ -86,7 +86,7 @@ const name = (value: string): string => codePointsOf(value).map(nameCodePoint).j
 const stringCodePoint = (codePoint: number): string => {
   if (codePoint === 0) return "�";
   if (isControl(codePoint)) return escapeCodePoint(codePoint);
-  const char = String.fromCodePoint(codePoint);
+  const char = globalThis.String.fromCodePoint(codePoint);
   return codePoint === 0x22 || codePoint === 0x5c ? `\\${char}` : char;
 };
 
@@ -130,7 +130,7 @@ export const url = (value: string): string => `url(${string(value)})`;
 const urlCodePoint = (codePoint: number): string => {
   if (codePoint === 0) return "\uFFFD";
   if (isControl(codePoint) || codePoint === 0x20) return escapeCodePoint(codePoint);
-  const char = String.fromCodePoint(codePoint);
+  const char = globalThis.String.fromCodePoint(codePoint);
   return HashSet.has(URL_SPECIAL, char) ? `\\${char}` : char;
 };
 
@@ -144,7 +144,7 @@ const unit = (value: string): string => {
     : escaped;
 };
 
-const hex = (value: number): string => Str.toUpperCase(value.toString(16));
+const hex = (value: number): string => String.toUpperCase(value.toString(16));
 
 const CLOSING = { "[": "]", "(": ")", "{": "}" } as const;
 
@@ -264,14 +264,16 @@ const tokenEdge = (value: ComponentValue): Edge => {
 };
 
 const firstEdge = (value: ComponentValue): Edge => {
-  if (P.isTagged(value, "Func")) return "function";
-  if (P.isTagged(value, "Block")) return value.associated === "(" ? "(" : "other";
+  if (Predicate.isTagged(value, "Func")) return "function";
+  if (Predicate.isTagged(value, "Block")) return value.associated === "(" ? "(" : "other";
   return tokenEdge(value);
 };
 
 /** A function or block ends in its closing token. */
 const lastEdge = (value: ComponentValue): Edge =>
-  P.isTagged(value, "Func") || P.isTagged(value, "Block") ? "other" : tokenEdge(value);
+  Predicate.isTagged(value, "Func") || Predicate.isTagged(value, "Block")
+    ? "other"
+    : tokenEdge(value);
 
 const IDENT_LIKE: ReadonlyArray<Edge> = ["ident", "function", "url"];
 const NUMERIC: ReadonlyArray<Edge> = ["number", "percentage", "dimension"];
@@ -353,8 +355,8 @@ export const componentValues = (values: ReadonlyArray<ComponentValue>): string =
     .join("");
 
 const trimWhitespace = (values: ReadonlyArray<ComponentValue>): ReadonlyArray<ComponentValue> => {
-  const start = values.findIndex((value) => !P.isTagged(value, "Whitespace"));
-  const end = values.findLastIndex((value) => !P.isTagged(value, "Whitespace"));
+  const start = values.findIndex((value) => !Predicate.isTagged(value, "Whitespace"));
+  const end = values.findLastIndex((value) => !Predicate.isTagged(value, "Whitespace"));
   return start < 0 ? [] : values.slice(start, end + 1);
 };
 
@@ -404,5 +406,5 @@ export const declarationList = (
   values: ReadonlyArray<Declaration | AtRule | QualifiedRule | SyntaxError>,
 ): string =>
   values
-    .flatMap((value) => (P.isTagged(value, "Declaration") ? [declaration(value)] : []))
+    .flatMap((value) => (Predicate.isTagged(value, "Declaration") ? [declaration(value)] : []))
     .join(" ");

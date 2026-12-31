@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -65,8 +65,8 @@ const stubObserver = (options?: { readonly throws?: unknown }) => {
   }
   const deliver = (entries: ReadonlyArray<Performance.EntryLike>) =>
     Effect.sync(() =>
-      Arr.forEach(
-        Arr.filter(live, (record) => !record.disconnected),
+      Array.forEach(
+        Array.filter(live, (record) => !record.disconnected),
         (record) => record.callback({ getEntries: () => entries }),
       ),
     );
@@ -101,7 +101,7 @@ describe("Performance.make", () => {
         ],
         { concurrency: 1 },
       );
-      expect(Arr.map(failures, (error) => [error.operation, error.reason])).toStrictEqual([
+      expect(Array.map(failures, (error) => [error.operation, error.reason])).toStrictEqual([
         ["mark", "Unsupported"],
         ["measure", "Unsupported"],
         ["observe", "Unsupported"],
@@ -179,7 +179,7 @@ describe("Performance.observe", () => {
       yield* deliver([entry("a", "mark"), entry("b", "mark")]);
       yield* deliver([entry("c", "mark")]);
       const seen = yield* Fiber.join(fiber);
-      expect(Arr.map(seen, (value) => value.name)).toStrictEqual(["a", "b", "c"]);
+      expect(Array.map(seen, (value) => value.name)).toStrictEqual(["a", "b", "c"]);
       expect(live[0]?.init).toStrictEqual(
         Option.some({ type: "mark", buffered: true, durationThreshold: 104 }),
       );
@@ -250,7 +250,7 @@ describe("Performance accessors", () => {
         Performance.make({ performance, observer: Observer }),
       );
       expect(Option.map(head, (value) => value.name)).toStrictEqual(Option.some("b"));
-      expect(Arr.map(calls, (value) => value.name)).toStrictEqual(["a", "b"]);
+      expect(Array.map(calls, (value) => value.name)).toStrictEqual(["a", "b"]);
     }),
   );
 

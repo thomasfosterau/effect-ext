@@ -25,11 +25,11 @@
  */
 
 import * as Order from "effect/Order";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AiError, Response } from "effect/ai";
 
@@ -143,10 +143,10 @@ export class RerankResponse extends Schema.Class<RerankResponse, { readonly bran
 export type RerankDocument = string | { readonly text: string; readonly id?: string };
 
 const documentText = (document: RerankDocument): string =>
-  P.isString(document) ? document : document.text;
+  Predicate.isString(document) ? document : document.text;
 
 const documentId = (document: RerankDocument | undefined): string | undefined =>
-  document === undefined || P.isString(document) ? undefined : document.id;
+  document === undefined || Predicate.isString(document) ? undefined : document.id;
 
 /**
  * Caller-facing input options for a rerank request.
@@ -241,19 +241,19 @@ const mapProviderResponse = (
       ),
     );
   }
-  const invalid = Arr.findFirst(response.results, (result, i) =>
+  const invalid = Array.findFirst(response.results, (result, index) =>
     !Number.isInteger(result.index) || result.index < 0 || result.index >= documentCount
       ? Option.some(
           `Provider returned document index ${result.index}, expected an integer between 0 and ${documentCount - 1}`,
         )
-      : Arr.some(Arr.take(response.results, i), (earlier) => earlier.index === result.index)
+      : Array.some(Array.take(response.results, index), (earlier) => earlier.index === result.index)
         ? Option.some(`Provider returned duplicate document index ${result.index}`)
         : Option.none(),
   );
   if (Option.isSome(invalid)) {
     return Effect.fail(invalidProviderResponse(invalid.value));
   }
-  const results = Arr.sort(
+  const results = Array.sort(
     response.results.map(
       (result) =>
         new RerankedDocument({
@@ -300,10 +300,10 @@ export const make = (params: {
     RerankerModel.of({
       [TypeId]: TypeId,
       rerank: (options) =>
-        (Arr.isReadonlyArrayEmpty(options.documents)
+        (Array.isReadonlyArrayEmpty(options.documents)
           ? Effect.succeed(emptyResponse())
           : params
-              .rerank({ ...options, documents: Arr.map(options.documents, documentText) })
+              .rerank({ ...options, documents: Array.map(options.documents, documentText) })
               .pipe(
                 Effect.flatMap((response) =>
                   mapProviderResponse(options.documents, response, options.topN),
@@ -319,7 +319,7 @@ export const make = (params: {
   );
 
 /**
- * Whether `u` is a `RerankerModel` service built with {@link make}.
+ * Whether `input` is a `RerankerModel` service built with {@link make}.
  *
  * @example
  * ```ts
@@ -338,7 +338,8 @@ export const make = (params: {
  *
  * @since 0.11.0
  */
-export const isRerankerModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+export const isRerankerModel = (input: unknown): input is Service =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Reranks documents with the current `RerankerModel` service.

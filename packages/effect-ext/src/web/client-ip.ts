@@ -5,7 +5,7 @@
  * @since 0.1.0
  */
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 /**
  * The platform-resolved client address (Cloudflare's `CF-Connecting-IP`,
@@ -35,4 +35,4 @@ import * as Str from "effect/String";
 export const resolveClientIp = (getClientAddress: () => string): Option.Option<string> =>
   // A resolver throws when the platform cannot determine an address. That is
   // no address (SEC-SSRF-005), never a fallback to the spoofable `x-forwarded-for`.
-  Option.filter(Option.liftThrowable(getClientAddress)(), Str.isNonEmpty);
+  Option.filter(Option.liftThrowable(getClientAddress)(), String.isNonEmpty);

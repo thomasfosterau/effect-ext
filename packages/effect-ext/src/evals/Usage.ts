@@ -10,11 +10,11 @@
  * @since 0.15.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { Telemetry } from "effect/ai";
 
 /**
@@ -124,10 +124,10 @@ type Transformed = Parameters<Telemetry.SpanTransformer>[0]["response"];
 
 /** One record per finished response, under the model id its metadata carries. */
 const recordsOf = (response: Transformed): ReadonlyArray<UsageRecord> => {
-  const model = Arr.findLast(response, (part) =>
+  const model = Array.findLast(response, (part) =>
     part.type === "response-metadata" ? Option.fromUndefinedOr(part.modelId) : Option.none(),
   );
-  return Arr.flatMap(response, (part) => {
+  return Array.flatMap(response, (part) => {
     if (part.type !== "finish") return [];
     const { inputTokens, outputTokens } = part.usage;
     return [
@@ -187,20 +187,22 @@ export const collect = <A, E, RIn>(
         if (Option.isSome(outerTransformer)) outerTransformer.value(options);
       }),
     );
+
     return [result, records] as const;
   });
 
-const sum = (values: ReadonlyArray<number>): number => Arr.reduce(values, 0, (a, b) => a + b);
+const sum = (values: ReadonlyArray<number>): number =>
+  Array.reduce(values, 0, (result, value) => result + value);
 
 /** The total of the models' usage, whose cost is known only if every model's is. */
 const total = (models: Readonly<Record<string, ModelUsage>>): UsageSummary => {
-  const entries = R.values(models);
+  const entries = Record.values(models);
   return {
-    inputTokens: sum(Arr.map(entries, (entry) => entry.inputTokens)),
-    outputTokens: sum(Arr.map(entries, (entry) => entry.outputTokens)),
-    cost: Arr.isReadonlyArrayEmpty(entries)
+    inputTokens: sum(Array.map(entries, (entry) => entry.inputTokens)),
+    outputTokens: sum(Array.map(entries, (entry) => entry.outputTokens)),
+    cost: Array.isReadonlyArrayEmpty(entries)
       ? Option.none()
-      : Option.map(Option.all(Arr.map(entries, (entry) => entry.cost)), sum),
+      : Option.map(Option.all(Array.map(entries, (entry) => entry.cost)), sum),
     models,
   };
 };
@@ -235,11 +237,11 @@ export const empty: UsageSummary = {
  */
 export const combine = (summaries: ReadonlyArray<UsageSummary>): UsageSummary =>
   total(
-    Arr.reduce(summaries, R.empty<string, ModelUsage>(), (models, summary) =>
-      R.union(models, summary.models, (left, right) => ({
+    Array.reduce(summaries, Record.empty<string, ModelUsage>(), (models, summary) =>
+      Record.union(models, summary.models, (left, right) => ({
         inputTokens: left.inputTokens + right.inputTokens,
         outputTokens: left.outputTokens + right.outputTokens,
-        cost: Option.zipWith(left.cost, right.cost, (a, b) => a + b),
+        cost: Option.zipWith(left.cost, right.cost, (first, second) => first + second),
       })),
     ),
   );
@@ -268,11 +270,11 @@ export const summarize = (
   pricing: (model: string) => Option.Option<Price>,
 ): UsageSummary =>
   total(
-    R.map(
-      Arr.groupBy(records, (usage) => usage.model ?? UNKNOWN_MODEL),
+    Record.map(
+      Array.groupBy(records, (usage) => usage.model ?? UNKNOWN_MODEL),
       (group, model) => {
-        const inputTokens = sum(Arr.map(group, (usage) => usage.inputTokens ?? 0));
-        const outputTokens = sum(Arr.map(group, (usage) => usage.outputTokens ?? 0));
+        const inputTokens = sum(Array.map(group, (usage) => usage.inputTokens ?? 0));
+        const outputTokens = sum(Array.map(group, (usage) => usage.outputTokens ?? 0));
         return {
           inputTokens,
           outputTokens,
@@ -309,12 +311,12 @@ const formatTokens = (usage: ModelUsage): string =>
  * @since 0.15.0
  */
 export const format = (usage: UsageSummary): string => {
-  const models = R.toEntries(usage.models);
+  const models = Record.toEntries(usage.models);
   const [only] = models;
   if (only === undefined) return formatTokens(usage);
   const shares =
     models.length === 1
       ? only[0]
-      : Arr.map(models, ([model, share]) => `${model}: ${formatTokens(share)}`).join("; ");
+      : Array.map(models, ([model, share]) => `${model}: ${formatTokens(share)}`).join("; ");
   return `${formatTokens(usage)} (${shares})`;
 };

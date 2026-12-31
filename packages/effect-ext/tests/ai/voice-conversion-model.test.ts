@@ -37,10 +37,12 @@ const makeStub = (
               reason: new AiError.UnknownError({ description: "stubbed failure" }),
             });
           }
+
           calls.push(options);
           return behaviour.respond(options);
         }),
     });
+
     return { model, calls };
   });
 
@@ -58,6 +60,7 @@ describe("VoiceConversionModel", () => {
           }),
         });
         const result = yield* model.convert({ audio, targetVoice: "nova", format: "mp3" });
+
         return { response: result, calls: stubCalls };
       });
 

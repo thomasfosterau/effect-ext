@@ -5,7 +5,7 @@
  * input of the vendored css-parsing-tests suite.
  */
 import { describe, expect, it } from "vite-plus/test";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Struct from "effect/Struct";
 import { Serialize, Syntax, type Token } from "@thomasfosterau/effect-ext/Css";
 
@@ -17,9 +17,9 @@ import stylesheet from "./fixtures/css-parsing-tests/stylesheet.json" with { typ
 
 /** The suite's inputs: the even entries of its alternating input / expected list. */
 const inputs = (fixture: ReadonlyArray<unknown>): ReadonlyArray<string> =>
-  fixture.filter((input, index): input is string => index % 2 === 0 && P.isString(input));
+  fixture.filter((input, index): input is string => index % 2 === 0 && Predicate.isString(input));
 
-const isWhitespace = (value: ComponentValue): boolean => P.isTagged(value, "Whitespace");
+const isWhitespace = (value: ComponentValue): boolean => Predicate.isTagged(value, "Whitespace");
 
 /**
  * Component values as serialisation keeps them: the `unterminated` flags
@@ -33,13 +33,13 @@ const terminated = (values: ReadonlyArray<ComponentValue>): ReadonlyArray<Compon
       return !(isWhitespace(value) && previous !== undefined && isWhitespace(previous));
     })
     .map((value): ComponentValue => {
-      if (P.isTagged(value, "String") || P.isTagged(value, "Url")) {
+      if (Predicate.isTagged(value, "String") || Predicate.isTagged(value, "Url")) {
         return Struct.assign(value, { unterminated: false });
       }
-      if (P.isTagged(value, "Func")) {
+      if (Predicate.isTagged(value, "Func")) {
         return Struct.assign(value, { value: terminated(value.value) });
       }
-      if (P.isTagged(value, "Block")) {
+      if (Predicate.isTagged(value, "Block")) {
         return Struct.assign(value, { value: terminated(value.value) });
       }
       return value;
@@ -141,7 +141,7 @@ describe("Serialize.declaration", () => {
 // The suite's parser edition keeps the whitespace around a value; the serialiser trims it.
 const declarations = (css: string) =>
   Syntax.parseDeclarationList(css).flatMap((one) =>
-    P.isTagged(one, "Declaration") ? [{ ...one, value: terminated(trim(one.value)) }] : [],
+    Predicate.isTagged(one, "Declaration") ? [{ ...one, value: terminated(trim(one.value)) }] : [],
   );
 
 describe("round trip over css-parsing-tests", () => {

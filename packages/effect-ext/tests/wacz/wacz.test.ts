@@ -5,11 +5,11 @@
  */
 import { describe, expect, layer } from "@effect/vitest";
 import * as fc from "fast-check";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Digest from "effect/crypto/Digest";
 import * as Wacz from "@thomasfosterau/effect-ext/Wacz";
 import * as Warc from "@thomasfosterau/effect-ext/Warc";
@@ -65,7 +65,7 @@ const sha256 = (data: Uint8Array) =>
 
 const fixtureFile = (path: string, content: string | Uint8Array): FixtureFile => ({
   path,
-  content: P.isString(content) ? bytes(content) : content,
+  content: Predicate.isString(content) ? bytes(content) : content,
 });
 
 const PAGE = '{"url":"https://example.com/a","ts":"2026-12-01T10:01:10Z","seed":true}\n';
@@ -98,6 +98,7 @@ const archive = (
         ),
       { concurrency: 1 },
     );
+
     const manifest = `{"profile":"data-package","wacz_version":"1.1.1","resources":[${resources.join(",")}]}`;
     const changed = (options.manifest ?? ((json: string) => json))(manifest);
     return makeZip(
@@ -274,7 +275,7 @@ describe("Wacz", () => {
       Effect.gen(function* () {
         const wacz = yield* Wacz.read(yield* Wacz.write({ records: yield* records, pages: [] }));
         const digest = (url: string) =>
-          Option.flatMap(Arr.head(Wacz.lookup(wacz, url)), (entry) => entry.digest);
+          Option.flatMap(Array.head(Wacz.lookup(wacz, url)), (entry) => entry.digest);
 
         expect(digest("http://example.com/r.txt")).toStrictEqual(Option.some("sha1:ABC"));
         expect(digest("https://example.com/a")).toStrictEqual(
@@ -343,6 +344,7 @@ describe("Wacz", () => {
             ],
             { concurrency: 1 },
           );
+
           return [
             fixtureFile("indexes/index.cdx.gz", join([first, second])),
             fixtureFile(

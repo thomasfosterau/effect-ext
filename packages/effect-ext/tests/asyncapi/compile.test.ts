@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   compileSchemas,
@@ -29,7 +29,7 @@ describe("compileSchemas", () => {
     });
     const Outer = Schema.Struct({ inner: Inner }).annotate({ identifier: "Outer" });
     const compiled = compileSchemas([Outer, Schema.Struct({ outer: Outer }), Inner]);
-    expect(R.keys(compiled.components).toSorted()).toEqual(["Inner", "Outer"]);
+    expect(Record.keys(compiled.components).toSorted()).toEqual(["Inner", "Outer"]);
     expect(compiled.schemas[2]).toEqual({ $ref: "#/components/schemas/Inner" });
   });
 
@@ -37,9 +37,9 @@ describe("compileSchemas", () => {
     class Point extends Schema.Class<Point, { readonly brand: unique symbol }>("Point")({
       x: Schema.Finite,
     }) {}
-    expect(R.keys(compileSchemas([Point]).components)).toEqual(["Point"]);
+    expect(Record.keys(compileSchemas([Point]).components)).toEqual(["Point"]);
     const Taken = Schema.String.annotate({ identifier: "Point" });
-    expect(R.keys(compileSchemas([Point, Taken]).components).toSorted()).toEqual([
+    expect(Record.keys(compileSchemas([Point, Taken]).components).toSorted()).toEqual([
       "Point",
       "PointEncoded",
     ]);
@@ -50,7 +50,7 @@ describe("compileSchemas", () => {
       value: Schema.Literal("#/components/schemas/X"),
     }).annotate({ identifier: "X" });
     const compiled = compileSchemas([Tagged, Tagged.annotate({ identifier: "Y" })]);
-    expect(R.values(compiled.components)).toHaveLength(1);
+    expect(Record.values(compiled.components)).toHaveLength(1);
   });
 });
 

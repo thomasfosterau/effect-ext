@@ -29,11 +29,11 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Column from "./Column.ts";
 import * as DataFrame from "./DataFrame.ts";
@@ -90,9 +90,9 @@ export class ArrowError extends Schema.TaggedError<ArrowError, { readonly brand:
  */
 export const encode = (self: DataFrame.DataFrame): Uint8Array =>
   Arrow.encode(
-    Arr.map(self.names, (name) => {
-      const c = DataFrame.column(self, name);
-      return [name, c, Option.getOrUndefined(c.validity)] as const;
+    Array.map(self.names, (name) => {
+      const column = DataFrame.column(self, name);
+      return [name, column, Option.getOrUndefined(column.validity)] as const;
     }),
     self.length,
   );
@@ -112,7 +112,7 @@ const piece = (
   categories: Option.Option<ReadonlyArray<string>>,
 ): Column.Column => {
   if (data.kind === "strings") {
-    return Column.categorical(Arr.map(data.values, (v) => Option.fromUndefinedOr(v)));
+    return Column.categorical(Array.map(data.values, (value) => Option.fromUndefinedOr(value)));
   }
   const validity = data.validity === undefined ? {} : { validity: data.validity };
   return Option.match(categories, {
@@ -144,10 +144,10 @@ const dictionaryOf = (
 ): Option.Option<ReadonlyArray<string>> =>
   Option.map(Option.fromUndefinedOr(field.dictionary), ({ id }) => {
     const values = decoded.dictionaries.get(id) ?? [];
-    const strings = Arr.filter(values, P.isString);
+    const strings = Array.filter(values, Predicate.isString);
     if (strings.length !== values.length)
       throw new Arrow.Malformed(`${field.name}: the dictionary holds a null`);
-    if (Arr.dedupe(strings).length !== strings.length) {
+    if (Array.dedupe(strings).length !== strings.length) {
       throw new Arrow.Malformed(`${field.name}: the dictionary repeats a value`);
     }
     return strings;
@@ -155,22 +155,24 @@ const dictionaryOf = (
 
 const build = (decoded: Arrow.Decoded): DataFrame.DataFrame =>
   DataFrame.make(
-    R.fromEntries(
-      Arr.map(decoded.fields, (field, i) => {
+    Record.fromEntries(
+      Array.map(decoded.fields, (field, index) => {
         const categories = dictionaryOf(decoded, field);
-        const pieces = Arr.map(decoded.batches, (batch) => {
-          const data = batch[i];
+        const pieces = Array.map(decoded.batches, (batch) => {
+          const data = batch[index];
           if (data === undefined)
             throw new Arrow.Malformed(`${field.name}: missing from a record batch`);
           return piece(field, data, categories);
         });
         return [
           field.name,
-          Arr.match(pieces, {
+          Array.match(pieces, {
             onEmpty: () => empty(field, categories),
             onNonEmpty: (all) =>
-              Arr.reduce(Arr.tailNonEmpty(all), Arr.headNonEmpty(all), (a, c) =>
-                Column.concat(a, c),
+              Array.reduce(
+                Array.tailNonEmpty(all),
+                Array.headNonEmpty(all),
+                (accumulated, column) => Column.concat(accumulated, column),
               ),
           }),
         ] as const;

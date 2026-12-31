@@ -80,8 +80,8 @@ class Impl<N extends DType.Name> implements NdArray<N> {
 }
 
 /** @internal */
-export const isNdArray = (u: unknown): u is NdArray =>
-  typeof u === "object" && u !== null && TypeId in u;
+export const isNdArray = (input: unknown): input is NdArray =>
+  typeof input === "object" && input !== null && TypeId in input;
 
 /** @internal */
 export const view = <N extends DType.Name>(
@@ -95,8 +95,8 @@ export const view = <N extends DType.Name>(
 export const kindOf = (dtype: DType.DType): K.Kind => (dtype.name === "bool" ? "u8" : dtype.name);
 
 const checkShape = (operation: string, shape: ReadonlyArray<number>) => {
-  for (const n of shape) {
-    if (!Number.isSafeInteger(n) || n < 0) {
+  for (const count of shape) {
+    if (!Number.isSafeInteger(count) || count < 0) {
       throw new InvalidArgumentError({
         operation,
         reason: `shape [${shape.join(", ")}] must hold non-negative integers`,
@@ -156,11 +156,11 @@ export const wrap = <N extends DType.Name>(
 // ---- element access ----
 
 const normaliseIndex = (index: number, length: number): number => {
-  const i = index < 0 ? index + length : index;
-  if (!Number.isInteger(i) || i < 0 || i >= length) {
+  const sum = index < 0 ? index + length : index;
+  if (!Number.isInteger(sum) || sum < 0 || sum >= length) {
     throw new IndexOutOfBoundsError({ type: "NdArray", index, length });
   }
-  return i;
+  return sum;
 };
 
 /** The element offset of a full index (negative entries count from the end). @internal */
@@ -213,10 +213,10 @@ export const contiguousData = <N extends DType.Name>(self: NdArray<N>): DType.Ar
   self.data.subarray(self.offset, self.offset + self.size) as DType.ArrayOf<N>;
 
 /** The element type `where` (and binary functions) give two operands: promoted, a number taking the array's type when it can. @internal */
-export const whereType = (x: NdArray | number, y: NdArray | number): DType.DType => {
-  if (isNdArray(x) && isNdArray(y)) return DType.promote(x.dtype, y.dtype);
-  if (isNdArray(x)) return typeWithNumber(x.dtype, y as number);
-  if (isNdArray(y)) return typeWithNumber(y.dtype, x);
+export const whereType = (left: NdArray | number, right: NdArray | number): DType.DType => {
+  if (isNdArray(left) && isNdArray(right)) return DType.promote(left.dtype, right.dtype);
+  if (isNdArray(left)) return typeWithNumber(left.dtype, right as number);
+  if (isNdArray(right)) return typeWithNumber(right.dtype, left);
   return DType.f64;
 };
 
@@ -230,10 +230,11 @@ export const typeWithNumber = (dtype: DType.DType, value: number): DType.DType =
 /** Elements in row-major order. @internal */
 export const toFlat = (self: NdArray): Array<number | boolean> => {
   const out: Array<number | boolean> = [];
-  forEachRow(self.shape, [self], (n, offsets, inner) => {
-    let o = offsets[0];
-    const s = inner[0];
-    for (let i = 0; i < n; i++, o += s) out.push(readAt(self, o));
+  forEachRow(self.shape, [self], (count, offsets, inner) => {
+    let offset = offsets[0];
+    const innerEntry = inner[0];
+    for (let index = 0; index < count; index++, offset += innerEntry)
+      out.push(readAt(self, offset));
   });
   return out;
 };
@@ -244,9 +245,10 @@ export const toNested = (self: NdArray): unknown => {
   if (self.ndim === 0) return flat[0];
   let level: Array<unknown> = flat;
   for (let axis = self.ndim - 1; axis > 0; axis--) {
-    const n = self.shape[axis];
+    const shapeEntry = self.shape[axis];
     const next: Array<unknown> = [];
-    for (let i = 0; i < level.length; i += n) next.push(level.slice(i, i + n));
+    for (let index = 0; index < level.length; index += shapeEntry)
+      next.push(level.slice(index, index + shapeEntry));
     level = next;
   }
   return level;
@@ -264,21 +266,21 @@ export const flattenNested = (
     probe = probe[0];
   }
   const flat: Array<number | boolean> = [];
-  const walk = (v: unknown, depth: number) => {
+  const walk = (value: unknown, depth: number) => {
     if (depth === shape.length) {
-      if (typeof v !== "number" && typeof v !== "boolean") {
+      if (typeof value !== "number" && typeof value !== "boolean") {
         throw new InvalidArgumentError({
           operation,
-          reason: `expected a number, got ${String(v)}`,
+          reason: `expected a number, got ${String(value)}`,
         });
       }
-      flat.push(v);
+      flat.push(value);
       return;
     }
-    if (!Array.isArray(v) || v.length !== shape[depth]) {
+    if (!Array.isArray(value) || value.length !== shape[depth]) {
       throw new InvalidArgumentError({ operation, reason: "nested arrays are ragged" });
     }
-    for (const x of v) walk(x, depth + 1);
+    for (const item of value) walk(item, depth + 1);
   };
   walk(values, 0);
   return { shape, flat };
@@ -286,7 +288,7 @@ export const flattenNested = (
 
 /** Writes `flat` into a fresh contiguous array. @internal */
 export const fill = (self: NdArray, flat: ReadonlyArray<number | boolean>): void => {
-  for (let i = 0; i < flat.length; i++) writeAt(self, i, flat[i]);
+  for (let index = 0; index < flat.length; index++) writeAt(self, index, flat[index]);
 };
 
 // ---- views ----
@@ -301,8 +303,8 @@ export type Selector =
     };
 
 const clampBound = (value: number, length: number, step: number): number => {
-  const v = value < 0 ? value + length : value;
-  return step > 0 ? Math.min(Math.max(v, 0), length) : Math.min(Math.max(v, -1), length - 1);
+  const sum = value < 0 ? value + length : value;
+  return step > 0 ? Math.min(Math.max(sum, 0), length) : Math.min(Math.max(sum, -1), length - 1);
 };
 
 /** The first index, step and length one range selector picks from an axis of `length`. */
@@ -346,9 +348,9 @@ export const slice = <N extends DType.Name>(
       offset += normaliseIndex(sel, length) * stride;
       continue;
     }
-    const { start, step, n } = sliceRange(sel, length);
-    if (n > 0) offset += start * stride;
-    shape.push(n);
+    const { start, step, n: count } = sliceRange(sel, length);
+    if (count > 0) offset += start * stride;
+    shape.push(count);
     strides.push(stride * step);
   }
   return view(self, shape, strides, offset);
@@ -359,16 +361,16 @@ export const transpose = <N extends DType.Name>(
   self: NdArray<N>,
   axes?: ReadonlyArray<number>,
 ): NdArray<N> => {
-  const order = axes ?? self.shape.map((_, i) => self.ndim - 1 - i);
+  const order = axes ?? self.shape.map((_, index) => self.ndim - 1 - index);
   const seen = new Set<number>();
-  for (const a of order) {
-    if (!Number.isInteger(a) || a < 0 || a >= self.ndim || seen.has(a)) {
+  for (const amount of order) {
+    if (!Number.isInteger(amount) || amount < 0 || amount >= self.ndim || seen.has(amount)) {
       throw new InvalidArgumentError({
         operation: "NdArray.transpose",
         reason: `[${order.join(", ")}] is not a permutation of ${self.ndim} axes`,
       });
     }
-    seen.add(a);
+    seen.add(amount);
   }
   if (order.length !== self.ndim) {
     throw new InvalidArgumentError({
@@ -378,8 +380,8 @@ export const transpose = <N extends DType.Name>(
   }
   return view(
     self,
-    order.map((a) => self.shape[a]),
-    order.map((a) => self.strides[a]),
+    order.map((amount) => self.shape[amount]),
+    order.map((amount) => self.strides[amount]),
     self.offset,
   );
 };
@@ -390,11 +392,11 @@ export const resolveShape = (
   size: number,
   shape: ReadonlyArray<number>,
 ): Array<number> => {
-  const unknown = shape.filter((n) => n === -1).length;
+  const unknown = shape.filter((count) => count === -1).length;
   if (unknown > 1)
     throw new InvalidArgumentError({ operation, reason: "at most one axis may be -1" });
-  const known = sizeOf(shape.filter((n) => n !== -1));
-  const out = shape.map((n) => (n === -1 ? (known === 0 ? 0 : size / known) : n));
+  const known = sizeOf(shape.filter((count) => count !== -1));
+  const out = shape.map((count) => (count === -1 ? (known === 0 ? 0 : size / known) : count));
   checkShape(operation, out);
   if (sizeOf(out) !== size) {
     throw new InvalidArgumentError({
@@ -412,8 +414,8 @@ const runIsContiguous = (
   from: number,
   to: number,
 ): boolean => {
-  for (let k = from; k < to - 1; k++) {
-    if (strides[k] !== shape[k + 1] * strides[k + 1]) return false;
+  for (let position = from; position < to - 1; position++) {
+    if (strides[position] !== shape[position + 1] * strides[position + 1]) return false;
   }
   return true;
 };
@@ -427,10 +429,10 @@ export const reshapeStrides = (
   // Walk the old and new axes in groups of equal size; each old group must be contiguous.
   const oldShape: Array<number> = [];
   const oldStrides: Array<number> = [];
-  self.shape.forEach((n, i) => {
-    if (n !== 1) {
-      oldShape.push(n);
-      oldStrides.push(self.strides[i]);
+  self.shape.forEach((shapeEntry, index) => {
+    if (shapeEntry !== 1) {
+      oldShape.push(shapeEntry);
+      oldStrides.push(self.strides[index]);
     }
   });
   const newStrides = new Array<number>(shape.length).fill(0);
@@ -447,12 +449,13 @@ export const reshapeStrides = (
     }
     if (!runIsContiguous(oldShape, oldStrides, oi, oj)) return Option.none();
     newStrides[nj - 1] = oldStrides[oj - 1]!;
-    for (let k = nj - 1; k > ni; k--) newStrides[k - 1] = newStrides[k] * shape[k];
+    for (let position = nj - 1; position > ni; position--)
+      newStrides[position - 1] = newStrides[position] * shape[position];
     ni = nj++;
     oi = oj++;
   }
   // Trailing size-1 axes.
-  for (let k = ni; k < shape.length; k++) newStrides[k] = 1;
+  for (let position = ni; position < shape.length; position++) newStrides[position] = 1;
   return Option.some(newStrides);
 };
 
@@ -462,7 +465,7 @@ export const broadcastTo = <N extends DType.Name>(
   shape: ReadonlyArray<number>,
 ): NdArray<N> => {
   const target = broadcastShapes("NdArray.broadcastTo", [self.shape, shape]);
-  if (target.length !== shape.length || target.some((n, i) => n !== shape[i])) {
+  if (target.length !== shape.length || target.some((count, index) => count !== shape[index])) {
     throw new InvalidArgumentError({
       operation: "NdArray.broadcastTo",
       reason: `[${self.shape.join(", ")}] does not broadcast to [${shape.join(", ")}]`,
@@ -491,8 +494,11 @@ type LooseCast = (
 export const copyInto = (from: NdArray, to: NdArray): void => {
   const fromStrides = broadcastStrides(from.shape, from.strides, to.shape);
   const kernel = K.cast[kindOf(from.dtype)][castTarget(to.dtype)] as LooseCast;
-  forEachRow(to.shape, [{ offset: from.offset, strides: fromStrides }, to], (n, o, s) =>
-    kernel(n, from.data, o[0], s[0], to.data, o[1], s[1]),
+  forEachRow(
+    to.shape,
+    [{ offset: from.offset, strides: fromStrides }, to],
+    (count, output, source) =>
+      kernel(count, from.data, output[0], source[0], to.data, output[1], source[1]),
   );
 };
 
@@ -529,11 +535,11 @@ export const arange = (out: NdArray, start: number, step: number): void => {
 
 // ---- element-wise ----
 
-/** A typed array of `n` elements on the JavaScript heap. @internal */
+/** A typed array of `count` elements on the JavaScript heap. @internal */
 export const heapArray = <N extends DType.Name>(
   dtype: DType.DType<N>,
-  n: number,
-): DType.ArrayOf<N> => new dtype.TypedArray(new ArrayBuffer(n * dtype.size), 0, n);
+  count: number,
+): DType.ArrayOf<N> => new dtype.TypedArray(new ArrayBuffer(count * dtype.size), 0, count);
 
 /** A scalar operand as a 0-d array of `dtype` (stride 0 everywhere once broadcast). @internal */
 export const scalar = <N extends DType.Name>(
@@ -562,18 +568,35 @@ type LooseBinary = (
 export const runBinary = (
   table: { readonly [k in K.Kind]?: unknown },
   kind: K.Kind,
-  a: NdArray,
-  b: NdArray,
+  firstNdArray: NdArray,
+  secondNdArray: NdArray,
   out: NdArray,
 ): void => {
   const kernel = table[kind] as LooseBinary;
   const ops: Array<Strided> = [
-    { offset: a.offset, strides: broadcastStrides(a.shape, a.strides, out.shape) },
-    { offset: b.offset, strides: broadcastStrides(b.shape, b.strides, out.shape) },
+    {
+      offset: firstNdArray.offset,
+      strides: broadcastStrides(firstNdArray.shape, firstNdArray.strides, out.shape),
+    },
+    {
+      offset: secondNdArray.offset,
+      strides: broadcastStrides(secondNdArray.shape, secondNdArray.strides, out.shape),
+    },
     out,
   ];
-  forEachRow(out.shape, ops, (n, o, s) =>
-    kernel(n, a.data, o[0], s[0], b.data, o[1], s[1], out.data, o[2], s[2]),
+  forEachRow(out.shape, ops, (count, output, source) =>
+    kernel(
+      count,
+      firstNdArray.data,
+      output[0],
+      source[0],
+      secondNdArray.data,
+      output[1],
+      source[1],
+      out.data,
+      output[2],
+      source[2],
+    ),
   );
 };
 
@@ -588,24 +611,36 @@ type LooseUnary = (
   ...extra: Array<number>
 ) => void;
 
-/** Runs a unary kernel from `a` into `out` (same shape). @internal */
+/** Runs a unary kernel from `ndArray` into `out` (same shape). @internal */
 export const runUnary = (
   table: { readonly [k in K.Kind]?: unknown },
   kind: K.Kind,
-  a: NdArray,
+  ndArray: NdArray,
   out: NdArray,
   ...extra: Array<number>
 ): void => {
   const kernel = table[kind] as LooseUnary;
   forEachRow(
     out.shape,
-    [{ offset: a.offset, strides: broadcastStrides(a.shape, a.strides, out.shape) }, out],
-    (n, o, s) => kernel(n, a.data, o[0], s[0], out.data, o[1], s[1], ...extra),
+    [
+      {
+        offset: ndArray.offset,
+        strides: broadcastStrides(ndArray.shape, ndArray.strides, out.shape),
+      },
+      out,
+    ],
+    (count, output, source) =>
+      kernel(count, ndArray.data, output[0], source[0], out.data, output[1], source[1], ...extra),
   );
 };
 
 /** @internal */
-export const runWhere = (cond: NdArray<"bool">, a: NdArray, b: NdArray, out: NdArray): void => {
+export const runWhere = (
+  cond: NdArray<"bool">,
+  firstNdArray: NdArray,
+  secondNdArray: NdArray,
+  out: NdArray,
+): void => {
   const kernel = K.where[kindOf(out.dtype)] as (
     n: number,
     c: Uint8Array,
@@ -621,13 +656,27 @@ export const runWhere = (cond: NdArray<"bool">, a: NdArray, b: NdArray, out: NdA
     oo: number,
     os: number,
   ) => void;
-  const ops: Array<Strided> = [cond, a, b].map((x) => ({
-    offset: x.offset,
-    strides: broadcastStrides(x.shape, x.strides, out.shape),
+  const ops: Array<Strided> = [cond, firstNdArray, secondNdArray].map((ndArray) => ({
+    offset: ndArray.offset,
+    strides: broadcastStrides(ndArray.shape, ndArray.strides, out.shape),
   }));
   ops.push(out);
-  forEachRow(out.shape, ops, (n, o, s) =>
-    kernel(n, cond.data, o[0], s[0], a.data, o[1], s[1], b.data, o[2], s[2], out.data, o[3], s[3]),
+  forEachRow(out.shape, ops, (count, output, source) =>
+    kernel(
+      count,
+      cond.data,
+      output[0],
+      source[0],
+      firstNdArray.data,
+      output[1],
+      source[1],
+      secondNdArray.data,
+      output[2],
+      source[2],
+      out.data,
+      output[3],
+      source[3],
+    ),
   );
 };
 
@@ -637,14 +686,14 @@ type LooseReduce = (n: number, a: K.AnyArray, ao: number, as: number) => number;
 
 /** Normalises an axis (negative counts from the end). @internal */
 export const normaliseAxis = (operation: string, axis: number, ndim: number): number => {
-  const a = axis < 0 ? axis + ndim : axis;
-  if (!Number.isInteger(a) || a < 0 || a >= ndim) {
+  const sum = axis < 0 ? axis + ndim : axis;
+  if (!Number.isInteger(sum) || sum < 0 || sum >= ndim) {
     throw new InvalidArgumentError({
       operation,
       reason: `axis ${axis} is out of range for ${ndim} axes`,
     });
   }
-  return a;
+  return sum;
 };
 
 /** A reduction over every element: rows reduced, then the row results combined. @internal */
@@ -657,19 +706,20 @@ export const reduceAll = (
   const kernel = table[kindOf(self.dtype)] as LooseReduce;
   let acc = initial;
   let first = true;
-  forEachRow(self.shape, [self], (n, o, s) => {
-    const r = kernel(n, self.data, o[0], s[0]);
-    acc = first ? r : combine(acc, r);
+  forEachRow(self.shape, [self], (count, output, source) => {
+    const kernelValue = kernel(count, self.data, output[0], source[0]);
+    acc = first ? kernelValue : combine(acc, kernelValue);
     first = false;
   });
   return acc;
 };
 
-/** Multiplies a float array by `k` in place. @internal */
-export const scaleInPlace = (self: NdArray, k: number): void => {
-  forEachRow(self.shape, [self], (n, o, s) => {
-    let i = o[0];
-    for (let j = 0; j < n; j++, i += s[0]) self.data[i] = self.data[i] * k;
+/** Multiplies a float array by `position` in place. @internal */
+export const scaleInPlace = (self: NdArray, position: number): void => {
+  forEachRow(self.shape, [self], (count, output, source) => {
+    let index = output[0];
+    for (let innerIndex = 0; innerIndex < count; innerIndex++, index += source[0])
+      self.data[index] = self.data[index] * position;
   });
 };
 
@@ -689,46 +739,47 @@ export const argExtremeAll = (
   let at = -1;
   let start = 0;
   let done = false;
-  forEachRow(self.shape, [self], (n, o, s) => {
+  forEachRow(self.shape, [self], (count, output, source) => {
     if (done) return;
-    const i = kernel(n, self.data, o[0], s[0]);
-    const x = self.data[o[0] + i * s[0]];
-    if (x !== x) {
-      at = start + i;
+    const index = kernel(count, self.data, output[0], source[0]);
+    const datum = self.data[output[0] + index * source[0]];
+    if (datum !== datum) {
+      at = start + index;
       done = true;
-    } else if (at < 0 || better(x, best)) {
-      best = x;
-      at = start + i;
+    } else if (at < 0 || better(datum, best)) {
+      best = datum;
+      at = start + index;
     }
-    start += n;
+    start += count;
   });
   return at;
 };
 
 /** The sum of every element, pairwise along contiguous runs. @internal */
 export const sumAll = (self: NdArray): number =>
-  self.size === 0 ? 0 : reduceAll(K.sum, self, (a, b) => a + b, 0);
+  self.size === 0 ? 0 : reduceAll(K.sum, self, (left, right) => left + right, 0);
 
 /** `x`'s offset and strides without `axis`. */
-const dropAxis = (x: NdArray, axis: number): Strided => ({
-  offset: x.offset,
-  strides: x.strides.filter((_, i) => i !== axis),
+const dropAxis = (ndArray: NdArray, axis: number): Strided => ({
+  offset: ndArray.offset,
+  strides: ndArray.strides.filter((_, index) => index !== axis),
 });
 
-/** Calls `f` with the offset of each 1-d lane along `axis`, in `self` and in `out`. */
+/** Calls `transform` with the offset of each 1-d lane along `axis`, in `self` and in `out`. */
 const forEachLane = (
   self: NdArray,
   axis: number,
   out: Strided,
-  f: (ai: number, oi: number) => void,
+  transform: (ai: number, oi: number) => void,
 ): void => {
   forEachRow(
-    self.shape.filter((_, i) => i !== axis),
+    self.shape.filter((_, index) => index !== axis),
     [dropAxis(self, axis), out],
-    (m, o, s) => {
-      let ai = o[0];
-      let oi = o[1];
-      for (let i = 0; i < m; i++, ai += s[0], oi += s[1]) f(ai, oi);
+    (size, output, source) => {
+      let ai = output[0];
+      let oi = output[1];
+      for (let index = 0; index < size; index++, ai += source[0], oi += source[1])
+        transform(ai, oi);
     },
   );
 };
@@ -746,10 +797,10 @@ export const reduceAxis = (
   out: NdArray,
 ): void => {
   const kernel = table[kindOf(self.dtype)] as LooseReduce;
-  const n = self.shape[axis];
+  const shapeEntry = self.shape[axis];
   const stride = self.strides[axis];
   forEachLane(self, axis, out, (ai, oi) => {
-    out.data[oi] = kernel(n, self.data, ai, stride);
+    out.data[oi] = kernel(shapeEntry, self.data, ai, stride);
   });
 };
 
@@ -764,42 +815,47 @@ export const cumsumAxis = (self: NdArray, axis: number, out: NdArray): void => {
     oo: number,
     os: number,
   ) => void;
-  const n = self.shape[axis];
+  const shapeEntry = self.shape[axis];
   forEachLane(self, axis, dropAxis(out, axis), (ai, oi) =>
-    kernel(n, self.data, ai, self.strides[axis], out.data, oi, out.strides[axis]),
+    kernel(shapeEntry, self.data, ai, self.strides[axis], out.data, oi, out.strides[axis]),
   );
 };
 
 /** Stable `argsort` along `axis` into `out` (an `i32` array of the same shape). @internal */
 export const argsortAxis = (self: NdArray, axis: number, out: NdArray<"i32">): void => {
-  const n = self.shape[axis];
-  const keys = new Float64Array(n);
-  const index = new Uint32Array(n);
-  const scratch = new Uint32Array(n);
+  const shapeEntry = self.shape[axis];
+  const keys = new Float64Array(shapeEntry);
+  const index = new Uint32Array(shapeEntry);
+  const scratch = new Uint32Array(shapeEntry);
   const castKeys = K.cast[kindOf(self.dtype)].f64 as LooseCast;
   forEachLane(self, axis, dropAxis(out, axis), (ai, oi) => {
-    castKeys(n, self.data, ai, self.strides[axis], keys, 0, 1);
+    castKeys(shapeEntry, self.data, ai, self.strides[axis], keys, 0, 1);
     argsortInto(keys, index, scratch);
-    for (let i = 0; i < n; i++) out.data[oi + i * out.strides[axis]] = index[i]!;
+    for (let position = 0; position < shapeEntry; position++)
+      out.data[oi + position * out.strides[axis]] = index[position]!;
   });
 };
 
 /** `out[..., i, ...] = self[..., order[..., i, ...], ...]` along `axis`. @internal */
 export const takeAlongAxis = (self: NdArray, order: NdArray, axis: number, out: NdArray): void => {
-  const n = self.shape[axis];
+  const shapeEntry = self.shape[axis];
   const ss = self.strides[axis];
   const os = order.strides[axis];
   const ts = out.strides[axis];
   forEachRow(
-    self.shape.filter((_, i) => i !== axis),
+    self.shape.filter((_, index) => index !== axis),
     [dropAxis(self, axis), dropAxis(order, axis), dropAxis(out, axis)],
-    (m, o, s) => {
-      let ai = o[0];
-      let oi = o[1];
-      let ti = o[2];
-      for (let r = 0; r < m; r++, ai += s[0], oi += s[1], ti += s[2]) {
-        for (let i = 0; i < n; i++)
-          out.data[ti + i * ts] = self.data[ai + order.data[oi + i * os] * ss]!;
+    (size, output, source) => {
+      let ai = output[0];
+      let oi = output[1];
+      let ti = output[2];
+      for (
+        let radius = 0;
+        radius < size;
+        radius++, ai += source[0], oi += source[1], ti += source[2]
+      ) {
+        for (let index = 0; index < shapeEntry; index++)
+          out.data[ti + index * ts] = self.data[ai + order.data[oi + index * os] * ss]!;
       }
     },
   );
@@ -813,48 +869,75 @@ export const takeAxis = (
   out: NdArray,
 ): void => {
   const length = self.shape[axis];
-  for (let j = 0; j < indices.length; j++) {
-    const i = normaliseIndex(indices[j], length);
-    const pick = (x: NdArray, at: number) =>
+  for (let innerIndex = 0; innerIndex < indices.length; innerIndex++) {
+    const index = normaliseIndex(indices[innerIndex], length);
+    const pick = (ndArray: NdArray, at: number) =>
       view(
-        x,
-        x.shape.filter((_, k) => k !== axis),
-        x.strides.filter((_, k) => k !== axis),
-        x.offset + at * x.strides[axis],
+        ndArray,
+        ndArray.shape.filter((_, position) => position !== axis),
+        ndArray.strides.filter((_, position) => position !== axis),
+        ndArray.offset + at * ndArray.strides[axis],
       );
-    copyInto(pick(self, i), pick(out, j));
+    copyInto(pick(self, index), pick(out, innerIndex));
   }
 };
 
 /** Whether two arrays have the same shape and equal elements (NaN unequal). @internal */
-export const equals = (a: NdArray, b: NdArray): boolean => {
-  if (a.ndim !== b.ndim || a.shape.some((n, i) => n !== b.shape[i])) return false;
-  const x = toFlat(a);
-  const y = toFlat(b);
-  for (let i = 0; i < x.length; i++) if (Number(x[i]) !== Number(y[i])) return false;
+export const equals = (left: NdArray, right: NdArray): boolean => {
+  if (
+    left.ndim !== right.ndim ||
+    left.shape.some((shapeEntry, index) => shapeEntry !== right.shape[index])
+  )
+    return false;
+  const firstFlat = toFlat(left);
+  const secondFlat = toFlat(right);
+  for (let index = 0; index < firstFlat.length; index++)
+    if (Number(firstFlat[index]) !== Number(secondFlat[index])) return false;
   return true;
 };
 
 /** NumPy's `allclose`: `|a - b| <= atol + rtol * |b|` everywhere, after broadcasting. @internal */
 export const allClose = (
-  a: NdArray,
-  b: NdArray,
+  firstNdArray: NdArray,
+  secondNdArray: NdArray,
   rtol: number,
   atol: number,
   equalNan: boolean,
 ): boolean => {
-  const shape = broadcastShapes("Ufunc.allClose", [a.shape, b.shape]);
-  const x = toFlat(view(a, shape, broadcastStrides(a.shape, a.strides, shape), a.offset));
-  const y = toFlat(view(b, shape, broadcastStrides(b.shape, b.strides, shape), b.offset));
-  for (let i = 0; i < x.length; i++) {
-    const p = Number(x[i]);
-    const q = Number(y[i]);
-    if (p !== p || q !== q) {
-      if (!(equalNan && p !== p && q !== q)) return false;
+  const shape = broadcastShapes("Ufunc.allClose", [firstNdArray.shape, secondNdArray.shape]);
+  const firstFlat = toFlat(
+    view(
+      firstNdArray,
+      shape,
+      broadcastStrides(firstNdArray.shape, firstNdArray.strides, shape),
+      firstNdArray.offset,
+    ),
+  );
+  const secondFlat = toFlat(
+    view(
+      secondNdArray,
+      shape,
+      broadcastStrides(secondNdArray.shape, secondNdArray.strides, shape),
+      secondNdArray.offset,
+    ),
+  );
+  for (let index = 0; index < firstFlat.length; index++) {
+    const firstNumberValue = Number(firstFlat[index]);
+    const secondNumberValue = Number(secondFlat[index]);
+    if (firstNumberValue !== firstNumberValue || secondNumberValue !== secondNumberValue) {
+      if (!(
+        equalNan &&
+        firstNumberValue !== firstNumberValue &&
+        secondNumberValue !== secondNumberValue
+      ))
+        return false;
       continue;
     }
-    if (p === q) continue;
-    if (!(Math.abs(p - q) <= atol + rtol * Math.abs(q))) return false;
+    if (firstNumberValue === secondNumberValue) continue;
+    if (
+      !(Math.abs(firstNumberValue - secondNumberValue) <= atol + rtol * Math.abs(secondNumberValue))
+    )
+      return false;
   }
   return true;
 };

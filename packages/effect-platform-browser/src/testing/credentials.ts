@@ -7,7 +7,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
@@ -188,16 +188,17 @@ const ALGORITHMS: HashSet.HashSet<number> = HashSet.make(-7, -257);
 
 const utf8 = (text: string): ArrayBuffer => new TextEncoder().encode(text).buffer;
 
-const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
-  a.length === b.length && Arr.every(Arr.fromIterable(a), (byte, index) => byte === b[index]);
+const sameBytes = (left: Uint8Array, right: Uint8Array): boolean =>
+  left.length === right.length &&
+  Array.every(Array.fromIterable(left), (byte, index) => byte === right[index]);
 
 const listed = (rawId: Bytes, descriptors?: ReadonlyArray<DescriptorLike>) =>
-  Arr.some(descriptors ?? [], (descriptor) => sameBytes(descriptor.id, rawId));
+  Array.some(descriptors ?? [], (descriptor) => sameBytes(descriptor.id, rawId));
 
 const decodeBytes = (value: Base64UrlString): Bytes => Uint8Array.from(decodeBase64Url(value));
 
 const decodeDescriptors = (list: ReadonlyArray<DescriptorJson>) =>
-  Arr.map(list, (descriptor): DescriptorLike => ({
+  Array.map(list, (descriptor): DescriptorLike => ({
     ...descriptor,
     id: decodeBytes(descriptor.id),
   }));
@@ -268,10 +269,10 @@ class FakeContainer implements CredentialsContainerLike {
     const failure = this.#takeFailure();
     if (Option.isSome(failure)) return Promise.reject(failure.value);
     const rpId = publicKey.rp.id ?? this.#rpId;
-    if (Arr.some(this.stored, (stored) => listed(stored.rawId, publicKey.excludeCredentials))) {
+    if (Array.some(this.stored, (stored) => listed(stored.rawId, publicKey.excludeCredentials))) {
       return Promise.reject(new DOMException("already registered", "InvalidStateError"));
     }
-    if (!Arr.some(publicKey.pubKeyCredParams, (param) => HashSet.has(ALGORITHMS, param.alg))) {
+    if (!Array.some(publicKey.pubKeyCredParams, (param) => HashSet.has(ALGORITHMS, param.alg))) {
       return Promise.reject(new DOMException("no supported algorithm", "NotSupportedError"));
     }
     const rawId = Uint8Array.of(this.stored.length + 1, 0xca, 0xfe);
@@ -313,7 +314,7 @@ class FakeContainer implements CredentialsContainerLike {
     const failure = this.#takeFailure();
     if (Option.isSome(failure)) return Promise.reject(failure.value);
     const { type: _type, ...data } = credential;
-    const index = Arr.findFirstIndex(this.passwords, (stored) => stored.id === data.id);
+    const index = Array.findFirstIndex(this.passwords, (stored) => stored.id === data.id);
     Option.match(index, {
       onNone: () => this.passwords.push(data),
       onSome: (at) => this.passwords.splice(at, 1, data),
@@ -335,7 +336,7 @@ class FakeContainer implements CredentialsContainerLike {
     const silent = mediation !== "required" && this.silentAccess && this.passwords.length === 1;
     if (silent) return Promise.resolve(passwordCredential(this.passwords[0]));
     if (mediation === "silent" || this.#takeDismiss()) return Promise.resolve(null);
-    return Option.match(Arr.head(this.passwords), {
+    return Option.match(Array.head(this.passwords), {
       onNone: () => Promise.resolve(null),
       onSome: (stored) => {
         this.silentAccess = true;
@@ -344,9 +345,9 @@ class FakeContainer implements CredentialsContainerLike {
     });
   }
   #identity(request: IdentityRequest, mediation?: string): Promise<object | null> {
-    const offered = Arr.findFirst(request.providers, (provider) =>
+    const offered = Array.findFirst(request.providers, (provider) =>
       Option.map(
-        Arr.findFirst(this.accounts, (account) => account.configURL === provider.configURL),
+        Array.findFirst(this.accounts, (account) => account.configURL === provider.configURL),
         (account) => ({ provider, token: account.token }),
       ),
     );
@@ -390,11 +391,11 @@ class FakeContainer implements CredentialsContainerLike {
     if (publicKey === undefined) return this.#password(options.mediation);
     const rpId = publicKey.rpId ?? this.#rpId;
     const allowed = publicKey.allowCredentials ?? [];
-    const candidates = Arr.filter(
+    const candidates = Array.filter(
       this.stored,
       (stored) =>
         stored.passkey.rpId === rpId &&
-        (Arr.isReadonlyArrayEmpty(allowed) || listed(stored.rawId, allowed)),
+        (Array.isReadonlyArrayEmpty(allowed) || listed(stored.rawId, allowed)),
     );
     const assertion = (stored: Stored) => ({
       id: stored.passkey.id,
@@ -413,7 +414,7 @@ class FakeContainer implements CredentialsContainerLike {
           : { prf: { results: { first: Uint8Array.of(0xff).buffer } } },
     });
     if (options.mediation !== "conditional") {
-      return Option.match(Arr.head(candidates), {
+      return Option.match(Array.head(candidates), {
         onNone: () => Promise.reject(new DOMException("no passkey", "NotAllowedError")),
         onSome: (stored) => Promise.resolve(assertion(stored)),
       });
@@ -430,7 +431,7 @@ class FakeContainer implements CredentialsContainerLike {
         this.waiting = Option.none();
         signal?.removeEventListener("abort", abort);
         Option.match(
-          Arr.findFirst(candidates, (stored) => stored.passkey.id === id),
+          Array.findFirst(candidates, (stored) => stored.passkey.id === id),
           {
             onNone: () => reject(new DOMException("no passkey", "NotAllowedError")),
             onSome: (stored) => resolve(assertion(stored)),
@@ -522,7 +523,7 @@ export const make = (options?: Options): Fixture => {
   return {
     credentials: makeCredentials(options?.supported === false ? undefined : webAuthn),
     control: Control.of({
-      passkeys: Effect.sync(() => Arr.map(container.stored, (stored) => stored.passkey)),
+      passkeys: Effect.sync(() => Array.map(container.stored, (stored) => stored.passkey)),
       failNext: (name) =>
         Effect.sync(() => {
           container.failure = Option.some(name);
@@ -537,7 +538,7 @@ export const make = (options?: Options): Fixture => {
       }),
       identityAccount: (configURL, token) =>
         Effect.sync(() => {
-          const others = Arr.filter(
+          const others = Array.filter(
             container.accounts,
             (account) => account.configURL !== configURL,
           );

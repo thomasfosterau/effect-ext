@@ -11,8 +11,8 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
-import * as Str from "effect/String";
+import * as Array from "effect/Array";
+import * as String from "effect/String";
 import * as Effect from "effect/Effect";
 import * as Scorer from "../Scorer.ts";
 import type { StringCase } from "./StringCase.ts";
@@ -20,34 +20,34 @@ import type { StringCase } from "./StringCase.ts";
 /**
  * The classic edit-distance DP, single-row-optimised: `O(a.length * b.length)`
  * time, `O(min(a,b).length)` space — the row is sized to the *shorter*
- * string, so the two inputs are swapped first when `a` is longer than `b`.
+ * string, so the two inputs are swapped first when `first` is longer than `right`.
  */
-const levenshteinDistance = (a: string, b: string): number => {
-  if (a === b) return 0;
-  if (Str.isEmpty(a)) return b.length;
-  if (Str.isEmpty(b)) return a.length;
-  if (a.length < b.length) [a, b] = [b, a];
+const levenshteinDistance = (first: string, right: string): number => {
+  if (first === right) return 0;
+  if (String.isEmpty(first)) return right.length;
+  if (String.isEmpty(right)) return first.length;
+  if (first.length < right.length) [first, right] = [right, first];
 
-  const longer = a;
-  const shorter = b;
-  const firstRow = Arr.range(0, shorter.length);
-  const shorterChars = Str.split(shorter, "");
-  const lastRow = Arr.reduce(
-    Str.split(longer, ""),
+  const longer = first;
+  const shorter = right;
+  const firstRow = Array.range(0, shorter.length);
+  const shorterChars = String.split(shorter, "");
+  const lastRow = Array.reduce(
+    String.split(longer, ""),
     firstRow,
-    (previousRow: Arr.NonEmptyReadonlyArray<number>, longerChar, i) =>
+    (previousRow: Array.NonEmptyReadonlyArray<number>, longerChar, index) =>
       // Each cell is the minimum of the cell above (deletion), the cell to
       // the left (insertion, the scan's accumulator) and the diagonal
       // (substitution, free when the characters match).
-      Arr.scan(
-        Arr.zip(shorterChars, Arr.zip(previousRow, Arr.drop(previousRow, 1))),
-        i + 1,
+      Array.scan(
+        Array.zip(shorterChars, Array.zip(previousRow, Array.drop(previousRow, 1))),
+        index + 1,
         (left, [shorterChar, [diagonal, above]]) =>
           Math.min(above + 1, left + 1, diagonal + (longerChar === shorterChar ? 0 : 1)),
       ),
   );
 
-  return Arr.lastNonEmpty(lastRow);
+  return Array.lastNonEmpty(lastRow);
 };
 
 /**
@@ -55,9 +55,9 @@ const levenshteinDistance = (a: string, b: string): number => {
  *
  * @since 0.1.0
  */
-export const levenshteinSimilarity = (a: string, b: string): number => {
-  const maxLength = Math.max(a.length, b.length);
-  return maxLength === 0 ? 1 : 1 - levenshteinDistance(a, b) / maxLength;
+export const levenshteinSimilarity = (left: string, right: string): number => {
+  const maxLength = Math.max(left.length, right.length);
+  return maxLength === 0 ? 1 : 1 - levenshteinDistance(left, right) / maxLength;
 };
 
 /**

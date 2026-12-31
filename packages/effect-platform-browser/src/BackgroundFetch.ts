@@ -9,7 +9,7 @@
  * @since 0.15.0
  */
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -201,7 +201,7 @@ const progressOf = (self: BackgroundFetchRegistrationLike): Progress => ({
 
 const toRegistration = (self: BackgroundFetchRegistrationLike): Registration => ({
   id: self.id,
-  progress: watch(self, ["progress"], () => progressOf(self), Eq.equals).pipe(
+  progress: watch(self, ["progress"], () => progressOf(self), Equal.equals).pipe(
     Stream.takeUntil(({ result }) => Option.isSome(result)),
   ),
   abort: attempt(() => self.abort()),

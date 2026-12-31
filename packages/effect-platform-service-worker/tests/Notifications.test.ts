@@ -65,6 +65,7 @@ describe("showNotification / getNotifications", () => {
         yield* showNotification("Build", { tag: "ci" });
         const chat = yield* getNotifications({ tag: "chat" });
         const all = yield* getNotifications();
+
         return { chat: chat.map((entry) => entry.title), all: all.length, data: chat[0]?.data };
       }).pipe(Effect.provideService(Registration, Option.some(registration))),
     );

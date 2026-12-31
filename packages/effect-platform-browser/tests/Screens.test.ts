@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -12,7 +12,7 @@ import {
 } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 
 const labels = ({ screens, current }: Screens.ScreensState) => ({
-  screens: Arr.map(screens, (screen) => screen.label),
+  screens: Array.map(screens, (screen) => screen.label),
   current: current.label,
 });
 const refusal = Effect.map(Effect.flip(Stream.runDrain(Screens.details)), ({ reason }) => reason);
@@ -26,7 +26,7 @@ it.effect("follows screens plugged in and the window moving, and then stops list
     yield* control.move(1);
     yield* control.move(9);
     expect({
-      seen: Arr.map(yield* Fiber.join(seen), labels),
+      seen: Array.map(yield* Fiber.join(seen), labels),
       extended: yield* Screens.isExtended,
       listeners: [during, yield* control.listeners],
     }).toStrictEqual({
@@ -67,7 +67,7 @@ it.effect("reads each screen as it is, not as it later becomes", () =>
     details.dispatchEvent(new Event("currentscreenchange"));
     live.width = 1920;
     details.dispatchEvent(new Event("currentscreenchange"));
-    const widths = Arr.map(yield* Fiber.join(seen), ({ current }) => [
+    const widths = Array.map(yield* Fiber.join(seen), ({ current }) => [
       current.width,
       current.source === live,
     ]);

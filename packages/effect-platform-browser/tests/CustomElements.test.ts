@@ -9,7 +9,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import { CustomElements } from "@thomasfosterau/effect-platform-browser";
 
@@ -246,12 +246,12 @@ describe("CustomElements.define parts", () => {
             ),
           formReset: () => record("reset"),
           formStateRestore: (_element, state, mode) =>
-            record(`restore ${P.isString(state) ? state : "?"} (${mode})`),
+            record(`restore ${Predicate.isString(state) ? state : "?"} (${mode})`),
           formDisabled: (_element, disabled) => record(`disabled ${disabled}`),
         });
-        expect(P.hasProperty(constructor, "formAssociated") && constructor.formAssociated).toBe(
-          true,
-        );
+        expect(
+          Predicate.hasProperty(constructor, "formAssociated") && constructor.formAssociated,
+        ).toBe(true);
         const element = document.createElement("x-field");
         document.body.append(element);
         yield* settle;

@@ -12,11 +12,25 @@ describe("OriginPacer", () => {
       // Two isolates: two stores over one namespace.
       const first = Pacing.pacingStore(namespace);
       const second = Pacing.pacingStore(namespace);
-      const a = yield* first.reserve(Origin.make("https://example.com"), 1000, 5000);
-      const b = yield* second.reserve(Origin.make("https://example.com"), 1000, 5000);
-      const c = yield* first.reserve(Origin.make("https://example.com"), 1000, 5200);
+      const firstReserveValue = yield* first.reserve(
+        Origin.make("https://example.com"),
+        1000,
+        5000,
+      );
+      const secondReserveValue = yield* second.reserve(
+        Origin.make("https://example.com"),
+        1000,
+        5000,
+      );
+      const thirdReserveValue = yield* first.reserve(
+        Origin.make("https://example.com"),
+        1000,
+        5200,
+      );
       const other = yield* second.reserve(Origin.make("https://other.example"), 1000, 5000);
-      expect([a, b, c, other]).toEqual([5000, 6000, 7000, 5000]);
+      expect([firstReserveValue, secondReserveValue, thirdReserveValue, other]).toEqual([
+        5000, 6000, 7000, 5000,
+      ]);
     }),
   );
 

@@ -31,7 +31,7 @@ export const Block = Parallel.task("Block", { arrays: { flags: Int32Array } });
 
 const sum = (xs: Float64Array, start: number, end: number) => {
   let total = 0;
-  for (let i = start; i < end; i++) total += xs[i] ?? 0;
+  for (let index = start; index < end; index++) total += xs[index] ?? 0;
   return total;
 };
 
@@ -39,14 +39,14 @@ export const handlers = [
   Parallel.handle(Sum, ({ arrays: { xs }, start, end }) => Effect.sync(() => sum(xs, start, end))),
   Parallel.handle(Scale, ({ arrays: { xs, out }, args: { factor }, start, end }) =>
     Effect.sync(() => {
-      for (let i = start; i < end; i++) out[i] = (xs[i] ?? 0) * factor;
+      for (let index = start; index < end; index++) out[index] = (xs[index] ?? 0) * factor;
     }),
   ),
   Parallel.handle(Pairs, ({ arrays: { pairs }, start, end }) =>
     Effect.sync(() => {
-      for (let i = start; i < end; i++) {
-        pairs[2 * i] = i;
-        pairs[2 * i + 1] = -i;
+      for (let index = start; index < end; index++) {
+        pairs[2 * index] = index;
+        pairs[2 * index + 1] = -index;
       }
     }),
   ),

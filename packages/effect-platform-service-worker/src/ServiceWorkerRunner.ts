@@ -23,7 +23,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -34,7 +34,7 @@ import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Scope from "effect/Scope";
 import { WorkerError, WorkerSpawnError } from "effect/workers/WorkerError";
@@ -78,15 +78,15 @@ export interface RunnerScopeLike {
 }
 
 const isPort = (value: unknown): value is RunnerPortLike =>
-  P.hasProperty(value, "postMessage") &&
-  P.isFunction(value.postMessage) &&
-  P.hasProperty(value, "addEventListener") &&
-  P.isFunction(value.addEventListener) &&
-  P.hasProperty(value, "close") &&
-  P.isFunction(value.close);
+  Predicate.hasProperty(value, "postMessage") &&
+  Predicate.isFunction(value.postMessage) &&
+  Predicate.hasProperty(value, "addEventListener") &&
+  Predicate.isFunction(value.addEventListener) &&
+  Predicate.hasProperty(value, "close") &&
+  Predicate.isFunction(value.close);
 
 const isExtendable = (event: unknown): event is { waitUntil(promise: Promise<unknown>): void } =>
-  P.hasProperty(event, "waitUntil") && P.isFunction(event.waitUntil);
+  Predicate.hasProperty(event, "waitUntil") && Predicate.isFunction(event.waitUntil);
 
 /** The port and the `waitUntil` of a connect event; `None` for any other message. */
 const connection = (
@@ -96,10 +96,10 @@ const connection = (
   readonly waitUntil: (promise: Promise<unknown>) => void;
 }> => {
   if (
-    !P.hasProperty(event, "data") ||
+    !Predicate.hasProperty(event, "data") ||
     event.data !== CONNECT ||
-    !P.hasProperty(event, "ports") ||
-    !Array.isArray(event.ports)
+    !Predicate.hasProperty(event, "ports") ||
+    !globalThis.Array.isArray(event.ports)
   ) {
     return Option.none();
   }
@@ -119,8 +119,8 @@ const connection = (
 const isPortMessage = <I>(
   event: unknown,
 ): event is { readonly data: WorkerRunner.PlatformMessage<I> } =>
-  P.hasProperty(event, "data") &&
-  Array.isArray(event.data) &&
+  Predicate.hasProperty(event, "data") &&
+  globalThis.Array.isArray(event.data) &&
   (event.data[0] === 0 || event.data[0] === 1);
 
 /** A connect event's port and `waitUntil`, waiting for the runner to start. */
@@ -280,7 +280,7 @@ export const make = (self: RunnerScopeLike): WorkerRunner.WorkerRunnerPlatform["
               // Take over the connections buffered before this run started.
               state.connect = Option.some(connect);
               const buffered = state.pending.splice(0);
-              Arr.forEach(buffered, (one) => connect(one.port, one.waitUntil));
+              Array.forEach(buffered, (one) => connect(one.port, one.waitUntil));
 
               const onConnect = (event: unknown): void => {
                 Option.map(connection(event), ({ port, waitUntil }) => connect(port, waitUntil));
@@ -307,8 +307,8 @@ export const make = (self: RunnerScopeLike): WorkerRunner.WorkerRunnerPlatform["
 
 const isRunnerScope = (value: unknown): value is RunnerScopeLike =>
   isInstanceOfGlobal(value, "ServiceWorkerGlobalScope") &&
-  P.hasProperty(value, "addEventListener") &&
-  P.isFunction(value.addEventListener);
+  Predicate.hasProperty(value, "addEventListener") &&
+  Predicate.isFunction(value.addEventListener);
 
 /**
  * The `WorkerRunnerPlatform` over the worker's own global, read when the

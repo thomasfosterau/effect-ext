@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -62,30 +62,34 @@ const anchored = (
   selectors: TextAnchor.Selector | ReadonlyArray<TextAnchor.Selector>,
 ) =>
   Result.map(TextAnchor.anchor(text, selectors), (found) => ({
-    text: Arr.fromIterable(text).slice(found.start, found.end).join(""),
+    text: Array.fromIterable(text).slice(found.start, found.end).join(""),
     method: found.method,
   }));
 
 const reason = (result: Result.Result<unknown, TextAnchor.AnchorError>) =>
   Result.isFailure(result) ? result.failure.reason : "anchored";
 
-const levenshtein = (a: string, b: string): number => {
-  const row = Arr.makeBy(b.length + 1, (j) => j);
-  Arr.forEach(Arr.fromIterable(a), (ca, i) => {
+const levenshtein = (left: string, right: string): number => {
+  const row = Array.makeBy(right.length + 1, (innerIndex) => innerIndex);
+  Array.forEach(Array.fromIterable(left), (ca, index) => {
     let diag = row[0] ?? 0;
-    row[0] = i + 1;
-    Arr.forEach(Arr.fromIterable(b), (cb, j) => {
-      const up = row[j + 1] ?? 0;
-      row[j + 1] = Math.min(diag + (ca === cb ? 0 : 1), (row[j] ?? 0) + 1, up + 1);
+    row[0] = index + 1;
+    Array.forEach(Array.fromIterable(right), (cb, innerIndex) => {
+      const up = row[innerIndex + 1] ?? 0;
+      row[innerIndex + 1] = Math.min(
+        diag + (ca === cb ? 0 : 1),
+        (row[innerIndex] ?? 0) + 1,
+        up + 1,
+      );
       diag = up;
     });
   });
-  return row[b.length] ?? 0;
+  return row[right.length] ?? 0;
 };
 
 describe("TextAnchor selectors", () => {
   it("decode and re-encode the specification's examples unchanged", () => {
-    Arr.forEach(specExamples, (json) => {
+    Array.forEach(specExamples, (json) => {
       const selector = Schema.decodeUnknownSync(TextAnchor.Selector)(json);
       expect(Schema.encodeSync(TextAnchor.Selector)(selector)).toStrictEqual(json);
     });
@@ -147,8 +151,8 @@ describe("TextAnchor.describe", () => {
   it("counts context and offsets in code points, across emoji and combining marks", () => {
     const text = "👩‍👩‍👧 café ño é";
     const { quote, position } = TextAnchor.describe(text, { start: 6, end: 11 }, { context: 2 });
-    expect(quote.exact).toBe(Arr.fromIterable(text).slice(6, 11).join(""));
-    expect(quote.prefix).toBe(Arr.fromIterable(text).slice(4, 6).join(""));
+    expect(quote.exact).toBe(Array.fromIterable(text).slice(6, 11).join(""));
+    expect(quote.prefix).toBe(Array.fromIterable(text).slice(4, 6).join(""));
     expect(position).toStrictEqual({ type: "TextPositionSelector", start: 6, end: 11 });
   });
 
@@ -295,7 +299,7 @@ describe("TextAnchor.anchor", () => {
     const described = TextAnchor.describe(text, { start: 10, end: 28 });
     const edited = `🌍 ${text.replace("🎉🎉", "🎉")}`;
     expect(anchored(edited, [described.quote, described.position])).toStrictEqual(
-      Result.succeed({ text: Arr.fromIterable(text).slice(10, 28).join(""), method: "quote" }),
+      Result.succeed({ text: Array.fromIterable(text).slice(10, 28).join(""), method: "quote" }),
     );
   });
 
@@ -328,10 +332,12 @@ describe("approximate search", () => {
   it("finds the fewest edits that make the pattern a substring", () => {
     fc.assert(
       fc.property(alphabet, alphabet, (text, pattern) => {
-        const substrings = Arr.flatMap(Arr.range(0, text.length), (i) =>
-          Arr.map(Arr.range(i, text.length), (j) => text.slice(i, j)),
+        const substrings = Array.flatMap(Array.range(0, text.length), (index) =>
+          Array.map(Array.range(index, text.length), (innerIndex) => text.slice(index, innerIndex)),
         );
-        const brute = Math.min(...Arr.map(substrings, (s) => levenshtein(s, pattern)));
+        const brute = Math.min(
+          ...Array.map(substrings, (substring) => levenshtein(substring, pattern)),
+        );
         expect(minErrors(text, pattern)).toBe(brute);
       }),
     );
@@ -339,12 +345,15 @@ describe("approximate search", () => {
 
   it("reports occurrences whose span is within their stated errors", () => {
     fc.assert(
-      fc.property(alphabet, alphabet, fc.nat(4), (text, pattern, k) => {
-        Arr.forEach(search(text, pattern, Math.min(k, pattern.length - 1)), (occurrence) => {
-          expect(
-            levenshtein(text.slice(occurrence.start, occurrence.end), pattern),
-          ).toBeLessThanOrEqual(occurrence.errors);
-        });
+      fc.property(alphabet, alphabet, fc.nat(4), (text, pattern, position) => {
+        Array.forEach(
+          search(text, pattern, Math.min(position, pattern.length - 1)),
+          (occurrence) => {
+            expect(
+              levenshtein(text.slice(occurrence.start, occurrence.end), pattern),
+            ).toBeLessThanOrEqual(occurrence.errors);
+          },
+        );
       }),
     );
   });
@@ -352,12 +361,17 @@ describe("approximate search", () => {
   it("reports every end position a brute force finds", () => {
     fc.assert(
       fc.property(alphabet, alphabet, fc.nat(4), (text, pattern, k0) => {
-        const k = Math.min(k0, pattern.length - 1);
-        if (k < 0) return;
-        const ends = Arr.filter(Arr.range(0, text.length), (j) =>
-          Arr.some(Arr.range(0, j), (i) => levenshtein(text.slice(i, j), pattern) <= k),
+        const smallest = Math.min(k0, pattern.length - 1);
+        if (smallest < 0) return;
+        const ends = Array.filter(Array.range(0, text.length), (innerIndex) =>
+          Array.some(
+            Array.range(0, innerIndex),
+            (index) => levenshtein(text.slice(index, innerIndex), pattern) <= smallest,
+          ),
         );
-        expect(Arr.map(search(text, pattern, k), (o) => o.end)).toStrictEqual(ends);
+        expect(
+          Array.map(search(text, pattern, smallest), (occurrence) => occurrence.end),
+        ).toStrictEqual(ends);
       }),
     );
   });

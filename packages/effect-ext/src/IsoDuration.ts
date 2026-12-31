@@ -133,17 +133,17 @@ const calendarForm: Parser.Parser<IsoDuration> = Parser.seq(
   })),
 );
 
-const neg = (n: number): number => (n === 0 ? 0 : -n);
+const neg = (count: number): number => (count === 0 ? 0 : -count);
 
-const negate = (d: IsoDuration): IsoDuration => ({
-  years: neg(d.years),
-  months: neg(d.months),
-  weeks: neg(d.weeks),
-  days: neg(d.days),
-  hours: neg(d.hours),
-  minutes: neg(d.minutes),
-  seconds: neg(d.seconds),
-  milliseconds: neg(d.milliseconds),
+const negate = (partsForMath: IsoDuration): IsoDuration => ({
+  years: neg(partsForMath.years),
+  months: neg(partsForMath.months),
+  weeks: neg(partsForMath.weeks),
+  days: neg(partsForMath.days),
+  hours: neg(partsForMath.hours),
+  minutes: neg(partsForMath.minutes),
+  seconds: neg(partsForMath.seconds),
+  milliseconds: neg(partsForMath.milliseconds),
 });
 
 /**
@@ -230,14 +230,17 @@ const designated = (value: number, letter: string): string =>
 
 // Prints non-negative amounts: weeks alone as `PnW`, otherwise weeks folded
 // into days and milliseconds into the seconds.
-const printUnsigned = (d: IsoDuration): string => {
-  if (d.weeks !== 0 && KEYS.every((key) => key === "weeks" || d[key] === 0)) return `P${d.weeks}W`;
-  const millis = d.seconds * 1000 + d.milliseconds;
+const printUnsigned = (partsForMath: IsoDuration): string => {
+  if (partsForMath.weeks !== 0 && KEYS.every((key) => key === "weeks" || partsForMath[key] === 0))
+    return `P${partsForMath.weeks}W`;
+  const millis = partsForMath.seconds * 1000 + partsForMath.milliseconds;
   const date =
-    designated(d.years, "Y") + designated(d.months, "M") + designated(d.weeks * 7 + d.days, "D");
+    designated(partsForMath.years, "Y") +
+    designated(partsForMath.months, "M") +
+    designated(partsForMath.weeks * 7 + partsForMath.days, "D");
   const time =
-    designated(d.hours, "H") +
-    designated(d.minutes, "M") +
+    designated(partsForMath.hours, "H") +
+    designated(partsForMath.minutes, "M") +
     (millis === 0 ? "" : `${printSeconds(millis)}S`);
   if (date === "" && time === "") return "PT0S";
   return time === "" ? `P${date}` : `P${date}T${time}`;

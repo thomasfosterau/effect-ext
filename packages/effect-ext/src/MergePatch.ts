@@ -6,18 +6,18 @@
  * @copyright Thomas Foster
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
-type JsonObject = R.ReadonlyRecord<string, Schema.Json>;
+type JsonObject = Record.ReadonlyRecord<string, Schema.Json>;
 
-const isObject = (value: Schema.Json): value is JsonObject => P.isObject(value);
+const isObject = (value: Schema.Json): value is JsonObject => Predicate.isObject(value);
 
 const empty: JsonObject = {};
 
@@ -40,24 +40,30 @@ const empty: JsonObject = {};
  */
 export const apply = (target: Schema.Json, patch: Schema.Json): Schema.Json =>
   isObject(patch)
-    ? R.reduce(patch, isObject(target) ? target : empty, (result: JsonObject, value, key: string) =>
-        value === null
-          ? R.remove(result, key)
-          : R.set(result, key, apply(Option.getOrNull(R.get(result, key)), value)),
+    ? Record.reduce(
+        patch,
+        isObject(target) ? target : empty,
+        (result: JsonObject, value, key: string) =>
+          value === null
+            ? Record.remove(result, key)
+            : Record.set(result, key, apply(Option.getOrNull(Record.get(result, key)), value)),
       )
     : patch;
 
 /** The patch between two objects: `null` for each member removed, and a patch for each that changed. */
 const diffObjects = (from: JsonObject, to: JsonObject): Option.Option<Schema.Json> => {
-  const removed = R.map(
-    R.filter(from, (_, key) => !R.has(to, key)),
+  const removed = Record.map(
+    Record.filter(from, (_, key) => !Record.has(to, key)),
     () => null,
   );
-  const changed = R.filter(to, (value, key) => !Eq.equals(R.get(from, key), Option.some(value)));
+  const changed = Record.filter(
+    to,
+    (value, key) => !Equal.equals(Record.get(from, key), Option.some(value)),
+  );
   return Option.map(
     Option.all(
-      R.map(changed, (value, key) =>
-        value === null ? Option.none() : diff(Option.getOrNull(R.get(from, key)), value),
+      Record.map(changed, (value, key) =>
+        value === null ? Option.none() : diff(Option.getOrNull(Record.get(from, key)), value),
       ),
     ),
     (patches) => ({ ...removed, ...patches }),
@@ -153,21 +159,21 @@ const isOptionalKey = (
   schema: Schema.Constraint,
 ): schema is Schema.optionalKey<Schema.Constraint> =>
   SchemaAST.isOptional(schema.ast) &&
-  P.hasProperty(schema, "schema") &&
+  Predicate.hasProperty(schema, "schema") &&
   Schema.isSchema(schema.schema);
 
 /** `NullOr(X)`, or the `UndefinedOr(X)` inside an `optional(X)`. */
 const isNullableUnion = (
   schema: Schema.Constraint,
 ): schema is Schema.Union<readonly [Schema.Constraint, Schema.Null | Schema.Undefined]> =>
-  P.hasProperty(schema, "members") &&
-  Arr.isArray(schema.members) &&
+  Predicate.hasProperty(schema, "members") &&
+  Array.isArray(schema.members) &&
   schema.members.length === 2 &&
   Schema.isSchema(schema.members[1]) &&
   (SchemaAST.isNull(schema.members[1].ast) || SchemaAST.isUndefined(schema.members[1].ast));
 
 const hasFields = (schema: Schema.Constraint): schema is HasFields =>
-  P.hasProperty(schema, "fields") && P.isObject(schema.fields);
+  Predicate.hasProperty(schema, "fields") && Predicate.isObject(schema.fields);
 
 const patchValue = (schema: Schema.Constraint, options: FromStructOptions): Schema.Constraint =>
   isOptionalKey(schema)
@@ -257,7 +263,7 @@ export function fromStruct(
   options: FromStructOptions = {},
 ): Schema.Struct<Schema.Struct.Fields> {
   return Schema.Struct(
-    R.map(schema.fields, (field) => {
+    Record.map(schema.fields, (field) => {
       const member = patchMember(patchValue(field, options));
       return Schema.optionalKey(
         options.rejectNull === true && isRequired(field) ? member.check(notNull) : member,

@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import type * as TextAnchor from "@thomasfosterau/effect-ext/TextAnchor";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -356,9 +356,9 @@ describe("TextSelection.Highlighter", () => {
         Effect.andThen(
           highlighter.highlight("note", [range]),
           Effect.sync(() => {
-            const marks = Arr.fromIterable(root.querySelectorAll("mark"));
+            const marks = Array.fromIterable(root.querySelectorAll("mark"));
             expect(marks).toHaveLength(2);
-            Arr.map(marks, (mark) => mark.remove());
+            Array.map(marks, (mark) => mark.remove());
           }),
         ),
       );

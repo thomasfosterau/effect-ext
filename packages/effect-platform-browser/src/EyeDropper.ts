@@ -11,7 +11,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { reasonOf } from "./internal/dom.ts";
 import { ambientEyeDropper } from "./internal/globals.ts";
@@ -94,7 +94,7 @@ export class EyeDropper extends Context.Service<
 
 /** The browser rejects with an `AbortError` when the user presses Esc. */
 const isCancelled = (error: EyeDropperError): boolean =>
-  P.hasProperty(error.cause, "name") && error.cause.name === "AbortError";
+  Predicate.hasProperty(error.cause, "name") && error.cause.name === "AbortError";
 
 /**
  * Builds the {@link EyeDropper} service over an `EyeDropper` constructor;

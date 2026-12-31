@@ -16,7 +16,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Equivalence from "effect/Equivalence";
 import * as EqvMod from "effect/Equivalence";
 import { dual } from "effect/Function";
@@ -43,8 +43,8 @@ export interface Operator<Self, That = Self, Out = Self> {
  * @since 0.1.0
  */
 export const operator = <Self, That, Out>(
-  f: (self: Self, that: That) => Out,
-): Operator<Self, That, Out> => dual(2, f);
+  transform: (self: Self, that: That) => Out,
+): Operator<Self, That, Out> => dual(2, transform);
 
 /**
  * Types with an additive identity.
@@ -181,9 +181,9 @@ export interface ToPrimitive<A> {
  * @since 0.1.0
  */
 export const sum =
-  <A>(N: Num<A>) =>
+  <A>(num: Num<A>) =>
   (values: Iterable<A>): A =>
-    Arr.reduce(values, N.zero, (acc, a) => N.add(acc, a));
+    Array.reduce(values, num.zero, (acc, value) => num.add(acc, value));
 
 /**
  * Multiplies all values in an iterable, starting from `one`.
@@ -192,9 +192,9 @@ export const sum =
  * @since 0.1.0
  */
 export const product =
-  <A>(N: Num<A>) =>
+  <A>(num: Num<A>) =>
   (values: Iterable<A>): A =>
-    Arr.reduce(values, N.one, (acc, a) => N.mul(acc, a));
+    Array.reduce(values, num.one, (acc, value) => num.mul(acc, value));
 
 /**
  * Raises `self` to a non-negative integer power using exponentiation by
@@ -203,7 +203,7 @@ export const product =
  * @category math
  * @since 0.1.0
  */
-export const pow = <A>(N: Num<A>): Operator<A, number, A> =>
+export const pow = <A>(num: Num<A>): Operator<A, number, A> =>
   operator((self: A, exp: number): A => {
     if (!Number.isSafeInteger(exp) || exp < 0) {
       throw new DomainError({
@@ -212,7 +212,7 @@ export const pow = <A>(N: Num<A>): Operator<A, number, A> =>
         reason: `exponent must be a non-negative safe integer, got ${exp}`,
       });
     }
-    return powBySquaring(N.one, (x: A, y: A) => N.mul(x, y), self, exp);
+    return powBySquaring(num.one, (left: A, right: A) => num.mul(left, right), self, exp);
   });
 
 /**
@@ -222,9 +222,9 @@ export const pow = <A>(N: Num<A>): Operator<A, number, A> =>
  * @since 0.1.0
  */
 export const square =
-  <A>(N: Num<A>) =>
+  <A>(num: Num<A>) =>
   (self: A): A =>
-    N.mul(self, self);
+    num.mul(self, self);
 
 /**
  * Computes `self * a + b`.
@@ -233,27 +233,27 @@ export const square =
  * @since 0.1.0
  */
 export const mulAdd =
-  <A>(N: Num<A>) =>
-  (self: A, a: A, b: A): A =>
-    N.add(N.mul(self, a), b);
+  <A>(num: Num<A>) =>
+  (self: A, first: A, second: A): A =>
+    num.add(num.mul(self, first), second);
 
 /**
  * @category predicates
  * @since 0.1.0
  */
 export const isPositive =
-  <A>(N: OrderedNum<A>) =>
+  <A>(orderedNum: OrderedNum<A>) =>
   (self: A): boolean =>
-    N.Order(self, N.zero) > 0;
+    orderedNum.Order(self, orderedNum.zero) > 0;
 
 /**
  * @category predicates
  * @since 0.1.0
  */
 export const isNegative =
-  <A>(N: OrderedNum<A>) =>
+  <A>(orderedNum: OrderedNum<A>) =>
   (self: A): boolean =>
-    N.Order(self, N.zero) < 0;
+    orderedNum.Order(self, orderedNum.zero) < 0;
 
 /**
  * Restricts a value to the closed range of a {@link Bounded} type with an order.
@@ -262,9 +262,9 @@ export const isNegative =
  * @since 0.1.0
  */
 export const clamp =
-  <A>(O: Order.Order<A>, minimum: NoInfer<A>, maximum: NoInfer<A>) =>
+  <A>(order: Order.Order<A>, minimum: NoInfer<A>, maximum: NoInfer<A>) =>
   (self: A): A =>
-    Order.clamp(O)(self, { minimum, maximum });
+    Order.clamp(order)(self, { minimum, maximum });
 
 // -----------------------------------------------------------------------------
 // instances
@@ -287,10 +287,10 @@ export const number: OrderedNum<number> & Signed<number> & Fractional<number> & 
   isOne: (self) => self === 1,
   Equivalence: EqvMod.Number,
   Order: Order.Number,
-  add: operator((a: number, b: number) => a + b),
-  sub: operator((a: number, b: number) => a - b),
-  mul: operator((a: number, b: number) => a * b),
-  div: operator((a: number, b: number) => a / b),
+  add: operator((left: number, right: number) => left + right),
+  sub: operator((left: number, right: number) => left - right),
+  mul: operator((left: number, right: number) => left * right),
+  div: operator((left: number, right: number) => left / right),
   recip: (self) => 1 / self,
   negate: (self) => -self,
   abs: Math.abs,
@@ -312,17 +312,17 @@ export const bigint: Integral<bigint> & Signed<bigint> = {
   isOne: (self) => self === 1n,
   Equivalence: EqvMod.BigInt,
   Order: Order.BigInt,
-  add: operator((a: bigint, b: bigint) => a + b),
-  sub: operator((a: bigint, b: bigint) => a - b),
-  mul: operator((a: bigint, b: bigint) => a * b),
-  div: operator((a: bigint, b: bigint) => {
-    if (b === 0n) throw new DivisionByZeroError({ operation: "divide", type: "bigint" });
-    return a / b;
+  add: operator((left: bigint, right: bigint) => left + right),
+  sub: operator((left: bigint, right: bigint) => left - right),
+  mul: operator((left: bigint, right: bigint) => left * right),
+  div: operator((left: bigint, right: bigint) => {
+    if (right === 0n) throw new DivisionByZeroError({ operation: "divide", type: "bigint" });
+    return left / right;
   }),
-  rem: operator((a: bigint, b: bigint) => {
-    if (b === 0n)
+  rem: operator((left: bigint, right: bigint) => {
+    if (right === 0n)
       throw new DivisionByZeroError({ operation: "calculate the remainder", type: "bigint" });
-    return a % b;
+    return left % right;
   }),
   negate: (self) => -self,
   abs: (self) => (self < 0n ? -self : self),

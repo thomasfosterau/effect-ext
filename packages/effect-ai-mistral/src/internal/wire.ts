@@ -19,11 +19,11 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import { flow } from "effect/Function";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 // ── Request ───────────────────────────────────────────────────────────
@@ -192,22 +192,22 @@ type ContentPart =
 export const contentParts = (
   content: typeof ResponseContent.Type | undefined,
 ): Array<ContentPart> => {
-  if (P.isNullish(content)) {
+  if (Predicate.isNullish(content)) {
     return [];
   }
-  if (P.isString(content)) {
+  if (Predicate.isString(content)) {
     return [{ type: "text", text: content }];
   }
-  return Arr.flatMap(content, (chunk): Array<ContentPart> => {
+  return Array.flatMap(content, (chunk): Array<ContentPart> => {
     const text = decodeTextChunk(chunk);
     if (Option.isSome(text)) {
       return [text.value];
     }
-    return Arr.fromOption(
+    return Array.fromOption(
       Option.map(decodeThinkingChunk(chunk), (thinking): ContentPart => ({
         type: "reasoning",
-        text: Arr.getSomes(
-          Arr.map(thinking.thinking, (nested) =>
+        text: Array.getSomes(
+          Array.map(thinking.thinking, (nested) =>
             Option.map(decodeTextChunk(nested), (part) => part.text),
           ),
         ).join(""),
@@ -358,4 +358,7 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
  * `undefined` value (a tool that returns nothing) has no JSON text, so it
  * is `None` and its key is left off the serialised request body.
  */
-export const stringifyJson = flow(Option.liftPredicate(P.isNotUndefined), Option.map(encodeJson));
+export const stringifyJson = flow(
+  Option.liftPredicate(Predicate.isNotUndefined),
+  Option.map(encodeJson),
+);

@@ -35,13 +35,13 @@
  * @since 0.1.0
  */
 import * as Panic from "./Panic.ts";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import { NodeInspectSymbol } from "effect/Inspectable";
 import * as Option from "effect/Option";
 import { pipeArguments, type Pipeable } from "effect/Pipeable";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import type * as Scope from "effect/Scope";
 import * as Allocator from "./Allocator.ts";
@@ -117,20 +117,20 @@ const impl = (self: StringBuf): StringBufImpl => {
   });
 };
 
-const toBytes = (s: Str.Str | string): Uint8Array =>
-  P.isString(s) ? Utf8.encoder.encode(s) : Str.asBytes(s);
+const toBytes = (text: Str.Str | string): Uint8Array =>
+  Predicate.isString(text) ? Utf8.encoder.encode(text) : Str.asBytes(text);
 
 const toMatcher = (pattern: Str.Pattern): Utf8.Matcher =>
-  P.isString(pattern)
+  Predicate.isString(pattern)
     ? Utf8.needle(Utf8.encoder.encode(pattern))
-    : P.isFunction(pattern)
+    : Predicate.isFunction(pattern)
       ? Utf8.predicate(pattern)
       : Utf8.needle(Str.asBytes(pattern));
 
 /** A copy of `bytes` as a `Str`, so it is unaffected by later mutation. */
 const snapshot = (bytes: Uint8Array): Str.Str => Str.fromUtf8Unsafe(bytes.slice());
 
-const isChar = (char: string) => char.isWellFormed() && Array.from(char).length === 1;
+const isChar = (char: string) => char.isWellFormed() && globalThis.Array.from(char).length === 1;
 
 const invalidIndex = (self: StringBufImpl, index: number) =>
   new Panic.CharBoundaryError({ type: "StringBuf", index, length: self.buffer.len });
@@ -167,7 +167,8 @@ const fromResult = (
  * @since 0.1.0
  * @category guards
  */
-export const isStringBuf = (u: unknown): u is StringBuf => P.hasProperty(u, TypeId);
+export const isStringBuf = (input: unknown): input is StringBuf =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Creates an empty string using the current allocator, like Rust's
@@ -248,7 +249,7 @@ export const makeScoped = (): Effect.Effect<StringBuf, never, Scope.Scope> =>
   Effect.acquireRelease(make(), free);
 
 /**
- * Creates a string holding a copy of `s`, like Rust's `String::from`.
+ * Creates a string holding a copy of `text`, like Rust's `String::from`.
  *
  * @example
  * ```ts
@@ -263,8 +264,8 @@ export const makeScoped = (): Effect.Effect<StringBuf, never, Scope.Scope> =>
  * @since 0.1.0
  * @category constructors
  */
-export const from = (s: Str.Str | string): Effect.Effect<StringBuf, Allocator.AllocationError> =>
-  Effect.tap(make(), (self) => pushStr(self, s));
+export const from = (text: Str.Str | string): Effect.Effect<StringBuf, Allocator.AllocationError> =>
+  Effect.tap(make(), (self) => pushStr(self, text));
 
 /**
  * Creates a string from the concatenation of an iterable of strings or
@@ -486,8 +487,8 @@ export const toStr = (self: StringBuf): Str.Str => snapshot(impl(self).bytes());
  * @category getters
  */
 export const chars = (self: StringBuf): IterableIterator<string> => {
-  const s = impl(self);
-  return Utf8.chars(() => s.bytes());
+  const stringBufImpl = impl(self);
+  return Utf8.chars(() => stringBufImpl.bytes());
 };
 
 /**
@@ -507,8 +508,8 @@ export const chars = (self: StringBuf): IterableIterator<string> => {
  * @category getters
  */
 export const charIndices = (self: StringBuf): IterableIterator<readonly [number, string]> => {
-  const s = impl(self);
-  return Utf8.charIndices(() => s.bytes());
+  const stringBufImpl = impl(self);
+  return Utf8.charIndices(() => stringBufImpl.bytes());
 };
 
 /**
@@ -740,7 +741,11 @@ export const equals: {
 } = dual(2, (self: StringBuf, that: StringBuf | Str.Str | string): boolean =>
   Utf8.bytesEqual(
     impl(self).bytes(),
-    P.isString(that) ? toBytes(that) : TypeId in that ? impl(that).bytes() : Str.asBytes(that),
+    Predicate.isString(that)
+      ? toBytes(that)
+      : TypeId in that
+        ? impl(that).bytes()
+        : Str.asBytes(that),
   ),
 );
 
@@ -923,8 +928,8 @@ export const push: {
 export const pushStr: {
   (s: Str.Str | string): (self: StringBuf) => Effect.Effect<void, Allocator.AllocationError>;
   (self: StringBuf, s: Str.Str | string): Effect.Effect<void, Allocator.AllocationError>;
-} = dual(2, (self: StringBuf, s: Str.Str | string) =>
-  Effect.suspend(() => fromResult(impl(self).buffer.append(toBytes(s)))),
+} = dual(2, (self: StringBuf, text: Str.Str | string) =>
+  Effect.suspend(() => fromResult(impl(self).buffer.append(toBytes(text)))),
 );
 
 /**
@@ -959,7 +964,7 @@ export const extend: {
   Effect.suspend(() =>
     fromResult(
       impl(self).buffer.append(
-        Utf8.joinBytes(Arr.fromIterable(strings).map(toBytes), new Uint8Array(0)),
+        Utf8.joinBytes(Array.fromIterable(strings).map(toBytes), new Uint8Array(0)),
       ),
     ),
   ),
@@ -1039,16 +1044,16 @@ export const insertStr: {
     index: number,
     s: Str.Str | string,
   ): Effect.Effect<void, Allocator.AllocationError>;
-} = dual(3, (self: StringBuf, index: number, s: Str.Str | string) =>
+} = dual(3, (self: StringBuf, index: number, text: Str.Str | string) =>
   Effect.suspend(() => {
     const string = impl(self);
     if (!Utf8.isCharBoundary(string.bytes(), index)) return Effect.die(invalidIndex(string, index));
-    return fromResult(string.buffer.splice(index, index, toBytes(s)));
+    return fromResult(string.buffer.splice(index, index, toBytes(text)));
   }),
 );
 
 /**
- * Replaces the byte range `[start, end)` with `s`, like Rust's
+ * Replaces the byte range `[start, end)` with `text`, like Rust's
  * `String::replace_range`. Both offsets must be character boundaries;
  * anything else is a defect.
  *
@@ -1081,11 +1086,11 @@ export const replaceRange: {
     end: number,
     s: Str.Str | string,
   ): Effect.Effect<void, Allocator.AllocationError>;
-} = dual(4, (self: StringBuf, start: number, end: number, s: Str.Str | string) =>
+} = dual(4, (self: StringBuf, start: number, end: number, text: Str.Str | string) =>
   Effect.suspend(() => {
     const string = impl(self);
     if (!isRange(string.bytes(), start, end)) return Effect.die(invalidRange(string, start, end));
-    return fromResult(string.buffer.splice(start, end, toBytes(s)));
+    return fromResult(string.buffer.splice(start, end, toBytes(text)));
   }),
 );
 
@@ -1263,12 +1268,15 @@ export const retain: {
   const buffer = impl(self).buffer;
   const bytes = buffer.bytes();
   // Compact the kept characters towards the start; this never grows.
-  const kept = Arr.fromIterable(Utf8.charIndices(() => bytes)).reduce((written, [index, char]) => {
-    if (!predicate(char)) return written;
-    const width = Utf8.widthOf(bytes[index]);
-    bytes.copyWithin(written, index, index + width);
-    return written + width;
-  }, 0);
+  const kept = Array.fromIterable(Utf8.charIndices(() => bytes)).reduce(
+    (written, [index, char]) => {
+      if (!predicate(char)) return written;
+      const width = Utf8.widthOf(bytes[index]);
+      bytes.copyWithin(written, index, index + width);
+      return written + width;
+    },
+    0,
+  );
   buffer.len = kept;
 });
 

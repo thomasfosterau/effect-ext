@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -100,6 +100,7 @@ describe("capture", () => {
         Effect.gen(function* () {
           const camera = yield* MediaDevices.userMedia({ audio: true, video: true });
           expect(yield* drive.live).toBe(2);
+
           return kinds(camera);
         }),
       );
@@ -346,7 +347,7 @@ describe("trackEnded and attach", () => {
       yield* Effect.scoped(
         Effect.gen(function* () {
           const screen = yield* MediaDevices.displayMedia();
-          const track = yield* Effect.fromOption(Arr.head(screen.getTracks()));
+          const track = yield* Effect.fromOption(Array.head(screen.getTracks()));
           const abandoned = yield* Effect.forkChild(MediaDevices.trackEnded(track));
           const ended = yield* Effect.forkChild(MediaDevices.trackEnded(track));
           yield* Effect.yieldNow;

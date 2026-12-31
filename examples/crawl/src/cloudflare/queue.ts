@@ -3,7 +3,7 @@
  * isolates; D1 decides what goes on it (`CrawlDb.claim`), so a URL is sent
  * once per run however many pages link it.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -40,10 +40,10 @@ export const make = (queue: QueueLike<CrawlTask>): Frontier["Service"] =>
     send: (tasks, delaySeconds = 0) => {
       const delay = Math.min(MAX_DELAY_SECONDS, Math.max(0, Math.ceil(delaySeconds)));
       return Effect.forEach(
-        Arr.chunksOf(tasks, BATCH),
+        Array.chunksOf(tasks, BATCH),
         (chunk) =>
           Effect.tryPromise({
-            try: () => queue.sendBatch(Arr.map(chunk, (body) => ({ body, delaySeconds: delay }))),
+            try: () => queue.sendBatch(Array.map(chunk, (body) => ({ body, delaySeconds: delay }))),
             catch: (cause) => new QueueFailed({ message: String(cause) }),
           }),
         { concurrency: 1, discard: true },

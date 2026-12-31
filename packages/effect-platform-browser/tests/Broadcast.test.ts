@@ -44,6 +44,7 @@ describe("Broadcast.channel", () => {
               const elsewhere = yield* Stream.runCollect(Stream.take(otherInbox, 1)).pipe(
                 Effect.timeoutOption("5 millis"),
               );
+
               return { received, own, elsewhere, posted: yield* control.posted };
             }),
           ),
@@ -128,10 +129,12 @@ describe("Broadcast.open", () => {
           Effect.gen(function* () {
             const raw = yield* broadcast.open("raw");
             const clone = yield* Effect.flip(raw.post({ run: () => undefined }));
+
             return { raw, clone };
           }),
         );
         const closed = yield* Effect.flip(channel.raw.post("late"));
+
         return { clone: channel.clone, closed };
       });
       expect(result.clone).toMatchObject({
@@ -194,6 +197,7 @@ describe("Broadcast.open", () => {
             const broadcast = yield* Broadcast.Broadcast;
             const channel = yield* broadcast.open("live-test");
             yield* channel.post("hello");
+
             return broadcast.supported;
           }),
         ),

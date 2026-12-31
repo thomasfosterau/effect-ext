@@ -12,7 +12,7 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
@@ -210,18 +210,20 @@ const transportError = (reason: TransportErrorReason, cause: unknown): Transport
     reason,
     cause,
     code:
-      P.hasProperty(cause, "streamErrorCode") && P.isNumber(cause.streamErrorCode)
+      Predicate.hasProperty(cause, "streamErrorCode") && Predicate.isNumber(cause.streamErrorCode)
         ? Option.some(cause.streamErrorCode)
         : Option.none(),
   });
 
 /** An error once connected: a `WebTransportError` says whether the stream or the session failed. */
 const onError = (cause: unknown): TransportError => {
-  if (P.hasProperty(cause, "source")) {
+  if (Predicate.hasProperty(cause, "source")) {
     return transportError(cause.source === "stream" ? "StreamReset" : "Closed", cause);
   }
   return transportError(
-    P.hasProperty(cause, "name") && cause.name === "InvalidStateError" ? "Closed" : "Failed",
+    Predicate.hasProperty(cause, "name") && cause.name === "InvalidStateError"
+      ? "Closed"
+      : "Failed",
     cause,
   );
 };
@@ -357,7 +359,7 @@ export const make = (Transport?: WebTransportConstructorLike): WebTransportServi
             try: () => new Transport(url, options),
             catch: (cause) =>
               transportError(
-                P.hasProperty(cause, "name") && cause.name === "SyntaxError"
+                Predicate.hasProperty(cause, "name") && cause.name === "SyntaxError"
                   ? "InvalidUrl"
                   : "Failed",
                 cause,

@@ -28,10 +28,11 @@ export interface ByteOrderMark {
 
 /** The Encoding Standard's BOM sniff (§6, "BOM sniff"). */
 export const bomOf = (bytes: Uint8Array): Option.Option<ByteOrderMark> => {
-  const [a, b, c] = bytes;
-  if (a === 0xef && b === 0xbb && c === 0xbf) return Option.some({ encoding: "UTF-8", length: 3 });
-  if (a === 0xfe && b === 0xff) return Option.some({ encoding: "UTF-16BE", length: 2 });
-  if (a === 0xff && b === 0xfe) return Option.some({ encoding: "UTF-16LE", length: 2 });
+  const [first, second, third] = bytes;
+  if (first === 0xef && second === 0xbb && third === 0xbf)
+    return Option.some({ encoding: "UTF-8", length: 3 });
+  if (first === 0xfe && second === 0xff) return Option.some({ encoding: "UTF-16BE", length: 2 });
+  if (first === 0xff && second === 0xfe) return Option.some({ encoding: "UTF-16LE", length: 2 });
   return Option.none();
 };
 
@@ -80,7 +81,7 @@ const singleByteBackend = (high: string, fatal: boolean): Backend => ({
 
 /** `x-user-defined` (§14.5): bytes 0x80 to 0xFF map to U+F780 to U+F7FF. Built on use. */
 const xUserDefinedHigh = (): string =>
-  Array.from({ length: 128 }, (_, n) => String.fromCharCode(0xf780 + n)).join("");
+  Array.from({ length: 128 }, (_, index) => String.fromCharCode(0xf780 + index)).join("");
 
 /**
  * The backend from this package's bundled tables (every single-byte

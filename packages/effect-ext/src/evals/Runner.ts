@@ -37,13 +37,13 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import { ConfigError } from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as EffectResult from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -432,7 +432,7 @@ const runTrial = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
   Effect.gen(function* () {
     const taskOutcome = yield* runTaskTrial(task, golden, trial, config);
 
-    if (P.isTagged(taskOutcome, "Failed")) {
+    if (Predicate.isTagged(taskOutcome, "Failed")) {
       return {
         _tag: "TaskFailed" as const,
         trial,
@@ -479,15 +479,15 @@ const runCase = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
 > =>
   Effect.gen(function* () {
     const trialRuns = yield* Effect.forEach(
-      Arr.range(1, config.trials),
+      Array.range(1, config.trials),
       (trial) => runTrial(task, metrics, golden, trial, config),
       { concurrency: config.metricConcurrency },
     );
 
-    const [successes, taskFailures] = Arr.partition(
+    const [successes, taskFailures] = Array.partition(
       trialRuns,
       (run): EffectResult.Result<TaskSucceededRun<Output>, Result.TaskTrialFailure> =>
-        P.isTagged(run, "TaskFailed")
+        Predicate.isTagged(run, "TaskFailed")
           ? EffectResult.fail({ trial: run.trial, error: run.error })
           : EffectResult.succeed(run),
     );
@@ -495,25 +495,25 @@ const runCase = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
     // One name → outcome map per successful trial, so aggregating below is
     // O(trials × metrics) instead of an O(trials × metrics²) linear scan.
     const outcomesByMetric = successes.map((run) =>
-      R.fromEntries(run.metricOutcomes.map((entry) => [entry.metric, entry] as const)),
+      Record.fromEntries(run.metricOutcomes.map((entry) => [entry.metric, entry] as const)),
     );
 
     const metricAggregates = metrics.map((metric): Result.MetricAggregate => {
-      const entries = Arr.getSomes(
-        outcomesByMetric.map((byMetric) => R.get(byMetric, metric.name)),
+      const entries = Array.getSomes(
+        outcomesByMetric.map((byMetric) => Record.get(byMetric, metric.name)),
       );
       const outcomes = entries.map((entry) => entry.outcome);
       const usage = Usage.summarize(
-        Arr.flatMap(entries, (entry) => entry.usage),
+        Array.flatMap(entries, (entry) => entry.usage),
         config.pricing,
       );
-      const scores = Arr.filterMap(outcomes, (outcome) =>
-        P.isTagged(outcome, "Scored")
+      const scores = Array.filterMap(outcomes, (outcome) =>
+        Predicate.isTagged(outcome, "Scored")
           ? EffectResult.succeed(outcome.score.score)
           : EffectResult.failVoid,
       );
       const errorCount = outcomes.length - scores.length;
-      const summary = Arr.isReadonlyArrayNonEmpty(scores)
+      const summary = Array.isReadonlyArrayNonEmpty(scores)
         ? Option.some(Result.summarize(scores))
         : Option.none();
       const passed =
@@ -523,8 +523,8 @@ const runCase = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
     });
 
     const passed =
-      Arr.isReadonlyArrayNonEmpty(successes) &&
-      (config.ignoreErrors || Arr.isReadonlyArrayEmpty(taskFailures)) &&
+      Array.isReadonlyArrayNonEmpty(successes) &&
+      (config.ignoreErrors || Array.isReadonlyArrayEmpty(taskFailures)) &&
       metricAggregates.every((aggregate) => aggregate.passed);
 
     return {
@@ -535,9 +535,11 @@ const runCase = <Golden, Output, TaskE, TaskR, MetricE, MetricR>(
       metrics: metricAggregates,
       passed,
       usage: Usage.summarize(
-        Arr.appendAll(
-          Arr.flatMap(trialRuns, (run) => run.taskUsage),
-          Arr.flatMap(successes, (run) => Arr.flatMap(run.metricOutcomes, (entry) => entry.usage)),
+        Array.appendAll(
+          Array.flatMap(trialRuns, (run) => run.taskUsage),
+          Array.flatMap(successes, (run) =>
+            Array.flatMap(run.metricOutcomes, (entry) => entry.usage),
+          ),
         ),
         config.pricing,
       ),

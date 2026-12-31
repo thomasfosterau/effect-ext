@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -68,7 +68,7 @@ const stubChannel = (options?: { readonly refable?: boolean }) => {
       setTimeout(() => {
         Option.map(
           Option.filter(target, (port) => port.started),
-          (port) => Arr.forEach(port.listeners, (listener) => listener()),
+          (port) => Array.forEach(port.listeners, (listener) => listener()),
         );
       }, 0);
     }
@@ -104,7 +104,7 @@ const macrotask = (scheduler: TaskScheduler.TaskScheduler) =>
     scheduler.setImmediate(() => resume(Effect.succeed("ran")));
   });
 
-const busyWork = Effect.forEach(Arr.range(1, 5_000), (n) => Effect.succeed(n * 2), {
+const busyWork = Effect.forEach(Array.range(1, 5_000), (count) => Effect.succeed(count * 2), {
   concurrency: 1,
 });
 
@@ -127,9 +127,9 @@ describe("TaskScheduler over postTask", () => {
         ],
         { concurrency: "unbounded" },
       ).pipe(provideScheduler(tasks));
-      expect(Arr.map(result, (xs) => xs.length)).toEqual([5_000, 5_000]);
-      const priorities = Arr.dedupe(Arr.map(posted, (task) => task.priority));
-      expect(Arr.sort(priorities, Order.String)).toEqual(["background", "user-visible"]);
+      expect(Array.map(result, (xs) => xs.length)).toEqual([5_000, 5_000]);
+      const priorities = Array.dedupe(Array.map(posted, (task) => task.priority));
+      expect(Array.sort(priorities, Order.String)).toEqual(["background", "user-visible"]);
     }),
   );
 
@@ -183,7 +183,7 @@ describe("TaskScheduler over MessageChannel", () => {
       expect(tasks.withPriority("background")).toBe(tasks);
       expect((yield* busyWork.pipe(provideScheduler(tasks))).length).toBe(5_000);
       expect(channels).toHaveLength(1);
-      expect(Arr.dedupe(Arr.map(Arr.chunksOf(calls, 2), (pair) => pair.join(",")))).toEqual([
+      expect(Array.dedupe(Array.map(Array.chunksOf(calls, 2), (pair) => pair.join(",")))).toEqual([
         "ref,unref",
       ]);
     }),
@@ -234,7 +234,7 @@ describe("TaskScheduler.yieldToMain", () => {
       const { scheduler, posted } = stubPostTask();
       const tasks = TaskScheduler.make({ priority: "background", environment: { scheduler } });
       yield* TaskScheduler.yieldToMain.pipe(provideScheduler(tasks));
-      expect(Arr.some(posted, (task) => task.priority === "background")).toBe(true);
+      expect(Array.some(posted, (task) => task.priority === "background")).toBe(true);
 
       const never: TaskScheduler.PostTaskSchedulerLike = {
         postTask: (_callback, init) => {
@@ -250,7 +250,7 @@ describe("TaskScheduler.yieldToMain", () => {
       );
       yield* Effect.sleep("5 millis");
       yield* Fiber.interrupt(fiber);
-      expect(Arr.some(posted.slice(before), (task) => task.aborted())).toBe(true);
+      expect(Array.some(posted.slice(before), (task) => task.aborted())).toBe(true);
     }),
   );
 });

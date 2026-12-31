@@ -6,11 +6,11 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 import { evaluate } from "../internal/css/calc.ts";
 import { parseComponentValue } from "./syntax.ts";
 import type { ComponentValue } from "./token.ts";
@@ -94,13 +94,16 @@ export interface Length {
 }
 
 const isUnit = (unit: string): unit is AbsoluteUnit | RelativeUnit =>
-  R.has<string, number>(ABSOLUTE_UNITS, unit) ||
+  Record.has<string, number>(ABSOLUTE_UNITS, unit) ||
   RELATIVE_UNITS.some((relative) => relative === unit);
 
 /** A length unit's canonical unit and factor in `calc()`: an absolute unit becomes `px`. */
 const canonical = (unit: string): Option.Option<readonly [string, number]> =>
   Option.orElse(
-    Option.map(R.get<string, number>(ABSOLUTE_UNITS, unit), (pixels) => ["px", pixels] as const),
+    Option.map(
+      Record.get<string, number>(ABSOLUTE_UNITS, unit),
+      (pixels) => ["px", pixels] as const,
+    ),
     () => (isUnit(unit) ? Option.some([unit, 1] as const) : Option.none()),
   );
 
@@ -151,15 +154,15 @@ export type Sum = ReadonlyArray<Length>;
  * @category parsing
  */
 export const parseSum = (input: string | ComponentValue): Option.Option<Sum> => {
-  const value = P.isString(input) ? parseComponentValue(input) : input;
-  if (!P.isTagged(value, "Func") || Str.toLowerCase(value.name) !== "calc") {
+  const value = Predicate.isString(input) ? parseComponentValue(input) : input;
+  if (!Predicate.isTagged(value, "Func") || String.toLowerCase(value.name) !== "calc") {
     return Option.map(parsePlain(value), (length) => [length]);
   }
   return Option.flatMap(evaluate(value.value, canonical), (terms) =>
-    R.has(terms, "")
+    Record.has(terms, "")
       ? Option.none()
       : Option.some(
-          R.toEntries(terms)
+          Record.toEntries(terms)
             .flatMap(([unit, coefficient]): ReadonlyArray<Length> =>
               unit === "%" || isUnit(unit) ? [{ value: coefficient, unit }] : [],
             )
@@ -170,7 +173,7 @@ export const parseSum = (input: string | ComponentValue): Option.Option<Sum> => 
 
 const formatNumber = (value: number): string => {
   const rounded = Math.round(value * 1e6) / 1e6;
-  return String(rounded === 0 ? 0 : rounded);
+  return globalThis.String(rounded === 0 ? 0 : rounded);
 };
 
 /**
@@ -191,7 +194,7 @@ export const serializeSum = (sum: Sum): string => {
   const [first, ...rest] = sum;
   if (first === undefined) return "0px";
   const head = `${formatNumber(first.value)}${first.unit}`;
-  if (!Arr.isReadonlyArrayNonEmpty(rest)) return head;
+  if (!Array.isReadonlyArrayNonEmpty(rest)) return head;
   return `calc(${rest.reduce(
     (text, term) =>
       `${text} ${term.value < 0 ? "-" : "+"} ${formatNumber(Math.abs(term.value))}${term.unit}`,
@@ -224,12 +227,13 @@ export const parse = (input: string | ComponentValue): Option.Option<Length> =>
 
 /** A plain `<length-percentage>`: a length dimension, a percentage or a unitless zero. */
 const parsePlain = (value: ReturnType<typeof parseComponentValue>): Option.Option<Length> => {
-  if (P.isTagged(value, "Dimension")) {
-    const unit = Str.toLowerCase(value.unit);
+  if (Predicate.isTagged(value, "Dimension")) {
+    const unit = String.toLowerCase(value.unit);
     return isUnit(unit) ? Option.some({ value: value.value, unit }) : Option.none();
   }
-  if (P.isTagged(value, "Percentage")) return Option.some({ value: value.value, unit: "%" });
-  if (P.isTagged(value, "Number") && value.value === 0)
+  if (Predicate.isTagged(value, "Percentage"))
+    return Option.some({ value: value.value, unit: "%" });
+  if (Predicate.isTagged(value, "Number") && value.value === 0)
     return Option.some({ value: 0, unit: "px" });
   return Option.none();
 };
@@ -250,7 +254,10 @@ const parsePlain = (value: ReturnType<typeof parseComponentValue>): Option.Optio
  * @category converting
  */
 export const toPixels = (length: Length): Option.Option<number> =>
-  Option.map(R.get<string, number>(ABSOLUTE_UNITS, length.unit), (pixels) => length.value * pixels);
+  Option.map(
+    Record.get<string, number>(ABSOLUTE_UNITS, length.unit),
+    (pixels) => length.value * pixels,
+  );
 
 /**
  * Converts a length to another absolute unit; `None` when the length is

@@ -37,11 +37,11 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Column from "./Column.ts";
 import * as DataFrame from "./DataFrame.ts";
 import * as DType from "./DType.ts";
@@ -96,9 +96,9 @@ export type Expr =
  */
 export type Input = Expr | Literal;
 
-const isExpr = (u: Input): u is Expr => P.isObject(u);
+const isExpr = (input: Input): input is Expr => Predicate.isObject(input);
 
-const toExpr = (u: Input): Expr => (isExpr(u) ? u : { _tag: "Lit", value: u });
+const toExpr = (input: Input): Expr => (isExpr(input) ? input : { _tag: "Lit", value: input });
 
 /**
  * The column named `name`.
@@ -387,7 +387,7 @@ const symbols: Readonly<Record<Operator, string>> = {
   or: "or",
 };
 
-const quote = (s: string): string => `"${s.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+const quote = (text: string): string => `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
 /**
  * An expression as text, as `explain` prints it.
@@ -406,7 +406,7 @@ const quote = (s: string): string => `"${s.replaceAll("\\", "\\\\").replaceAll('
 export const format = (expr: Expr): string =>
   Match.valueTags(expr, {
     Col: ({ name }) => `col(${quote(name)})`,
-    Lit: ({ value }) => (P.isString(value) ? quote(value) : String(value)),
+    Lit: ({ value }) => (Predicate.isString(value) ? quote(value) : String(value)),
     Binary: ({ op, left, right }) => `(${format(left)} ${symbols[op]} ${format(right)})`,
     Unary: ({ op, expr: inner }) => `${op === "not" ? "not" : "is_null"} ${format(inner)}`,
   });
@@ -416,7 +416,7 @@ const refs = (expr: Expr): ReadonlyArray<string> =>
   Match.valueTags(expr, {
     Col: ({ name }) => [name],
     Lit: () => [],
-    Binary: ({ left, right }) => Arr.dedupe([...refs(left), ...refs(right)]),
+    Binary: ({ left, right }) => Array.dedupe([...refs(left), ...refs(right)]),
     Unary: ({ expr: inner }) => refs(inner),
   });
 
@@ -433,22 +433,28 @@ const scalarOperand = (value: number): Kernels.Operand => ({
   stride: 0,
 });
 
-const columnOperand = (c: Column.Column): Kernels.Operand => {
-  const { bits, all } = Bitmap.read(c.validity);
-  return { values: P.isTagged(c, "Categorical") ? c.codes : c.values, bits, all, stride: 1 };
+const columnOperand = (column: Column.Column): Kernels.Operand => {
+  const { bits, all } = Bitmap.read(column.validity);
+  return {
+    values: Predicate.isTagged(column, "Categorical") ? column.codes : column.values,
+    bits,
+    all,
+    stride: 1,
+  };
 };
 
-const numeric = (v: Value, op: Operator): Kernels.Operand =>
-  Match.valueTags(v, {
+const numeric = (innerValue: Value, op: Operator): Kernels.Operand =>
+  Match.valueTags(innerValue, {
     Scalar: ({ value }) => {
-      if (P.isString(value)) throw panic("evaluate", `${op} needs numbers, not ${quote(value)}`);
+      if (Predicate.isString(value))
+        throw panic("evaluate", `${op} needs numbers, not ${quote(value)}`);
       return scalarOperand(Number(value));
     },
-    Column: ({ column: c }) => {
-      if (P.isTagged(c, "Categorical")) {
+    Column: ({ column }) => {
+      if (Predicate.isTagged(column, "Categorical")) {
         throw panic("evaluate", `${op} needs numbers, not a categorical column`);
       }
-      return columnOperand(c);
+      return columnOperand(column);
     },
   });
 
@@ -457,13 +463,13 @@ const ordering = (op: Kernels.Comparison): boolean => op !== "eq" && op !== "neq
 /** The operands of a comparison with a categorical side, as category codes. */
 const categoricalOperands = (
   op: Kernels.Comparison,
-  c: Column.Categorical,
+  categorical: Column.Categorical,
   other: Value,
 ): Kernels.Operand =>
   Match.valueTags(other, {
     Scalar: ({ value }) => {
-      const code = P.isString(value) ? c.categories.indexOf(value) : -1;
-      if (!P.isString(value) || (code < 0 && ordering(op))) {
+      const code = Predicate.isString(value) ? categorical.categories.indexOf(value) : -1;
+      if (!Predicate.isString(value) || (code < 0 && ordering(op))) {
         throw panic(
           "evaluate",
           `a categorical column compares with one of its categories, not ${String(value)}`,
@@ -471,15 +477,18 @@ const categoricalOperands = (
       }
       return scalarOperand(code);
     },
-    Column: ({ column: d }) => {
-      if (!P.isTagged(d, "Categorical")) {
+    Column: ({ column }) => {
+      if (!Predicate.isTagged(column, "Categorical")) {
         throw panic("evaluate", "a categorical column compares with a categorical or a string");
       }
       if (
         ordering(op) &&
         !(
-          c.categories.length === d.categories.length &&
-          Arr.every(c.categories, (cat, k) => cat === d.categories[k])
+          categorical.categories.length === column.categories.length &&
+          Array.every(
+            categorical.categories,
+            (cat, position) => cat === column.categories[position],
+          )
         )
       ) {
         throw panic(
@@ -487,21 +496,26 @@ const categoricalOperands = (
           "categorical columns order against each other only with one list of categories",
         );
       }
-      const index = R.fromEntries(Arr.map(c.categories, (cat, k) => [cat, k] as const));
-      const remap = Int32Array.from(d.categories, (cat) =>
-        R.get(index, cat).pipe(Option.getOrElse(() => -1)),
+      const index = Record.fromEntries(
+        Array.map(categorical.categories, (cat, position) => [cat, position] as const),
       );
-      return { ...columnOperand(d), values: Int32Array.from(d.codes, (code) => remap[code] ?? -1) };
+      const remap = Int32Array.from(column.categories, (cat) =>
+        Record.get(index, cat).pipe(Option.getOrElse(() => -1)),
+      );
+      return {
+        ...columnOperand(column),
+        values: Int32Array.from(column.codes, (code) => remap[code] ?? -1),
+      };
     },
   });
 
-const toColumn = (v: Value, length: number): Column.Column =>
-  Match.valueTags(v, {
-    Column: ({ column: c }) => c,
+const toColumn = (innerValue: Value, length: number): Column.Column =>
+  Match.valueTags(innerValue, {
+    Column: ({ column }) => column,
     Scalar: ({ value }) =>
-      P.isString(value)
+      Predicate.isString(value)
         ? Column.fromCodes([value], new Int32Array(length))
-        : P.isBoolean(value)
+        : Predicate.isBoolean(value)
           ? Column.fromArray(DType.bool, new Uint8Array(length).fill(value ? 1 : 0))
           : Column.fromArray(DType.f64, new Float64Array(length).fill(value)),
   });
@@ -512,40 +526,60 @@ const bools = (out: { readonly values: Uint8Array; readonly validity?: Uint8Arra
 });
 
 const isCategorical = (
-  v: Value,
-): v is { readonly _tag: "Column"; readonly column: Column.Categorical } =>
-  P.isTagged(v, "Column") && P.isTagged(v.column, "Categorical");
+  value: Value,
+): value is { readonly _tag: "Column"; readonly column: Column.Categorical } =>
+  Predicate.isTagged(value, "Column") && Predicate.isTagged(value.column, "Categorical");
 
-const isTextual = (v: Value): boolean =>
-  isCategorical(v) || (P.isTagged(v, "Scalar") && P.isString(v.value));
+const isTextual = (value: Value): boolean =>
+  isCategorical(value) || (Predicate.isTagged(value, "Scalar") && Predicate.isString(value.value));
 
-const compareValues = (op: Kernels.Comparison, a: Value, b: Value, length: number): Value => {
-  if (isCategorical(a))
+const compareValues = (
+  op: Kernels.Comparison,
+  firstValue: Value,
+  secondValue: Value,
+  length: number,
+): Value => {
+  if (isCategorical(firstValue))
     return bools(
-      Kernels.comparison(op, columnOperand(a.column), categoricalOperands(op, a.column, b), length),
+      Kernels.comparison(
+        op,
+        columnOperand(firstValue.column),
+        categoricalOperands(op, firstValue.column, secondValue),
+        length,
+      ),
     );
-  if (isCategorical(b))
+  if (isCategorical(secondValue))
     return bools(
-      Kernels.comparison(op, categoricalOperands(op, b.column, a), columnOperand(b.column), length),
+      Kernels.comparison(
+        op,
+        categoricalOperands(op, secondValue.column, firstValue),
+        columnOperand(secondValue.column),
+        length,
+      ),
     );
-  if (isTextual(a) || isTextual(b))
+  if (isTextual(firstValue) || isTextual(secondValue))
     throw panic("evaluate", `${op} compares numbers with numbers, and categories with strings`);
-  return bools(Kernels.comparison(op, numeric(a, op), numeric(b, op), length));
+  return bools(Kernels.comparison(op, numeric(firstValue, op), numeric(secondValue, op), length));
 };
 
-const binaryValue = (op: Operator, a: Value, b: Value, length: number): Value =>
+const binaryValue = (op: Operator, firstValue: Value, secondValue: Value, length: number): Value =>
   Match.value(op).pipe(
     Match.whenOr("add", "subtract", "multiply", "divide", (arith) => {
-      const out = Kernels.arithmetic(arith, numeric(a, op), numeric(b, op), length);
+      const out = Kernels.arithmetic(
+        arith,
+        numeric(firstValue, op),
+        numeric(secondValue, op),
+        length,
+      );
       return {
         _tag: "Column" as const,
         column: Column.fromArray(DType.f64, out.values, { validity: out.validity }),
       };
     }),
     Match.whenOr("and", "or", (logic) =>
-      bools(Kernels.logical(logic, numeric(a, op), numeric(b, op), length)),
+      bools(Kernels.logical(logic, numeric(firstValue, op), numeric(secondValue, op), length)),
     ),
-    Match.orElse((comparison) => compareValues(comparison, a, b, length)),
+    Match.orElse((comparison) => compareValues(comparison, firstValue, secondValue, length)),
   );
 
 const evaluateValue = (self: DataFrame.DataFrame, expr: Expr): Value =>
@@ -555,19 +589,19 @@ const evaluateValue = (self: DataFrame.DataFrame, expr: Expr): Value =>
     Binary: ({ op, left, right }) =>
       binaryValue(op, evaluateValue(self, left), evaluateValue(self, right), self.length),
     Unary: ({ op, expr: inner }) => {
-      const v = evaluateValue(self, inner);
+      const value = evaluateValue(self, inner);
       if (op === "isNull") {
         return bools({
           values: Kernels.isNull(
-            P.isTagged(v, "Column") ? columnOperand(v.column) : scalarOperand(0),
+            Predicate.isTagged(value, "Column") ? columnOperand(value.column) : scalarOperand(0),
             self.length,
           ),
         });
       }
-      const operand = numeric(v, "and");
+      const operand = numeric(value, "and");
       const validity = Bitmap.make(self.length);
-      Kernels.isNull(operand, self.length).forEach((null_, i) => {
-        if (null_ === 0) Bitmap.set(validity, i);
+      Kernels.isNull(operand, self.length).forEach((null_, index) => {
+        if (null_ === 0) Bitmap.set(validity, index);
       });
       return bools({ values: Kernels.not(operand, self.length), validity });
     },
@@ -661,8 +695,8 @@ const rightRest = (
   on: ReadonlyArray<string>,
   suffix: string,
 ): ReadonlyArray<readonly [output: string, source: string]> =>
-  Arr.map(
-    Arr.filter(right, (name) => !on.includes(name)),
+  Array.map(
+    Array.filter(right, (name) => !on.includes(name)),
     (name) => [left.includes(name) ? `${name}${suffix}` : name, name] as const,
   );
 
@@ -676,13 +710,13 @@ const namesOf = (plan: Plan): ReadonlyArray<string> =>
     },
     Filter: ({ input }) => namesOf(input),
     Sort: ({ input }) => namesOf(input),
-    GroupBy: ({ keys, aggregations }) => [...keys, ...R.keys(aggregations)],
+    GroupBy: ({ keys, aggregations }) => [...keys, ...Record.keys(aggregations)],
     Join: ({ left, right, on, suffix }) => {
-      const l = namesOf(left);
+      const namesOfResult = namesOf(left);
       return [
         ...on,
-        ...Arr.filter(l, (name) => !on.includes(name)),
-        ...Arr.map(rightRest(l, namesOf(right), on, suffix), ([output]) => output),
+        ...Array.filter(namesOfResult, (name) => !on.includes(name)),
+        ...Array.map(rightRest(namesOfResult, namesOf(right), on, suffix), ([output]) => output),
       ];
     },
   });
@@ -690,8 +724,8 @@ const namesOf = (plan: Plan): ReadonlyArray<string> =>
 const make = (plan: Plan): LazyFrame => ({ plan, names: namesOf(plan) });
 
 const needs = (self: LazyFrame, operation: string, names: ReadonlyArray<string>): void => {
-  const missing = Arr.filter(names, (name) => !self.names.includes(name));
-  if (Arr.isReadonlyArrayNonEmpty(missing)) {
+  const missing = Array.filter(names, (name) => !self.names.includes(name));
+  if (Array.isReadonlyArrayNonEmpty(missing)) {
     throw panic(
       operation,
       `no column ${missing.join(", ")}; the columns are ${self.names.join(", ")}`,
@@ -812,11 +846,11 @@ export const sortBy = (
   self: LazyFrame,
   by: ReadonlyArray<string | DataFrame.SortKey>,
 ): LazyFrame => {
-  const keys = Arr.map(by, (key) => (P.isString(key) ? { column: key } : key));
+  const keys = Array.map(by, (key) => (Predicate.isString(key) ? { column: key } : key));
   needs(
     self,
     "sortBy",
-    Arr.map(keys, (key) => key.column),
+    Array.map(keys, (key) => key.column),
   );
   return make({ _tag: "Sort", input: self.plan, by: keys });
 };
@@ -847,7 +881,7 @@ export const groupBy = (
 ): LazyFrame => {
   needs(self, "groupBy", [
     ...keys,
-    ...Arr.getSomes(Arr.map(R.values(aggregations), (spec) => spec.column)),
+    ...Array.getSomes(Array.map(Record.values(aggregations), (spec) => spec.column)),
   ]);
   return make({
     _tag: "GroupBy",
@@ -901,14 +935,15 @@ export const join = (
 // Optimisation
 
 const conjuncts = (expr: Expr): ReadonlyArray<Expr> =>
-  P.isTagged(expr, "Binary") && expr.op === "and"
+  Predicate.isTagged(expr, "Binary") && expr.op === "and"
     ? [...conjuncts(expr.left), ...conjuncts(expr.right)]
     : [expr];
 
 const allOf = (predicates: ReadonlyArray<Expr>): Option.Option<Expr> =>
-  Arr.match(predicates, {
+  Array.match(predicates, {
     onEmpty: () => Option.none(),
-    onNonEmpty: (ps) => Option.some(Arr.reduce(Arr.tailNonEmpty(ps), Arr.headNonEmpty(ps), and)),
+    onNonEmpty: (ps) =>
+      Option.some(Array.reduce(Array.tailNonEmpty(ps), Array.headNonEmpty(ps), and)),
   });
 
 const filtered = (input: Plan, predicates: ReadonlyArray<Expr>): Plan =>
@@ -920,21 +955,25 @@ const filtered = (input: Plan, predicates: ReadonlyArray<Expr>): Plan =>
 /** `[kept, rest]`: the elements `f` keeps, and the others. */
 const split = <A>(
   items: ReadonlyArray<A>,
-  f: (a: A) => boolean,
+  transform: (a: A) => boolean,
 ): readonly [ReadonlyArray<A>, ReadonlyArray<A>] => [
-  Arr.filter(items, f),
-  Arr.filter(items, (a) => !f(a)),
+  Array.filter(items, transform),
+  Array.filter(items, (item) => !transform(item)),
 ];
 
 const within = (expr: Expr, names: ReadonlyArray<string>): boolean =>
-  Arr.every(refs(expr), (name) => names.includes(name));
+  Array.every(refs(expr), (name) => names.includes(name));
 
 const rename = (expr: Expr, names: Readonly<Record<string, string>>): Expr =>
   Match.valueTags(expr, {
-    Col: ({ name }) => col(Option.getOrElse(R.get(names, name), () => name)),
-    Lit: (l) => l,
-    Binary: (b) => ({ ...b, left: rename(b.left, names), right: rename(b.right, names) }),
-    Unary: (u) => ({ ...u, expr: rename(u.expr, names) }),
+    Col: ({ name }) => col(Option.getOrElse(Record.get(names, name), () => name)),
+    Lit: (left) => left,
+    Binary: (other) => ({
+      ...other,
+      left: rename(other.left, names),
+      right: rename(other.right, names),
+    }),
+    Unary: (unary) => ({ ...unary, expr: rename(unary.expr, names) }),
   });
 
 /** `plan` with `predicates` applied as early as each allows. */
@@ -948,11 +987,11 @@ const pushDown = (plan: Plan, predicates: ReadonlyArray<Expr>): Plan =>
     Filter: ({ input, predicate }) => pushDown(input, [...predicates, ...conjuncts(predicate)]),
     Sort: (sort) => ({ ...sort, input: pushDown(sort.input, predicates) }),
     WithColumn: (step) => {
-      const [stay, go] = split(predicates, (p) => refs(p).includes(step.name));
+      const [stay, go] = split(predicates, (expr) => refs(expr).includes(step.name));
       return filtered({ ...step, input: pushDown(step.input, go) }, stay);
     },
     GroupBy: (step) => {
-      const [go, stay] = split(predicates, (p) => within(p, step.keys));
+      const [go, stay] = split(predicates, (expr) => within(expr, step.keys));
       return filtered({ ...step, input: pushDown(step.input, go) }, stay);
     },
     Join: (step) => pushIntoJoin(step, predicates),
@@ -964,20 +1003,22 @@ const pushIntoJoin = (
 ): Plan => {
   const leftNames = namesOf(step.left);
   const rest = rightRest(leftNames, namesOf(step.right), step.on, step.suffix);
-  const leftOwn = Arr.filter(leftNames, (name) => !step.on.includes(name));
-  const rightOwn = Arr.map(rest, ([output]) => output);
-  const toRight = R.fromEntries(rest);
+  const leftOwn = Array.filter(leftNames, (name) => !step.on.includes(name));
+  const rightOwn = Array.map(rest, ([output]) => output);
+  const toRight = Record.fromEntries(rest);
   const inner = step.how === "inner";
   const left: Array<Expr> = [];
   const right: Array<Expr> = [];
   const stay: Array<Expr> = [];
-  predicates.forEach((p) => {
-    if (step.how !== "full" && within(p, step.on)) {
-      left.push(p);
-      if (inner) right.push(p);
-    } else if (step.how !== "full" && within(p, [...step.on, ...leftOwn])) left.push(p);
-    else if (inner && within(p, [...step.on, ...rightOwn])) right.push(rename(p, toRight));
-    else stay.push(p);
+  predicates.forEach((predicate) => {
+    if (step.how !== "full" && within(predicate, step.on)) {
+      left.push(predicate);
+      if (inner) right.push(predicate);
+    } else if (step.how !== "full" && within(predicate, [...step.on, ...leftOwn]))
+      left.push(predicate);
+    else if (inner && within(predicate, [...step.on, ...rightOwn]))
+      right.push(rename(predicate, toRight));
+    else stay.push(predicate);
   });
   return filtered(
     { ...step, left: pushDown(step.left, left), right: pushDown(step.right, right) },
@@ -987,14 +1028,15 @@ const pushIntoJoin = (
 
 /** In `names`' order, the names also in `wanted`. */
 const keep = (names: ReadonlyArray<string>, wanted: ReadonlyArray<string>) =>
-  Arr.filter(names, (name) => wanted.includes(name));
+  Array.filter(names, (name) => wanted.includes(name));
 
 /** `plan` yielding exactly `needed` (a subset of its columns), in its order. */
 const prune = (plan: Plan, needed: ReadonlyArray<string>): Plan => {
   const pruned = pruneStep(plan, needed);
   const names = namesOf(pruned);
   const wanted = keep(namesOf(plan), needed);
-  return names.length === wanted.length && Arr.every(names, (name, i) => name === wanted[i])
+  return names.length === wanted.length &&
+    Array.every(names, (name, index) => name === wanted[index])
     ? pruned
     : { _tag: "Select", input: pruned, names: wanted };
 };
@@ -1010,7 +1052,7 @@ const pruneStep = (plan: Plan, needed: ReadonlyArray<string>): Plan =>
             input: prune(
               step.input,
               keep(namesOf(step.input), [
-                ...Arr.filter(needed, (name) => name !== step.name),
+                ...Array.filter(needed, (name) => name !== step.name),
                 ...refs(step.expr),
               ]),
             ),
@@ -1024,12 +1066,12 @@ const pruneStep = (plan: Plan, needed: ReadonlyArray<string>): Plan =>
       ...step,
       input: prune(
         step.input,
-        keep(namesOf(step.input), [...needed, ...Arr.map(step.by, (key) => key.column)]),
+        keep(namesOf(step.input), [...needed, ...Array.map(step.by, (key) => key.column)]),
       ),
     }),
     GroupBy: (step) => {
-      const aggregations = R.filter(step.aggregations, (_, name) => needed.includes(name));
-      const sources = Arr.getSomes(Arr.map(R.values(aggregations), (spec) => spec.column));
+      const aggregations = Record.filter(step.aggregations, (_, name) => needed.includes(name));
+      const sources = Array.getSomes(Array.map(Record.values(aggregations), (spec) => spec.column));
       return {
         ...step,
         aggregations,
@@ -1039,18 +1081,21 @@ const pruneStep = (plan: Plan, needed: ReadonlyArray<string>): Plan =>
     Join: (step) => {
       const leftNames = namesOf(step.left);
       const rest = rightRest(leftNames, namesOf(step.right), step.on, step.suffix);
-      const rightNeeded = Arr.filter(rest, ([output]) => needed.includes(output));
+      const rightNeeded = Array.filter(rest, ([output]) => needed.includes(output));
       // A left column a needed right column is renamed against stays, so the name holds.
-      const clashes = Arr.filter(rightNeeded, ([output, source]) => output !== source);
+      const clashes = Array.filter(rightNeeded, ([output, source]) => output !== source);
       return {
         ...step,
         left: prune(
           step.left,
-          keep(leftNames, [...step.on, ...needed, ...Arr.map(clashes, ([, source]) => source)]),
+          keep(leftNames, [...step.on, ...needed, ...Array.map(clashes, ([, source]) => source)]),
         ),
         right: prune(
           step.right,
-          keep(namesOf(step.right), [...step.on, ...Arr.map(rightNeeded, ([, source]) => source)]),
+          keep(namesOf(step.right), [
+            ...step.on,
+            ...Array.map(rightNeeded, ([, source]) => source),
+          ]),
         ),
       };
     },
@@ -1089,16 +1134,16 @@ const describe = (plan: Plan): string =>
     Scan: (step) =>
       `SCAN [${namesOf(step).join(", ")}]${Option.match(step.predicate, {
         onNone: () => "",
-        onSome: (p) => ` WHERE ${format(p)}`,
+        onSome: (expr) => ` WHERE ${format(expr)}`,
       })}`,
     Select: ({ names }) => `SELECT [${names.join(", ")}]`,
     WithColumn: ({ name, expr }) => `WITH ${name} = ${format(expr)}`,
     Filter: ({ predicate }) => `FILTER ${format(predicate)}`,
     Sort: ({ by }) =>
-      `SORT [${Arr.map(by, (key) => `${key.column}${key.descending === true ? " desc" : ""}`).join(", ")}]`,
+      `SORT [${Array.map(by, (key) => `${key.column}${key.descending === true ? " desc" : ""}`).join(", ")}]`,
     GroupBy: ({ keys, aggregations }) =>
-      `GROUP BY [${keys.join(", ")}] AGGREGATE [${Arr.map(
-        R.toEntries(aggregations),
+      `GROUP BY [${keys.join(", ")}] AGGREGATE [${Array.map(
+        Record.toEntries(aggregations),
         ([name, spec]) => `${name} = ${spec.op}(${Option.getOrElse(spec.column, () => "")})`,
       ).join(", ")}]`,
     Join: ({ how, on }) => `${how.toUpperCase()} JOIN ON [${on.join(", ")}]`,
@@ -1117,7 +1162,7 @@ const children = (plan: Plan): ReadonlyArray<Plan> =>
 
 const lines = (plan: Plan, depth: number): ReadonlyArray<string> => [
   `${"  ".repeat(depth)}${describe(plan)}`,
-  ...Arr.flatMap(children(plan), (child) => lines(child, depth + 1)),
+  ...Array.flatMap(children(plan), (child) => lines(child, depth + 1)),
 ];
 
 /**
@@ -1147,7 +1192,7 @@ const run = (plan: Plan): DataFrame.DataFrame =>
     Scan: ({ frame, columns, predicate }) => {
       const kept = Option.match(predicate, {
         onNone: () => frame,
-        onSome: (p) => DataFrame.filter(frame, evaluate(frame, p)),
+        onSome: (expr) => DataFrame.filter(frame, evaluate(frame, expr)),
       });
       return Option.match(columns, {
         onNone: () => kept,

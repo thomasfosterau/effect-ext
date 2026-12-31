@@ -1,13 +1,13 @@
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 
 /** Unsigned 32-bit arithmetic the generators share. @internal */
 
 /** The high 32 bits of the 64-bit product of two unsigned 32-bit words. @internal */
-export const mulhi32 = (a: number, b: number): number => {
-  const a0 = a & 0xffff;
-  const a1 = a >>> 16;
-  const b0 = b & 0xffff;
-  const b1 = b >>> 16;
+export const mulhi32 = (left: number, right: number): number => {
+  const a0 = left & 0xffff;
+  const a1 = left >>> 16;
+  const b0 = right & 0xffff;
+  const b1 = right >>> 16;
   const mid1 = a1 * b0;
   const mid2 = a0 * b1;
   const carry = (((a0 * b0) >>> 16) + (mid1 & 0xffff) + (mid2 & 0xffff)) >>> 16;
@@ -22,10 +22,10 @@ export const toDouble53 = (hi: number, lo: number): number =>
 export const toDouble32 = (word: number): number => (word >>> 0) / 4294967296;
 
 const fmix = (h0: number): number => {
-  let h = h0;
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
+  let currentH0 = h0;
+  currentH0 = Math.imul(currentH0 ^ (currentH0 >>> 16), 0x85ebca6b);
+  currentH0 = Math.imul(currentH0 ^ (currentH0 >>> 13), 0xc2b2ae35);
+  return (currentH0 ^ (currentH0 >>> 16)) >>> 0;
 };
 
 /**
@@ -40,21 +40,21 @@ export const hashString64 = (
 ): readonly [number, number] => {
   let h0 = seed0 >>> 0;
   let h1 = (seed1 ^ 0x9e3779b9) >>> 0;
-  for (let i = 0; i < text.length; i++) {
-    let k = Math.imul(text.charCodeAt(i), 0xcc9e2d51);
-    k = Math.imul((k << 15) | (k >>> 17), 0x1b873593);
-    h0 ^= k;
+  for (let index = 0; index < text.length; index++) {
+    let product = Math.imul(text.charCodeAt(index), 0xcc9e2d51);
+    product = Math.imul((product << 15) | (product >>> 17), 0x1b873593);
+    h0 ^= product;
     h0 = (Math.imul((h0 << 13) | (h0 >>> 19), 5) + 0xe6546b64) >>> 0;
-    h1 ^= k;
+    h1 ^= product;
     h1 = (Math.imul((h1 << 17) | (h1 >>> 15), 5) + 0x52dce729) >>> 0;
   }
   return [fmix(h0 ^ text.length), fmix(h1 ^ text.length)];
 };
 
 /** Splits a non-negative safe integer into its high and low 32-bit words. @internal */
-export const splitSafeInteger = (n: number): readonly [number, number] => [
-  Math.floor(n / 4294967296) >>> 0,
-  n >>> 0,
+export const splitSafeInteger = (count: number): readonly [number, number] => [
+  Math.floor(count / 4294967296) >>> 0,
+  count >>> 0,
 ];
 
 /**
@@ -62,7 +62,7 @@ export const splitSafeInteger = (n: number): readonly [number, number] => [
  * a string. @internal
  */
 export const words64 = (value: number | string): readonly [number, number] =>
-  P.isString(value) ? hashString64(value, 0x243f6a88, 0x85a308d3) : splitSafeInteger(value);
+  Predicate.isString(value) ? hashString64(value, 0x243f6a88, 0x85a308d3) : splitSafeInteger(value);
 
 /** A child stream's 64 bits from its parent's and a name, so siblings never share a stream. @internal */
 export const childWords = (

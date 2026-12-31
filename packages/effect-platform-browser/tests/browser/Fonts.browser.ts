@@ -22,6 +22,7 @@ describe("Fonts in the browser", () => {
           expect(added.status).toBe("loaded");
           expect(document.fonts.has(added)).toBe(true);
           expect(yield* Document.loadFont("16px EffectTest", "A")).toStrictEqual([added]);
+
           return added;
         }),
       );

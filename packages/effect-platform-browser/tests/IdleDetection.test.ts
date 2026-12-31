@@ -27,6 +27,7 @@ describe("IdleDetection.watch", () => {
           yield* control.setUser("idle");
           yield* control.setUser("idle");
           yield* control.setScreen("locked");
+
           return {
             seen: yield* Fiber.join(seen),
             running,
@@ -57,6 +58,7 @@ describe("IdleDetection.watch", () => {
           const fiber = yield* observe(IdleDetection.watch({ threshold: 60_000 }), 2);
           const during = yield* control.running;
           yield* Fiber.interrupt(fiber);
+
           return { during, after: yield* control.running };
         }),
         { permission: "granted" },
@@ -73,6 +75,7 @@ describe("IdleDetection.watch", () => {
           const short = yield* Effect.flip(
             Stream.runDrain(IdleDetection.watch({ threshold: "59 seconds" })),
           );
+
           return { reason: short.reason, thresholds: yield* control.thresholds };
         }),
         { permission: "granted" },
@@ -91,6 +94,7 @@ describe("IdleDetection.watch", () => {
           );
           yield* control.setPermission("granted");
           const first = yield* Stream.runHead(IdleDetection.watch({ threshold: "1 minute" }));
+
           return { reason: refused.reason, granted: first._tag };
         }),
       );
@@ -121,6 +125,7 @@ describe("IdleDetection.requestPermission", () => {
           const watched = yield* Effect.flip(
             Stream.runDrain(IdleDetection.watch({ threshold: "1 minute" })),
           );
+
           return { answer, watched: watched.reason };
         }),
         { answer: "denied" },
@@ -161,6 +166,7 @@ describe("IdleDetection over the double's permission", () => {
           const kept = yield* IdleDetection.requestPermission;
           yield* control.setPermission("prompt");
           const asked = yield* IdleDetection.requestPermission;
+
           return { first, kept, asked };
         }),
       );

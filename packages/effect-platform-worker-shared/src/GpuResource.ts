@@ -44,7 +44,7 @@ export const texture = (
 ): Effect.Effect<GPUTexture, CreateError, GpuDevice | Scope.Scope> =>
   Effect.acquireRelease(
     checked(descriptor.label, (device) => device.createTexture(descriptor)),
-    (t) => Effect.sync(() => t.destroy()),
+    (target) => Effect.sync(() => target.destroy()),
   );
 
 /**
@@ -58,7 +58,7 @@ export const querySet = (
 ): Effect.Effect<GPUQuerySet, CreateError, GpuDevice | Scope.Scope> =>
   Effect.acquireRelease(
     checked(descriptor.label, (device) => device.createQuerySet(descriptor)),
-    (q) => Effect.sync(() => q.destroy()),
+    (query) => Effect.sync(() => query.destroy()),
   );
 
 /**

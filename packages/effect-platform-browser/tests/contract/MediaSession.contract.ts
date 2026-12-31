@@ -35,6 +35,7 @@ export const mediaSessionContract = <R>(
                 );
                 yield* Effect.sleep("10 millis");
                 yield* Effect.addFinalizer(() => Effect.void);
+
                 return later;
               }),
             );

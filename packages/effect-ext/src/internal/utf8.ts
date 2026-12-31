@@ -7,7 +7,7 @@
  *
  * @internal
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 
 import * as Kernels from "./byteKernels.ts";
@@ -46,7 +46,7 @@ export const validUpTo = (bytes: Uint8Array): number => {
   let pending = 0;
   let lo = 0x80;
   let hi = 0xbf;
-  const invalid = bytes.findIndex((byte, i) => {
+  const invalid = bytes.findIndex((byte, index) => {
     if (pending > 0) {
       if (byte < lo || byte > hi) return true;
       pending--;
@@ -54,7 +54,7 @@ export const validUpTo = (bytes: Uint8Array): number => {
       hi = 0xbf;
       return false;
     }
-    start = i;
+    start = index;
     if (byte < 0x80) return false;
     if (byte >= 0xc2 && byte <= 0xdf) {
       pending = 1;
@@ -78,23 +78,24 @@ export const validUpTo = (bytes: Uint8Array): number => {
 export const widthOf = (lead: number): number =>
   lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
 
-/** Decodes the code point starting at `i`. */
-export const codePointAt = (bytes: Uint8Array, i: number): number => {
-  const b0 = bytes[i];
+/** Decodes the code point starting at `index`. */
+export const codePointAt = (bytes: Uint8Array, index: number): number => {
+  const b0 = bytes[index];
   if (b0 < 0x80) return b0;
-  if (b0 < 0xe0) return ((b0 & 0x1f) << 6) | (bytes[i + 1] & 0x3f);
-  if (b0 < 0xf0) return ((b0 & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f);
+  if (b0 < 0xe0) return ((b0 & 0x1f) << 6) | (bytes[index + 1] & 0x3f);
+  if (b0 < 0xf0)
+    return ((b0 & 0x0f) << 12) | ((bytes[index + 1] & 0x3f) << 6) | (bytes[index + 2] & 0x3f);
   return (
     ((b0 & 0x07) << 18) |
-    ((bytes[i + 1] & 0x3f) << 12) |
-    ((bytes[i + 2] & 0x3f) << 6) |
-    (bytes[i + 3] & 0x3f)
+    ((bytes[index + 1] & 0x3f) << 12) |
+    ((bytes[index + 2] & 0x3f) << 6) |
+    (bytes[index + 3] & 0x3f)
   );
 };
 
 /** The character (one code point, as a JavaScript string) starting at `i`. */
-export const charAt = (bytes: Uint8Array, i: number): string =>
-  globalThis.String.fromCodePoint(codePointAt(bytes, i));
+export const charAt = (bytes: Uint8Array, index: number): string =>
+  globalThis.String.fromCodePoint(codePointAt(bytes, index));
 
 export const isCharBoundary = (bytes: Uint8Array, index: number): boolean =>
   Number.isSafeInteger(index) &&
@@ -108,20 +109,20 @@ export const floorCharBoundary = (bytes: Uint8Array, index: number): number =>
     ? bytes.byteLength
     : Math.max(
         0,
-        bytes.subarray(0, Math.max(0, index) + 1).findLastIndex((b) => !isContinuation(b)),
+        bytes.subarray(0, Math.max(0, index) + 1).findLastIndex((bound) => !isContinuation(bound)),
       );
 
 /** The closest character boundary at or after `index`. */
 export const ceilCharBoundary = (bytes: Uint8Array, index: number): number => {
   if (index >= bytes.byteLength) return bytes.byteLength;
   const from = Math.max(0, index);
-  const found = bytes.subarray(from).findIndex((b) => !isContinuation(b));
+  const found = bytes.subarray(from).findIndex((bound) => !isContinuation(bound));
   return found === -1 ? bytes.byteLength : from + found;
 };
 
 /** The start of the character that ends at boundary `index` (which must be > 0). */
 const previousBoundary = (bytes: Uint8Array, index: number): number =>
-  bytes.subarray(0, index).findLastIndex((b) => !isContinuation(b));
+  bytes.subarray(0, index).findLastIndex((bound) => !isContinuation(bound));
 
 export const countChars = (bytes: Uint8Array): number =>
   bytes.reduce((count, byte) => (isContinuation(byte) ? count : count + 1), 0);
@@ -143,12 +144,12 @@ const iterate = <A>(next: () => Option.Option<A>): IterableIterator<A> => {
 export const charIndices = (
   bytes: () => Uint8Array,
 ): IterableIterator<readonly [number, string]> => {
-  let i = 0;
+  let position = 0;
   return iterate(() => {
     const current = bytes();
-    if (i >= current.byteLength) return Option.none();
-    const index = i;
-    i += widthOf(current[i]);
+    if (position >= current.byteLength) return Option.none();
+    const index = position;
+    position += widthOf(current[position]);
     return Option.some([index, charAt(current, index)] as const);
   });
 };
@@ -188,16 +189,17 @@ export type Matcher = (haystack: Uint8Array) => Searcher;
 const matchesAt = (haystack: Uint8Array, needle: Uint8Array, at: number): boolean =>
   at >= 0 &&
   at + needle.byteLength <= haystack.byteLength &&
-  needle.every((byte, j) => haystack[at + j] === byte);
+  needle.every((byte, index) => haystack[at + index] === byte);
 
 /** Matches a literal byte sequence. An empty needle matches at every character boundary. */
 export const needle =
   (bytes: Uint8Array): Matcher =>
   (haystack) => {
-    const n = bytes.byteLength;
+    const byteLength = bytes.byteLength;
     const len = haystack.byteLength;
-    if (n === 0) {
-      const at = (i: number): Range => (isCharBoundary(haystack, i) ? [i, i] : noMatch);
+    if (byteLength === 0) {
+      const at = (index: number): Range =>
+        isCharBoundary(haystack, index) ? [index, index] : noMatch;
       return {
         next: (from) => (from > len ? noMatch : at(ceilCharBoundary(haystack, from))),
         prev: (before) => (before < 0 ? noMatch : at(floorCharBoundary(haystack, before))),
@@ -209,23 +211,24 @@ export const needle =
     return {
       next: (from) => {
         const start = Math.max(0, from);
-        const last = len - n;
+        const last = len - byteLength;
         if (start > last) return noMatch;
         const found = haystack
           .subarray(start, last + 1)
-          .findIndex((byte, k) => byte === first && matchesAt(haystack, bytes, start + k));
-        return found === -1 ? noMatch : [start + found, start + found + n];
+          .findIndex((byte, index) => byte === first && matchesAt(haystack, bytes, start + index));
+        return found === -1 ? noMatch : [start + found, start + found + byteLength];
       },
       prev: (before) => {
         const end = Math.min(len, before);
-        if (end - n < 0) return noMatch;
+        if (end - byteLength < 0) return noMatch;
         const found = haystack
-          .subarray(0, end - n + 1)
-          .findLastIndex((byte, i) => byte === first && matchesAt(haystack, bytes, i));
-        return found === -1 ? noMatch : [found, found + n];
+          .subarray(0, end - byteLength + 1)
+          .findLastIndex((byte, index) => byte === first && matchesAt(haystack, bytes, index));
+        return found === -1 ? noMatch : [found, found + byteLength];
       },
-      matchAt: (at) => (matchesAt(haystack, bytes, at) ? [at, at + n] : noMatch),
-      matchEndingAt: (at) => (matchesAt(haystack, bytes, at - n) ? [at - n, at] : noMatch),
+      matchAt: (at) => (matchesAt(haystack, bytes, at) ? [at, at + byteLength] : noMatch),
+      matchEndingAt: (at) =>
+        matchesAt(haystack, bytes, at - byteLength) ? [at - byteLength, at] : noMatch,
     };
   };
 
@@ -234,19 +237,20 @@ export const predicate =
   (test: (char: string) => boolean): Matcher =>
   (haystack) => {
     const len = haystack.byteLength;
-    const matches = (i: number) => !isContinuation(haystack[i]) && test(charAt(haystack, i));
-    const charRange = (i: number): Range => [i, i + widthOf(haystack[i])];
+    const matches = (index: number) =>
+      !isContinuation(haystack[index]) && test(charAt(haystack, index));
+    const charRange = (index: number): Range => [index, index + widthOf(haystack[index])];
     return {
       next: (from) => {
         const start = Math.max(0, from);
         if (start >= len) return noMatch;
-        const found = haystack.subarray(start).findIndex((_, k) => matches(start + k));
+        const found = haystack.subarray(start).findIndex((_, index) => matches(start + index));
         return found === -1 ? noMatch : charRange(start + found);
       },
       prev: (before) => {
         const end = Math.min(len, before);
         if (end <= 0) return noMatch;
-        const found = haystack.subarray(0, end).findLastIndex((_, i) => matches(i));
+        const found = haystack.subarray(0, end).findLastIndex((_, index) => matches(index));
         return found === -1 || found + widthOf(haystack[found]) > end ? noMatch : charRange(found);
       },
       matchAt: (at) => (at >= 0 && at < len && matches(at) ? charRange(at) : noMatch),
@@ -261,7 +265,7 @@ export const predicate =
 /** Every match, left to right. After an empty match the search resumes one character later. */
 export const matchRanges = (haystack: Uint8Array, matcher: Matcher): Array<Range> => {
   const searcher = matcher(haystack);
-  return Arr.unfold(0, (from) => {
+  return Array.unfold(0, (from) => {
     if (from > haystack.byteLength) return Option.none();
     const found = searcher.next(from);
     if (found[0] === -1) return Option.none();
@@ -293,7 +297,7 @@ export const splitRanges = (
   const searcher = matcher(haystack);
   const len = haystack.byteLength;
   const initial: SplitState = [0, 0, 0];
-  return Arr.unfold<SplitState, Range>(initial, ([start, from, count]) => {
+  return Array.unfold<SplitState, Range>(initial, ([start, from, count]) => {
     if (start < 0 || count >= limit) return Option.none();
     const found = count + 1 === limit || from > len ? noMatch : searcher.next(from);
     if (found[0] === -1) {
@@ -318,7 +322,7 @@ export const rsplitRanges = (
   const searcher = matcher(haystack);
   const len = haystack.byteLength;
   const initial: SplitState = [len, len, 0];
-  return Arr.unfold<SplitState, Range>(initial, ([end, before, count]) => {
+  return Array.unfold<SplitState, Range>(initial, ([end, before, count]) => {
     if (end < 0 || count >= limit) return Option.none();
     const found = count + 1 === limit || before < 0 ? noMatch : searcher.prev(before);
     if (found[0] === -1) {
@@ -334,26 +338,26 @@ export const rsplitRanges = (
 /** The offset after stripping every leading match. */
 export const trimStartOffset = (haystack: Uint8Array, matcher: Matcher): number => {
   const searcher = matcher(haystack);
-  const ends = Arr.unfold(0, (at) => {
+  const ends = Array.unfold(0, (at) => {
     const found = searcher.matchAt(at);
     return found[0] === -1 || found[1] === found[0]
       ? Option.none()
       : Option.some([found[1], found[1]] as const);
   });
-  return Arr.isReadonlyArrayNonEmpty(ends) ? Arr.lastNonEmpty(ends) : 0;
+  return Array.isReadonlyArrayNonEmpty(ends) ? Array.lastNonEmpty(ends) : 0;
 };
 
 /** The offset after stripping every trailing match (never before `floor`). */
 export const trimEndOffset = (haystack: Uint8Array, matcher: Matcher, floor = 0): number => {
   const searcher = matcher(haystack);
-  const starts = Arr.unfold(haystack.byteLength, (at) => {
+  const starts = Array.unfold(haystack.byteLength, (at) => {
     if (at <= floor) return Option.none();
     const found = searcher.matchEndingAt(at);
     return found[0] === -1 || found[1] === found[0] || found[0] < floor
       ? Option.none()
       : Option.some([found[0], found[0]] as const);
   });
-  return Arr.isReadonlyArrayNonEmpty(starts) ? Arr.lastNonEmpty(starts) : haystack.byteLength;
+  return Array.isReadonlyArrayNonEmpty(starts) ? Array.lastNonEmpty(starts) : haystack.byteLength;
 };
 
 /** Unicode `White_Space`, as used by Rust's `char::is_whitespace`. */
@@ -374,15 +378,15 @@ export const asciiWhitespaceMatcher: Matcher = predicate(isAsciiWhitespace);
 
 /** Joins byte strings into a new buffer, with `separator` between them. */
 export const joinBytes = (parts: ReadonlyArray<Uint8Array>, separator: Uint8Array): Uint8Array => {
-  if (!Arr.isReadonlyArrayNonEmpty(parts)) return new Uint8Array(0);
+  if (!Array.isReadonlyArrayNonEmpty(parts)) return new Uint8Array(0);
   const size = parts.reduce(
-    (n, part) => n + part.byteLength,
+    (total, part) => total + part.byteLength,
     separator.byteLength * (parts.length - 1),
   );
   const out = new Uint8Array(size);
   let offset = 0;
-  parts.forEach((part, i) => {
-    if (i > 0) {
+  parts.forEach((part, index) => {
+    if (index > 0) {
       out.set(separator, offset);
       offset += separator.byteLength;
     }
@@ -400,13 +404,13 @@ export const replaceBytes = (
   limit = Number.POSITIVE_INFINITY,
 ): Uint8Array => {
   const matches = matchRanges(haystack, matcher).slice(0, limit);
-  if (!Arr.isReadonlyArrayNonEmpty(matches)) return haystack.slice();
-  const pieces = matches.reduce<Array<Uint8Array>>((acc, [start], i) => {
-    const previousEnd = i === 0 ? 0 : matches[i - 1][1];
+  if (!Array.isReadonlyArrayNonEmpty(matches)) return haystack.slice();
+  const pieces = matches.reduce<Array<Uint8Array>>((acc, [start], index) => {
+    const previousEnd = index === 0 ? 0 : matches[index - 1][1];
     acc.push(haystack.subarray(previousEnd, start), to);
     return acc;
   }, []);
-  pieces.push(haystack.subarray(Arr.lastNonEmpty(matches)[1]));
+  pieces.push(haystack.subarray(Array.lastNonEmpty(matches)[1]));
   return joinBytes(pieces, new Uint8Array(0));
 };
 
@@ -416,6 +420,6 @@ const asciiUpperToLower = (byte: number) => (byte >= 0x41 && byte <= 0x5a ? byte
 export const toAsciiUppercaseByte = asciiLowerToUpper;
 export const toAsciiLowercaseByte = asciiUpperToLower;
 
-export const eqIgnoreAsciiCase = (a: Uint8Array, b: Uint8Array): boolean =>
-  a.byteLength === b.byteLength &&
-  a.every((byte, i) => asciiUpperToLower(byte) === asciiUpperToLower(b[i]));
+export const eqIgnoreAsciiCase = (left: Uint8Array, right: Uint8Array): boolean =>
+  left.byteLength === right.byteLength &&
+  left.every((byte, index) => asciiUpperToLower(byte) === asciiUpperToLower(right[index]));

@@ -20,12 +20,12 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as DType from "./DType.ts";
 import * as Bitmap from "./internal/dataframe/bitmap.ts";
 import * as Internal from "./internal/dataframe/column.ts";
@@ -141,7 +141,7 @@ export const fromArray = <N extends DType.Name>(
 export const fromIterable = <N extends DType.Name>(
   dtype: DType.DType<N>,
   values: Iterable<DType.Value<N>>,
-): Numeric<N> => fromOptions(dtype, Arr.map(Arr.fromIterable(values), Option.some));
+): Numeric<N> => fromOptions(dtype, Array.map(Array.fromIterable(values), Option.some));
 
 /**
  * A column of `dtype` holding `values`, `None` being a null.
@@ -164,13 +164,13 @@ export const fromOptions = <N extends DType.Name>(
   dtype: DType.DType<N>,
   values: Iterable<Option.Option<DType.Value<N>>>,
 ): Numeric<N> => {
-  const options = Arr.fromIterable(values);
+  const options = Array.fromIterable(values);
   const out = Internal.allocate(dtype, options.length);
   const validity = Bitmap.make(options.length);
-  options.forEach((value, i) => {
+  options.forEach((value, index) => {
     if (Option.isSome(value)) {
-      out[i] = P.isBoolean(value.value) ? Number(value.value) : value.value;
-      Bitmap.set(validity, i);
+      out[index] = Predicate.isBoolean(value.value) ? Number(value.value) : value.value;
+      Bitmap.set(validity, index);
     }
   });
   return fromArray(dtype, out, { validity });
@@ -197,21 +197,25 @@ export const categorical = (
   values: Iterable<string | Option.Option<string>>,
   options?: { readonly categories?: ReadonlyArray<string> },
 ): Categorical => {
-  const given = Arr.map(Arr.fromIterable(values), (v) => (P.isString(v) ? Option.some(v) : v));
-  const categories = Option.getOrElse(Option.fromUndefinedOr(options?.categories), () =>
-    Arr.sort(Arr.dedupe(Arr.getSomes(given)), Str.Order),
+  const given = Array.map(Array.fromIterable(values), (value) =>
+    Predicate.isString(value) ? Option.some(value) : value,
   );
-  const index = R.fromEntries(Arr.map(categories, (c, i) => [c, i] as const));
-  if (Arr.dedupe(categories).length !== categories.length) {
+  const categories = Option.getOrElse(Option.fromUndefinedOr(options?.categories), () =>
+    Array.sort(Array.dedupe(Array.getSomes(given)), String.Order),
+  );
+  const index = Record.fromEntries(
+    Array.map(categories, (category, position) => [category, position] as const),
+  );
+  if (Array.dedupe(categories).length !== categories.length) {
     throw panic("categorical", "categories must be distinct");
   }
   const codes = new Int32Array(given.length);
   const validity = Bitmap.make(given.length);
-  given.forEach((value, i) => {
-    const code = Option.flatMap(value, (v) => R.get(index, v));
+  given.forEach((value, position) => {
+    const code = Option.flatMap(value, (text) => Record.get(index, text));
     if (Option.isSome(code)) {
-      codes[i] = code.value;
-      Bitmap.set(validity, i);
+      codes[position] = code.value;
+      Bitmap.set(validity, position);
     }
   });
   return fromCodes(categories, codes, { validity });
@@ -242,9 +246,9 @@ export const fromCodes = (
     Bitmap.normalise(bits, length),
   );
   const { bits, all } = Bitmap.read(validity);
-  const bad = Arr.findFirstIndex(
-    Arr.fromIterable(codes),
-    (code, i) => (all || Bitmap.get(bits, i)) && (code < 0 || code >= categories.length),
+  const bad = Array.findFirstIndex(
+    Array.fromIterable(codes),
+    (code, index) => (all || Bitmap.get(bits, index)) && (code < 0 || code >= categories.length),
   );
   if (Option.isSome(bad)) {
     throw panic("fromCodes", `code ${codes[bad.value]} at ${bad.value} has no category`);
@@ -253,7 +257,7 @@ export const fromCodes = (
 };
 
 /**
- * Whether element `i` is null.
+ * Whether element `index` is null.
  *
  * @example
  * ```ts
@@ -268,8 +272,8 @@ export const fromCodes = (
  * @category getters
  * @since 0.6.0
  */
-export const isNull = (self: Column, i: number): boolean =>
-  Option.exists(self.validity, (bits) => !Bitmap.get(bits, i));
+export const isNull = (self: Column, index: number): boolean =>
+  Option.exists(self.validity, (bits) => !Bitmap.get(bits, index));
 
 /**
  * How many elements are null.
@@ -307,13 +311,14 @@ export const nullCount = (self: Column): number =>
  * @category getters
  * @since 0.6.0
  */
-export const get = (self: Column, i: number): Option.Option<Value> => {
-  if (!Number.isInteger(i) || i < 0 || i >= self.length) {
-    throw panic("get", `index ${i} is outside 0 to ${self.length - 1}`);
+export const get = (self: Column, index: number): Option.Option<Value> => {
+  if (!Number.isInteger(index) || index < 0 || index >= self.length) {
+    throw panic("get", `index ${index} is outside 0 to ${self.length - 1}`);
   }
-  if (isNull(self, i)) return Option.none();
-  if (P.isTagged(self, "Categorical")) return Option.some(self.categories[self.codes[i]]);
-  const value = self.values[i];
+  if (isNull(self, index)) return Option.none();
+  if (Predicate.isTagged(self, "Categorical"))
+    return Option.some(self.categories[self.codes[index]]);
+  const value = self.values[index];
   return Option.some(self.dtype.name === "bool" ? value !== 0 : value);
 };
 
@@ -333,7 +338,7 @@ export const get = (self: Column, i: number): Option.Option<Value> => {
  * @since 0.6.0
  */
 export const toArray = (self: Column): Array<Option.Option<Value>> =>
-  Arr.map(Arr.fromIterable(Kernels.iota(self.length)), (i) => get(self, i));
+  Array.map(Array.fromIterable(Kernels.iota(self.length)), (index) => get(self, index));
 
 /**
  * The elements at `indices`, in that order; an index of `-1` gives a null.
@@ -352,7 +357,10 @@ export const toArray = (self: Column): Array<Option.Option<Value>> =>
  * @since 0.6.0
  */
 export const take = <C extends Column>(self: C, indices: Int32Array): C => {
-  const bad = Arr.findFirst(Arr.fromIterable(indices), (j) => j < -1 || j >= self.length);
+  const bad = Array.findFirst(
+    Array.fromIterable(indices),
+    (index) => index < -1 || index >= self.length,
+  );
   if (Option.isSome(bad)) {
     throw panic("take", `index ${bad.value} is outside -1 to ${self.length - 1}`);
   }
@@ -376,21 +384,23 @@ export const take = <C extends Column>(self: C, indices: Int32Array): C => {
  * @since 0.6.0
  */
 export const concat = <C extends Column>(self: C, that: Column): C => {
-  if (P.isTagged(self, "Categorical")) {
-    if (!P.isTagged(that, "Categorical")) {
+  if (Predicate.isTagged(self, "Categorical")) {
+    if (!Predicate.isTagged(that, "Categorical")) {
       throw panic("concat", "a categorical column needs a categorical one");
     }
-    const categories = Arr.appendAll(
+    const categories = Array.appendAll(
       self.categories,
-      Arr.filter(that.categories, (c) => !self.categories.includes(c)),
+      Array.filter(that.categories, (category) => !self.categories.includes(category)),
     );
-    const index = R.fromEntries(Arr.map(categories, (c, i) => [c, i] as const));
-    const remap = Int32Array.from(that.categories, (c) =>
-      Option.getOrElse(R.get(index, c), () => 0),
+    const index = Record.fromEntries(
+      Array.map(categories, (category, position) => [category, position] as const),
+    );
+    const remap = Int32Array.from(that.categories, (character) =>
+      Option.getOrElse(Record.get(index, character), () => 0),
     );
     return Internal.concat({ ...self, categories }, that, remap);
   }
-  if (!P.isTagged(that, "Numeric") || that.dtype.name !== self.dtype.name) {
+  if (!Predicate.isTagged(that, "Numeric") || that.dtype.name !== self.dtype.name) {
     throw panic("concat", `a ${self.dtype.name} column needs another`);
   }
   return Internal.concat(self, that, new Int32Array(0));
@@ -416,8 +426,8 @@ export const concat = <C extends Column>(self: C, that: Column): C => {
 export const schema = (self: Column): Schema.Option<Schema.Top> => Schema.Option(valueSchema(self));
 
 const valueSchema = (self: Column): Schema.Top => {
-  if (P.isTagged(self, "Categorical")) {
-    return Arr.isReadonlyArrayNonEmpty(self.categories)
+  if (Predicate.isTagged(self, "Categorical")) {
+    return Array.isReadonlyArrayNonEmpty(self.categories)
       ? Schema.Literals(self.categories)
       : Schema.Never;
   }

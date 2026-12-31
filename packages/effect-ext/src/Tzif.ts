@@ -10,11 +10,11 @@ import * as Binary from "@thomasfosterau/effect-parse/Binary";
 import type * as ParseError from "@thomasfosterau/effect-parse/ParseError";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as PosixTz from "./PosixTz.ts";
 
 /**
@@ -96,7 +96,7 @@ const versions = [
 ] as const;
 
 const versionOf = (byte: number): Option.Option<1 | 2 | 3 | 4> =>
-  Arr.findFirst(versions, ([b]) => b === byte).pipe(Option.map(([, version]) => version));
+  Array.findFirst(versions, ([bound]) => bound === byte).pipe(Option.map(([, version]) => version));
 
 const failAt = <A>(message: string): Parser.Parser<A, never, never, Uint8Array> =>
   Parser.cut(Parser.failMessage(message));
@@ -125,6 +125,7 @@ const header: Parser.Parser<Header, never, never, Uint8Array> = Parser.gen(funct
     return yield* failAt<Header>("isutcnt is neither 0 nor typecnt");
   if (isstdcnt !== 0 && isstdcnt !== typecnt)
     return yield* failAt<Header>("isstdcnt is neither 0 nor typecnt");
+
   return { version, isutcnt, isstdcnt, leapcnt, timecnt, typecnt, charcnt };
 });
 
@@ -142,13 +143,13 @@ const MAX_FOOTER = 255;
  */
 const MAX_DESIGNATION = 32;
 
-const isPrintableAscii = (b: number): boolean => b >= 0x20 && b <= 0x7e;
+const isPrintableAscii = (bound: number): boolean => bound >= 0x20 && bound <= 0x7e;
 
 // Byte by byte, so the input's size never reaches the call stack; only
 // ever called on bounded, printable ASCII.
 const ascii = (bytes: Uint8Array): string =>
-  Arr.join(
-    Arr.map(Array.from(bytes), (b) => String.fromCharCode(b)),
+  Array.join(
+    Array.map(globalThis.Array.from(bytes), (bound) => globalThis.String.fromCharCode(bound)),
     "",
   );
 
@@ -167,19 +168,22 @@ const designationAt = (chars: Uint8Array, index: number): Result.Result<string, 
 };
 
 const isAscending = (times: ReadonlyArray<number>): boolean =>
-  Arr.every(Arr.drop(times, 1), (t, i) => t > (times[i] ?? Number.NEGATIVE_INFINITY));
+  Array.every(
+    Array.drop(times, 1),
+    (time, index) => time > (times[index] ?? Number.NEGATIVE_INFINITY),
+  );
 
 // The data block: 32-bit times for `width` 4 (version 1), 64-bit for 8.
 const dataBlock = (h: Header, width: 4 | 8) =>
   Parser.gen(function* () {
     const time =
-      width === 4 ? Binary.beI32 : Binary.beI64.pipe(Parser.map((t: bigint) => Number(t)));
+      width === 4 ? Binary.beI32 : Binary.beI64.pipe(Parser.map((value: bigint) => Number(value)));
     const times = yield* Parser.repeat(time, h.timecnt);
     if (!isAscending(times))
       return yield* failAt<never>("transition times are not in ascending order");
     const types = yield* Parser.repeat(
       Binary.u8.pipe(
-        Parser.filter((t) => t < h.typecnt),
+        Parser.filter((value) => value < h.typecnt),
         Parser.expected(`local time type index (0-${h.typecnt - 1})`),
       ),
       h.timecnt,
@@ -187,16 +191,16 @@ const dataBlock = (h: Header, width: 4 | 8) =>
     const infos = yield* Parser.repeat(
       Parser.struct({
         utcOffset: Binary.beI32.pipe(
-          Parser.filter((o) => o !== -(2 ** 31)),
+          Parser.filter((offset) => offset !== -(2 ** 31)),
           Parser.expected("UT offset (not -2^31)"),
         ),
         isDst: Binary.u8.pipe(
-          Parser.filter((b) => b <= 1),
-          Parser.map((b) => b === 1),
+          Parser.filter((bound) => bound <= 1),
+          Parser.map((bound) => bound === 1),
           Parser.expected("DST indicator (0 or 1)"),
         ),
         designationIndex: Binary.u8.pipe(
-          Parser.filter((i) => i < h.charcnt),
+          Parser.filter((index) => index < h.charcnt),
           Parser.expected(`designation index (0-${h.charcnt - 1})`),
         ),
       }),
@@ -208,27 +212,31 @@ const dataBlock = (h: Header, width: 4 | 8) =>
       h.leapcnt,
     );
     const indicator = Binary.u8.pipe(
-      Parser.filter((b) => b <= 1),
-      Parser.map((b) => b === 1),
+      Parser.filter((bound) => bound <= 1),
+      Parser.map((bound) => bound === 1),
       Parser.expected("indicator (0 or 1)"),
     );
     const standard = yield* Parser.repeat(indicator, h.isstdcnt);
     const universal = yield* Parser.repeat(indicator, h.isutcnt);
-    if (Arr.some(universal, (ut, i) => ut && !(standard[i] ?? false))) {
+    if (Array.some(universal, (ut, index) => ut && !(standard[index] ?? false))) {
       return yield* failAt<never>("a UT indicator is set without its standard/wall indicator");
     }
     const designations = Result.all(
-      Arr.map(infos, (info) => designationAt(chars, info.designationIndex)),
+      Array.map(infos, (info) => designationAt(chars, info.designationIndex)),
     );
     if (Result.isFailure(designations)) return yield* failAt<never>(designations.failure);
-    const localTimeTypes = Arr.map(infos, (info, i): LocalTimeType => ({
+
+    const localTimeTypes = Array.map(infos, (info, index): LocalTimeType => ({
       utcOffset: info.utcOffset,
       isDst: info.isDst,
-      designation: designations.success[i] ?? "",
-      standard: standard[i] ?? false,
-      universal: universal[i] ?? false,
+      designation: designations.success[index] ?? "",
+      standard: standard[index] ?? false,
+      universal: universal[index] ?? false,
     }));
-    const transitions = Arr.zipWith(times, types, (t, type): Transition => ({ time: t, type }));
+    const transitions = Array.zipWith(times, types, (value, type): Transition => ({
+      time: value,
+      type,
+    }));
     return { transitions, localTimeTypes, leapSeconds };
   });
 
@@ -249,7 +257,7 @@ const footer: Parser.Parser<Option.Option<PosixTz.PosixTz>, never, never, Uint8A
     );
     yield* Parser.cut(footerEnd);
     const footerText = ascii(text);
-    if (Str.isEmpty(footerText)) return Option.none<PosixTz.PosixTz>();
+    if (String.isEmpty(footerText)) return Option.none<PosixTz.PosixTz>();
     const posix = Parser.parse(PosixTz.parser, footerText);
     return yield* Result.match(posix, {
       onSuccess: (tz) => Parser.succeed(Option.some(tz)),
@@ -313,6 +321,7 @@ export const parser: Parser.Parser<Tzif, never, never, Uint8Array> = Parser.gen(
   const second = yield* header;
   const data = yield* dataBlock(second, 8);
   const tz = yield* footer;
+
   return { version: second.version, ...data, footer: tz };
 }).pipe(Parser.context("TZif file"));
 

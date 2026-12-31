@@ -5,7 +5,7 @@
  * frontier of `../newsroom.ts` becomes D1 and the queue, so any number of
  * isolates share one crawl.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -77,6 +77,7 @@ const readPage = (task: CrawlTask) =>
     const page = yield* fetchPage(task.url);
     if (!isHtml(page)) return { releases: [], links: [] };
     const html = yield* readHtml(page);
+
     const metadata = extractMetadata(html);
     const release: ReleaseRow = {
       url: metadata.url,
@@ -100,9 +101,9 @@ const feedReleases = (newsroom: string) =>
   Effect.map(
     discoverFeeds(newsroom).pipe(Effect.orElseSucceed(() => [])),
     (feeds): ReadonlyArray<ReleaseRow> =>
-      Arr.flatMap(feeds, (feed) =>
-        Arr.getSomes(
-          Arr.map(feed.entries, (entry) =>
+      Array.flatMap(feeds, (feed) =>
+        Array.getSomes(
+          Array.map(feed.entries, (entry) =>
             Option.map(entry.url, (url) => ({
               url,
               newsroom,
@@ -128,11 +129,12 @@ const crawlPage = (task: CrawlTask, newsroom: Newsroom, nowMillis: number) =>
     yield* db.saveReleases([...feeds, ...read.releases], nowMillis);
 
     const inScope = newsroomScope(newsroom.url);
-    const links = task.depth < newsroom.maxDepth ? Arr.dedupe(Arr.filter(read.links, inScope)) : [];
+    const links =
+      task.depth < newsroom.maxDepth ? Array.dedupe(Array.filter(read.links, inScope)) : [];
     const pending = yield* db.claim(
       task.url,
       newsroom.url,
-      Arr.map(links, (url) => ({ url, newsroom: newsroom.url, depth: task.depth + 1 })),
+      Array.map(links, (url) => ({ url, newsroom: newsroom.url, depth: task.depth + 1 })),
       nowMillis,
     );
     yield* frontier.send(pending);

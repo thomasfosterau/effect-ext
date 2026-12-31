@@ -3,7 +3,7 @@
  * whose sizes are only in the central directory, as Browsertrix and
  * ArchiveWeb.page stream them, ZIP64 fields, and broken ones.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 
 export interface FixtureFile {
   readonly path: string;
@@ -23,12 +23,12 @@ export interface FixtureOptions {
 const U32_MAX = 0xffffffff;
 
 const field = (size: number, value: number): ReadonlyArray<number> =>
-  Arr.makeBy(size, (index) => Math.floor(value / 256 ** index) % 256);
+  Array.makeBy(size, (index) => Math.floor(value / 256 ** index) % 256);
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 export const join = (parts: ReadonlyArray<ArrayLike<number>>): Uint8Array =>
-  Uint8Array.from(parts.flatMap((part) => Arr.fromIterable(Array.from(part))));
+  Uint8Array.from(parts.flatMap((part) => Array.fromIterable(globalThis.Array.from(part))));
 
 const localFile = (file: FixtureFile): Uint8Array => {
   const name = encode(file.path);
@@ -84,8 +84,8 @@ export const makeZip = (
   { comment = "", zip64 = false }: FixtureOptions = {},
 ): Uint8Array => {
   const locals = files.map(localFile);
-  const offsets = Arr.scan(locals, 0, (at, local) => at + local.length);
-  const start = Arr.lastNonEmpty(offsets);
+  const offsets = Array.scan(locals, 0, (at, local) => at + local.length);
+  const start = Array.lastNonEmpty(offsets);
   const directory = join(
     files.map((file, index) => directoryEntry(file, offsets[index] ?? 0, zip64)),
   );

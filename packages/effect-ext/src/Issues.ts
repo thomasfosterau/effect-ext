@@ -15,11 +15,11 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as JsonPointer from "effect/JsonPointer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as SchemaIssue from "effect/SchemaIssue";
 
 /** One path segment as an escaped RFC 6901 reference token (Effect's own escaping). */
@@ -45,7 +45,7 @@ const escapeToken = (segment: PropertyKey): string => JsonPointer.escapeToken(St
  * @category constructors
  */
 export const pathToJsonPointer = (path: ReadonlyArray<PropertyKey>): string =>
-  Arr.isReadonlyArrayEmpty(path) ? "" : `/${Arr.map(path, escapeToken).join("/")}`;
+  Array.isReadonlyArrayEmpty(path) ? "" : `/${Array.map(path, escapeToken).join("/")}`;
 
 /**
  * One terminal issue of a schema failure, with the path that reaches it.
@@ -108,7 +108,7 @@ export const leaves = (issue: SchemaIssue.Issue): ReadonlyArray<Leaf> => {
       // A union no-match: one leaf per rejected member, so a caller can see
       // which branch failed — or the `AnyOf` itself when it carries none.
       Match.tag("AnyOf", (node) => {
-        if (Arr.isReadonlyArrayEmpty(node.issues)) found.push(leafOf(path, node, filter));
+        if (Array.isReadonlyArrayEmpty(node.issues)) found.push(leafOf(path, node, filter));
         else node.issues.forEach((child) => walk(child, path, filter));
       }),
       // A `Filter` unwraps, and becomes the nearest check for what is below it.
@@ -127,7 +127,7 @@ export const leaves = (issue: SchemaIssue.Issue): ReadonlyArray<Leaf> => {
 
 /** An `InvalidValue` that states no message of its own. */
 const isBareInvalidValue = (issue: SchemaIssue.Issue): boolean =>
-  P.isTagged(issue, "InvalidValue") && issue.annotations?.message === undefined;
+  Predicate.isTagged(issue, "InvalidValue") && issue.annotations?.message === undefined;
 
 /**
  * A leaf, described by the nearest enclosing `Filter` when that filter knows
@@ -262,7 +262,7 @@ export const pointers = (
   { prefix = Option.none() }: PointerOptions = {},
 ): ReadonlyArray<PointedIssue> => {
   const segments = Option.getOrElse(prefix, (): ReadonlyArray<PropertyKey> => []);
-  return Arr.map(leaves(issue), (leaf) => ({
+  return Array.map(leaves(issue), (leaf) => ({
     pointer: pathToJsonPointer([...segments, ...leaf.path]),
     tag: leaf.issue._tag,
     message: message(leaf),

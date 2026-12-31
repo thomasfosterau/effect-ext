@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as EffectRandom from "effect/Random";
 import * as fc from "fast-check";
@@ -8,33 +8,47 @@ import { philoxBlock } from "../../src/internal/random/philox.ts";
 import { mulhi32 } from "../../src/internal/random/words.ts";
 
 const hex = (words: ArrayLike<number>) =>
-  Array.from(words, (w) => w.toString(16).padStart(8, "0")).join(" ");
+  globalThis.Array.from(words, (index) => index.toString(16).padStart(8, "0")).join(" ");
 
-const block = (k: readonly [number, number], c: readonly [number, number, number, number]) => {
+const block = (
+  keys: readonly [number, number],
+  coefficients: readonly [number, number, number, number],
+) => {
   const out = new Uint32Array(4);
-  philoxBlock(k[0], k[1], c[0], c[1], c[2], c[3], out, 0);
+  philoxBlock(
+    keys[0],
+    keys[1],
+    coefficients[0],
+    coefficients[1],
+    coefficients[2],
+    coefficients[3],
+    out,
+    0,
+  );
   return hex(out);
 };
 
-const draws = (generator: Random.Generator, n: number) => Arr.makeBy(n, () => generator.nextU32());
+const draws = (generator: Random.Generator, count: number) =>
+  Array.makeBy(count, () => generator.nextU32());
 
 /** mulberry32 as politic and the atlas wrote it, before the shared module. */
 const referenceMulberry32 = (seed: number) => {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    let currentState = state;
+    currentState = Math.imul(currentState ^ (currentState >>> 15), currentState | 1);
+    currentState ^=
+      currentState + Math.imul(currentState ^ (currentState >>> 7), currentState | 61);
+    return ((currentState ^ (currentState >>> 14)) >>> 0) / 4294967296;
   };
 };
 
 describe("Random", () => {
   it("mulhi32 matches a bigint reference", () => {
     fc.assert(
-      fc.property(fc.nat({ max: 0xffffffff }), fc.nat({ max: 0xffffffff }), (a, b) => {
-        expect(mulhi32(a, b)).toBe(Number((BigInt(a) * BigInt(b)) >> 32n));
+      fc.property(fc.nat({ max: 0xffffffff }), fc.nat({ max: 0xffffffff }), (left, right) => {
+        expect(mulhi32(left, right)).toBe(Number((BigInt(left) * BigInt(right)) >> 32n));
       }),
     );
   });
@@ -58,8 +72,8 @@ describe("Random", () => {
   it("mulberry32 reproduces the reference sequence, and its state restores", () => {
     const next = referenceMulberry32(12345);
     const dice = Random.mulberry32(12345);
-    const expected = Arr.makeBy(100, () => next());
-    expect(Arr.makeBy(100, () => dice.nextFloat32())).toEqual(expected);
+    const expected = Array.makeBy(100, () => next());
+    expect(Array.makeBy(100, () => dice.nextFloat32())).toEqual(expected);
     const restored = Random.mulberry32(0);
     restored.state = dice.state;
     expect(restored.nextU32()).toBe(dice.nextU32());
@@ -78,21 +92,23 @@ describe("Random", () => {
 
   it("bulk fills equal one-at-a-time draws, from any starting offset", () => {
     const makers = [() => Random.philox(7), () => Random.pcg32(7), () => Random.mulberry32(7)];
-    Arr.forEach(makers, (make) =>
-      Arr.forEach([0, 1, 2, 3, 5], (skip) => {
-        const a = make();
-        const b = make();
-        draws(a, skip);
-        draws(b, skip);
-        expect(Array.from(a.fillU32(new Uint32Array(37)))).toEqual(draws(b, 37));
-        expect(a.nextU32()).toBe(b.nextU32());
+    Array.forEach(makers, (make) =>
+      Array.forEach([0, 1, 2, 3, 5], (skip) => {
+        const firstGenerator = make();
+        const secondGenerator = make();
+        draws(firstGenerator, skip);
+        draws(secondGenerator, skip);
+        expect(globalThis.Array.from(firstGenerator.fillU32(new Uint32Array(37)))).toEqual(
+          draws(secondGenerator, 37),
+        );
+        expect(firstGenerator.nextU32()).toBe(secondGenerator.nextU32());
       }),
     );
   });
 
   it("streams and splits are reproducible and distinct", () => {
-    const a = Random.philox("seed", { stream: "x" });
-    const first = a.nextU32();
+    const generator = Random.philox("seed", { stream: "x" });
+    const first = generator.nextU32();
     expect(Random.philox("seed", { stream: "x" }).nextU32()).toBe(first);
     expect(Random.philox("seed", { stream: "y" }).nextU32()).not.toBe(first);
 
@@ -102,21 +118,21 @@ describe("Random", () => {
     expect(parent.split("weather").nextU32()).toBe(child);
     expect(parent.split("traffic").nextU32()).not.toBe(child);
 
-    const clone = a.clone();
-    expect(clone.nextU32()).toBe(a.nextU32());
+    const clone = generator.clone();
+    expect(clone.nextU32()).toBe(generator.nextU32());
   });
 
   it("split and clone hold for every generator", () => {
     const makers = [() => Random.philox(2), () => Random.pcg32(2), () => Random.mulberry32(2)];
-    Arr.forEach(makers, (make) => {
-      const g = make();
-      g.nextU32();
-      expect(draws(g.clone(), 5)).toEqual(draws(g.clone(), 5));
-      expect(draws(g.split("a"), 5)).toEqual(draws(make().split("a"), 5));
-      expect(draws(g.split("a"), 5)).not.toEqual(draws(g.split("b"), 5));
-      expect(draws(g.split("a"), 5)).not.toEqual(draws(g.clone(), 5));
+    Array.forEach(makers, (make) => {
+      const generator = make();
+      generator.nextU32();
+      expect(draws(generator.clone(), 5)).toEqual(draws(generator.clone(), 5));
+      expect(draws(generator.split("a"), 5)).toEqual(draws(make().split("a"), 5));
+      expect(draws(generator.split("a"), 5)).not.toEqual(draws(generator.split("b"), 5));
+      expect(draws(generator.split("a"), 5)).not.toEqual(draws(generator.clone(), 5));
     });
-    expect(Array.from(Random.fillU32(Random.philox(1), new Uint32Array(3)))).toEqual(
+    expect(globalThis.Array.from(Random.fillU32(Random.philox(1), new Uint32Array(3)))).toEqual(
       draws(Random.philox(1), 3),
     );
   });
@@ -132,23 +148,27 @@ describe("Random", () => {
   });
 
   it("doubles are in [0, 1) and roughly uniform", () => {
-    const xs = Array.from(Random.fillDouble(Random.philox(3), new Float64Array(100_000)));
-    expect(Arr.every(xs, (x) => x >= 0 && x < 1)).toBe(true);
-    expect(Math.abs(Arr.reduce(xs, 0, (sum, x) => sum + x) / xs.length - 0.5)).toBeLessThan(0.005);
+    const xs = globalThis.Array.from(
+      Random.fillDouble(Random.philox(3), new Float64Array(100_000)),
+    );
+    expect(Array.every(xs, (xValue) => xValue >= 0 && xValue < 1)).toBe(true);
+    expect(
+      Math.abs(Array.reduce(xs, 0, (sum, xValue) => sum + xValue) / xs.length - 0.5),
+    ).toBeLessThan(0.005);
   });
 
   it("nextBelow is in range and unbiased", () => {
     const rng = Random.pcg32(11);
-    const rolls = Arr.makeBy(60_000, () => rng.nextBelow(6));
-    const counts = Arr.makeBy(6, (face) => Arr.filter(rolls, (r) => r === face).length);
-    expect(Arr.every(counts, (n) => Math.abs(n - 10_000) < 400)).toBe(true);
+    const rolls = Array.makeBy(60_000, () => rng.nextBelow(6));
+    const counts = Array.makeBy(6, (face) => Array.filter(rolls, (roll) => roll === face).length);
+    expect(Array.every(counts, (count) => Math.abs(count - 10_000) < 400)).toBe(true);
     expect(rng.nextBelow(1)).toBe(0);
     // Just over 2^31: half the words are rejected, so the rejection loop runs.
     const half = 0x80000001;
     expect(
-      Arr.every(
-        Arr.makeBy(64, () => rng.nextBelow(half)),
-        (x) => x < half,
+      Array.every(
+        Array.makeBy(64, () => rng.nextBelow(half)),
+        (xValue) => xValue < half,
       ),
     ).toBe(true);
     expect(rng.nextBelow(0x100000000)).toBeLessThan(0x100000000);
@@ -165,10 +185,10 @@ describe("Random", () => {
         [EffectRandom.next, EffectRandom.nextIntBetween(1, 6), EffectRandom.nextInt],
         { concurrency: 1 },
       );
-      const a = yield* program.pipe(Random.withGenerator(Random.philox(5)));
-      const b = yield* Random.withGenerator(program, Random.philox(5));
-      expect(a).toEqual(b);
-      expect(Number.isSafeInteger(a[2])).toBe(true);
+      const left = yield* program.pipe(Random.withGenerator(Random.philox(5)));
+      const generator = yield* Random.withGenerator(program, Random.philox(5));
+      expect(left).toEqual(generator);
+      expect(Number.isSafeInteger(left[2])).toBe(true);
     }),
   );
 });

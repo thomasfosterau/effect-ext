@@ -3,7 +3,7 @@
  * client and server exchanges as request and response records.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -21,7 +21,7 @@ const text = (data: Uint8Array) => new TextDecoder().decode(data);
 const NO_RECORD: Warc.WarcRecord = { version: "1.1", fields: [], block: new Uint8Array() };
 /** The record at `index`, or one with no fields and an empty block. */
 const nth = (records: ReadonlyArray<Warc.WarcRecord>, index: number): Warc.WarcRecord =>
-  Option.getOrElse(Arr.get(records, index), () => NO_RECORD);
+  Option.getOrElse(Array.get(records, index), () => NO_RECORD);
 
 /** A hand-written WARC 1.0 file: lowercase names, a folded line, two records. */
 const SAMPLE =
@@ -105,10 +105,10 @@ describe("Warc.parse", () => {
 
 const collect = (chunks: ReadonlyArray<Uint8Array>) =>
   Effect.map(Stream.runCollect(Warc.decodeStream(Stream.fromIterable(chunks))), (records) =>
-    Array.from(records),
+    globalThis.Array.from(records),
   );
 const split = (data: Uint8Array, size: number) =>
-  Array.from({ length: Math.ceil(data.byteLength / size) }, (_, index) =>
+  globalThis.Array.from({ length: Math.ceil(data.byteLength / size) }, (_, index) =>
     data.subarray(index * size, (index + 1) * size),
   );
 
@@ -121,7 +121,7 @@ describe("Warc.decodeStream", () => {
         (size) => collect(split(bytes(SAMPLE), size)),
         { concurrency: 1 },
       );
-      expect(chunked).toStrictEqual(Arr.replicate(whole, 5));
+      expect(chunked).toStrictEqual(Array.replicate(whole, 5));
       expect(yield* collect([new Uint8Array(), bytes(SAMPLE), new Uint8Array()])).toStrictEqual(
         whole,
       );

@@ -4,7 +4,7 @@
  * Put it behind Cloudflare Access or a token check before deploying; it has
  * no authentication of its own.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -76,6 +76,7 @@ const register = (request: Request) =>
       maxDepth: input.value.maxDepth ?? 2,
     };
     yield* startRun(newsroom);
+
     return respond(yield* Schema.encodeEffect(Registered)(newsroom), 202);
   });
 
@@ -88,7 +89,10 @@ const releases = (url: URL) =>
     if (Option.isNone(newsroom)) return problem(400, "Name the newsroom: ?newsroom=<url>.");
     const db = yield* CrawlDb;
     const rows = yield* db.releases(new URL(newsroom.value).href, 100);
-    const body = { releases: Arr.map(rows, ({ newsroom: _, ...release }: ReleaseRow) => release) };
+
+    const body = {
+      releases: Array.map(rows, ({ newsroom: _, ...release }: ReleaseRow) => release),
+    };
     return respond(yield* Schema.encodeEffect(Releases)(body), 200);
   });
 

@@ -45,25 +45,25 @@ const FIRST_MILLIS = -62_135_596_800_000;
 const LAST_MILLIS = 253_402_214_400_000;
 
 /** The printer folds weeks into days and milliseconds into seconds. */
-const normalise = (d: IsoDuration.IsoDuration) =>
+const normalise = (partsForMath: IsoDuration.IsoDuration) =>
   [
-    d.years,
-    d.months,
-    d.weeks * 7 + d.days,
-    d.hours,
-    d.minutes,
-    d.seconds * 1000 + d.milliseconds,
-  ].map((n) => n + 0);
+    partsForMath.years,
+    partsForMath.months,
+    partsForMath.weeks * 7 + partsForMath.days,
+    partsForMath.hours,
+    partsForMath.minutes,
+    partsForMath.seconds * 1000 + partsForMath.milliseconds,
+  ].map((count) => count + 0);
 
-const negate = (d: IsoDuration.IsoDuration): IsoDuration.IsoDuration => ({
-  years: -d.years,
-  months: -d.months,
-  weeks: -d.weeks,
-  days: -d.days,
-  hours: -d.hours,
-  minutes: -d.minutes,
-  seconds: -d.seconds,
-  milliseconds: -d.milliseconds,
+const negate = (partsForMath: IsoDuration.IsoDuration): IsoDuration.IsoDuration => ({
+  years: -partsForMath.years,
+  months: -partsForMath.months,
+  weeks: -partsForMath.weeks,
+  days: -partsForMath.days,
+  hours: -partsForMath.hours,
+  minutes: -partsForMath.minutes,
+  seconds: -partsForMath.seconds,
+  milliseconds: -partsForMath.milliseconds,
 });
 
 const amount = fc.nat(10_000);
@@ -130,7 +130,7 @@ describe("time format properties", () => {
       fc.property(duration, fc.boolean(), (magnitude, negative) => {
         const signed = negative ? negate(magnitude) : magnitude;
         const printed = IsoDuration.format(signed);
-        const parsed = Option.flatMap(printed, (p) => Result.getSuccess(parseDuration(p)));
+        const parsed = Option.flatMap(printed, (path) => Result.getSuccess(parseDuration(path)));
         expect(Option.map(parsed, normalise)).toStrictEqual(Option.some(normalise(signed)));
         expect(Option.flatMap(parsed, IsoDuration.format)).toStrictEqual(printed);
       }),

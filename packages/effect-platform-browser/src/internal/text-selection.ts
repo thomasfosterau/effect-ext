@@ -4,10 +4,10 @@
  * the map between its UTF-16 indices and DOM boundary points. The walks are
  * plain loops: they run once per anchor over every node of the root.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 
 /** A text node and the span of the root's text it supplies (UTF-16 indices). */
 export interface Segment {
@@ -69,7 +69,7 @@ export const textModel = (root: Element): TextModel => {
     pendingBreak = false;
   };
   const visitText = (node: Text): void => {
-    if (Str.isEmpty(node.data) || isLayoutWhitespace(node)) return;
+    if (String.isEmpty(node.data) || isLayoutWhitespace(node)) return;
     flush();
     segments.push({ node, start: length, end: length + node.data.length });
     push(node.data);
@@ -111,7 +111,7 @@ export const indexOfPoint = (
     segment.start + Math.min(offset, segment.node.length);
   return side === "start"
     ? Option.match(
-        Arr.findFirst(
+        Array.findFirst(
           model.segments,
           (segment) =>
             segment.node === container ||
@@ -123,7 +123,7 @@ export const indexOfPoint = (
         },
       )
     : Option.match(
-        Arr.findLast(
+        Array.findLast(
           model.segments,
           (segment) => segment.node === container || probe.comparePoint(segment.node, 0) <= 0,
         ),
@@ -143,26 +143,26 @@ export const pointOfIndex = (
   side === "start"
     ? Option.orElse(
         Option.map(
-          Arr.findFirst(model.segments, (segment) => index < segment.end),
+          Array.findFirst(model.segments, (segment) => index < segment.end),
           (segment) => [segment.node, Math.max(0, index - segment.start)] as const,
         ),
         () =>
-          Option.map(Arr.last(model.segments), (last) => [last.node, last.node.length] as const),
+          Option.map(Array.last(model.segments), (last) => [last.node, last.node.length] as const),
       )
     : Option.orElse(
         Option.map(
-          Arr.findLast(model.segments, (segment) => index > segment.start),
+          Array.findLast(model.segments, (segment) => index > segment.start),
           (segment) =>
             [segment.node, Math.min(segment.node.length, index - segment.start)] as const,
         ),
-        () => Option.map(Arr.head(model.segments), (first) => [first.node, 0] as const),
+        () => Option.map(Array.head(model.segments), (first) => [first.node, 0] as const),
       );
 
 /** The nearest element with an `id` from `node` up to, not including, `root`. */
 export const nearestWithId = (root: Node, node: Node): Option.Option<Element> =>
   node === root
     ? Option.none()
-    : isElement(node) && Str.isNonEmpty(node.id)
+    : isElement(node) && String.isNonEmpty(node.id)
       ? Option.some(node)
       : Option.flatMap(Option.fromNullOr(node.parentNode), (parent) => nearestWithId(root, parent));
 
@@ -198,11 +198,11 @@ export const wrapRange = (
   tagName: string,
   attributes: Readonly<Record<string, string>>,
 ): ReadonlyArray<Element> =>
-  Arr.map(coveredText(range), ({ node, start, end }) => {
+  Array.map(coveredText(range), ({ node, start, end }) => {
     if (end < node.length) node.splitText(end);
     const piece = start > 0 ? node.splitText(start) : node;
     const wrapper = node.ownerDocument.createElement(tagName);
-    for (const [name, value] of R.toEntries(attributes)) wrapper.setAttribute(name, value);
+    for (const [name, value] of Record.toEntries(attributes)) wrapper.setAttribute(name, value);
     piece.parentNode?.insertBefore(wrapper, piece);
     wrapper.appendChild(piece);
     return wrapper;

@@ -47,9 +47,9 @@
 
 import * as Match from "effect/Match";
 import * as Order from "effect/Order";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Metric from "../Metric.ts";
 import type { Score } from "../Score.ts";
 import * as Scorer from "../Scorer.ts";
@@ -118,7 +118,8 @@ export const ALL_METRICS: ReadonlyArray<RankingMetricName> = ["ndcg", "recall", 
  *
  * @since 0.1.0
  */
-export const metricKey = (metric: RankingMetricName, k: number): string => `${metric}@${k}`;
+export const metricKey = (metric: RankingMetricName, position: number): string =>
+  `${metric}@${position}`;
 
 /** The grade of a handle, `0` for one the dataset did not grade. */
 const gradeOf = (evidence: Evidence, handle: string): number => evidence.relevant[handle] ?? 0;
@@ -154,8 +155,8 @@ const dcg = (grades: ReadonlyArray<number>): number =>
 export const ndcg = (evidence: Evidence): number => {
   const actual = dcg(topK(evidence).map((handle) => gradeOf(evidence, handle)));
   const ideal = dcg(
-    Arr.sort(
-      R.values(evidence.relevant).filter((grade) => grade > 0),
+    Array.sort(
+      Record.values(evidence.relevant).filter((grade) => grade > 0),
       Order.flip(Order.Number),
     ).slice(0, evidence.k),
   );
@@ -170,7 +171,7 @@ export const ndcg = (evidence: Evidence): number => {
  * @since 0.1.0
  */
 export const recall = (evidence: Evidence): number => {
-  const total = R.values(evidence.relevant).filter((grade) => grade > 0).length;
+  const total = Record.values(evidence.relevant).filter((grade) => grade > 0).length;
   if (total === 0) return 0;
   const found = topK(evidence).filter((handle) => gradeOf(evidence, handle) > 0).length;
   return found / total;
@@ -227,7 +228,7 @@ export const scoreCase = (
   evidence: Evidence,
   metrics: ReadonlyArray<RankingMetricName> = ALL_METRICS,
 ): Record<string, number> =>
-  R.fromIterableWith(metrics, (metric) => [
+  Record.fromIterableWith(metrics, (metric) => [
     metricKey(metric, evidence.k),
     metricFunctions[metric](evidence),
   ]);
@@ -236,7 +237,7 @@ export const scoreCase = (
 const describe = (metric: RankingMetricName, evidence: Evidence, value: number): string => {
   const page = topK(evidence);
   const relevantOnPage = page.filter((handle) => gradeOf(evidence, handle) > 0).length;
-  const relevantTotal = R.values(evidence.relevant).filter((grade) => grade > 0).length;
+  const relevantTotal = Record.values(evidence.relevant).filter((grade) => grade > 0).length;
   const first = page.findIndex((handle) => gradeOf(evidence, handle) > 0);
   return Match.value(metric).pipe(
     Match.when(
@@ -265,15 +266,18 @@ const describe = (metric: RankingMetricName, evidence: Evidence, value: number):
  *
  * @since 0.1.0
  */
-export const scorerAtK = (metric: RankingMetricName, k: number): Scorer.Scorer<RankingCase> =>
+export const scorerAtK = (
+  metric: RankingMetricName,
+  position: number,
+): Scorer.Scorer<RankingCase> =>
   Scorer.makeScorer({
-    name: metricKey(metric, k),
+    name: metricKey(metric, position),
     evaluate: (evalCase) =>
       Effect.sync((): Score => {
         const evidence: Evidence = {
           ranked: evalCase.output,
           relevant: evalCase.golden.relevant,
-          k,
+          k: position,
         };
         const value = metricFunctions[metric](evidence);
         return { score: value, reason: describe(metric, evidence, value) };
@@ -285,28 +289,31 @@ export const scorerAtK = (metric: RankingMetricName, k: number): Scorer.Scorer<R
  *
  * @since 0.1.0
  */
-export const ndcgAtK = (k: number): Scorer.Scorer<RankingCase> => scorerAtK("ndcg", k);
+export const ndcgAtK = (position: number): Scorer.Scorer<RankingCase> =>
+  scorerAtK("ndcg", position);
 
 /**
  * {@link scorerAtK} for `"recall"`.
  *
  * @since 0.1.0
  */
-export const recallAtK = (k: number): Scorer.Scorer<RankingCase> => scorerAtK("recall", k);
+export const recallAtK = (position: number): Scorer.Scorer<RankingCase> =>
+  scorerAtK("recall", position);
 
 /**
  * {@link scorerAtK} for `"mrr"`.
  *
  * @since 0.1.0
  */
-export const mrrAtK = (k: number): Scorer.Scorer<RankingCase> => scorerAtK("mrr", k);
+export const mrrAtK = (position: number): Scorer.Scorer<RankingCase> => scorerAtK("mrr", position);
 
 /**
  * {@link scorerAtK} for `"precision"`.
  *
  * @since 0.1.0
  */
-export const precisionAtK = (k: number): Scorer.Scorer<RankingCase> => scorerAtK("precision", k);
+export const precisionAtK = (position: number): Scorer.Scorer<RankingCase> =>
+  scorerAtK("precision", position);
 
 /**
  * A ranking metric at a cutoff as a {@link Metric.Metric} — the scorer plus
@@ -318,10 +325,14 @@ export const precisionAtK = (k: number): Scorer.Scorer<RankingCase> => scorerAtK
  */
 export const metricAtK = (
   metric: RankingMetricName,
-  k: number,
+  position: number,
   threshold: Threshold = minScore(0),
 ): Metric.Metric<RankingCase> =>
-  Metric.makeMetric({ name: metricKey(metric, k), scorer: scorerAtK(metric, k), threshold });
+  Metric.makeMetric({
+    name: metricKey(metric, position),
+    scorer: scorerAtK(metric, position),
+    threshold,
+  });
 
 /**
  * Options for {@link metricsAtK}.
@@ -341,9 +352,9 @@ export interface MetricsAtKOptions {
  * @since 0.1.0
  */
 export const metricsAtK = (
-  k: number,
+  position: number,
   options: MetricsAtKOptions = {},
 ): ReadonlyArray<Metric.Metric<RankingCase>> =>
   (options.metrics ?? ALL_METRICS).map((metric) =>
-    metricAtK(metric, k, options.thresholds?.[metric] ?? minScore(0)),
+    metricAtK(metric, position, options.thresholds?.[metric] ?? minScore(0)),
   );

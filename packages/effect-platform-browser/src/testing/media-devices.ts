@@ -7,7 +7,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -145,7 +145,7 @@ class FakeRecorder extends EventTarget {
     this.#recorders = recorders;
   }
   start(timeslice?: number): void {
-    if (Arr.every(this.stream.tracks, (track) => track.readyState === "ended")) {
+    if (Array.every(this.stream.tracks, (track) => track.readyState === "ended")) {
       throw new DOMException("the stream is inactive", "NotSupportedError");
     }
     this.state = "recording";
@@ -227,7 +227,7 @@ export const make = (options?: Options): Fixture => {
     const failure = state.failure;
     state.failure = Option.none();
     if (Option.isSome(failure)) return Promise.reject(failure.value);
-    const created = Arr.map(kinds, (kind) => {
+    const created = Array.map(kinds, (kind) => {
       state.count += 1;
       return new FakeTrack(`track-${state.count}`, kind, `${source} ${kind}`);
     });
@@ -235,15 +235,18 @@ export const make = (options?: Options): Fixture => {
     return Promise.resolve(new FakeStream(`stream-${state.count}`, created));
   };
 
-  const hasInput = (kind: Device["kind"]) => Arr.some(state.devices, (d) => d.kind === kind);
+  const hasInput = (kind: Device["kind"]) =>
+    Array.some(state.devices, (device) => device.kind === kind);
 
   const platform: MediaDevicesLike = {
     addEventListener: (type, listener) => events.addEventListener(type, listener),
     removeEventListener: (type, listener) => events.removeEventListener(type, listener),
     getUserMedia: (constraints) => {
       requests.push({ method: "getUserMedia", constraints: Option.fromUndefinedOr(constraints) });
-      const kinds = Arr.filter(["audio", "video"] as const, (kind) => Boolean(constraints?.[kind]));
-      const missing = Arr.some(
+      const kinds = Array.filter(["audio", "video"] as const, (kind) =>
+        Boolean(constraints?.[kind]),
+      );
+      const missing = Array.some(
         kinds,
         (kind) => !hasInput(kind === "audio" ? "audioinput" : "videoinput"),
       );
@@ -292,21 +295,21 @@ export const make = (options?: Options): Fixture => {
             }),
           );
         }),
-      live: Effect.sync(() => Arr.filter(tracks, (track) => track.readyState === "live").length),
+      live: Effect.sync(() => Array.filter(tracks, (track) => track.readyState === "live").length),
       endTracks: (kind) =>
         Effect.sync(() => {
-          Arr.forEach(tracks, (track) => {
+          Array.forEach(tracks, (track) => {
             if (kind === undefined || track.kind === kind) track.end();
           });
-          Arr.forEach([...recorders], (active) => {
-            if (Arr.every(active.stream.tracks, (track) => track.readyState === "ended")) {
+          Array.forEach([...recorders], (active) => {
+            if (Array.every(active.stream.tracks, (track) => track.readyState === "ended")) {
               active.stop();
             }
           });
         }),
       deliver: (data) =>
-        Effect.sync(() => Arr.forEach(recorders, (active) => active.deliver(data))),
-      failRecording: Effect.sync(() => Arr.forEach([...recorders], (active) => active.fail())),
+        Effect.sync(() => Array.forEach(recorders, (active) => active.deliver(data))),
+      failRecording: Effect.sync(() => Array.forEach([...recorders], (active) => active.fail())),
       recording: Effect.sync(() => recorders.length),
       requests: Effect.sync(() => [...requests]),
     }),

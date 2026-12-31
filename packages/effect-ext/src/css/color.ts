@@ -8,12 +8,12 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 import * as Mix from "../internal/css/mix.ts";
 import { NAMED_COLORS } from "../internal/css/named-colors.ts";
 import * as Spaces from "../internal/css/spaces.ts";
@@ -221,8 +221,8 @@ const spaceArgs = (
   args: ReadonlyArray<Arg>,
   count: number,
 ): Option.Option<{ channels: ReadonlyArray<Arg>; alpha: Option.Option<Arg> }> => {
-  if (args.some((arg) => P.isTagged(arg, "Comma"))) return Option.none();
-  const slash = args.findIndex((arg) => P.isTagged(arg, "Delim") && arg.value === "/");
+  if (args.some((arg) => Predicate.isTagged(arg, "Comma"))) return Option.none();
+  const slash = args.findIndex((arg) => Predicate.isTagged(arg, "Delim") && arg.value === "/");
   const channels = slash < 0 ? args : args.slice(0, slash);
   const rest = slash < 0 ? [] : args.slice(slash + 1);
   if (channels.length !== count || (slash >= 0 && rest.length !== 1)) return Option.none();
@@ -236,7 +236,7 @@ const commaArgs = (
 ): Option.Option<{ channels: ReadonlyArray<Arg>; alpha: Option.Option<Arg> }> => {
   const values = args.filter((_, index) => index % 2 === 0);
   const commas = args.filter((_, index) => index % 2 === 1);
-  if (!commas.every((arg) => P.isTagged(arg, "Comma"))) return Option.none();
+  if (!commas.every((arg) => Predicate.isTagged(arg, "Comma"))) return Option.none();
   if (values.length < count || values.length > count + 1 || args.length !== values.length * 2 - 1) {
     return Option.none();
   }
@@ -247,7 +247,7 @@ const commaArgs = (
 };
 
 const isNone = (arg: Arg): boolean =>
-  P.isTagged(arg, "Ident") && Str.toLowerCase(arg.value) === "none";
+  Predicate.isTagged(arg, "Ident") && String.toLowerCase(arg.value) === "none";
 
 /** A `<number>` or `<percentage>` (scaled by `percent` per 1%), or `none` when allowed. */
 const numberOrPercentage = (
@@ -255,13 +255,13 @@ const numberOrPercentage = (
   percent: number,
   allowNone: boolean,
 ): Option.Option<Channel> => {
-  if (P.isTagged(arg, "Number")) return Option.some(arg.value);
-  if (P.isTagged(arg, "Percentage")) return Option.some(arg.value * percent);
+  if (Predicate.isTagged(arg, "Number")) return Option.some(arg.value);
+  if (Predicate.isTagged(arg, "Percentage")) return Option.some(arg.value * percent);
   if (allowNone && isNone(arg)) return Option.some("none");
   return Option.none();
 };
 
-const ANGLE_UNITS: R.ReadonlyRecord<string, number> = {
+const ANGLE_UNITS: Record.ReadonlyRecord<string, number> = {
   deg: 1,
   grad: 360 / 400,
   rad: 180 / Math.PI,
@@ -270,10 +270,13 @@ const ANGLE_UNITS: R.ReadonlyRecord<string, number> = {
 
 /** A `<hue>` in degrees, normalised to [0, 360), or `none` when allowed. */
 const hueChannel = (arg: Arg, allowNone: boolean): Option.Option<Channel> => {
-  const degrees = P.isTagged(arg, "Number")
+  const degrees = Predicate.isTagged(arg, "Number")
     ? Option.some(arg.value)
-    : P.isTagged(arg, "Dimension")
-      ? Option.map(R.get(ANGLE_UNITS, Str.toLowerCase(arg.unit)), (factor) => arg.value * factor)
+    : Predicate.isTagged(arg, "Dimension")
+      ? Option.map(
+          Record.get(ANGLE_UNITS, String.toLowerCase(arg.unit)),
+          (factor) => arg.value * factor,
+        )
       : Option.none();
   if (Option.isNone(degrees) && allowNone && isNone(arg)) return Option.some("none");
   return Option.map(degrees, (value) => ((value % 360) + 360) % 360);
@@ -301,7 +304,7 @@ const zero = (channel: Channel): number => (channel === "none" ? 0 : channel);
 const toRgb = (
   color: ({ readonly _tag: "Hsl" } & HslChannels) | ({ readonly _tag: "Hwb" } & HwbChannels),
 ) =>
-  P.isTagged(color, "Hsl")
+  Predicate.isTagged(color, "Hsl")
     ? srgbColor(
         Spaces.hslToSrgb([
           zero(color.hue),
@@ -334,7 +337,8 @@ const parseRgb = (args: ReadonlyArray<Arg>): Option.Option<Color> => {
     all([...channels.map((arg) => numberOrPercentage(arg, 2.55, true)), alphaOf(alpha, true)]),
   );
   const legacy = Option.flatMap(commaArgs(args), ({ channels, alpha }) => {
-    const allOf = (tag: "Number" | "Percentage") => channels.every((arg) => P.isTagged(arg, tag));
+    const allOf = (tag: "Number" | "Percentage") =>
+      channels.every((arg) => Predicate.isTagged(arg, tag));
     if (!allOf("Number") && !allOf("Percentage")) return Option.none();
     return all([
       ...channels.map((arg) => numberOrPercentage(arg, 2.55, false)),
@@ -367,23 +371,32 @@ const parseRgb = (args: ReadonlyArray<Arg>): Option.Option<Color> => {
 
 const parseHsl = (args: ReadonlyArray<Arg>): Option.Option<Color> => {
   const modern = Option.flatMap(spaceArgs(args, 3), ({ channels, alpha }) => {
-    const [h, s, l] = channels;
-    if (h === undefined || s === undefined || l === undefined) return Option.none();
+    const [firstComponentValue, secondComponentValue, thirdComponentValue] = channels;
+    if (
+      firstComponentValue === undefined ||
+      secondComponentValue === undefined ||
+      thirdComponentValue === undefined
+    )
+      return Option.none();
     return all([
-      hueChannel(h, true),
-      numberOrPercentage(s, 1, true),
-      numberOrPercentage(l, 1, true),
+      hueChannel(firstComponentValue, true),
+      numberOrPercentage(secondComponentValue, 1, true),
+      numberOrPercentage(thirdComponentValue, 1, true),
       alphaOf(alpha, true),
     ]);
   });
   const legacy = Option.flatMap(commaArgs(args), ({ channels, alpha }) => {
-    const [h, s, l] = channels;
-    if (h === undefined || !P.isTagged(s, "Percentage") || !P.isTagged(l, "Percentage"))
+    const [firstComponentValue, secondComponentValue, thirdComponentValue] = channels;
+    if (
+      firstComponentValue === undefined ||
+      !Predicate.isTagged(secondComponentValue, "Percentage") ||
+      !Predicate.isTagged(thirdComponentValue, "Percentage")
+    )
       return Option.none();
     return all([
-      hueChannel(h, false),
-      Option.some(s.value),
-      Option.some(l.value),
+      hueChannel(firstComponentValue, false),
+      Option.some(secondComponentValue.value),
+      Option.some(thirdComponentValue.value),
       alphaOf(alpha, false),
     ]);
   });
@@ -402,12 +415,17 @@ const parseHsl = (args: ReadonlyArray<Arg>): Option.Option<Color> => {
 const parseHwb = (args: ReadonlyArray<Arg>): Option.Option<Color> =>
   Option.map(
     Option.flatMap(spaceArgs(args, 3), ({ channels, alpha }) => {
-      const [h, w, b] = channels;
-      if (h === undefined || w === undefined || b === undefined) return Option.none();
+      const [firstComponentValue, secondComponentValue, thirdComponentValue] = channels;
+      if (
+        firstComponentValue === undefined ||
+        secondComponentValue === undefined ||
+        thirdComponentValue === undefined
+      )
+        return Option.none();
       return all([
-        hueChannel(h, true),
-        numberOrPercentage(w, 1, true),
-        numberOrPercentage(b, 1, true),
+        hueChannel(firstComponentValue, true),
+        numberOrPercentage(secondComponentValue, 1, true),
+        numberOrPercentage(thirdComponentValue, 1, true),
         alphaOf(alpha, true),
       ]);
     }),
@@ -437,20 +455,25 @@ const parseLabLike = (
 ): Option.Option<Color> =>
   Option.map(
     Option.flatMap(spaceArgs(args, 3), ({ channels, alpha }) => {
-      const [l, a, b] = channels;
-      if (l === undefined || a === undefined || b === undefined) return Option.none();
+      const [firstComponentValue, secondComponentValue, thirdComponentValue] = channels;
+      if (
+        firstComponentValue === undefined ||
+        secondComponentValue === undefined ||
+        thirdComponentValue === undefined
+      )
+        return Option.none();
       return all([
-        numberOrPercentage(l, lightnessPercent, true),
-        numberOrPercentage(a, axisPercent, true),
-        numberOrPercentage(b, axisPercent, true),
+        numberOrPercentage(firstComponentValue, lightnessPercent, true),
+        numberOrPercentage(secondComponentValue, axisPercent, true),
+        numberOrPercentage(thirdComponentValue, axisPercent, true),
         alphaOf(alpha, true),
       ]);
     }),
-    ([lightness, a, b, alpha]) => ({
+    ([lightness, firstChannel, secondChannel, alpha]) => ({
       _tag: tag,
       lightness: clampLightness(lightness ?? 0, lightnessPercent * 100),
-      a: a ?? 0,
-      b: b ?? 0,
+      a: firstChannel ?? 0,
+      b: secondChannel ?? 0,
       alpha: alpha ?? 1,
     }),
   );
@@ -464,12 +487,17 @@ const parseLchLike = (
 ): Option.Option<Color> =>
   Option.map(
     Option.flatMap(spaceArgs(args, 3), ({ channels, alpha }) => {
-      const [l, c, h] = channels;
-      if (l === undefined || c === undefined || h === undefined) return Option.none();
+      const [firstComponentValue, secondComponentValue, thirdComponentValue] = channels;
+      if (
+        firstComponentValue === undefined ||
+        secondComponentValue === undefined ||
+        thirdComponentValue === undefined
+      )
+        return Option.none();
       return all([
-        numberOrPercentage(l, lightnessPercent, true),
-        numberOrPercentage(c, chromaPercent, true),
-        hueChannel(h, true),
+        numberOrPercentage(firstComponentValue, lightnessPercent, true),
+        numberOrPercentage(secondComponentValue, chromaPercent, true),
+        hueChannel(thirdComponentValue, true),
         alphaOf(alpha, true),
       ]);
     }),
@@ -482,7 +510,7 @@ const parseLchLike = (
     }),
   );
 
-const SPACES: R.ReadonlyRecord<string, PredefinedSpace> = {
+const SPACES: Record.ReadonlyRecord<string, PredefinedSpace> = {
   srgb: "srgb",
   "srgb-linear": "srgb-linear",
   "display-p3": "display-p3",
@@ -497,11 +525,11 @@ const SPACES: R.ReadonlyRecord<string, PredefinedSpace> = {
 
 const parseColorFunction = (args: ReadonlyArray<Arg>): Option.Option<Color> => {
   const [first, ...rest] = args;
-  if (!P.isTagged(first, "Ident")) return Option.none();
+  if (!Predicate.isTagged(first, "Ident")) return Option.none();
   if (first.value.startsWith("--") && first.value.length > 2) {
     return parseCustomColor(first.value, rest);
   }
-  return Option.flatMap(R.get(SPACES, Str.toLowerCase(first.value)), (space) =>
+  return Option.flatMap(Record.get(SPACES, String.toLowerCase(first.value)), (space) =>
     Option.map(
       Option.flatMap(spaceArgs(rest, 3), ({ channels, alpha }) =>
         all([...channels.map((arg) => numberOrPercentage(arg, 0.01, true)), alphaOf(alpha, true)]),
@@ -529,7 +557,7 @@ const parseDeviceCmyk = (args: ReadonlyArray<Arg>): Option.Option<Color> => {
     all([...channels.map((arg) => numberOrPercentage(arg, 0.01, true)), alphaOf(alpha, true)]),
   );
   const legacy = Option.flatMap(commaArgs(args, 4), ({ channels, alpha }) =>
-    channels.every((arg) => P.isTagged(arg, "Number"))
+    channels.every((arg) => Predicate.isTagged(arg, "Number"))
       ? all([...channels.map((arg) => numberOrPercentage(arg, 1, false)), alphaOf(alpha, false)])
       : Option.none(),
   );
@@ -551,7 +579,7 @@ const parseDeviceCmyk = (args: ReadonlyArray<Arg>): Option.Option<Color> => {
  * then one or more numbers or percentages (or `none`), as written.
  */
 const parseCustomColor = (space: string, rest: ReadonlyArray<Arg>): Option.Option<Color> => {
-  const slash = rest.findIndex((arg) => P.isTagged(arg, "Delim") && arg.value === "/");
+  const slash = rest.findIndex((arg) => Predicate.isTagged(arg, "Delim") && arg.value === "/");
   const count = slash < 0 ? rest.length : slash;
   if (count === 0) return Option.none();
   return Option.map(
@@ -567,7 +595,7 @@ const parseCustomColor = (space: string, rest: ReadonlyArray<Arg>): Option.Optio
 
 /** The arguments split at top-level commas, each without surrounding whitespace. */
 const commaSeparated = (args: ReadonlyArray<Arg>): ReadonlyArray<ReadonlyArray<Arg>> => {
-  const commas = args.flatMap((arg, index) => (P.isTagged(arg, "Comma") ? [index] : []));
+  const commas = args.flatMap((arg, index) => (Predicate.isTagged(arg, "Comma") ? [index] : []));
   return [-1, ...commas].map((start, group) => args.slice(start + 1, commas[group] ?? args.length));
 };
 
@@ -590,15 +618,15 @@ const HUE_METHODS: ReadonlyArray<HueMethod> = ["shorter", "longer", "increasing"
 
 /** The lowercased identifier at `index` in `group`, if there is one. */
 const keywordAt = (group: ReadonlyArray<Arg>, index: number): Option.Option<string> =>
-  Option.flatMap(Arr.get(group, index), (arg) =>
-    P.isTagged(arg, "Ident") ? Option.some(Str.toLowerCase(arg.value)) : Option.none(),
+  Option.flatMap(Array.get(group, index), (arg) =>
+    Predicate.isTagged(arg, "Ident") ? Option.some(String.toLowerCase(arg.value)) : Option.none(),
   );
 
 const interpolationSpace = (name: string): Option.Option<InterpolationSpace> =>
-  Option.orElse(R.get(SPACES, name), () => Arr.findFirst(MIX_SPACES, (one) => one === name));
+  Option.orElse(Record.get(SPACES, name), () => Array.findFirst(MIX_SPACES, (one) => one === name));
 
 const hueMethod = (name: string): Option.Option<HueMethod> =>
-  Arr.findFirst(HUE_METHODS, (one) => one === name);
+  Array.findFirst(HUE_METHODS, (one) => one === name);
 
 /** `in <space> [<hue-method> hue]`, the hue method only for a polar space. */
 const interpolationMethod = (
@@ -618,17 +646,17 @@ const interpolationMethod = (
 
 /** A percentage from 0% to 100%. */
 const mixPercentage = (arg: Arg): Option.Option<number> =>
-  P.isTagged(arg, "Percentage") && arg.value >= 0 && arg.value <= 100
+  Predicate.isTagged(arg, "Percentage") && arg.value >= 0 && arg.value <= 100
     ? Option.some(arg.value)
     : Option.none();
 
 /** `<color> <percentage>?` or `<percentage> <color>`. */
 const mixComponent = (group: ReadonlyArray<Arg>): Option.Option<MixComponent> => {
   const [first, second, ...rest] = group;
-  if (first === undefined || Arr.isReadonlyArrayNonEmpty(rest)) return Option.none();
+  if (first === undefined || Array.isReadonlyArrayNonEmpty(rest)) return Option.none();
   if (second === undefined)
     return Option.map(parse(first), (color) => ({ color, percentage: Option.none() }));
-  const leading = P.isTagged(first, "Percentage");
+  const leading = Predicate.isTagged(first, "Percentage");
   return Option.map(
     Option.all([parse(leading ? second : first), mixPercentage(leading ? first : second)]),
     ([color, percentage]) => ({ color, percentage: Option.some(percentage) }),
@@ -645,7 +673,7 @@ const parseColorMix = (args: ReadonlyArray<Arg>): Option.Option<Color> => {
   const [head = []] = groups;
   const method = interpolationMethod(head);
   const colors = Option.isSome(method) ? groups.slice(1) : groups;
-  if (Arr.isReadonlyArrayEmpty(colors)) return Option.none();
+  if (Array.isReadonlyArrayEmpty(colors)) return Option.none();
   const { space, hue } = Option.getOrElse(method, () => ({
     space: "oklab" as const,
     hue: "shorter" as const,
@@ -658,28 +686,31 @@ const parseColorMix = (args: ReadonlyArray<Arg>): Option.Option<Color> => {
   }));
 };
 
-const FUNCTIONS: R.ReadonlyRecord<string, (args: ReadonlyArray<Arg>) => Option.Option<Color>> = {
-  rgb: parseRgb,
-  rgba: parseRgb,
-  hsl: parseHsl,
-  hsla: parseHsl,
-  hwb: parseHwb,
-  lab: (args) => parseLabLike("Lab", 1, 1.25, args),
-  oklab: (args) => parseLabLike("Oklab", 0.01, 0.004, args),
-  lch: (args) => parseLchLike("Lch", 1, 1.5, args),
-  oklch: (args) => parseLchLike("Oklch", 0.01, 0.004, args),
-  color: parseColorFunction,
-  "device-cmyk": parseDeviceCmyk,
-  "light-dark": parseLightDark,
-  "color-mix": parseColorMix,
-};
+const FUNCTIONS: Record.ReadonlyRecord<string, (args: ReadonlyArray<Arg>) => Option.Option<Color>> =
+  {
+    rgb: parseRgb,
+    rgba: parseRgb,
+    hsl: parseHsl,
+    hsla: parseHsl,
+    hwb: parseHwb,
+    lab: (args) => parseLabLike("Lab", 1, 1.25, args),
+    oklab: (args) => parseLabLike("Oklab", 0.01, 0.004, args),
+    lch: (args) => parseLchLike("Lch", 1, 1.5, args),
+    oklch: (args) => parseLchLike("Oklch", 0.01, 0.004, args),
+    color: parseColorFunction,
+    "device-cmyk": parseDeviceCmyk,
+    "light-dark": parseLightDark,
+    "color-mix": parseColorMix,
+  };
 
 const HEX = /^(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 const parseHex = (value: string): Option.Option<Color> => {
   if (!HEX.test(value)) return Option.none();
   const digits =
-    value.length <= 4 ? Array.from(value, (digit) => digit + digit) : (value.match(/../g) ?? []);
+    value.length <= 4
+      ? globalThis.Array.from(value, (digit) => digit + digit)
+      : (value.match(/../g) ?? []);
   const [red = 0, green = 0, blue = 0, alpha = 255] = digits.map((pair) =>
     Number.parseInt(pair, 16),
   );
@@ -692,7 +723,7 @@ const parseKeyword = (value: string): Option.Option<Color> => {
     return Option.some({ _tag: "Named", name, red: 0, green: 0, blue: 0, alpha: 0 });
   if (name === "currentcolor") return Option.some({ _tag: "CurrentColor" });
   return Option.map(
-    R.get<string, readonly [number, number, number]>(NAMED_COLORS, name),
+    Record.get<string, readonly [number, number, number]>(NAMED_COLORS, name),
     ([red, green, blue]) => ({ _tag: "Named" as const, name, red, green, blue, alpha: 1 }),
   );
 };
@@ -717,16 +748,17 @@ const parseKeyword = (value: string): Option.Option<Color> => {
  * @category parsing
  */
 export const parse = (input: string | ComponentValue): Option.Option<Color> => {
-  const value = P.isString(input) ? parseComponentValue(input) : input;
-  if (P.isTagged(value, "Ident")) return parseKeyword(value.value);
-  if (P.isTagged(value, "Hash")) return parseHex(value.value);
-  if (!P.isTagged(value, "Func")) return Option.none();
+  const value = Predicate.isString(input) ? parseComponentValue(input) : input;
+  if (Predicate.isTagged(value, "Ident")) return parseKeyword(value.value);
+  if (Predicate.isTagged(value, "Hash")) return parseHex(value.value);
+  if (!Predicate.isTagged(value, "Func")) return Option.none();
   return Option.flatMap(
-    R.get(
+    Record.get(
       FUNCTIONS,
       value.name.replace(/[A-Z]/g, (letter) => letter.toLowerCase()),
     ),
-    (parseFunction) => parseFunction(value.value.filter((arg) => !P.isTagged(arg, "Whitespace"))),
+    (parseFunction) =>
+      parseFunction(value.value.filter((arg) => !Predicate.isTagged(arg, "Whitespace"))),
   );
 };
 
@@ -736,7 +768,7 @@ export const parse = (input: string | ComponentValue): Option.Option<Color> => {
 const number = (value: Channel): string => {
   if (value === "none") return "none";
   const rounded = Math.round((value + 1e-7) * 1e6) / 1e6;
-  return String(rounded === 0 ? 0 : rounded);
+  return globalThis.String(rounded === 0 ? 0 : rounded);
 };
 
 const withAlpha = (alpha: Channel): string => (alpha === 1 ? "" : ` / ${number(alpha)}`);
@@ -751,7 +783,7 @@ const serializeRgb = (rgb: {
   readonly alpha: number;
 }): string => {
   const channels = [rgb.red, rgb.green, rgb.blue].map((value) =>
-    String(Math.round(Number(clampByte(value).toFixed(6)))),
+    globalThis.String(Math.round(Number(clampByte(value).toFixed(6)))),
   );
   return rgb.alpha === 1
     ? `rgb(${channels.join(", ")})`
@@ -765,10 +797,10 @@ const percent = (channel: Channel): string =>
   channel === "none" ? channel : `${number(channel)}%`;
 
 const serializeLab = (color: LabChannels & { readonly _tag: "Lab" | "Oklab" }): string =>
-  `${Str.toLowerCase(color._tag)}(${number(color.lightness)} ${number(color.a)} ${number(color.b)}${withAlpha(color.alpha)})`;
+  `${String.toLowerCase(color._tag)}(${number(color.lightness)} ${number(color.a)} ${number(color.b)}${withAlpha(color.alpha)})`;
 
 const serializeLch = (color: LchChannels & { readonly _tag: "Lch" | "Oklch" }): string =>
-  `${Str.toLowerCase(color._tag)}(${number(color.lightness)} ${number(color.chroma)} ${number(color.hue)}${withAlpha(color.alpha)})`;
+  `${String.toLowerCase(color._tag)}(${number(color.lightness)} ${number(color.chroma)} ${number(color.hue)}${withAlpha(color.alpha)})`;
 
 /**
  * The percentages a mix serialises with (CSS Color 5 §3.3): a missing one
@@ -914,10 +946,10 @@ export interface Srgb {
  * @category converting
  */
 export const toSrgb = (color: Color): Option.Option<Srgb> => {
-  if (P.isTagged(color, "Hsl") || P.isTagged(color, "Hwb")) {
+  if (Predicate.isTagged(color, "Hsl") || Predicate.isTagged(color, "Hwb")) {
     return toSrgb(toRgb(color));
   }
-  if (P.isTagged(color, "Rgb") || P.isTagged(color, "Named")) {
+  if (Predicate.isTagged(color, "Rgb") || Predicate.isTagged(color, "Named")) {
     return Option.some({
       red: color.red / 255,
       green: color.green / 255,
@@ -1051,7 +1083,7 @@ const resolveMix = (mix: {
       color: Mix.toSpace(color, mix.space),
       percentage: percentages[index] ?? 0,
     }));
-    return Arr.isReadonlyArrayNonEmpty(parts)
+    return Array.isReadonlyArrayNonEmpty(parts)
       ? Option.some(fromWorking(Mix.mix(parts, mix.hue)))
       : Option.none();
   });
@@ -1081,4 +1113,4 @@ const resolveMix = (mix: {
  * @category converting
  */
 export const resolve = (color: Color): Option.Option<Color> =>
-  P.isTagged(color, "ColorMix") ? resolveMix(color) : Option.some(color);
+  Predicate.isTagged(color, "ColorMix") ? resolveMix(color) : Option.some(color);

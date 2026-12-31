@@ -10,7 +10,7 @@
  *
  * @since 0.15.0
  */
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import {
@@ -332,7 +332,7 @@ export const serializeDictionary = (
 
 const fromString = <A>(
   name: string,
-  is: P.Refinement<unknown, A>,
+  is: Predicate.Refinement<unknown, A>,
   decode: (input: string) => Result.Result<A, StructuredFieldError>,
   encode: (value: A) => Result.Result<string, StructuredFieldError>,
 ) =>
@@ -344,20 +344,23 @@ const fromString = <A>(
     encode,
   });
 
-const isParameters = (u: unknown): u is Parameters => u instanceof Map;
-const isItem: P.Refinement<unknown, Item> = (u): u is Item =>
-  P.isTagged(u, "Item") && P.hasProperty(u, "params") && isParameters(u.params);
-const isInnerList: P.Refinement<unknown, InnerList> = (u): u is InnerList =>
-  P.isTagged(u, "InnerList") &&
-  P.hasProperty(u, "items") &&
-  Array.isArray(u.items) &&
-  u.items.every(isItem) &&
-  P.hasProperty(u, "params") &&
-  isParameters(u.params);
-const isMember: P.Refinement<unknown, Member> = P.or(isItem, isInnerList);
-const isList: P.Refinement<unknown, List> = (u): u is List => Array.isArray(u) && u.every(isMember);
-const isDictionary: P.Refinement<unknown, Dictionary> = (u): u is Dictionary =>
-  u instanceof Map && [...u.values()].every(isMember);
+const isParameters = (input: unknown): input is Parameters => input instanceof Map;
+const isItem: Predicate.Refinement<unknown, Item> = (input): input is Item =>
+  Predicate.isTagged(input, "Item") &&
+  Predicate.hasProperty(input, "params") &&
+  isParameters(input.params);
+const isInnerList: Predicate.Refinement<unknown, InnerList> = (input): input is InnerList =>
+  Predicate.isTagged(input, "InnerList") &&
+  Predicate.hasProperty(input, "items") &&
+  Array.isArray(input.items) &&
+  input.items.every(isItem) &&
+  Predicate.hasProperty(input, "params") &&
+  isParameters(input.params);
+const isMember: Predicate.Refinement<unknown, Member> = Predicate.or(isItem, isInnerList);
+const isList: Predicate.Refinement<unknown, List> = (input): input is List =>
+  Array.isArray(input) && input.every(isMember);
+const isDictionary: Predicate.Refinement<unknown, Dictionary> = (input): input is Dictionary =>
+  input instanceof Map && [...input.values()].every(isMember);
 
 /**
  * A `Schema` from an Item field to an {@link Item}; encodes with

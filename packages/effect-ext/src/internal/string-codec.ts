@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import type * as P from "effect/Predicate";
+import type * as Predicate from "effect/Predicate";
 import type * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
@@ -17,7 +17,7 @@ interface Described {
 export const stringCodec = <A>(options: {
   readonly identifier: string;
   readonly expected: string;
-  readonly is: P.Refinement<unknown, A>;
+  readonly is: Predicate.Refinement<unknown, A>;
   readonly decode: (input: string) => Result.Result<A, Described>;
   readonly encode: (value: A) => Result.Result<string, Described>;
 }) => {

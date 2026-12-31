@@ -54,8 +54,8 @@ const parsed = (): Captured => {
 const parse = (args: ReadonlyArray<string>) =>
   Command.runWith(probeCommand, { version: "0.0.0" })(args);
 
-layer(NodeServices.layer)("cli/Flags — run command parsing", (t) => {
-  t.effect(
+layer(NodeServices.layer)("cli/Flags — run command parsing", (test) => {
+  test.effect(
     "defaults: no globs, no trials/concurrency/filter override, force off, no reporter selection, default out",
     () =>
       Effect.gen(function* () {
@@ -71,7 +71,7 @@ layer(NodeServices.layer)("cli/Flags — run command parsing", (t) => {
       }),
   );
 
-  t.effect("parses variadic positional globs", () =>
+  test.effect("parses variadic positional globs", () =>
     Effect.gen(function* () {
       yield* parse(["packages/jobs/evals/*.eval.ts", "packages/ai/evals/*.eval.ts"]);
 
@@ -82,7 +82,7 @@ layer(NodeServices.layer)("cli/Flags — run command parsing", (t) => {
     }),
   );
 
-  t.effect("parses --trials and --concurrency as integers", () =>
+  test.effect("parses --trials and --concurrency as integers", () =>
     Effect.gen(function* () {
       yield* parse(["--trials", "5", "--concurrency", "2"]);
 
@@ -91,35 +91,35 @@ layer(NodeServices.layer)("cli/Flags — run command parsing", (t) => {
     }),
   );
 
-  t.effect("parses --force", () =>
+  test.effect("parses --force", () =>
     Effect.gen(function* () {
       yield* parse(["--force"]);
       expect(parsed().force).toBe(true);
     }),
   );
 
-  t.effect("parses repeated --reporter flags", () =>
+  test.effect("parses repeated --reporter flags", () =>
     Effect.gen(function* () {
       yield* parse(["--reporter", "terminal", "--reporter", "json"]);
       expect(parsed().reporter).toEqual(["terminal", "json"]);
     }),
   );
 
-  t.effect("parses --filter", () =>
+  test.effect("parses --filter", () =>
     Effect.gen(function* () {
       yield* parse(["--filter", "translation"]);
       expect(Option.getOrUndefined(parsed().filter)).toBe("translation");
     }),
   );
 
-  t.effect("parses --out, overriding the default", () =>
+  test.effect("parses --out, overriding the default", () =>
     Effect.gen(function* () {
       yield* parse(["--out", "./tmp/report.json"]);
       expect(parsed().out).toBe("./tmp/report.json");
     }),
   );
 
-  t.effect("parses flags together with globs", () =>
+  test.effect("parses flags together with globs", () =>
     Effect.gen(function* () {
       yield* parse(["--trials", "3", "--force", "packages/jobs/evals/*.eval.ts"]);
 

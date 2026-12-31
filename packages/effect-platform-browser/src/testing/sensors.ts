@@ -5,7 +5,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -100,14 +100,14 @@ export const make = (options?: Options): Fixture => {
   const running: Array<Running> = [];
   const refusals: Array<string> = [];
   const constructors: Types.Mutable<SensorConstructors> = {};
-  Arr.forEach(options?.sensors ?? EVERY, (name) => {
+  Array.forEach(options?.sensors ?? EVERY, (name) => {
     constructors[name] = class extends EventTarget implements SensorLike {
       // The platform's own, before the first reading.
       readonly timestamp = null;
       readonly #options: SensorOptions;
       constructor(init: SensorOptions = {}) {
         super();
-        Arr.forEach(refusals.splice(0, 1), (refusal) => {
+        Array.forEach(refusals.splice(0, 1), (refusal) => {
           throw new DOMException("Refused", refusal);
         });
         this.#options = init;
@@ -118,24 +118,28 @@ export const make = (options?: Options): Fixture => {
         this.dispatchEvent(new Event("reading"));
       }
       stop(): void {
-        running.splice(0, running.length, ...Arr.filter(running, ({ sensor }) => sensor !== this));
+        running.splice(
+          0,
+          running.length,
+          ...Array.filter(running, ({ sensor }) => sensor !== this),
+        );
       }
     };
   });
-  const of = (sensor: keyof Readings) => Arr.filter(running, ({ name }) => name === sensor);
+  const of = (sensor: keyof Readings) => Array.filter(running, ({ name }) => name === sensor);
   return {
     sensors: makeSensors(constructors),
     control: Control.of({
       read: (name, reading) =>
         Effect.sync(() =>
-          Arr.forEach(of(name), ({ sensor }) => {
+          Array.forEach(of(name), ({ sensor }) => {
             Object.assign(sensor, reading);
             sensor.dispatchEvent(new Event("reading"));
           }),
         ),
       fail: (name, exception) =>
         Effect.sync(() =>
-          Arr.forEach(of(name), ({ sensor }) => {
+          Array.forEach(of(name), ({ sensor }) => {
             const error = new DOMException("Stopped", exception);
             sensor.dispatchEvent(Object.assign(new Event("error"), { error }));
           }),
@@ -144,7 +148,7 @@ export const make = (options?: Options): Fixture => {
         Effect.sync(() => {
           refusals.push(name);
         }),
-      running: (name) => Effect.sync(() => Arr.map(of(name), (sensor) => sensor.options)),
+      running: (name) => Effect.sync(() => Array.map(of(name), (sensor) => sensor.options)),
     }),
   };
 };

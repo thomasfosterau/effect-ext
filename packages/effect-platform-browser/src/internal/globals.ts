@@ -8,10 +8,10 @@
  * not (reading a missing one off `globalThis` is `undefined`, never a
  * throw), so each read is an `Option`, `None` where the global is missing.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import type * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
 import type { AudioElementLike, AudioOutputLike } from "../AudioOutput.ts";
@@ -87,7 +87,7 @@ export const ambientBroadcastChannel = (): Option.Option<typeof globalThis.Broad
  * not one.
  */
 export const ambientEventTarget = (): Option.Option<EventTarget> =>
-  P.isFunction(globalThis.addEventListener) ? Option.some(globalThis) : Option.none();
+  Predicate.isFunction(globalThis.addEventListener) ? Option.some(globalThis) : Option.none();
 
 /** `globalThis.IdleDetector`, where the agent has one (Chromium, in a window or a dedicated worker). */
 export const ambientIdleDetector = (): Option.Option<IdleDetectorLike> => {
@@ -144,7 +144,7 @@ export const ambientHistory = (): Option.Option<History> =>
 /** `globalThis.location`, where the context is a window (a worker's has no `assign`). */
 export const ambientLocation = (): Option.Option<Location> =>
   Option.filter(Option.fromUndefinedOr(globalThis.location), (location) =>
-    P.hasProperty(location, "assign"),
+    Predicate.hasProperty(location, "assign"),
   );
 
 /**
@@ -408,7 +408,7 @@ const ambientStorage = Option.liftThrowable(
 export const ambientStorageEvents = (): Option.Option<StorageEventsEnvironment> =>
   Option.map(ambientDocument(), () => ({
     window: globalThis,
-    ...R.getSomes({
+    ...Record.getSomes({
       local: ambientStorage("localStorage"),
       session: ambientStorage("sessionStorage"),
     }),
@@ -428,7 +428,7 @@ export const ambientWebAudio = (): Option.Option<WebAudioEnvironment> =>
     ([Realtime, Offline]) => ({
       context: (options) => new Realtime(options),
       offline: (options) => new Offline(options),
-      ...R.getSomes({
+      ...Record.getSomes({
         activation: Option.flatMap(ambientNavigator(), (navigator) =>
           Option.fromUndefinedOr<UserActivation>(navigator.userActivation),
         ),
@@ -512,9 +512,9 @@ interface DeviceEventStatics {
 export const ambientMotion = (): Option.Option<MotionEnvironment> => {
   const orientation = Option.fromUndefinedOr<DeviceEventStatics>(globalThis.DeviceOrientationEvent);
   const motion = Option.fromUndefinedOr<DeviceEventStatics>(globalThis.DeviceMotionEvent);
-  const statics = Arr.getSomes([orientation, motion]);
+  const statics = Array.getSomes([orientation, motion]);
   return Option.map(
-    Option.filter(ambientEventTarget(), () => Arr.isReadonlyArrayNonEmpty(statics)),
+    Option.filter(ambientEventTarget(), () => Array.isReadonlyArrayNonEmpty(statics)),
     (window) => ({
       window,
       supported: {
@@ -522,8 +522,8 @@ export const ambientMotion = (): Option.Option<MotionEnvironment> => {
         absolute: "ondeviceorientationabsolute" in globalThis,
         motion: Option.isSome(motion),
       },
-      permissions: Arr.getSomes(
-        Arr.map(statics, (constructor) =>
+      permissions: Array.getSomes(
+        Array.map(statics, (constructor) =>
           Option.map(
             Option.fromUndefinedOr(constructor.requestPermission),
             (ask) => () => ask.call(constructor),
@@ -538,7 +538,7 @@ export const ambientMotion = (): Option.Option<MotionEnvironment> => {
 export const ambientClipboardItem = (): Option.Option<{ supports(type: string): boolean }> =>
   Option.filter(
     Option.fromUndefinedOr<typeof globalThis.ClipboardItem>(globalThis.ClipboardItem),
-    (item) => P.hasProperty(item, "supports"),
+    (item) => Predicate.hasProperty(item, "supports"),
   );
 
 /** The document and its window, for view transitions. */
@@ -590,7 +590,8 @@ export const ambientScreens = (): Option.Option<ScreensEnvironment> => {
   return Option.map(Option.fromUndefinedOr(scope.getScreenDetails), (getScreenDetails) => ({
     getScreenDetails: getScreenDetails.bind(globalThis),
     isExtended: () =>
-      P.hasProperty(globalThis.screen, "isExtended") && globalThis.screen.isExtended === true,
+      Predicate.hasProperty(globalThis.screen, "isExtended") &&
+      globalThis.screen.isExtended === true,
   }));
 };
 

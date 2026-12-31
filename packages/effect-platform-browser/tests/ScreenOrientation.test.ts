@@ -32,6 +32,7 @@ describe("ScreenOrientation readings", () => {
           yield* control.rotate("landscape-primary");
           yield* control.rotate("landscape-primary");
           yield* control.rotate("landscape-secondary", 270);
+
           return { seen: yield* Fiber.join(seen), current: yield* ScreenOrientation.current };
         }),
       );
@@ -99,6 +100,7 @@ describe("ScreenOrientation.lock", () => {
               control.locked,
             ),
           );
+
           return { during, after: yield* control.locked };
         }),
       );
@@ -113,15 +115,18 @@ describe("ScreenOrientation.lock", () => {
           const control = yield* TestScreenOrientation.Control;
           yield* control.setRefusal("SecurityError");
           const refused = yield* Effect.flip(
-            Effect.scoped(ScreenOrientation.ScreenOrientation.use((o) => o.lock("portrait"))),
+            Effect.scoped(
+              ScreenOrientation.ScreenOrientation.use((options) => options.lock("portrait")),
+            ),
           );
           yield* control.setRefusal();
           const locked = yield* Effect.scoped(
             Effect.andThen(
-              ScreenOrientation.ScreenOrientation.use((o) => o.lock("portrait")),
+              ScreenOrientation.ScreenOrientation.use((options) => options.lock("portrait")),
               control.locked,
             ),
           );
+
           return { refused: refused.reason, locked };
         }),
       );
@@ -172,6 +177,7 @@ describe("ScreenOrientation.withLock", () => {
           const during = yield* Effect.all([orientation.locked, Fullscreen.element], {
             concurrency: 1,
           }).pipe(ScreenOrientation.withLock("landscape"), Fullscreen.withFullscreen(video));
+
           return {
             locked: during[0],
             fullscreen: Option.contains(during[1], video),

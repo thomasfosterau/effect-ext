@@ -29,7 +29,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -139,8 +139,8 @@ const generate = (options: SpeechModel.SpeechOptions) =>
 // ── Text-to-speech (one-shot) ─────────────────────────────────────────
 
 describe("ElevenLabsSpeechModel.generate", () => {
-  layer(speechLayer({ voiceId: "voice_1", modelId: "eleven_multilingual_v2" }))((t) => {
-    t.effect("posts to the text-to-speech endpoint with xi-api-key and decodes the audio", () =>
+  layer(speechLayer({ voiceId: "voice_1", modelId: "eleven_multilingual_v2" }))((test) => {
+    test.effect("posts to the text-to-speech endpoint with xi-api-key and decodes the audio", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1, 2, 3, 4)));
 
@@ -169,8 +169,8 @@ describe("ElevenLabsSpeechModel.generate", () => {
       voiceId: "default_voice",
       voiceSettings: { stability: 0.4, similarity_boost: 0.8 },
     }),
-  )((t) => {
-    t.effect("sends voice settings and a per-call voice override", () =>
+  )((test) => {
+    test.effect("sends voice settings and a per-call voice override", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(9)));
 
@@ -185,8 +185,8 @@ describe("ElevenLabsSpeechModel.generate", () => {
     );
   });
 
-  layer(speechLayer({ voiceId: "voice_1" }))((t) => {
-    t.effect("derives output_format from neutral format + sampleRate and its media type", () =>
+  layer(speechLayer({ voiceId: "voice_1" }))((test) => {
+    test.effect("derives output_format from neutral format + sampleRate and its media type", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1), Option.none()));
 
@@ -200,7 +200,7 @@ describe("ElevenLabsSpeechModel.generate", () => {
       }),
     );
 
-    t.effect("sends no output_format for a bare mp3 and falls back to the mpeg media type", () =>
+    test.effect("sends no output_format for a bare mp3 and falls back to the mpeg media type", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1), Option.none()));
 
@@ -214,8 +214,8 @@ describe("ElevenLabsSpeechModel.generate", () => {
     );
   });
 
-  layer(speechLayer({ voiceId: "v" }))((t) => {
-    t.effect("derives mp3_<rate>_128 from an mp3 format with a sample rate", () =>
+  layer(speechLayer({ voiceId: "v" }))((test) => {
+    test.effect("derives mp3_<rate>_128 from an mp3 format with a sample rate", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1)));
 
@@ -227,7 +227,7 @@ describe("ElevenLabsSpeechModel.generate", () => {
       }),
     );
 
-    t.effect("uses the bare codec when no sample rate is given", () =>
+    test.effect("uses the bare codec when no sample rate is given", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1), Option.none()));
 
@@ -240,7 +240,7 @@ describe("ElevenLabsSpeechModel.generate", () => {
       }),
     );
 
-    t.effect("omits optional body fields that are not configured", () =>
+    test.effect("omits optional body fields that are not configured", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1)));
 
@@ -251,8 +251,8 @@ describe("ElevenLabsSpeechModel.generate", () => {
     );
   });
 
-  layer(speechLayer({ voiceId: "v", outputFormat: "mp3_22050_32" }))((t) => {
-    t.effect("passes an explicit model output_format through unchanged", () =>
+  layer(speechLayer({ voiceId: "v", outputFormat: "mp3_22050_32" }))((test) => {
+    test.effect("passes an explicit model output_format through unchanged", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1)));
 
@@ -263,8 +263,8 @@ describe("ElevenLabsSpeechModel.generate", () => {
     );
   });
 
-  layer(speechLayer())((t) => {
-    t.effect("fails with an AiError when no voice id is available", () =>
+  layer(speechLayer())((test) => {
+    test.effect("fails with an AiError when no voice id is available", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => audioResponse(bytes(1)));
 
@@ -277,7 +277,7 @@ describe("ElevenLabsSpeechModel.generate", () => {
       }),
     );
 
-    t.effect("maps a 429 to a RateLimitError with its Retry-After delay", () =>
+    test.effect("maps a 429 to a RateLimitError with its Retry-After delay", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           Response.json(
@@ -297,7 +297,7 @@ describe("ElevenLabsSpeechModel.generate", () => {
       }),
     );
 
-    t.effect("rejects an empty audio buffer via the abstraction's validation", () =>
+    test.effect("rejects an empty audio buffer via the abstraction's validation", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => audioResponse(new Uint8Array(0)));
 
@@ -312,8 +312,8 @@ describe("ElevenLabsSpeechModel.generate", () => {
   });
 
   const keylessClient = ElevenLabsClient.layer({}).pipe(Layer.provide(FetchHttpClient.layer));
-  layer(ElevenLabsSpeechModel.layer().pipe(Layer.provide(keylessClient)))((t) => {
-    t.effect("omits the xi-api-key header when constructed without a key", () =>
+  layer(ElevenLabsSpeechModel.layer().pipe(Layer.provide(keylessClient)))((test) => {
+    test.effect("omits the xi-api-key header when constructed without a key", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1)));
 
@@ -355,8 +355,8 @@ const makeChunkedStream = (chunks: ReadonlyArray<Uint8Array>) => {
   return { body, state };
 };
 
-layer(speechLayer())("ElevenLabsSpeechModel.stream", (t) => {
-  t.effect("posts to the /stream endpoint and yields the audio as multiple chunks", () =>
+layer(speechLayer())("ElevenLabsSpeechModel.stream", (test) => {
+  test.effect("posts to the /stream endpoint and yields the audio as multiple chunks", () =>
     Effect.gen(function* () {
       const chunks = [bytes(1, 1), bytes(2, 2), bytes(3, 3)];
       const { body } = makeChunkedStream(chunks);
@@ -376,7 +376,7 @@ layer(speechLayer())("ElevenLabsSpeechModel.stream", (t) => {
     }),
   );
 
-  t.effect("fails the stream with an AiError when no voice id is available", () =>
+  test.effect("fails the stream with an AiError when no voice id is available", () =>
     Effect.gen(function* () {
       const { fetch } = makeFetch(() => audioResponse(bytes(1)));
 
@@ -389,9 +389,9 @@ layer(speechLayer())("ElevenLabsSpeechModel.stream", (t) => {
     }),
   );
 
-  t.effect("respects backpressure — a partial consumer does not drain the whole body", () =>
+  test.effect("respects backpressure — a partial consumer does not drain the whole body", () =>
     Effect.gen(function* () {
-      const chunks = Array.from({ length: 8 }, (_, i) => bytes(i));
+      const chunks = Array.from({ length: 8 }, (_, index) => bytes(index));
       const { body, state } = makeChunkedStream(chunks);
       const { fetch } = makeFetch(
         () => new Response(body, { status: 200, headers: { "content-type": "audio/mpeg" } }),
@@ -409,7 +409,7 @@ layer(speechLayer())("ElevenLabsSpeechModel.stream", (t) => {
     }),
   );
 
-  t.effect("aborts the in-flight HTTP stream when the consuming Effect is interrupted", () =>
+  test.effect("aborts the in-flight HTTP stream when the consuming Effect is interrupted", () =>
     Effect.gen(function* () {
       const state = { pulled: 0, cancelled: false };
       const first = bytes(7, 7, 7);
@@ -442,6 +442,7 @@ layer(speechLayer())("ElevenLabsSpeechModel.stream", (t) => {
         );
         yield* Deferred.await(latch);
         yield* Fiber.interrupt(fiber);
+
         return calls[0]?.signal ?? Option.none();
       }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
@@ -471,8 +472,8 @@ const recording = (data: Uint8Array | string | URL, mediaType = "audio/mpeg") =>
   audio: { mediaType, data },
 });
 
-layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
-  t.effect("uploads audio as multipart and maps the transcript, segments and language", () =>
+layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (test) => {
+  test.effect("uploads audio as multipart and maps the transcript, segments and language", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() => jsonResponse(scribeResponse()));
 
@@ -509,7 +510,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
     }),
   );
 
-  t.effect("leaves segments and duration unset for a transcript with no timed words", () =>
+  test.effect("leaves segments and duration unset for a transcript with no timed words", () =>
     Effect.gen(function* () {
       const { fetch } = makeFetch(() =>
         jsonResponse({
@@ -532,7 +533,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
     }),
   );
 
-  t.effect("decodes a base64 recording into the upload", () =>
+  test.effect("decodes a base64 recording into the upload", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() => jsonResponse(scribeResponse()));
 
@@ -551,7 +552,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
     }),
   );
 
-  t.effect("passes a URL recording as cloud_storage_url, uploading no file", () =>
+  test.effect("passes a URL recording as cloud_storage_url, uploading no file", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() => jsonResponse(scribeResponse()));
 
@@ -565,7 +566,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
     }),
   );
 
-  t.effect("refuses invalid base64 with an InvalidUserInputError, before any request", () =>
+  test.effect("refuses invalid base64 with an InvalidUserInputError, before any request", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() => jsonResponse(scribeResponse()));
 
@@ -580,7 +581,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
     }),
   );
 
-  t.effect("fails transcribeLive, which needs layerRealtime", () =>
+  test.effect("fails transcribeLive, which needs layerRealtime", () =>
     Effect.gen(function* () {
       const error = yield* expectFailureInstanceOf(
         Stream.runDrain(
@@ -595,7 +596,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
     }),
   );
 
-  t.effect("maps a transcript body that is not JSON at all to an InvalidOutputError", () =>
+  test.effect("maps a transcript body that is not JSON at all to an InvalidOutputError", () =>
     Effect.gen(function* () {
       const { fetch } = makeFetch(
         () =>
@@ -615,7 +616,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
     }),
   );
 
-  t.effect("maps a transcript body that does not decode to an AiError", () =>
+  test.effect("maps a transcript body that does not decode to an AiError", () =>
     Effect.gen(function* () {
       const { fetch } = makeFetch(() => jsonResponse({ text: 42 }));
 
@@ -629,7 +630,7 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
     }),
   );
 
-  t.effect("maps a non-2xx status to an AiError", () =>
+  test.effect("maps a non-2xx status to an AiError", () =>
     Effect.gen(function* () {
       const { fetch } = makeFetch(() => jsonResponse({ detail: "bad audio" }, 422));
 
@@ -646,8 +647,8 @@ layer(transcriptionLayer())("ElevenLabsTranscriptionModel.transcribe", (t) => {
 // ── Speech-to-speech (voice conversion) ───────────────────────────────
 
 describe("ElevenLabsVoiceConversionModel.convert", () => {
-  layer(voiceConversionLayer({ modelId: "eleven_multilingual_sts_v2" }))((t) => {
-    t.effect("uploads source audio as multipart and returns the re-voiced audio", () =>
+  layer(voiceConversionLayer({ modelId: "eleven_multilingual_sts_v2" }))((test) => {
+    test.effect("uploads source audio as multipart and returns the re-voiced audio", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(5, 6, 7)));
 
@@ -674,7 +675,7 @@ describe("ElevenLabsVoiceConversionModel.convert", () => {
       }),
     );
 
-    t.effect("collects a streamed source into one upload", () =>
+    test.effect("collects a streamed source into one upload", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(5)));
 
@@ -695,8 +696,8 @@ describe("ElevenLabsVoiceConversionModel.convert", () => {
     );
   });
 
-  layer(voiceConversionLayer({ voiceSettings: { stability: 0.3 } }))((t) => {
-    t.effect("threads an explicit output_format query and encodes voice settings", () =>
+  layer(voiceConversionLayer({ voiceSettings: { stability: 0.3 } }))((test) => {
+    test.effect("threads an explicit output_format query and encodes voice settings", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1)));
 
@@ -711,8 +712,8 @@ describe("ElevenLabsVoiceConversionModel.convert", () => {
     );
   });
 
-  layer(voiceConversionLayer())((t) => {
-    t.effect.each([
+  layer(voiceConversionLayer())((test) => {
+    test.effect.each([
       ["ulaw_8000", "audio/basic"],
       ["alaw_8000", "audio/x-alaw-basic"],
       ["opus_48000_64", "audio/opus"],
@@ -735,8 +736,8 @@ describe("ElevenLabsVoiceConversionModel.convert", () => {
     );
   });
 
-  layer(voiceConversionLayer())((t) => {
-    t.effect("maps a non-2xx status to an AiError", () =>
+  layer(voiceConversionLayer())((test) => {
+    test.effect("maps a non-2xx status to an AiError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ detail: "unknown voice" }, 404));
 
@@ -763,8 +764,8 @@ describe("ElevenLabsClient", () => {
     apiKey: Config.succeed(Redacted.make("cfg-key")),
     apiUrl: Config.succeed("https://gateway.example/eleven"),
   }).pipe(Layer.provide(FetchHttpClient.layer));
-  layer(ElevenLabsSpeechModel.layer().pipe(Layer.provide(configClient)))((t) => {
-    t.effect("routes through the apiUrl override (BYOK) from a Config-driven layer", () =>
+  layer(ElevenLabsSpeechModel.layer().pipe(Layer.provide(configClient)))((test) => {
+    test.effect("routes through the apiUrl override (BYOK) from a Config-driven layer", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1)));
 
@@ -783,8 +784,8 @@ describe("ElevenLabsClient", () => {
     transformClient: (httpClient) =>
       HttpClient.mapRequest(httpClient, HttpClientRequest.setHeader("x-test", "1")),
   }).pipe(Layer.provide(FetchHttpClient.layer));
-  layer(ElevenLabsSpeechModel.layer().pipe(Layer.provide(transformedClient)))((t) => {
-    t.effect("applies a transformClient to outgoing requests", () =>
+  layer(ElevenLabsSpeechModel.layer().pipe(Layer.provide(transformedClient)))((test) => {
+    test.effect("applies a transformClient to outgoing requests", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => audioResponse(bytes(1)));
 
@@ -797,8 +798,8 @@ describe("ElevenLabsClient", () => {
     );
   });
 
-  layer(speechLayer())((t) => {
-    t.effect("records the API key header redacted when headers are traced", () =>
+  layer(speechLayer())((test) => {
+    test.effect("records the API key header redacted when headers are traced", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => audioResponse(bytes(1)));
         const { tracer, spans } = recordingTracer();
@@ -819,7 +820,7 @@ describe("ElevenLabsClient", () => {
       }),
     );
 
-    t.effect("maps a transport failure to an AiError", () =>
+    test.effect("maps a transport failure to an AiError", () =>
       expectFailureInstanceOf(
         Effect.flatMap(SpeechModel.SpeechModel, (model) =>
           model.generate({ text: "hi", voice: "v" }),
@@ -836,14 +837,14 @@ const genAIAttributes = (
   spans: ReadonlyArray<{ readonly attributes: Map<string, unknown> }>,
   operation: string,
 ) =>
-  R.fromEntries(
+  Record.fromEntries(
     spans.find((span) => span.attributes.get("gen_ai.operation.name") === operation)?.attributes ??
       [],
   );
 
 describe("ElevenLabs telemetry", () => {
-  layer(speechLayer({ voiceId: "voice_1", modelId: "eleven_multilingual_v2" }))((t) => {
-    t.effect("writes the text-to-speech attributes on a generate span", () =>
+  layer(speechLayer({ voiceId: "voice_1", modelId: "eleven_multilingual_v2" }))((test) => {
+    test.effect("writes the text-to-speech attributes on a generate span", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => audioResponse(bytes(1)));
         const { tracer, spans } = recordingTracer();
@@ -860,7 +861,7 @@ describe("ElevenLabs telemetry", () => {
       }),
     );
 
-    t.effect("writes the text-to-speech attributes on a stream span", () =>
+    test.effect("writes the text-to-speech attributes on a stream span", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => audioResponse(bytes(1)));
         const { tracer, spans } = recordingTracer();
@@ -879,8 +880,8 @@ describe("ElevenLabs telemetry", () => {
     );
   });
 
-  layer(transcriptionLayer())((t) => {
-    t.effect("writes the speech-to-text attributes with the default model", () =>
+  layer(transcriptionLayer())((test) => {
+    test.effect("writes the speech-to-text attributes with the default model", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse(scribeResponse()));
         const { tracer, spans } = recordingTracer();
@@ -898,8 +899,8 @@ describe("ElevenLabs telemetry", () => {
     );
   });
 
-  layer(voiceConversionLayer({ modelId: "eleven_multilingual_sts_v2" }))((t) => {
-    t.effect("writes the speech-to-speech attributes", () =>
+  layer(voiceConversionLayer({ modelId: "eleven_multilingual_sts_v2" }))((test) => {
+    test.effect("writes the speech-to-speech attributes", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => audioResponse(bytes(1)));
         const { tracer, spans } = recordingTracer();

@@ -11,7 +11,7 @@ const some = <A>(value?: A): A => value ?? expect.unreachable("missing value");
 
 const reason = (content: string) =>
   Effect.map(Effect.exit(parse(content)), (exit) =>
-    Option.map(Exit.findErrorOption(exit), (e) => e.reason),
+    Option.map(Exit.findErrorOption(exit), (error) => error.reason),
   );
 
 const OPML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -71,7 +71,9 @@ describe("Opml.parse", () => {
   it.effect("lists every subscription once", () =>
     Effect.gen(function* () {
       const opml = yield* read(OPML);
-      expect(subscriptions(opml).map((s) => Option.getOrNull(s.text))).toEqual(["Example"]);
+      expect(
+        subscriptions(opml).map((subscription) => Option.getOrNull(subscription.text)),
+      ).toEqual(["Example"]);
     }),
   );
 

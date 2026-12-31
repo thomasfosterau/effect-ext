@@ -6,7 +6,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -126,4 +126,4 @@ export const fromStream = <E, R>(
   self: Stream.Stream<Uint8Array, E, R>,
   type = "",
 ): Effect.Effect<Blob, E, R> =>
-  Effect.map(Stream.runCollect(self), (chunks) => new Blob(Arr.map(chunks, unshared), { type }));
+  Effect.map(Stream.runCollect(self), (chunks) => new Blob(Array.map(chunks, unshared), { type }));

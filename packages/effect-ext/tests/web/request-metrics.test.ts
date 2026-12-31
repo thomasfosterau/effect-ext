@@ -5,7 +5,7 @@
  * that reads its session fails where a plain-object stub would not).
  */
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as HashSet from "effect/HashSet";
@@ -139,7 +139,7 @@ describe("withRequestMetrics", () => {
     const request = (queries: number) =>
       withRequestMetrics(
         () =>
-          Arr.reduce(Arr.range(1, queries), Promise.resolve(), (previous) =>
+          Array.reduce(Array.range(1, queries), Promise.resolve(), (previous) =>
             previous.then(() => {
               client.select();
               return tick();
@@ -149,8 +149,8 @@ describe("withRequestMetrics", () => {
       );
     await Promise.all([request(3), request(5)]);
     expect(
-      Arr.sort(
-        Arr.map(settled, (metrics) => metrics.count),
+      Array.sort(
+        Array.map(settled, (metrics) => metrics.count),
         Order.Number,
       ),
     ).toStrictEqual([3, 5]);

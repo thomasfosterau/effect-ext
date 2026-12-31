@@ -7,7 +7,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -164,7 +164,7 @@ export const make = (queryLocalFonts?: QueryLocalFontsLike): LocalFonts["Service
           query: (options) =>
             Effect.map(
               Effect.tryPromise({ try: () => queryLocalFonts(options), catch: rejected }),
-              Arr.map(toLocalFont),
+              Array.map(toLocalFont),
             ),
         },
   );

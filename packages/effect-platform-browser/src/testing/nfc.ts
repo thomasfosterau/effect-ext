@@ -5,12 +5,12 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import {
   make as makeNfc,
   type NdefMessageInput,
@@ -121,7 +121,7 @@ const toRecord = ({ data, ...record }: TagRecord): NdefRecordLike => ({
   ...record,
   data: Option.getOrNull(
     Option.map(Option.fromUndefinedOr(data), (payload) => {
-      const bytes = P.isString(payload) ? new TextEncoder().encode(payload) : payload;
+      const bytes = Predicate.isString(payload) ? new TextEncoder().encode(payload) : payload;
       return new DataView(bytes.slice().buffer);
     }),
   ),
@@ -220,7 +220,7 @@ export const make = (options?: Options): Fixture => {
       { overwrite, signal }: { readonly overwrite: boolean; readonly signal: AbortSignal },
     ): Promise<void> {
       return whenTapped(signal, (tag) => {
-        if (!overwrite && Arr.isReadonlyArrayNonEmpty(tag.records ?? [])) {
+        if (!overwrite && Array.isReadonlyArrayNonEmpty(tag.records ?? [])) {
           return Option.some(domError("NotAllowedError", "the tag has records"));
         }
         written.push(message);
@@ -238,7 +238,7 @@ export const make = (options?: Options): Fixture => {
   }
   // A scan that ends on this event leaves `scans`, so each is told from a copy.
   const emit = (type: string, event: NdefReadingEventLike): void =>
-    Arr.forEach([...scans], (scan) => scan.emit(type, event));
+    Array.forEach([...scans], (scan) => scan.emit(type, event));
   const NDEFReader: NdefReaderConstructorLike =
     options?.makeReadOnly === false ? Reader : LockingReader;
   return {
@@ -248,7 +248,7 @@ export const make = (options?: Options): Fixture => {
         Effect.sync(() => {
           emit("reading", {
             serialNumber: tag.serialNumber ?? "",
-            message: { records: Arr.map(tag.records ?? [], toRecord) },
+            message: { records: Array.map(tag.records ?? [], toRecord) },
           });
           settlePending(({ run, resolve, reject }) =>
             Option.match(run(tag), { onNone: resolve, onSome: reject }),

@@ -11,7 +11,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as WorkerRunner from "effect/workers/WorkerRunner";
 import {
   Caches,
@@ -112,7 +112,7 @@ describe("the ambient defaults", () => {
         Effect.service(WorkerRunner.WorkerRunnerPlatform),
         ServiceWorkerRunner.layer,
       );
-      expect(P.isFunction(platform.start)).toBe(true);
+      expect(Predicate.isFunction(platform.start)).toBe(true);
     }),
   );
 });

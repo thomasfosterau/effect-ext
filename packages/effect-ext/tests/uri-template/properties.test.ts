@@ -34,8 +34,8 @@ describe("UriTemplate properties", () => {
   it("expands any template with any values without throwing", () => {
     fc.assert(
       fc.property(template, variables, (source, values) => {
-        const expanded = Result.map(UriTemplate.parse(source), (t) =>
-          UriTemplate.expand(t, values),
+        const expanded = Result.map(UriTemplate.parse(source), (uriTemplate) =>
+          UriTemplate.expand(uriTemplate, values),
         );
         expect(Result.isSuccess(expanded)).toBe(true);
       }),
@@ -52,11 +52,11 @@ describe("UriTemplate properties", () => {
 
   it("expands simple expressions of unreserved text as plain substitution", () => {
     fc.assert(
-      fc.property(literal, unreserved, literal, unreserved, (l1, a, l2, b) => {
-        const expanded = Result.flatMap(UriTemplate.parse(`${l1}{a}${l2}{b}`), (t) =>
-          UriTemplate.expand(t, { a, b }),
+      fc.property(literal, unreserved, literal, unreserved, (l1, left, l2, right) => {
+        const expanded = Result.flatMap(UriTemplate.parse(`${l1}{a}${l2}{b}`), (uriTemplate) =>
+          UriTemplate.expand(uriTemplate, { a: left, b: right }),
         );
-        expect(expanded).toStrictEqual(Result.succeed(`${l1}${a}${l2}${b}`));
+        expect(expanded).toStrictEqual(Result.succeed(`${l1}${left}${l2}${right}`));
       }),
     );
   });

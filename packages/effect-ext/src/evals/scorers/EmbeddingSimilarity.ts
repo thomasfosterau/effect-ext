@@ -13,7 +13,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Number from "effect/Number";
 import { AiError, EmbeddingModel } from "effect/ai";
@@ -21,14 +21,14 @@ import * as Scorer from "../Scorer.ts";
 import type { StringCase } from "./StringCase.ts";
 
 /** Dot-product cosine similarity, `[-1, 1]`; `0` when either vector is the zero vector. */
-const cosineSimilarity = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): number => {
-  const { dot, normA, normB } = Arr.reduce(
-    Arr.zip(a, b),
+const cosineSimilarity = (left: ReadonlyArray<number>, right: ReadonlyArray<number>): number => {
+  const { dot, normA, normB } = Array.reduce(
+    Array.zip(left, right),
     { dot: 0, normA: 0, normB: 0 },
-    (sums, [x, y]) => ({
-      dot: sums.dot + x * y,
-      normA: sums.normA + x * x,
-      normB: sums.normB + y * y,
+    (sums, [xValue, yValue]) => ({
+      dot: sums.dot + xValue * yValue,
+      normA: sums.normA + xValue * xValue,
+      normB: sums.normB + yValue * yValue,
     }),
   );
   const denominator = Math.sqrt(normA) * Math.sqrt(normB);

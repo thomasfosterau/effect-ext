@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
@@ -26,7 +26,7 @@ const fakeSocket = (frames: ReadonlyArray<string>, closeCode = 1000) => {
       const pending = [...frames];
       return {
         pull: Effect.suspend(() =>
-          Arr.match(pending.splice(0), {
+          Array.match(pending.splice(0), {
             onEmpty: () => Effect.fail(closed),
             onNonEmpty: (batch) => Effect.succeed(batch),
           }),
@@ -142,7 +142,7 @@ describe("server", () => {
       ]);
       const connection = yield* SocketApi.server(Chat, socket, { framing: "ndjson" });
       const received = yield* Stream.runCollect(connection.messages);
-      expect(Arr.map(received, (say) => say.text)).toEqual(["a", "b"]);
+      expect(Array.map(received, (say) => say.text)).toEqual(["a", "b"]);
       yield* connection.send(
         new Said({
           text: "c",

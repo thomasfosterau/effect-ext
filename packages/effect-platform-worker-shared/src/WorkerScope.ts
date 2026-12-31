@@ -13,7 +13,7 @@ import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -136,7 +136,11 @@ export class WorkerScopeUnavailable extends Schema.TaggedError<
  */
 export const isInstanceOfGlobal = (value: unknown, name: string): boolean => {
   const realm: object = globalThis;
-  return P.hasProperty(realm, name) && P.isFunction(realm[name]) && value instanceof realm[name];
+  return (
+    Predicate.hasProperty(realm, name) &&
+    Predicate.isFunction(realm[name]) &&
+    value instanceof realm[name]
+  );
 };
 
 const isWorkerGlobalScope = (value: unknown): value is WorkerGlobalScopeLike =>
@@ -290,14 +294,14 @@ export const crossOriginIsolated: Effect.Effect<boolean, WorkerScopeUnavailable>
  * @category conversions
  */
 export const toUncaught = (type: string, event: unknown): Option.Option<Uncaught> => {
-  if (type === "unhandledrejection" && P.hasProperty(event, "reason")) {
+  if (type === "unhandledrejection" && Predicate.hasProperty(event, "reason")) {
     return Option.some(Uncaught.UnhandledRejection({ reason: event.reason }));
   }
-  if (type === "error" && P.hasProperty(event, "message")) {
+  if (type === "error" && Predicate.hasProperty(event, "message")) {
     return Option.some(
       Uncaught.Error({
-        message: P.isString(event.message) ? event.message : "",
-        error: P.hasProperty(event, "error") ? event.error : undefined,
+        message: Predicate.isString(event.message) ? event.message : "",
+        error: Predicate.hasProperty(event, "error") ? event.error : undefined,
       }),
     );
   }
@@ -345,7 +349,7 @@ export const uncaught: Stream.Stream<Uncaught, WorkerScopeUnavailable> = Stream.
     ).pipe(
       Stream.filterMap((event) =>
         Result.fromOption(
-          P.hasProperty(event, "rejection")
+          Predicate.hasProperty(event, "rejection")
             ? toUncaught("unhandledrejection", event.rejection)
             : toUncaught("error", event),
           () => event,

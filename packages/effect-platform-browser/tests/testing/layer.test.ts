@@ -144,6 +144,7 @@ describe("testing layer", () => {
             ],
             { concurrency: 1 },
           );
+
           return {
             locks: locks.supported,
             notifications: notifications.supported,

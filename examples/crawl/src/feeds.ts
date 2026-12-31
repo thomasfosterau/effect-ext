@@ -3,13 +3,13 @@
  * pastes (a feed, a show page, a home page) to the RSS, Atom or JSON feeds
  * behind it, each fetched and checked before it is offered.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { Xml } from "@thomasfosterau/effect-xml";
 import { fetchPage, hasToken, hrefs, isHtml, type Page, readHtml, resolveHref } from "./crawler.ts";
 
@@ -59,10 +59,10 @@ export interface DiscoverOptions {
 }
 
 const isMedia = (type: Option.Option<string>) =>
-  Option.exists(type, (value) => /^(audio|video)\//i.test(Str.trim(value)));
+  Option.exists(type, (value) => /^(audio|video)\//i.test(String.trim(value)));
 
 const nonEmpty = (value: Option.Option<string>) =>
-  Option.filter(Option.map(value, Str.trim), Str.isNonEmpty);
+  Option.filter(Option.map(value, String.trim), String.isNonEmpty);
 
 /** RFC 822 (RSS), RFC 3339 (Atom, JSON Feed) or W3CDTF (Dublin Core) dates, as `Date` reads them. */
 const dateOf = (value: Option.Option<string>): Option.Option<DateTime.Utc> =>
@@ -91,17 +91,17 @@ const xmlFeed = (url: string, document: Xml.XmlDocument): Option.Option<Feed> =>
   if (local === "rss") {
     return Option.map(root.child(Option.none(), "channel"), (channel) => {
       const items = channel.childElements(Option.none(), "item");
-      const enclosures = Arr.flatMap(items, (item) =>
+      const enclosures = Array.flatMap(items, (item) =>
         item.childElements(Option.none(), "enclosure"),
       );
-      const namespaced = Arr.some(channel.elements, (element) =>
+      const namespaced = Array.some(channel.elements, (element) =>
         Option.exists(element.name.namespace, (ns) => ns === ITUNES_NS || ns === PODCAST_NS),
       );
       return {
         url,
         format: "rss",
         title: nonEmpty(channel.text(Option.none(), "title")),
-        entries: Arr.map(items, (item) =>
+        entries: Array.map(items, (item) =>
           entryOf(url, {
             title: item.text(Option.none(), "title"),
             url: item.text(Option.none(), "link"),
@@ -111,25 +111,25 @@ const xmlFeed = (url: string, document: Xml.XmlDocument): Option.Option<Feed> =>
           }),
         ),
         podcast:
-          namespaced || Arr.some(enclosures, (enclosure) => isMedia(enclosure.attribute("type"))),
+          namespaced || Array.some(enclosures, (enclosure) => isMedia(enclosure.attribute("type"))),
       } satisfies Feed;
     });
   }
   if (local === "feed" && namespace === ATOM_NS) {
     const entries = root.childElements(Option.some(ATOM_NS), "entry");
-    const enclosures = Arr.filter(
-      Arr.flatMap(entries, (entry) => entry.childElements(Option.some(ATOM_NS), "link")),
+    const enclosures = Array.filter(
+      Array.flatMap(entries, (entry) => entry.childElements(Option.some(ATOM_NS), "link")),
       (link) => Option.contains(link.attribute("rel"), "enclosure"),
     );
     return Option.some({
       url,
       format: "atom",
       title: nonEmpty(root.text(Option.some(ATOM_NS), "title")),
-      entries: Arr.map(entries, (entry) =>
+      entries: Array.map(entries, (entry) =>
         entryOf(url, {
           title: entry.text(Option.some(ATOM_NS), "title"),
           url: Option.flatMap(
-            Arr.findFirst(
+            Array.findFirst(
               entry.childElements(Option.some(ATOM_NS), "link"),
               (link) => Option.getOrElse(link.attribute("rel"), () => "alternate") === "alternate",
             ),
@@ -140,7 +140,7 @@ const xmlFeed = (url: string, document: Xml.XmlDocument): Option.Option<Feed> =>
           ),
         }),
       ),
-      podcast: Arr.some(enclosures, (link) => isMedia(link.attribute("type"))),
+      podcast: Array.some(enclosures, (link) => isMedia(link.attribute("type"))),
     });
   }
   if (local === "RDF") {
@@ -152,7 +152,7 @@ const xmlFeed = (url: string, document: Xml.XmlDocument): Option.Option<Feed> =>
           channel.text(Option.some(RSS_1_NS), "title"),
         ),
       ),
-      entries: Arr.map(root.childElements(Option.some(RSS_1_NS), "item"), (item) =>
+      entries: Array.map(root.childElements(Option.some(RSS_1_NS), "item"), (item) =>
         entryOf(url, {
           title: item.text(Option.some(RSS_1_NS), "title"),
           url: item.text(Option.some(RSS_1_NS), "link"),
@@ -188,15 +188,15 @@ const jsonFeed = (url: string, body: string): Option.Option<Feed> =>
     url,
     format: "json",
     title: nonEmpty(Option.fromNullishOr(document.title)),
-    entries: Arr.map(document.items, (item) =>
+    entries: Array.map(document.items, (item) =>
       entryOf(url, {
         title: Option.fromNullishOr(item.title),
         url: Option.fromNullishOr(item.url),
         published: Option.fromNullishOr(item.date_published),
       }),
     ),
-    podcast: Arr.some(document.items, (item) =>
-      Arr.some(item.attachments ?? [], (attachment) =>
+    podcast: Array.some(document.items, (item) =>
+      Array.some(item.attachments ?? [], (attachment) =>
         isMedia(Option.fromNullishOr(attachment.mime_type)),
       ),
     ),
@@ -208,9 +208,9 @@ const jsonFeed = (url: string, body: string): Option.Option<Feed> =>
  * type.
  */
 export const asFeed = (page: Page): Effect.Effect<Option.Option<Feed>> => {
-  const body = Str.trimStart(page.body);
-  if (Str.startsWith("{")(body)) return Effect.succeed(jsonFeed(page.url, body));
-  if (!Str.startsWith("<")(body) || isHtml(page)) return Effect.succeedNone;
+  const body = String.trimStart(page.body);
+  if (String.startsWith("{")(body)) return Effect.succeed(jsonFeed(page.url, body));
+  if (!String.startsWith("<")(body) || isHtml(page)) return Effect.succeedNone;
   return Xml.parse(body).pipe(
     Effect.map((document) => xmlFeed(page.url, document)),
     Effect.orElseSucceed(Option.none<Feed>),
@@ -220,14 +220,14 @@ export const asFeed = (page: Page): Effect.Effect<Option.Option<Feed>> => {
 /** Every `<link rel="alternate">` on the page whose type is a feed's, resolved. */
 const linkedFeeds = (page: Page) =>
   Effect.map(readHtml(page), (html) =>
-    Arr.dedupe(
+    Array.dedupe(
       hrefs(
         html,
         "link",
         (link) =>
           hasToken(link.attribute("rel"), "alternate") &&
           Option.exists(link.attribute("type"), (type) =>
-            HashSet.has(FEED_TYPES, Str.toLowerCase(Str.trim(type))),
+            HashSet.has(FEED_TYPES, String.toLowerCase(String.trim(type))),
           ),
       ),
     ),
@@ -260,15 +260,16 @@ export const discoverFeeds = (input: string, options: DiscoverOptions = {}) =>
     if (!isHtml(page)) return [];
     const linked = yield* linkedFeeds(page);
     const candidates =
-      Arr.isReadonlyArrayNonEmpty(linked) || options.probe === false
+      Array.isReadonlyArrayNonEmpty(linked) || options.probe === false
         ? linked
-        : Arr.getSomes(Arr.map(COMMON_PATHS, (path) => resolveHref(page.url, path)));
+        : Array.getSomes(Array.map(COMMON_PATHS, (path) => resolveHref(page.url, path)));
     const feeds = yield* Effect.forEach(
-      Arr.take(candidates, options.maxCandidates ?? 8),
+      Array.take(candidates, options.maxCandidates ?? 8),
       tryFeed,
       // The polite client already serialises requests per origin; this lets
       // feeds linked on other hosts (a podcast host, FeedBurner) go in parallel.
       { concurrency: 4 },
     );
-    return Arr.getSomes(feeds);
+
+    return Array.getSomes(feeds);
   });

@@ -11,7 +11,7 @@ import type * as ParseError from "@thomasfosterau/effect-parse/ParseError";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as ParserSchema from "@thomasfosterau/effect-parse/ParserSchema";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -40,7 +40,7 @@ export interface TimeZoneSuffix {
  */
 export interface Annotation {
   readonly key: string;
-  readonly values: Arr.NonEmptyReadonlyArray<string>;
+  readonly values: Array.NonEmptyReadonlyArray<string>;
   readonly critical: boolean;
 }
 
@@ -58,9 +58,10 @@ export interface Ixdtf {
   readonly annotations: ReadonlyArray<Annotation>;
 }
 
-const isLowerAlpha = (c: string): boolean => c >= "a" && c <= "z";
-const isAlpha = (c: string): boolean => isLowerAlpha(c) || (c >= "A" && c <= "Z");
-const isDigit = (c: string): boolean => c >= "0" && c <= "9";
+const isLowerAlpha = (character: string): boolean => character >= "a" && character <= "z";
+const isAlpha = (character: string): boolean =>
+  isLowerAlpha(character) || (character >= "A" && character <= "Z");
+const isDigit = (character: string): boolean => character >= "0" && character <= "9";
 
 // `[`, an optional critical flag, the body, `]`.
 const suffix = <A>(
@@ -76,11 +77,15 @@ const suffix = <A>(
   );
 
 // time-zone-part = time-zone-initial *time-zone-char, but not "." or "..".
-const isZoneInitial = (c: string): boolean => isAlpha(c) || c === "." || c === "_";
+const isZoneInitial = (character: string): boolean =>
+  isAlpha(character) || character === "." || character === "_";
 const zonePart = Parser.taken(
   Parser.seq(
     Token.satisfy(isZoneInitial),
-    Token.takeWhile((c: string) => isZoneInitial(c) || isDigit(c) || c === "-" || c === "+"),
+    Token.takeWhile(
+      (character: string) =>
+        isZoneInitial(character) || isDigit(character) || character === "-" || character === "+",
+    ),
   ),
 ).pipe(
   Parser.filter((part) => part !== "." && part !== ".."),
@@ -107,16 +112,18 @@ const timeZoneSuffix = suffix(
 );
 
 // annotation-key = (lcalpha / "_") *(lcalpha / "_" / DIGIT / "-")
-const isKeyInitial = (c: string): boolean => isLowerAlpha(c) || c === "_";
+const isKeyInitial = (character: string): boolean => isLowerAlpha(character) || character === "_";
 const annotationKey = Parser.taken(
   Parser.seq(
     Token.satisfy(isKeyInitial),
-    Token.takeWhile((c: string) => isKeyInitial(c) || isDigit(c) || c === "-"),
+    Token.takeWhile(
+      (character: string) => isKeyInitial(character) || isDigit(character) || character === "-",
+    ),
   ),
 ).pipe(Parser.expected("annotation key"));
 
 const annotationValue = Parser.separated(
-  Token.takeWhile((c: string) => isAlpha(c) || isDigit(c), { min: 1 }).pipe(
+  Token.takeWhile((character: string) => isAlpha(character) || isDigit(character), { min: 1 }).pipe(
     Parser.expected("annotation value"),
   ),
   Token.literal("-"),
@@ -204,6 +211,7 @@ export const parser: Parser.Parser<Ixdtf> = Parser.gen(function* () {
   const dateTime = yield* Rfc3339.parser;
   const timeZone = yield* timeZoneFor(dateTime);
   const annotations = yield* Parser.repeat(annotation);
+
   return { dateTime, timeZone, annotations };
 }).pipe(Parser.context("RFC 9557 date-time"));
 
@@ -288,9 +296,9 @@ export const format = (self: Ixdtf): string =>
     onNone: () => "",
     onSome: (timeZone) => printSuffix(timeZone.critical, timeZone.name),
   }) +
-  Arr.join(
-    Arr.map(self.annotations, (a) =>
-      printSuffix(a.critical, `${a.key}=${Arr.join(a.values, "-")}`),
+  Array.join(
+    Array.map(self.annotations, (value) =>
+      printSuffix(value.critical, `${value.key}=${Array.join(value.values, "-")}`),
     ),
     "",
   );

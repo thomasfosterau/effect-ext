@@ -9,13 +9,13 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   type Base64UrlString,
@@ -632,7 +632,7 @@ const fromRejection = (cause: unknown) =>
 const bytes = (value: Base64UrlString): Bytes => Uint8Array.from(decodeBase64Url(value));
 
 const descriptors = (list?: ReadonlyArray<DescriptorJson>) =>
-  Arr.map(list ?? [], (descriptor): DescriptorLike => ({
+  Array.map(list ?? [], (descriptor): DescriptorLike => ({
     ...descriptor,
     id: bytes(descriptor.id),
   }));
@@ -678,18 +678,24 @@ const encode = (buffer: ArrayBuffer): Base64UrlString => encodeBase64Url(new Uin
  * anything JSON cannot hold (none the specification defines) as `null`.
  */
 const jsonValue = (value: unknown): Schema.Json => {
-  if (P.isString(value) || P.isNumber(value) || P.isBoolean(value) || P.isNull(value)) return value;
+  if (
+    Predicate.isString(value) ||
+    Predicate.isNumber(value) ||
+    Predicate.isBoolean(value) ||
+    Predicate.isNull(value)
+  )
+    return value;
   if (value instanceof ArrayBuffer) return encode(value);
   if (ArrayBuffer.isView(value)) {
     return encodeBase64Url(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
   }
-  if (Array.isArray(value)) return Arr.map(value, jsonValue);
-  if (P.isObject(value)) return R.map(value, jsonValue);
+  if (globalThis.Array.isArray(value)) return Array.map(value, jsonValue);
+  if (Predicate.isObject(value)) return Record.map(value, jsonValue);
   return null;
 };
 
 const extensionResults = (credential: PublicKeyCredentialLike<unknown>) =>
-  R.map({ ...credential.getClientExtensionResults() }, jsonValue);
+  Record.map({ ...credential.getClientExtensionResults() }, jsonValue);
 
 const registrationJson = (
   credential: PublicKeyCredentialLike<AttestationResponseLike>,
@@ -740,25 +746,25 @@ const authenticationJson = (
 };
 
 const isCredential = (value: unknown): value is PublicKeyCredentialLike<unknown> =>
-  P.hasProperty(value, "id") &&
-  P.isString(value.id) &&
-  P.hasProperty(value, "rawId") &&
+  Predicate.hasProperty(value, "id") &&
+  Predicate.isString(value.id) &&
+  Predicate.hasProperty(value, "rawId") &&
   value.rawId instanceof ArrayBuffer &&
-  P.hasProperty(value, "getClientExtensionResults") &&
-  P.hasProperty(value, "response") &&
-  P.hasProperty(value.response, "clientDataJSON") &&
+  Predicate.hasProperty(value, "getClientExtensionResults") &&
+  Predicate.hasProperty(value, "response") &&
+  Predicate.hasProperty(value.response, "clientDataJSON") &&
   value.response.clientDataJSON instanceof ArrayBuffer;
 
 /** Whether a registration resolved with a credential carrying an attestation. */
 const isAttestation = (value: unknown): value is PublicKeyCredentialLike<AttestationResponseLike> =>
   isCredential(value) &&
-  P.hasProperty(value.response, "attestationObject") &&
+  Predicate.hasProperty(value.response, "attestationObject") &&
   value.response.attestationObject instanceof ArrayBuffer;
 
 /** Whether a sign-in resolved with a credential carrying an assertion. */
 const isAssertion = (value: unknown): value is PublicKeyCredentialLike<AssertionResponseLike> =>
   isCredential(value) &&
-  P.hasProperty(value.response, "signature") &&
+  Predicate.hasProperty(value.response, "signature") &&
   value.response.signature instanceof ArrayBuffer;
 
 /** What a ceremony resolved with, as `A`; `Failed` for anything else (`null`). */
@@ -864,12 +870,12 @@ const isPasswordCredential = (
   readonly name?: string;
   readonly iconURL?: string;
 } =>
-  P.hasProperty(value, "type") &&
+  Predicate.hasProperty(value, "type") &&
   value.type === "password" &&
-  P.hasProperty(value, "id") &&
-  P.isString(value.id) &&
-  P.hasProperty(value, "password") &&
-  P.isString(value.password);
+  Predicate.hasProperty(value, "id") &&
+  Predicate.isString(value.id) &&
+  Predicate.hasProperty(value, "password") &&
+  Predicate.isString(value.password);
 
 const isIdentityCredential = (
   value: unknown,
@@ -877,7 +883,7 @@ const isIdentityCredential = (
   readonly token: string;
   readonly isAutoSelected?: boolean;
   readonly configURL?: string;
-} => P.hasProperty(value, "token") && P.isString(value.token);
+} => Predicate.hasProperty(value, "token") && Predicate.isString(value.token);
 
 /** The platform's `""` for an absent name or icon, as `None`. */
 const nonEmpty = (value?: string): Option.Option<string> =>
@@ -997,7 +1003,7 @@ export const make = (webAuthn?: WebAuthnLike): Credentials["Service"] => {
       },
       { concurrency: "unbounded" },
     ),
-    R.getSomes,
+    Record.getSomes,
   );
   const getClientCapabilities = statics.getClientCapabilities;
   return Credentials.of({

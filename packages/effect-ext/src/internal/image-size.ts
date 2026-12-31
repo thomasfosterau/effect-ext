@@ -3,7 +3,7 @@
  * embedding APIs take. Not part of the public API.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 
 /** Width times height, or `None` when the header is cut short or not one of these formats. */
@@ -11,7 +11,7 @@ type ReadPixels = (view: DataView) => Option.Option<number>;
 
 const ascii = (view: DataView, offset: number, text: string): boolean =>
   offset + text.length <= view.byteLength &&
-  Array.from(text).every(
+  globalThis.Array.from(text).every(
     (character, index) => view.getUint8(offset + index) === character.charCodeAt(0),
   );
 
@@ -56,7 +56,7 @@ const isStartOfFrame = (marker: number): boolean =>
  */
 const jpeg: ReadPixels = (view) => {
   if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return Option.none();
-  const segments = Arr.unfold(2, (offset) => {
+  const segments = Array.unfold(2, (offset) => {
     if (offset + 9 > view.byteLength || view.getUint8(offset) !== 0xff) return Option.none();
     const marker = view.getUint8(offset + 1);
     return isStartOfFrame(marker)
@@ -69,7 +69,7 @@ const jpeg: ReadPixels = (view) => {
           offset + (marker === 0xff ? 1 : 2 + view.getUint16(offset + 2)),
         ] as const);
   });
-  return Option.flatten(Arr.last(segments));
+  return Option.flatten(Array.last(segments));
 };
 
 /** How many pixels a PNG, JPEG, GIF or WebP image has. */

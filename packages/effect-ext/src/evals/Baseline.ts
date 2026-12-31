@@ -10,7 +10,7 @@
  * @since 0.15.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
 import * as HashMap from "effect/HashMap";
@@ -99,7 +99,7 @@ const decodeReport = Schema.decodeEffect(
  */
 export const parse = (json: string): Effect.Effect<RunSummary, Schema.SchemaError> =>
   Effect.map(decodeReport(json), (report) =>
-    "ran" in report ? Arr.flatMap(report.ran, (file) => file.suites) : [report],
+    "ran" in report ? Array.flatMap(report.ran, (file) => file.suites) : [report],
   );
 
 /**
@@ -119,12 +119,12 @@ export const parse = (json: string): Effect.Effect<RunSummary, Schema.SchemaErro
  * @since 0.15.0
  */
 export const summarize = (results: ReadonlyArray<SuiteResult>): RunSummary =>
-  Arr.map(results, (result) => ({
+  Array.map(results, (result) => ({
     suite: result.suite,
-    cases: Arr.map(result.cases, (caseResult) => ({
+    cases: Array.map(result.cases, (caseResult) => ({
       golden: goldenJson(caseResult),
       isPassed: caseResult.passed,
-      metrics: Arr.map(caseResult.metrics, ({ metric, passed, summary }) => ({
+      metrics: Array.map(caseResult.metrics, ({ metric, passed, summary }) => ({
         metric,
         isPassed: passed,
         summary,
@@ -208,13 +208,13 @@ const pairBy = <A>(
   baseline: ReadonlyArray<A>,
   key: (item: A) => Schema.Json,
 ): ReadonlyArray<readonly [current: A, baseline: A]> => {
-  const waiting = Arr.reduce(
+  const waiting = Array.reduce(
     baseline,
     HashMap.empty<Schema.Json, ReadonlyArray<A>>(),
     (map, item) =>
       HashMap.modifyAt(map, key(item), (found) =>
         Option.some(
-          Arr.append(
+          Array.append(
             Option.getOrElse(found, () => []),
             item,
           ),
@@ -222,14 +222,14 @@ const pairBy = <A>(
       ),
   );
   return pipe(
-    Arr.mapAccum(current, waiting, (map, item) => {
+    Array.mapAccum(current, waiting, (map, item) => {
       const found = Option.getOrElse(HashMap.get(map, key(item)), (): ReadonlyArray<A> => []);
       return [
-        HashMap.set(map, key(item), Arr.drop(found, 1)),
-        Option.map(Arr.head(found), (match) => [item, match] as const),
+        HashMap.set(map, key(item), Array.drop(found, 1)),
+        Option.map(Array.head(found), (match) => [item, match] as const),
       ] as const;
     }),
-    ([, pairs]) => Arr.getSomes(pairs),
+    ([, pairs]) => Array.getSomes(pairs),
   );
 };
 
@@ -237,8 +237,8 @@ const pairBy = <A>(
 const EPSILON = 1e-9;
 
 const mean = (values: ReadonlyArray<number>): Option.Option<number> =>
-  Arr.isReadonlyArrayNonEmpty(values)
-    ? Option.some(Arr.reduce(values, 0, (a, b) => a + b) / values.length)
+  Array.isReadonlyArrayNonEmpty(values)
+    ? Option.some(Array.reduce(values, 0, (total, value) => total + value) / values.length)
     : Option.none();
 
 /** One metric of one case in both runs. */
@@ -251,7 +251,7 @@ const metricPairs = ([current, baseline]: readonly [
   CaseSummary,
   CaseSummary,
 ]): ReadonlyArray<MetricPair> =>
-  Arr.map(
+  Array.map(
     pairBy(current.metrics, baseline.metrics, (metric) => metric.metric),
     ([now, before]) => ({
       metric: now.metric,
@@ -277,29 +277,29 @@ const compareMetric = (
   pairs: ReadonlyArray<CaseRegression>,
   tolerance: number,
 ): MetricComparison => {
-  const scored = Arr.getSomes(
-    Arr.map(pairs, (pair) => Option.all([pair.baseline, pair.current] as const)),
+  const scored = Array.getSomes(
+    Array.map(pairs, (pair) => Option.all([pair.baseline, pair.current] as const)),
   );
-  const baseline = mean(Arr.map(scored, ([before]) => before));
-  const current = mean(Arr.map(scored, ([, now]) => now));
+  const baseline = mean(Array.map(scored, ([before]) => before));
+  const current = mean(Array.map(scored, ([, now]) => now));
   const delta = Option.getOrElse(
     Option.zipWith(current, baseline, (now, before) => now - before),
     () => 0,
   );
   const limit = tolerance + EPSILON;
-  const regressed = delta < -limit || Arr.some(pairs, (pair) => pair.newlyFailing);
+  const regressed = delta < -limit || Array.some(pairs, (pair) => pair.newlyFailing);
   return {
     suite,
     metric,
     change: regressed ? "Regressed" : delta > limit ? "Improved" : "Unchanged",
     baseline,
     current,
-    regressions: regressed ? Arr.filter(pairs, (pair) => pair.newlyFailing || fell(pair)) : [],
+    regressions: regressed ? Array.filter(pairs, (pair) => pair.newlyFailing || fell(pair)) : [],
   };
 };
 
 const countCases = (run: RunSummary): number =>
-  Arr.reduce(run, 0, (count, suite) => count + suite.cases.length);
+  Array.reduce(run, 0, (count, suite) => count + suite.cases.length);
 
 /**
  * Compares a run with a baseline, metric by metric. A metric regresses when
@@ -340,46 +340,46 @@ export const compare = (
   baseline: RunSummary,
   options: { readonly tolerance?: number } = {},
 ): Comparison => {
-  const suites = Arr.map(
+  const suites = Array.map(
     pairBy(current, baseline, (suite) => suite.suite),
     ([now, before]) => ({
       suite: now.suite,
       cases: pairBy(now.cases, before.cases, (entry) => entry.golden),
     }),
   );
-  const metrics = Arr.flatMap(suites, ({ suite, cases }) => {
-    const pairs = Arr.flatMap(cases, metricPairs);
-    return Arr.map(Arr.dedupe(Arr.map(pairs, (pair) => pair.metric)), (metric) =>
+  const metrics = Array.flatMap(suites, ({ suite, cases }) => {
+    const pairs = Array.flatMap(cases, metricPairs);
+    return Array.map(Array.dedupe(Array.map(pairs, (pair) => pair.metric)), (metric) =>
       compareMetric(
         suite,
         metric,
-        Arr.map(
-          Arr.filter(pairs, (pair) => pair.metric === metric),
+        Array.map(
+          Array.filter(pairs, (pair) => pair.metric === metric),
           (pair) => pair.regression,
         ),
         options.tolerance ?? 0,
       ),
     );
   });
-  const taskRegressions = Arr.flatMap(suites, ({ suite, cases }) =>
-    Arr.map(
-      Arr.filter(
+  const taskRegressions = Array.flatMap(suites, ({ suite, cases }) =>
+    Array.map(
+      Array.filter(
         cases,
         ([now, before]) =>
           before.isPassed &&
           !now.isPassed &&
-          !Arr.some(metricPairs([now, before]), (pair) => pair.regression.newlyFailing),
+          !Array.some(metricPairs([now, before]), (pair) => pair.regression.newlyFailing),
       ),
       ([now]) => ({ suite, label: caseLabel(now), golden: now.golden }),
     ),
   );
-  const comparedCases = Arr.reduce(suites, 0, (count, suite) => count + suite.cases.length);
+  const comparedCases = Array.reduce(suites, 0, (count, suite) => count + suite.cases.length);
   return {
     metrics,
     taskRegressions,
     regressed:
-      Arr.isReadonlyArrayNonEmpty(taskRegressions) ||
-      Arr.some(metrics, (metric) => metric.change === "Regressed"),
+      Array.isReadonlyArrayNonEmpty(taskRegressions) ||
+      Array.some(metrics, (metric) => metric.change === "Regressed"),
     comparedCases,
     newCases: countCases(current) - comparedCases,
     missingCases: countCases(baseline) - comparedCases,
@@ -411,11 +411,11 @@ export const format = (comparison: Comparison): string => {
   const verdict = comparison.regressed ? "REGRESSED" : "no regressions";
   return [
     `Baseline: ${verdict} (${comparison.comparedCases} compared, ${comparison.newCases} new, ${comparison.missingCases} missing)`,
-    ...Arr.flatMap(comparison.metrics, (metric) => [
+    ...Array.flatMap(comparison.metrics, (metric) => [
       `  ${metric.change.padEnd(9)} ${metric.suite} / ${metric.metric}: ${formatScore(metric.baseline)} → ${formatScore(metric.current)}`,
-      ...Arr.map(metric.regressions, (regression) => `      ${formatRegression(regression)}`),
+      ...Array.map(metric.regressions, (regression) => `      ${formatRegression(regression)}`),
     ]),
-    ...Arr.map(
+    ...Array.map(
       comparison.taskRegressions,
       (found) => `  Regressed ${found.suite}: the task newly fails: ${found.label}`,
     ),

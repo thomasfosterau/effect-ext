@@ -15,11 +15,11 @@ import { cli, version } from "../../../src/evals/cli/Cli.ts";
 
 layer(Layer.merge(Cache.layerMemory, NodeServices.layer), { excludeTestServices: true })(
   "cli/Cli",
-  (t) => {
+  (test) => {
     // No "version matches package.json" test: `src/evals/cli/Cli.ts` defines
     // `version = packageJson.version`, so both sides of that assertion read
     // the same import — it could never fail.
-    t.effect("lists run as a subcommand in --help output", () =>
+    test.effect("lists run as a subcommand in --help output", () =>
       Effect.gen(function* () {
         const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 

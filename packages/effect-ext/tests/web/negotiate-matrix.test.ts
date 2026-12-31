@@ -139,7 +139,10 @@ const row = (
         negotiateWebRequest(
           new Request(`${ORIGIN}${path}`, {
             method,
-            headers: Option.match(value, { onNone: () => ({}), onSome: (v) => ({ [header]: v }) }),
+            headers: Option.match(value, {
+              onNone: () => ({}),
+              onSome: (text) => ({ [header]: text }),
+            }),
           }),
           options,
         ),

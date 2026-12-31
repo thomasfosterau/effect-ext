@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -61,8 +61,8 @@ const vectors = (count: number, from = 0) =>
     object: "list",
     model: BGE,
     // Out of order, as nothing promises otherwise.
-    data: Arr.reverse(
-      Arr.makeBy(count, (index) => ({ object: "embedding", index, embedding: [from + index] })),
+    data: Array.reverse(
+      Array.makeBy(count, (index) => ({ object: "embedding", index, embedding: [from + index] })),
     ),
     usage: { prompt_tokens: count, total_tokens: count },
   });
@@ -229,9 +229,9 @@ describe("WorkersAi.embeddingLayer", () => {
   it.effect("puts vectors in input order, 100 texts to a request, and sums the usage", () => {
     const { layer, sent } = stubHttp((index) => (index === 0 ? vectors(100) : vectors(20, 100)));
     return Effect.gen(function* () {
-      const texts = Arr.makeBy(120, (index) => `text ${index}`);
+      const texts = Array.makeBy(120, (index) => `text ${index}`);
       const { embeddings, usage } = yield* embedMany(texts);
-      expect(embeddings.map(({ vector }) => vector[0])).toStrictEqual(Arr.range(0, 119));
+      expect(embeddings.map(({ vector }) => vector[0])).toStrictEqual(Array.range(0, 119));
       expect(usage.inputTokens).toBe(120);
       expect(sent.map(({ url }) => url)).toStrictEqual([
         `${BASE}/embeddings`,
@@ -252,7 +252,9 @@ describe("WorkersAi.embeddingLayer", () => {
         { concurrency: "unbounded" },
       );
       const keys = sent.map(({ headers }) => headers["cf-aig-cache-key"]);
-      expect(Arr.sort(keys, (a, b) => (String(a) < String(b) ? -1 : 1))).toStrictEqual(["a", "b"]);
+      expect(
+        Array.sort(keys, (left, right) => (String(left) < String(right) ? -1 : 1)),
+      ).toStrictEqual(["a", "b"]);
     }).pipe(
       Effect.provide(
         Layer.provide(embeddingLayer({ ...account, gatewayId: "website", model: BGE }), layer),

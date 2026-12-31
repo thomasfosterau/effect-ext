@@ -4,8 +4,8 @@
  * tests the default installs these before anything reads it.
  */
 import { afterAll } from "@effect/vitest";
-import * as Arr from "effect/Array";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Record from "effect/Record";
 
 /** A constructor every `instanceof` against which is true for `globalThis` alone. */
 export const fakeScopeConstructor = (): new () => object =>
@@ -17,13 +17,13 @@ export const fakeScopeConstructor = (): new () => object =>
   };
 
 export const installGlobals = (globals: Readonly<Record<string, unknown>>): void => {
-  const entries = R.toEntries(globals);
-  const previous = Arr.map(entries, ([key]) => Object.getOwnPropertyDescriptor(globalThis, key));
-  Arr.forEach(entries, ([key, value]) => {
+  const entries = Record.toEntries(globals);
+  const previous = Array.map(entries, ([key]) => Object.getOwnPropertyDescriptor(globalThis, key));
+  Array.forEach(entries, ([key, value]) => {
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   });
   afterAll(() => {
-    Arr.forEach(entries, ([key], index) => {
+    Array.forEach(entries, ([key], index) => {
       const descriptor = previous[index];
       if (descriptor === undefined) Reflect.deleteProperty(globalThis, key);
       else Object.defineProperty(globalThis, key, descriptor);

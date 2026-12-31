@@ -15,7 +15,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -182,10 +182,10 @@ export const name: Effect.Effect<string, NotASharedWorker> = accessors.name;
 export const close: Effect.Effect<void, NotASharedWorker> = accessors.close;
 
 const isConnectionPort = (value: unknown): value is ConnectionPort =>
-  P.hasProperty(value, "postMessage") &&
-  P.isFunction(value.postMessage) &&
-  P.hasProperty(value, "addEventListener") &&
-  P.isFunction(value.addEventListener);
+  Predicate.hasProperty(value, "postMessage") &&
+  Predicate.isFunction(value.postMessage) &&
+  Predicate.hasProperty(value, "addEventListener") &&
+  Predicate.isFunction(value.addEventListener);
 
 /**
  * The port each `connect` event carries (`event.ports[0]`), from the moment
@@ -228,7 +228,9 @@ export const connections: Stream.Stream<ConnectionPort, NotASharedWorker> = Stre
     Stream.fromEventListener(self, "connect").pipe(
       Stream.filterMap((event) => {
         const port: unknown =
-          P.hasProperty(event, "ports") && Array.isArray(event.ports) ? event.ports[0] : undefined;
+          Predicate.hasProperty(event, "ports") && Array.isArray(event.ports)
+            ? event.ports[0]
+            : undefined;
         return isConnectionPort(port) ? Result.succeed(port) : Result.fail(event);
       }),
     ),

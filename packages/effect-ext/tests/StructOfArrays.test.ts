@@ -1,9 +1,9 @@
 import { describe, expect, it, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Allocator from "@thomasfosterau/effect-ext/Allocator";
 import * as Layout from "@thomasfosterau/effect-ext/Layout";
@@ -38,17 +38,27 @@ describe("StructOfArrays", () => {
     Effect.gen(function* () {
       const soa = yield* StructOfArrays.make(Particle);
       yield* Effect.forEach(
-        Arr.range(0, 8),
-        (i) => StructOfArrays.push(soa, { id: i, x: i * 1.5, alive: i % 2 === 0, y: -i }),
+        Array.range(0, 8),
+        (index) =>
+          StructOfArrays.push(soa, {
+            id: index,
+            x: index * 1.5,
+            alive: index % 2 === 0,
+            y: -index,
+          }),
         { concurrency: 1, discard: true },
       );
       expect(soa.length).toBe(9);
       expect(StructOfArrays.get(soa, 2)).toEqual(Option.some({ id: 2, x: 3, alive: true, y: -2 }));
       const xs: Float64Array = StructOfArrays.column(soa, "x");
-      expect(Array.from(xs)).toEqual([0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5, 12]);
-      expect(Array.from(StructOfArrays.column(soa, "id"))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
-      expect(Array.from(StructOfArrays.column(soa, "alive"))).toEqual([1, 0, 1, 0, 1, 0, 1, 0, 1]);
-      expect(Array.from(StructOfArrays.values(soa, "y"))).toEqual([
+      expect(globalThis.Array.from(xs)).toEqual([0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5, 12]);
+      expect(globalThis.Array.from(StructOfArrays.column(soa, "id"))).toEqual([
+        0, 1, 2, 3, 4, 5, 6, 7, 8,
+      ]);
+      expect(globalThis.Array.from(StructOfArrays.column(soa, "alive"))).toEqual([
+        1, 0, 1, 0, 1, 0, 1, 0, 1,
+      ]);
+      expect(globalThis.Array.from(StructOfArrays.values(soa, "y"))).toEqual([
         -0, -1, -2, -3, -4, -5, -6, -7, -8,
       ]);
     }),
@@ -56,11 +66,11 @@ describe("StructOfArrays", () => {
 
   it.effect("columns survive growth and shrinking", () =>
     Effect.gen(function* () {
-      const records = Array.from({ length: 100 }, (_, i) => ({
-        id: i,
-        x: i / 2,
-        alive: i % 3 === 0,
-        y: i * 2,
+      const records = globalThis.Array.from({ length: 100 }, (_, index) => ({
+        id: index,
+        x: index / 2,
+        alive: index % 3 === 0,
+        y: index * 2,
       }));
       const soa = yield* StructOfArrays.fromIterable(Particle, records.slice(0, 3));
       yield* StructOfArrays.extend(soa, records.slice(3));
@@ -113,11 +123,11 @@ describe("StructOfArrays", () => {
     arena.effect("grows in place inside an arena", () =>
       Effect.gen(function* () {
         const soa = yield* StructOfArrays.make(Particle);
-        const records = Array.from({ length: 20 }, (_, i) => ({
-          id: i,
-          x: i,
+        const records = globalThis.Array.from({ length: 20 }, (_, index) => ({
+          id: index,
+          x: index,
           alive: true,
-          y: i,
+          y: index,
         }));
         yield* StructOfArrays.extend(soa, records);
         expect(StructOfArrays.toArray(soa)).toEqual(records);
@@ -142,17 +152,19 @@ describe("StructOfArrays", () => {
     it.effect("pushResult grows from zero capacity across reallocations", () =>
       Effect.gen(function* () {
         const soa = yield* StructOfArrays.make(Particle);
-        const records = Arr.range(0, 20).map((i) => ({
-          id: i,
-          x: i / 4,
-          alive: i % 3 === 0,
-          y: i * 2,
+        const records = Array.range(0, 20).map((index) => ({
+          id: index,
+          x: index / 4,
+          alive: index % 3 === 0,
+          y: index * 2,
         }));
         records.forEach((record) =>
           expect(Result.isSuccess(StructOfArrays.pushResult(soa, record))).toBe(true),
         );
         expect(StructOfArrays.toArray(soa)).toEqual(records);
-        expect(StructOfArrays.column(soa, "x")).toEqual(Float64Array.from(records, (r) => r.x));
+        expect(StructOfArrays.column(soa, "x")).toEqual(
+          Float64Array.from(records, (result) => result.x),
+        );
         expect(Result.isSuccess(soa.pipe(StructOfArrays.pushResult(records[0])))).toBe(true);
         expect(soa.length).toBe(22);
       }),
@@ -162,7 +174,12 @@ describe("StructOfArrays", () => {
       Effect.gen(function* () {
         // 16 bytes a record: four fit in 64 bytes, eight do not.
         const soa = yield* StructOfArrays.make(Token).pipe(Allocator.withAllocator(capped(64)));
-        const records = Arr.range(0, 3).map((i) => ({ kind: i, next: i + 1, start: i, end: i }));
+        const records = Array.range(0, 3).map((index) => ({
+          kind: index,
+          next: index + 1,
+          start: index,
+          end: index,
+        }));
         records.forEach((record) =>
           expect(Result.isSuccess(StructOfArrays.pushResult(soa, record))).toBe(true),
         );
@@ -204,7 +221,7 @@ describe("StructOfArrays", () => {
         const soa = yield* StructOfArrays.fromIterable(Particle, [
           { id: 1, x: 2, alive: true, y: 3 },
         ]);
-        expect(R.keys(StructOfArrays.getUnsafe(soa, 0))).toEqual(["id", "x", "alive", "y"]);
+        expect(Record.keys(StructOfArrays.getUnsafe(soa, 0))).toEqual(["id", "x", "alive", "y"]);
       }),
     );
   });
@@ -228,14 +245,19 @@ describe("StructOfArrays", () => {
         yield* Effect.fromResult(StructOfArrays.reserveResult(soa, 3));
         const spare = soa.capacity - 1;
         const id = StructOfArrays.spareColumn(soa, "id");
-        const x = StructOfArrays.spareColumn(soa, "x");
+        const firstSpareColumnResult = StructOfArrays.spareColumn(soa, "x");
         const alive = StructOfArrays.spareColumn(soa, "alive");
-        const y = StructOfArrays.spareColumn(soa, "y");
-        expect([id.length, x.length, alive.length, y.length]).toEqual([spare, spare, spare, spare]);
+        const secondSpareColumnResult = StructOfArrays.spareColumn(soa, "y");
+        expect([
+          id.length,
+          firstSpareColumnResult.length,
+          alive.length,
+          secondSpareColumnResult.length,
+        ]).toEqual([spare, spare, spare, spare]);
         id.set([8, 9]);
-        x.set([1.5, 2.5]);
+        firstSpareColumnResult.set([1.5, 2.5]);
         alive.set([0, 1]);
-        y.set([2, 3]);
+        secondSpareColumnResult.set([2, 3]);
         expect(soa.length).toBe(1);
         StructOfArrays.setLenUnsafe(soa, 3);
         expect(StructOfArrays.toArray(soa)).toEqual([

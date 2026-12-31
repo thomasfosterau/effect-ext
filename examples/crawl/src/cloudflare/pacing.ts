@@ -10,7 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import { Pacing } from "@thomasfosterau/effect-ext/Crawl";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type { OriginPacerNamespace, OriginPacerStub, SyncKv } from "./bindings.ts";
 
@@ -24,7 +24,7 @@ const NEXT = "next";
 export const originSchedule = (kv: SyncKv): OriginPacerStub => {
   const next = () => {
     const stored = kv.get(NEXT);
-    return P.isNumber(stored) ? stored : 0;
+    return Predicate.isNumber(stored) ? stored : 0;
   };
   return {
     reserve: (intervalMillis, nowMillis) => {
@@ -89,5 +89,6 @@ export const waitBeyond = (
   Effect.gen(function* () {
     const namespace = yield* OriginPacers;
     const next = yield* call(origin, "nextSlot", () => namespace.getByName(origin).nextSlot());
+
     return Option.liftPredicate(next - nowMillis, (wait) => wait > patienceMillis);
   });

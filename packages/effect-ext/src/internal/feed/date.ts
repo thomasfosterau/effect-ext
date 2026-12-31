@@ -1,7 +1,7 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
@@ -29,13 +29,13 @@ const W3CDTF =
 
 const offsetOf = (zone: Option.Option<string>): Option.Option<number> => {
   if (Option.isNone(zone)) return Option.some(0);
-  const value = Str.toLowerCase(zone.value);
+  const value = String.toLowerCase(zone.value);
   const numeric = /^([+-])(\d{2}):?(\d{2})?$/.exec(value);
   if (numeric !== null) {
     const minutes = Number(numeric[2]) * 60 + Number(numeric[3] ?? "0");
     return Option.some(numeric[1] === "-" ? -minutes : minutes);
   }
-  const named = Arr.findFirst(ZONES, ([name]) => name === value);
+  const named = Array.findFirst(ZONES, ([name]) => name === value);
   if (Option.isSome(named)) return Option.some(named.value[1]);
   return /^[a-ik-z]$/.test(value) ? Option.some(0) : Option.none();
 };
@@ -90,19 +90,19 @@ const fullYear = (text: string): number => {
 const rfc822 = (text: string): Option.Option<DateTime.Utc> => {
   const match = RFC_822.exec(text);
   if (match === null) return Option.none();
-  const month = Arr.findFirstIndex(MONTHS, (name) =>
-    Str.startsWith(name)(Str.toLowerCase(match[2] ?? "")),
+  const month = Array.findFirstIndex(MONTHS, (name) =>
+    String.startsWith(name)(String.toLowerCase(match[2] ?? "")),
   );
   return Option.flatMap(
     Option.zipWith(
       month,
       offsetOf(Option.fromNullishOr(match[7])),
-      (m, offset) => [m, offset] as const,
+      (size, offset) => [size, offset] as const,
     ),
-    ([m, offset]) =>
+    ([size, offset]) =>
       instant({
         year: fullYear(match[3] ?? ""),
-        month: m + 1,
+        month: size + 1,
         day: Number(match[1]),
         hours: number(0, match[4]),
         minutes: number(0, match[5]),
@@ -136,6 +136,6 @@ const w3cdtf = (text: string): Option.Option<DateTime.Utc> => {
  * read as UTC.
  */
 export const parseFeedDate = (text: string): Option.Option<DateTime.Utc> => {
-  const trimmed = Str.trim(text);
+  const trimmed = String.trim(text);
   return Option.orElse(w3cdtf(trimmed), () => rfc822(trimmed));
 };

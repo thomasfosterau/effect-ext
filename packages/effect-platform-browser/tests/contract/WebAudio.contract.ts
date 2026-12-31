@@ -46,6 +46,7 @@ export const webAudioContract = (
               startImmediately: true,
             });
             yield* Effect.sleep("20 millis");
+
             return [opened, fiber] as const;
           }),
         );

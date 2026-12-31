@@ -15,7 +15,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
@@ -48,7 +48,7 @@ export type Uuid = string | number;
  * @category utils
  */
 export const canonicalUuid = (uuid: Uuid): string =>
-  P.isNumber(uuid)
+  Predicate.isNumber(uuid)
     ? `${(uuid >>> 0).toString(16).padStart(8, "0")}-0000-1000-8000-00805f9b34fb`
     : uuid.toLowerCase();
 
@@ -354,7 +354,7 @@ export class Bluetooth extends Context.Service<
 
 /** An `availabilitychanged` event's `value`. */
 const availableIn = (event: unknown): boolean =>
-  P.hasProperty(event, "value") && event.value === true;
+  Predicate.hasProperty(event, "value") && event.value === true;
 
 /** The adapter's availability now, then each `availabilitychanged`. */
 const availabilityOf = (bluetooth: BluetoothLike): Stream.Stream<boolean> =>
@@ -500,6 +500,7 @@ const connectDevice = Effect.fn("Bluetooth.connect")(function* (device: Bluetoot
         ),
       ),
   );
+
   return {
     device,
     connected: Effect.sync(() => !state.closed && !state.lost && gatt.connected),
