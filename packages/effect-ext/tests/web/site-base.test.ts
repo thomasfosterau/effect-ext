@@ -3,7 +3,7 @@
  * that falls back to the application's own origin.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";
@@ -32,6 +32,7 @@ const read = (provider: ConfigProvider.ConfigProvider, effect = linkBase) =>
       Effect.provideService(ConfigProvider.ConfigProvider, provider),
       Effect.provide(Logger.layer([logger])),
     );
+
     return { value, lines };
   });
 
@@ -57,8 +58,8 @@ describe("normalizeSiteBase", () => {
       "https://example.com/?q=1",
       "https://example.com/#top",
     ];
-    expect(Arr.map(refused, normalizeSiteBase)).toStrictEqual(
-      Arr.map(refused, () => Option.none()),
+    expect(Array.map(refused, normalizeSiteBase)).toStrictEqual(
+      Array.map(refused, () => Option.none()),
     );
   });
 });

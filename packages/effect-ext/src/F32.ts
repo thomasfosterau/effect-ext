@@ -16,7 +16,7 @@
  * @since 0.1.0
  */
 import type * as Brand from "effect/Brand";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 import { type Float, buildFloat } from "./Float.ts";
@@ -46,23 +46,24 @@ export interface F32Module extends Float<F32> {
 }
 
 const f32View = new DataView(new ArrayBuffer(4));
-const nextUp32 = (n: number): number => {
-  const x = Math.fround(n);
-  if (Number.isNaN(x) || x === Number.POSITIVE_INFINITY) return x;
-  if (x === 0) return 2 ** -149;
-  f32View.setFloat32(0, x);
+const nextUp32 = (count: number): number => {
+  const rounded = Math.fround(count);
+  if (Number.isNaN(rounded) || rounded === Number.POSITIVE_INFINITY) return rounded;
+  if (rounded === 0) return 2 ** -149;
+  f32View.setFloat32(0, rounded);
   const bits = f32View.getInt32(0);
-  f32View.setInt32(0, x > 0 ? bits + 1 : bits - 1);
+  f32View.setInt32(0, rounded > 0 ? bits + 1 : bits - 1);
   return f32View.getFloat32(0);
 };
 
-const isF32 = <T>(u: T): u is T & F32 => P.isNumber(u) && (Number.isNaN(u) || Math.fround(u) === u);
+const isF32 = <T>(input: T): input is T & F32 =>
+  Predicate.isNumber(input) && (Number.isNaN(input) || Math.fround(input) === input);
 
 const schema = brandAs<F32, number>(
   Schema.Number.pipe(
     Schema.check(
       Schema.makeFilter(
-        (n: number) => isF32(n) || "Expected a number representable as a 32-bit float",
+        (count: number) => isF32(count) || "Expected a number representable as a 32-bit float",
         {
           // The identifier names the JSON Schema definition of the encoded number.
           identifier: "F32Encoded",
@@ -96,7 +97,7 @@ export const F32: F32Module = /* @__PURE__ */ Object.assign(
     schemaRounding: Schema.Number.pipe(
       Schema.decodeTo(schema, {
         decode: SchemaGetter.transform(Math.fround),
-        encode: SchemaGetter.transform((n: number) => n),
+        encode: SchemaGetter.transform((count: number) => count),
       }),
     ),
   },

@@ -143,6 +143,7 @@ export const make = (
             buildBody(options, config),
             audioRequestOptions(outputFormat),
           );
+
           return {
             audio: result.audio,
             mediaType: Option.getOrElse(result.contentType, () =>

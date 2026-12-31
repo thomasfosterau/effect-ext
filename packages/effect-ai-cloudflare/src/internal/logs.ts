@@ -6,7 +6,7 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -37,12 +37,13 @@ export const collectLogs = <A, E, R>(
   self: Effect.Effect<A, E, R>,
 ): Effect.Effect<readonly [value: A, logs: ReadonlyArray<GatewayLog>], E, R> =>
   Effect.gen(function* () {
-    const logs = yield* Ref.make(Arr.empty<GatewayLog>());
+    const logs = yield* Ref.make(Array.empty<GatewayLog>());
     const value = yield* Effect.updateService(
       self,
       LogCollector,
       // An outer collector still sees every request.
-      (outer) => (log) => Effect.andThen(Ref.update(logs, Arr.append(log)), outer(log)),
+      (outer) => (log) => Effect.andThen(Ref.update(logs, Array.append(log)), outer(log)),
     );
+
     return [value, yield* Ref.get(logs)];
   });

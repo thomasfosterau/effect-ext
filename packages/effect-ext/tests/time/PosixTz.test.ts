@@ -54,7 +54,7 @@ describe("PosixTz.parser", () => {
   it("puts daylight time one hour ahead when its offset is left out", () => {
     const tz = parseSync("AEST-10AEDT,M10.1.0,M4.1.0/3");
     expect(tz.dst).toEqual(Option.some({ name: "AEDT", utcOffset: 11 * HOUR }));
-    expect(Option.map(tz.rule, (r) => r.end.time)).toEqual(Option.some(3 * HOUR));
+    expect(Option.map(tz.rule, (rule) => rule.end.time)).toEqual(Option.some(3 * HOUR));
   });
 
   it("reads an explicit daylight offset", () => {
@@ -82,13 +82,13 @@ describe("PosixTz.parser", () => {
   it("reads RFC 8536's extended transition times", () => {
     // RFC 8536 §3.3.1's examples
     const greenland = parseSync("<-03>3<-02>,M3.5.0/-2,M10.5.0/-1");
-    expect(Option.map(greenland.rule, (r) => [r.start.time, r.end.time])).toEqual(
+    expect(Option.map(greenland.rule, (rule) => [rule.start.time, rule.end.time])).toEqual(
       Option.some([-2 * HOUR, -HOUR]),
     );
     const allYear = parseSync("EST5EDT,0/0,J365/25");
-    expect(Option.map(allYear.rule, (r) => r.end.time)).toEqual(Option.some(25 * HOUR));
+    expect(Option.map(allYear.rule, (rule) => rule.end.time)).toEqual(Option.some(25 * HOUR));
     expect(
-      Option.map(parseSync("XXX3YYY,M3.5.0/167,M10.5.0/-167").rule, (r) => r.start.time),
+      Option.map(parseSync("XXX3YYY,M3.5.0/167,M10.5.0/-167").rule, (rule) => rule.start.time),
     ).toEqual(Option.some(167 * HOUR));
   });
 

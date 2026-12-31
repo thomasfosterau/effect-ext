@@ -10,7 +10,7 @@
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -198,8 +198,8 @@ const stateOf = (value: unknown): State => (value === "open" ? "open" : "closed"
 
 /** The `ToggleEvent` fields, read structurally: a plain `Event` has neither. */
 const toggleOf = (event: Event): Toggle => ({
-  oldState: stateOf(P.hasProperty(event, "oldState") ? event.oldState : undefined),
-  newState: stateOf(P.hasProperty(event, "newState") ? event.newState : undefined),
+  oldState: stateOf(Predicate.hasProperty(event, "oldState") ? event.oldState : undefined),
+  newState: stateOf(Predicate.hasProperty(event, "newState") ? event.newState : undefined),
 });
 
 /**

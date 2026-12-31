@@ -1,6 +1,6 @@
 /** `Canvas` where the browser's part is missing or refuses, and the double's own records. */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -49,7 +49,7 @@ describe("Canvas contexts", () => {
         (effect) => Effect.flip(effect),
         { concurrency: 1 },
       );
-      expect(Arr.map(errors, (error) => error.message)).toStrictEqual([
+      expect(Array.map(errors, (error) => error.message)).toStrictEqual([
         "webgl2: Unsupported",
         "2d: ContextTaken",
         "2d: InvalidState",
@@ -79,7 +79,7 @@ describe("Canvas.toBlob on an element", () => {
         (canvas) => Effect.flip(Canvas.toBlob(canvas)),
         { concurrency: 1 },
       );
-      expect(Arr.map(errors, (error) => error.reason)).toStrictEqual([
+      expect(Array.map(errors, (error) => error.reason)).toStrictEqual([
         "Encoding",
         "Security",
         "Unsupported",
@@ -111,7 +111,7 @@ describe("Canvas.bitmap", () => {
           yield* Canvas.bitmap(source);
           yield* Canvas.bitmap(source, { crop: { x: 1, y: 1, width: 3, height: 2 } });
           yield* Canvas.bitmap(new Blob([]));
-          expect(Arr.map(bitmaps, ({ closed }) => closed)).toStrictEqual([false, false, false]);
+          expect(Array.map(bitmaps, ({ closed }) => closed)).toStrictEqual([false, false, false]);
         }),
       );
       expect(bitmaps).toStrictEqual([
@@ -160,7 +160,7 @@ describe("CanvasTesting", () => {
       context.fillText("hi", 1, 2);
       context.createLinearGradient(0, 0, 1, 1).addColorStop(0, "red");
       expect([context.fillStyle, context.measureText("hi").width]).toStrictEqual(["red", 0]);
-      expect(Arr.map(calls, ({ name, args }) => [name, ...args])).toStrictEqual([
+      expect(Array.map(calls, ({ name, args }) => [name, ...args])).toStrictEqual([
         ["fillStyle=", "red"],
         ["fillText", "hi", 1, 2],
         ["createLinearGradient", 0, 0, 1, 1],

@@ -13,7 +13,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
 import { reasonOf } from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
@@ -94,17 +94,17 @@ export class NavigationPreloadError extends Schema.TaggedError<
 }
 
 const isManager = (value: unknown): value is NavigationPreloadManagerLike =>
-  P.hasProperty(value, "enable") &&
-  P.isFunction(value.enable) &&
-  P.hasProperty(value, "getState") &&
-  P.isFunction(value.getState);
+  Predicate.hasProperty(value, "enable") &&
+  Predicate.isFunction(value.enable) &&
+  Predicate.hasProperty(value, "getState") &&
+  Predicate.isFunction(value.getState);
 
 /** `self.registration.navigationPreload` in a service worker; `None` anywhere else. */
 const ambient = (): Option.Option<NavigationPreloadManagerLike> => {
   const self: unknown = globalThis;
   return isInstanceOfGlobal(self, "ServiceWorkerGlobalScope") &&
-    P.hasProperty(self, "registration") &&
-    P.hasProperty(self.registration, "navigationPreload") &&
+    Predicate.hasProperty(self, "registration") &&
+    Predicate.hasProperty(self.registration, "navigationPreload") &&
     isManager(self.registration.navigationPreload)
     ? Option.some(self.registration.navigationPreload)
     : Option.none();
@@ -150,7 +150,7 @@ const REJECTIONS = {
 
 const call = <A>(
   operation: NavigationPreloadOperation,
-  f: (manager: NavigationPreloadManagerLike) => Promise<A>,
+  transform: (manager: NavigationPreloadManagerLike) => Promise<A>,
 ): Effect.Effect<A, NavigationPreloadError> =>
   NavigationPreload.use((manager) =>
     Option.match(manager, {
@@ -160,7 +160,7 @@ const call = <A>(
         ),
       onSome: (present) =>
         Effect.tryPromise({
-          try: () => f(present),
+          try: () => transform(present),
           catch: (cause) =>
             new NavigationPreloadError({
               operation,

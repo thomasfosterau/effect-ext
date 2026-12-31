@@ -15,7 +15,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import {
@@ -71,15 +71,15 @@ const mapped = (map: string, key: string): Option.Option<string> => {
 };
 
 const isUnique = (values: ReadonlyArray<string>): boolean =>
-  Arr.dedupe(Arr.map(values, (value) => value.toLowerCase())).length === values.length;
+  Array.dedupe(Array.map(values, (value) => value.toLowerCase())).length === values.length;
 
 /** Every subtag of a `langtag` registered for its position. */
 const registered = (parts: Subtags): boolean =>
   Option.exists(parts.language, (language) => listed(LANGUAGES, language)) &&
-  Arr.every(parts.extlangs, (extlang) => listed(EXTLANGS, extlang)) &&
+  Array.every(parts.extlangs, (extlang) => listed(EXTLANGS, extlang)) &&
   Option.match(parts.script, { onNone: () => true, onSome: (script) => listed(SCRIPTS, script) }) &&
   Option.match(parts.region, { onNone: () => true, onSome: (region) => listed(REGIONS, region) }) &&
-  Arr.every(parts.variants, (variant) => listed(VARIANTS, variant));
+  Array.every(parts.variants, (variant) => listed(VARIANTS, variant));
 
 /**
  * Whether `tag` is *valid* (RFC 5646 §2.2.9): a grandfathered or private-use
@@ -109,7 +109,7 @@ export const isValid = (tag: LanguageTag): boolean => {
   return (
     registered(parts) &&
     isUnique(parts.variants) &&
-    isUnique(Arr.map(parts.extensions, (extension) => extension.singleton))
+    isUnique(Array.map(parts.extensions, (extension) => extension.singleton))
   );
 };
 
@@ -160,12 +160,12 @@ const byOrder: Order.Order<Extension> = Order.mapInput(Order.String, (extension:
 const canonicalLangtag = (parts: Subtags, options?: CanonicalizeOptions): string => {
   const primary = Option.getOrElse(parts.language, () => "");
   // An extlang's Preferred-Value is the language it is: `zh-yue` → `yue`.
-  const language = Option.match(Arr.head(parts.extlangs), {
+  const language = Option.match(Array.head(parts.extlangs), {
     onNone: () => preferred(PREFERRED_LANGUAGES, primary),
     onSome: (extlang) => preferred(PREFERRED_LANGUAGES, preferred(PREFERRED_EXTLANGS, extlang)),
   });
   const extlangs =
-    Arr.isReadonlyArrayNonEmpty(parts.extlangs) &&
+    Array.isReadonlyArrayNonEmpty(parts.extlangs) &&
     Option.isSome(mapped(PREFERRED_EXTLANGS, parts.extlangs[0]))
       ? parts.extlangs.slice(1)
       : parts.extlangs;
@@ -178,15 +178,15 @@ const canonicalLangtag = (parts: Subtags, options?: CanonicalizeOptions): string
         (implied) => implied.toLowerCase() === value.toLowerCase(),
       ),
   );
-  const sorted: ReadonlyArray<Extension> = Arr.sort(parts.extensions, byOrder);
+  const sorted: ReadonlyArray<Extension> = Array.sort(parts.extensions, byOrder);
   return [
     language,
     ...extlangs,
     ...Option.toArray(script),
     ...Option.toArray(Option.map(parts.region, (value) => preferred(PREFERRED_REGIONS, value))),
-    ...Arr.map(parts.variants, (variant) => preferred(PREFERRED_VARIANTS, variant)),
-    ...Arr.flatMap(sorted, (extension) => [extension.singleton, ...extension.subtags]),
-    ...(Arr.isReadonlyArrayNonEmpty(parts.privateUse) ? ["x", ...parts.privateUse] : []),
+    ...Array.map(parts.variants, (variant) => preferred(PREFERRED_VARIANTS, variant)),
+    ...Array.flatMap(sorted, (extension) => [extension.singleton, ...extension.subtags]),
+    ...(Array.isReadonlyArrayNonEmpty(parts.privateUse) ? ["x", ...parts.privateUse] : []),
   ].join("-");
 };
 

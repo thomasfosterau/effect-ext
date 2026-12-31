@@ -22,16 +22,16 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Layer from "effect/Layer";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Struct from "effect/Struct";
 import * as Schema from "effect/Schema";
@@ -105,7 +105,7 @@ const makeFetch = (respond: (captured: CapturedRequest) => Response) => {
     const captured: CapturedRequest = {
       url: request.url,
       authorization: Option.fromNullishOr(request.headers.get("authorization")),
-      headers: R.fromEntries(request.headers),
+      headers: Record.fromEntries(request.headers),
       body,
     };
     calls.push(captured);
@@ -126,7 +126,7 @@ const jsonResponse = (body: Schema.Json, status = 200): Response =>
 /** Builds a Cohere v2 SSE stream — `data:`-framed events, closed (no sentinel). */
 const sseResponse = (frames: ReadonlyArray<unknown>): Response => {
   const text = frames
-    .map((frame) => `data: ${P.isString(frame) ? frame : toJson(frame)}\n\n`)
+    .map((frame) => `data: ${Predicate.isString(frame) ? frame : toJson(frame)}\n\n`)
     .join("");
   return new Response(text, {
     status: 200,
@@ -160,8 +160,8 @@ const modelLayer = (options?: {
 // ── Text generation ───────────────────────────────────────────────────
 
 describe("CohereLanguageModel.generateText", () => {
-  layer(modelLayer())((t) => {
-    t.effect("omits a tool result's content key when the result is undefined", () =>
+  layer(modelLayer())((test) => {
+    test.effect("omits a tool result's content key when the result is undefined", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -187,7 +187,7 @@ describe("CohereLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("posts to /v2/chat with a bearer token and decodes the reply", () =>
+    test.effect("posts to /v2/chat with a bearer token and decodes the reply", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -213,8 +213,8 @@ describe("CohereLanguageModel.generateText", () => {
       Layer.provide(CohereClient.layer({})),
       Layer.provide(FetchHttpClient.layer),
     ),
-  )((t) => {
-    t.effect("omits the authorization header when constructed without an API key", () =>
+  )((test) => {
+    test.effect("omits the authorization header when constructed without an API key", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -227,8 +227,8 @@ describe("CohereLanguageModel.generateText", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("translates each prompt message into its Cohere wire form", () =>
+  layer(modelLayer())((test) => {
+    test.effect("translates each prompt message into its Cohere wire form", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -298,7 +298,7 @@ describe("CohereLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("collapses a text-only user message into a plain string", () =>
+    test.effect("collapses a text-only user message into a plain string", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -310,7 +310,7 @@ describe("CohereLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("base64-encodes Uint8Array image bytes into a data URL", () =>
+    test.effect("base64-encodes Uint8Array image bytes into a data URL", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -337,7 +337,7 @@ describe("CohereLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("rejects unsupported (non-image) file parts with an AiError", () =>
+    test.effect("rejects unsupported (non-image) file parts with an AiError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -355,7 +355,7 @@ describe("CohereLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("maps a 429 to a RateLimitError with its Retry-After delay", () =>
+    test.effect("maps a 429 to a RateLimitError with its Retry-After delay", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           Response.json(
@@ -375,7 +375,7 @@ describe("CohereLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect(
+    test.effect(
       "sends URL and wildcard-typed images, a tool-call-only turn and a text tool result",
       () =>
         Effect.gen(function* () {
@@ -440,7 +440,7 @@ describe("CohereLanguageModel.generateText", () => {
         }),
     );
 
-    t.effect("maps a success body that is not JSON at all to an InvalidOutputError", () =>
+    test.effect("maps a success body that is not JSON at all to an InvalidOutputError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(
           () =>
@@ -460,7 +460,7 @@ describe("CohereLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("maps an undecodable success body to an AiError", () =>
+    test.effect("maps an undecodable success body to an AiError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ not: "a chat reply" }));
 
@@ -483,8 +483,8 @@ const networkDownFetch: typeof globalThis.fetch = async () => {
 };
 
 describe("CohereLanguageModel configuration", () => {
-  layer(modelLayer({ config: { temperature: 0.2, maxTokens: 128 } }))((t) => {
-    t.effect("threads construction-time config into the request", () =>
+  layer(modelLayer({ config: { temperature: 0.2, maxTokens: 128 } }))((test) => {
+    test.effect("threads construction-time config into the request", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -498,8 +498,8 @@ describe("CohereLanguageModel configuration", () => {
     );
   });
 
-  layer(modelLayer({ config: { temperature: 0.2 } }))((t) => {
-    t.effect("lets withConfigOverride win over construction-time config", () =>
+  layer(modelLayer({ config: { temperature: 0.2 } }))((test) => {
+    test.effect("lets withConfigOverride win over construction-time config", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -526,8 +526,8 @@ describe("CohereLanguageModel configuration", () => {
         frequencyPenalty: 0.25,
       },
     }),
-  )((t) => {
-    t.effect("threads every tunable config field into the request body", () =>
+  )((test) => {
+    test.effect("threads every tunable config field into the request body", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -551,8 +551,8 @@ describe("CohereLanguageModel configuration", () => {
     CohereLanguageModel.layer({ model: "command-r" }).pipe(
       Layer.provide(clientLayer({ apiUrl: "https://gateway.example/cohere" })),
     ),
-  )((t) => {
-    t.effect("routes requests through an apiUrl override (BYOK contract)", () =>
+  )((test) => {
+    test.effect("routes requests through an apiUrl override (BYOK contract)", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -574,18 +574,20 @@ describe("CohereLanguageModel configuration", () => {
     CohereLanguageModel.layer({ model: "command-r7b-12-2024" }).pipe(
       Layer.provide(configuredClient),
     ),
-  )((t) => {
-    t.effect("provides the model through a Config-driven client layer with apiUrl override", () =>
-      Effect.gen(function* () {
-        const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
+  )((test) => {
+    test.effect(
+      "provides the model through a Config-driven client layer with apiUrl override",
+      () =>
+        Effect.gen(function* () {
+          const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
-        yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
-          Effect.provideService(FetchHttpClient.Fetch, fetch),
-        );
+          yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+            Effect.provideService(FetchHttpClient.Fetch, fetch),
+          );
 
-        expect(calls[0]?.url).toBe("https://proxy.example/v2/chat");
-        expect(calls[0]?.authorization).toEqual(Option.some("Bearer cfg-key"));
-      }),
+          expect(calls[0]?.url).toBe("https://proxy.example/v2/chat");
+          expect(calls[0]?.authorization).toEqual(Option.some("Bearer cfg-key"));
+        }),
     );
   });
 
@@ -599,8 +601,8 @@ describe("CohereLanguageModel configuration", () => {
         }).pipe(Layer.provide(FetchHttpClient.layer)),
       ),
     ),
-  )((t) => {
-    t.effect("applies a transformClient to outgoing requests", () =>
+  )((test) => {
+    test.effect("applies a transformClient to outgoing requests", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -613,8 +615,8 @@ describe("CohereLanguageModel configuration", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("maps a transport failure to an AiError", () =>
+  layer(modelLayer())((test) => {
+    test.effect("maps a transport failure to an AiError", () =>
       expectFailureInstanceOf(
         LanguageModel.generateText({ prompt: "hi" }).pipe(
           Effect.provideService(FetchHttpClient.Fetch, networkDownFetch),
@@ -627,8 +629,8 @@ describe("CohereLanguageModel configuration", () => {
 
 // ── Structured output ─────────────────────────────────────────────────
 
-layer(modelLayer())("CohereLanguageModel.generateObject", (t) => {
-  t.effect("requests a json_object response format with a schema and decodes the object", () =>
+layer(modelLayer())("CohereLanguageModel.generateObject", (test) => {
+  test.effect("requests a json_object response format with a schema and decodes the object", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() =>
         jsonResponse(
@@ -699,8 +701,8 @@ const toolCallReply = (over?: Record<string, Schema.Json>) =>
   });
 
 describe("CohereLanguageModel tool calling", () => {
-  layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
-    t.effect("sends tool definitions and resolves the model's tool call", () =>
+  layer(Layer.merge(modelLayer(), weatherHandlers))((test) => {
+    test.effect("sends tool definitions and resolves the model's tool call", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(toolCallReply()));
 
@@ -719,7 +721,7 @@ describe("CohereLanguageModel tool calling", () => {
       }),
     );
 
-    t.effect('maps a required tool choice to Cohere\'s "REQUIRED"', () =>
+    test.effect('maps a required tool choice to Cohere\'s "REQUIRED"', () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(toolCallReply()));
 
@@ -733,7 +735,7 @@ describe("CohereLanguageModel tool calling", () => {
       }),
     );
 
-    t.effect("pins a specific tool by filtering the tool set and requiring a call", () =>
+    test.effect("pins a specific tool by filtering the tool set and requiring a call", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(toolCallReply()));
 
@@ -748,7 +750,7 @@ describe("CohereLanguageModel tool calling", () => {
       }),
     );
 
-    t.effect("restricts tools to a required oneOf subset", () =>
+    test.effect("restricts tools to a required oneOf subset", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(toolCallReply()));
 
@@ -763,7 +765,7 @@ describe("CohereLanguageModel tool calling", () => {
       }),
     );
 
-    t.effect("restricts tools to an auto oneOf subset, leaving tool_choice unset", () =>
+    test.effect("restricts tools to an auto oneOf subset, leaving tool_choice unset", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(toolCallReply()));
 
@@ -778,7 +780,7 @@ describe("CohereLanguageModel tool calling", () => {
       }),
     );
 
-    t.effect('sends the full tool set with Cohere\'s "NONE" for a none tool choice', () =>
+    test.effect('sends the full tool set with Cohere\'s "NONE" for a none tool choice', () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -803,8 +805,8 @@ describe("CohereLanguageModel tool calling", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("sends neither tools nor tool_choice without a toolkit", () =>
+  layer(modelLayer())((test) => {
+    test.effect("sends neither tools nor tool_choice without a toolkit", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -819,8 +821,8 @@ describe("CohereLanguageModel tool calling", () => {
     );
   });
 
-  layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
-    t.effect("synthesises an id for a tool call the model returned without one", () =>
+  layer(Layer.merge(modelLayer(), weatherHandlers))((test) => {
+    test.effect("synthesises an id for a tool call the model returned without one", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(
@@ -853,7 +855,7 @@ describe("CohereLanguageModel tool calling", () => {
 
 // ── Finish reasons ────────────────────────────────────────────────────
 
-layer(modelLayer())("CohereLanguageModel finish reasons", (t) => {
+layer(modelLayer())("CohereLanguageModel finish reasons", (test) => {
   const cases: ReadonlyArray<readonly [string, string]> = [
     ["COMPLETE", "stop"],
     ["STOP_SEQUENCE", "stop"],
@@ -864,8 +866,8 @@ layer(modelLayer())("CohereLanguageModel finish reasons", (t) => {
     ["something_new", "other"],
   ];
 
-  Arr.forEach(cases, ([wire, expected]) => {
-    t.effect(`maps the "${wire}" finish reason to "${expected}"`, () =>
+  Array.forEach(cases, ([wire, expected]) => {
+    test.effect(`maps the "${wire}" finish reason to "${expected}"`, () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(
@@ -885,7 +887,7 @@ layer(modelLayer())("CohereLanguageModel finish reasons", (t) => {
     );
   });
 
-  t.effect("maps a null finish reason to unknown", () =>
+  test.effect("maps a null finish reason to unknown", () =>
     Effect.gen(function* () {
       const { fetch } = makeFetch(() =>
         jsonResponse(
@@ -904,7 +906,7 @@ layer(modelLayer())("CohereLanguageModel finish reasons", (t) => {
     }),
   );
 
-  t.effect("reads usage reported under meta when usage is absent", () =>
+  test.effect("reads usage reported under meta when usage is absent", () =>
     Effect.gen(function* () {
       const { fetch } = makeFetch(() =>
         jsonResponse({
@@ -926,8 +928,8 @@ layer(modelLayer())("CohereLanguageModel finish reasons", (t) => {
 // ── Streaming ─────────────────────────────────────────────────────────
 
 describe("CohereLanguageModel.streamText", () => {
-  layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
-    t.effect('streams with the full tool set and Cohere\'s "NONE" for a none tool choice', () =>
+  layer(Layer.merge(modelLayer(), weatherHandlers))((test) => {
+    test.effect('streams with the full tool set and Cohere\'s "NONE" for a none tool choice', () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() =>
           sseResponse([
@@ -966,8 +968,8 @@ describe("CohereLanguageModel.streamText", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("emits bracketed text parts and a finish part from an SSE stream", () =>
+  layer(modelLayer())((test) => {
+    test.effect("emits bracketed text parts and a finish part from an SSE stream", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -1017,8 +1019,8 @@ describe("CohereLanguageModel.streamText", () => {
     );
   });
 
-  layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
-    t.effect("assembles a streamed tool call across events", () =>
+  layer(Layer.merge(modelLayer(), weatherHandlers))((test) => {
+    test.effect("assembles a streamed tool call across events", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -1070,8 +1072,8 @@ describe("CohereLanguageModel.streamText", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("fails the stream when an event frame carries a non-finite number literal", () =>
+  layer(modelLayer())((test) => {
+    test.effect("fails the stream when an event frame carries a non-finite number literal", () =>
       Effect.gen(function* () {
         // `1e400` overflows a double: `JSON.parse` read it as `Infinity`, but
         // `Schema.Json` rejects a non-finite number, so the frame reaches the
@@ -1092,7 +1094,7 @@ describe("CohereLanguageModel.streamText", () => {
       }),
     );
 
-    t.effect("fails the stream when an event frame is not valid JSON", () =>
+    test.effect("fails the stream when an event frame is not valid JSON", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => sseResponse(["this is not json"]));
 
@@ -1106,7 +1108,7 @@ describe("CohereLanguageModel.streamText", () => {
       }),
     );
 
-    t.effect(
+    test.effect(
       "maps an SSE framing failure (an event over the decoder's size cap) to an InvalidOutputError",
       () =>
         Effect.gen(function* () {
@@ -1192,12 +1194,12 @@ const textDeltaFrame = (text: string) => ({
   delta: { message: { content: { text } } },
 });
 
-layer(modelLayer())("CohereLanguageModel.streamText backpressure and interruption", (t) => {
-  t.effect("pulls SSE frames incrementally — a partial consumer does not drain the body", () =>
+layer(modelLayer())("CohereLanguageModel.streamText backpressure and interruption", (test) => {
+  test.effect("pulls SSE frames incrementally — a partial consumer does not drain the body", () =>
     Effect.gen(function* () {
       const frames = [
         ...streamOpeningFrames,
-        ...Array.from({ length: 50 }, (_, i) => textDeltaFrame(`t${i}`)),
+        ...globalThis.Array.from({ length: 50 }, (_, index) => textDeltaFrame(`t${index}`)),
       ];
       const { fetch, state } = makeChunkedSseFetch(frames);
       // The pull count at the moment each text delta reached the consumer.
@@ -1221,7 +1223,7 @@ layer(modelLayer())("CohereLanguageModel.streamText backpressure and interruptio
     }),
   );
 
-  t.effect("aborts the in-flight HTTP stream when the consuming Effect is interrupted", () =>
+  test.effect("aborts the in-flight HTTP stream when the consuming Effect is interrupted", () =>
     Effect.gen(function* () {
       const { fetch, state } = makeChunkedSseFetch(
         [...streamOpeningFrames, textDeltaFrame("Hello")],
@@ -1258,8 +1260,8 @@ const embedLayer = (options?: CohereEmbeddingModel.Options) =>
   );
 
 describe("CohereEmbeddingModel", () => {
-  layer(embedLayer())((t) => {
-    t.effect(
+  layer(embedLayer())((test) => {
+    test.effect(
       "posts to /v2/embed with the pinned model and dimension, decoding vectors + usage",
       () =>
         Effect.gen(function* () {
@@ -1304,8 +1306,8 @@ describe("CohereEmbeddingModel", () => {
       model: "embed-english-v3.0",
       outputDimension: 512,
     }),
-  )((t) => {
-    t.effect("honours an overridden input type, model, and output dimension", () =>
+  )((test) => {
+    test.effect("honours an overridden input type, model, and output dimension", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse({ embeddings: { float: [[1, 2]] } }));
 
@@ -1321,8 +1323,8 @@ describe("CohereEmbeddingModel", () => {
     );
   });
 
-  layer(embedLayer())((t) => {
-    t.effect("maps a non-2xx embed status to an AiError", () =>
+  layer(embedLayer())((test) => {
+    test.effect("maps a non-2xx embed status to an AiError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ message: "bad" }, 400));
 
@@ -1343,8 +1345,8 @@ describe("CohereEmbeddingModel", () => {
 const rerankLayer = (options?: CohereRerankerModel.Options) =>
   CohereRerankerModel.layer(options).pipe(Layer.provide(clientLayer()));
 
-layer(rerankLayer())("CohereRerankerModel", (t) => {
-  t.effect(
+layer(rerankLayer())("CohereRerankerModel", (test) => {
+  test.effect(
     "posts to /v2/rerank with the pinned model and returns results sorted by relevance",
     () =>
       Effect.gen(function* () {
@@ -1381,7 +1383,7 @@ layer(rerankLayer())("CohereRerankerModel", (t) => {
       }),
   );
 
-  t.effect("passes topN through as top_n", () =>
+  test.effect("passes topN through as top_n", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() =>
         jsonResponse({ results: [{ index: 1, relevance_score: 0.8 }] }),
@@ -1396,7 +1398,7 @@ layer(rerankLayer())("CohereRerankerModel", (t) => {
     }),
   );
 
-  t.effect("short-circuits an empty documents array without a request", () =>
+  test.effect("short-circuits an empty documents array without a request", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() => jsonResponse({ results: [] }));
 
@@ -1416,8 +1418,8 @@ layer(rerankLayer())("CohereRerankerModel", (t) => {
 const classifierLayer = (options?: CohereClassifierModel.Options) =>
   CohereClassifierModel.layer(options).pipe(Layer.provide(clientLayer()));
 
-layer(classifierLayer())("CohereClassifierModel", (t) => {
-  t.effect("classifies via Cohere chat + structured output over /v2/chat", () =>
+layer(classifierLayer())("CohereClassifierModel", (test) => {
+  test.effect("classifies via Cohere chat + structured output over /v2/chat", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() =>
         jsonResponse(
@@ -1464,7 +1466,7 @@ layer(classifierLayer())("CohereClassifierModel", (t) => {
     }),
   );
 
-  t.effect("fails with AiError when the model returns a label outside the requested set", () =>
+  test.effect("fails with AiError when the model returns a label outside the requested set", () =>
     Effect.gen(function* () {
       const { fetch } = makeFetch(() =>
         jsonResponse(
@@ -1494,7 +1496,7 @@ layer(classifierLayer())("CohereClassifierModel", (t) => {
     }),
   );
 
-  t.effect("short-circuits empty inputs without a request", () =>
+  test.effect("short-circuits empty inputs without a request", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -1511,8 +1513,8 @@ layer(classifierLayer())("CohereClassifierModel", (t) => {
 
 // ── Client-level embed/rerank error mapping ───────────────────────────
 
-layer(clientLayer())("CohereClient", (t) => {
-  t.effect("maps an undecodable rerank body to an AiError", () =>
+layer(clientLayer())("CohereClient", (test) => {
+  test.effect("maps an undecodable rerank body to an AiError", () =>
     Effect.gen(function* () {
       const { fetch } = makeFetch(() => jsonResponse({ nonsense: true }));
 
@@ -1536,8 +1538,8 @@ const expectOutputError = <A, R>(program: Effect.Effect<A, AiError.AiError, R>) 
   });
 
 describe("CohereClient failure mapping", () => {
-  layer(embedLayer())((t) => {
-    t.effect("reports an embed body that breaks the schema as InvalidOutputError", () =>
+  layer(embedLayer())((test) => {
+    test.effect("reports an embed body that breaks the schema as InvalidOutputError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ embeddings: { float: "nope" } }));
         yield* expectOutputError(
@@ -1550,8 +1552,8 @@ describe("CohereClient failure mapping", () => {
     );
   });
 
-  layer(rerankLayer())((t) => {
-    t.effect("reports a rerank body that breaks the schema as InvalidOutputError", () =>
+  layer(rerankLayer())((test) => {
+    test.effect("reports a rerank body that breaks the schema as InvalidOutputError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ results: "nope" }));
         yield* expectOutputError(
@@ -1564,8 +1566,8 @@ describe("CohereClient failure mapping", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("maps a non-2xx stream status to an AiError", () =>
+  layer(modelLayer())((test) => {
+    test.effect("maps a non-2xx stream status to an AiError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ message: "down" }, 503));
         const error = yield* expectFailureInstanceOf(
@@ -1579,7 +1581,7 @@ describe("CohereClient failure mapping", () => {
       }),
     );
 
-    t.effect("reports a stream event that breaks the schema as InvalidOutputError", () =>
+    test.effect("reports a stream event that breaks the schema as InvalidOutputError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => sseResponse([{ type: 5 }]));
         yield* expectOutputError(
@@ -1598,8 +1600,8 @@ describe("CohereLanguageModel minimal tools and turns", () => {
   const pingToolkit = Toolkit.make(pingTool);
   const pingHandlers = pingToolkit.toLayer({ ping: () => Effect.succeed("pong") });
 
-  layer(Layer.merge(modelLayer(), pingHandlers))((t) => {
-    t.effect("omits an absent description, and reads a call with no id or arguments", () =>
+  layer(Layer.merge(modelLayer(), pingHandlers))((test) => {
+    test.effect("omits an absent description, and reads a call with no id or arguments", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() =>
           jsonResponse(
@@ -1638,14 +1640,14 @@ const genAIAttributes = (
   spans: ReadonlyArray<{ readonly attributes: Map<string, unknown> }>,
   operation: string,
 ) =>
-  R.fromEntries(
+  Record.fromEntries(
     spans.find((span) => span.attributes.get("gen_ai.operation.name") === operation)?.attributes ??
       [],
   );
 
 describe("Cohere telemetry", () => {
-  layer(modelLayer({ config: { temperature: 0.2, topP: 0.9, topK: 40 } }))((t) => {
-    t.effect("writes the GenAI request, response and usage attributes on a chat span", () =>
+  layer(modelLayer({ config: { temperature: 0.2, topP: 0.9, topK: 40 } }))((test) => {
+    test.effect("writes the GenAI request, response and usage attributes on a chat span", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse(chatReply()));
         const { tracer, spans } = recordingTracer();
@@ -1670,8 +1672,8 @@ describe("Cohere telemetry", () => {
     );
   });
 
-  layer(embedLayer())((t) => {
-    t.effect("writes the embeddings attributes and billed input tokens", () =>
+  layer(embedLayer())((test) => {
+    test.effect("writes the embeddings attributes and billed input tokens", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse({
@@ -1698,8 +1700,8 @@ describe("Cohere telemetry", () => {
     );
   });
 
-  layer(rerankLayer())((t) => {
-    t.effect("writes the rerank attributes", () =>
+  layer(rerankLayer())((test) => {
+    test.effect("writes the rerank attributes", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse({ results: [{ index: 0, relevance_score: 0.5 }] }),
@@ -1741,8 +1743,8 @@ describe("CohereLanguageModel grounding and thinking", () => {
         strictTools: true,
       },
     }),
-  )((t) => {
-    t.effect("sends documents, citation, thinking and safety options", () =>
+  )((test) => {
+    test.effect("sends documents, citation, thinking and safety options", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -1760,7 +1762,7 @@ describe("CohereLanguageModel grounding and thinking", () => {
       }),
     );
 
-    t.effect("returns reasoning, text and a source part per cited document", () =>
+    test.effect("returns reasoning, text and a source part per cited document", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(
@@ -1804,7 +1806,7 @@ describe("CohereLanguageModel grounding and thinking", () => {
       }),
     );
 
-    t.effect("rejects structured output alongside documents before any request", () =>
+    test.effect("rejects structured output alongside documents before any request", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
@@ -1823,33 +1825,35 @@ describe("CohereLanguageModel grounding and thinking", () => {
   });
 
   layer(Layer.merge(modelLayer({ config: { thinking: { type: "disabled" } } }), weatherHandlers))(
-    (t) => {
-      t.effect("sends a disabled thinking directive and rejects structured output with tools", () =>
-        Effect.gen(function* () {
-          const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
+    (test) => {
+      test.effect(
+        "sends a disabled thinking directive and rejects structured output with tools",
+        () =>
+          Effect.gen(function* () {
+            const { calls, fetch } = makeFetch(() => jsonResponse(chatReply()));
 
-          yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
-            Effect.provideService(FetchHttpClient.Fetch, fetch),
-          );
-          expect(calls[0]?.body).toMatchObject({ thinking: { type: "disabled" } });
+            yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+              Effect.provideService(FetchHttpClient.Fetch, fetch),
+            );
+            expect(calls[0]?.body).toMatchObject({ thinking: { type: "disabled" } });
 
-          const failure = yield* expectFailureInstanceOf(
-            LanguageModel.generateObject({
-              prompt: "weather?",
-              toolkit: weatherToolkit,
-              schema: Schema.Struct({ answer: Schema.String }),
-            }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
-            AiError.AiError,
-          );
-          expect(failure.reason._tag).toBe("InvalidUserInputError");
-          expect(calls).toHaveLength(1);
-        }),
+            const failure = yield* expectFailureInstanceOf(
+              LanguageModel.generateObject({
+                prompt: "weather?",
+                toolkit: weatherToolkit,
+                schema: Schema.Struct({ answer: Schema.String }),
+              }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)),
+              AiError.AiError,
+            );
+            expect(failure.reason._tag).toBe("InvalidUserInputError");
+            expect(calls).toHaveLength(1);
+          }),
       );
     },
   );
 
-  layer(modelLayer({ config: { documents: groundedDocuments } }))((t) => {
-    t.effect("streams thinking as reasoning parts and citations as source parts", () =>
+  layer(modelLayer({ config: { documents: groundedDocuments } }))((test) => {
+    test.effect("streams thinking as reasoning parts and citations as source parts", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -1919,7 +1923,7 @@ describe("CohereLanguageModel grounding and thinking", () => {
       }),
     );
 
-    t.effect("closes an open reasoning block when the stream ends", () =>
+    test.effect("closes an open reasoning block when the stream ends", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -1953,8 +1957,8 @@ describe("CohereLanguageModel grounding and thinking", () => {
 // ── Quantised embeddings ──────────────────────────────────────────────
 
 describe("CohereEmbeddingModel.embedQuantized", () => {
-  layer(clientLayer())((t) => {
-    t.effect("returns typed arrays of the requested type", () =>
+  layer(clientLayer())((test) => {
+    test.effect("returns typed arrays of the requested type", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() =>
           jsonResponse({
@@ -1983,7 +1987,7 @@ describe("CohereEmbeddingModel.embedQuantized", () => {
       }),
     );
 
-    t.effect("fails when Cohere omits the requested type", () =>
+    test.effect("fails when Cohere omits the requested type", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ embeddings: { float: [[1]] } }));
 
@@ -1999,8 +2003,8 @@ describe("CohereEmbeddingModel.embedQuantized", () => {
     );
   });
 
-  layer(embedLayer())((t) => {
-    t.effect("fails embedMany when Cohere omits float embeddings", () =>
+  layer(embedLayer())((test) => {
+    test.effect("fails embedMany when Cohere omits float embeddings", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ embeddings: { int8: [[1]] } }));
 
@@ -2033,8 +2037,8 @@ const countParts = ({ body }: CapturedRequest) => {
 
 layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))(
   "CohereMultimodalEmbeddingModel",
-  (t) => {
-    t.effect("embeds text and images together, keeping input order", () =>
+  (test) => {
+    test.effect("embeds text and images together, keeping input order", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(countParts);
 
@@ -2071,14 +2075,14 @@ layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))
       }),
     );
 
-    t.effect("splits batches at 96 inputs and at 20 MB of images", () =>
+    test.effect("splits batches at 96 inputs and at 20 MB of images", () =>
       Effect.gen(function* () {
         const many = makeFetch(countParts);
         const large = makeFetch(countParts);
         const photo = image(new Uint8Array(11_000_000), MediaType.MediaType.make("image/png"));
 
         const response = yield* MultimodalEmbeddingModel.embed({
-          inputs: Arr.makeBy(97, () => [text("a")]),
+          inputs: Array.makeBy(97, () => [text("a")]),
         }).pipe(Effect.provideService(FetchHttpClient.Fetch, many.fetch));
         yield* MultimodalEmbeddingModel.embed({ inputs: [[photo], [photo]] }).pipe(
           Effect.provideService(FetchHttpClient.Fetch, large.fetch),
@@ -2092,7 +2096,7 @@ layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))
       }),
     );
 
-    t.effect("refuses an input with over 20 MB of images, without a request", () =>
+    test.effect("refuses an input with over 20 MB of images, without a request", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(countParts);
         const photo = image(new Uint8Array(11_000_000), MediaType.MediaType.make("image/png"));
@@ -2109,7 +2113,7 @@ layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))
       }),
     );
 
-    t.effect("refuses video and URLs, without a request", () =>
+    test.effect("refuses video and URLs, without a request", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(countParts);
         const failureOf = (part: MultimodalEmbeddingModel.ContentPart) =>
@@ -2133,7 +2137,7 @@ layer(CohereMultimodalEmbeddingModel.layer().pipe(Layer.provide(clientLayer())))
       }),
     );
 
-    t.effect("fails when Cohere omits float embeddings", () =>
+    test.effect("fails when Cohere omits float embeddings", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ embeddings: { int8: [[1]] } }));
 
@@ -2155,8 +2159,8 @@ const scan = { data: new Uint8Array([1, 2, 3]), mediaType: MediaType.MediaType.m
 
 layer(CohereDocumentParseModel.layer().pipe(Layer.provide(clientLayer())))(
   "CohereDocumentParseModel",
-  (t) => {
-    t.effect("parses an image of a page", () =>
+  (test) => {
+    test.effect("parses an image of a page", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() =>
           jsonResponse({
@@ -2182,7 +2186,7 @@ layer(CohereDocumentParseModel.layer().pipe(Layer.provide(clientLayer())))(
       }),
     );
 
-    t.effect("refuses a PDF and a page selection without a request", () =>
+    test.effect("refuses a PDF and a page selection without a request", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse({ pages: [] }));
         const failureOf = (options: DocumentParseModel.ParseOptions) =>
@@ -2204,7 +2208,7 @@ layer(CohereDocumentParseModel.layer().pipe(Layer.provide(clientLayer())))(
       }),
     );
 
-    t.effect("maps an HTTP failure and a malformed body to AiError", () =>
+    test.effect("maps an HTTP failure and a malformed body to AiError", () =>
       Effect.gen(function* () {
         const failing = makeFetch(() => jsonResponse({ message: "boom" }, 500));
         const malformed = makeFetch(() => jsonResponse({ pages: "nope" }));

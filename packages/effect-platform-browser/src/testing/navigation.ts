@@ -10,7 +10,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -95,7 +95,7 @@ class Session {
   }
   get current(): Entry {
     // The index always points into `entries`.
-    return Arr.getUnsafe(this.entries, this.index);
+    return Array.getUnsafe(this.entries, this.index);
   }
   push(url: string, state: unknown): void {
     this.entries.splice(this.index + 1);
@@ -120,17 +120,19 @@ class Listeners<A> implements Stream.EventListener<A> {
     this.#byType.splice(index, 1);
   }
   dispatch(type: string, event: A): void {
-    Arr.forEach(
-      Arr.filter([...this.#byType], (entry) => entry.type === type),
+    Array.forEach(
+      Array.filter([...this.#byType], (entry) => entry.type === type),
       (entry) => entry.listener(event),
     );
   }
 }
 
 const sameDocumentHash = (from: string, to: string): boolean => {
-  const a = new URL(from);
-  const b = new URL(to);
-  return a.hash !== b.hash && a.href.split("#")[0] === b.href.split("#")[0];
+  const firstUrl = new URL(from);
+  const secondUrl = new URL(to);
+  return (
+    firstUrl.hash !== secondUrl.hash && firstUrl.href.split("#")[0] === secondUrl.href.split("#")[0]
+  );
 };
 
 const clone = (value: unknown): unknown => structuredClone(value);
@@ -274,7 +276,7 @@ class TestNavigationApi extends Listeners<NavigateEventLike> implements Navigati
       this.dispatch("currententrychange", event);
     }
     committed.resolve();
-    Promise.all(Arr.map(event.handlers, (handler) => handler())).then(
+    Promise.all(Array.map(event.handlers, (handler) => handler())).then(
       () => finished.resolve(),
       (error: unknown) => inFlight.fail(error),
     );
@@ -397,7 +399,7 @@ export const make = (options?: Options): Fixture => {
       navigate: (url, linkOptions) => Effect.sync(() => followLink(url, linkOptions?.download)),
       back: press(-1),
       forward: press(1),
-      entries: Effect.sync(() => Arr.map(session.entries, (entry) => entry.url)),
+      entries: Effect.sync(() => Array.map(session.entries, (entry) => entry.url)),
       index: Effect.sync(() => session.index),
     }),
   };

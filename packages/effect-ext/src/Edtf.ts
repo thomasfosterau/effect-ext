@@ -9,13 +9,13 @@
  *
  * @since 0.11.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Equiv from "effect/Equivalence";
 import { dual } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Ord from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import {
@@ -149,7 +149,7 @@ export interface Range {
 export interface DateSet {
   readonly _tag: "Set";
   readonly kind: "oneOf" | "allOf";
-  readonly elements: Arr.NonEmptyReadonlyArray<Date | Range>;
+  readonly elements: Array.NonEmptyReadonlyArray<Date | Range>;
 }
 
 /**
@@ -213,12 +213,12 @@ export class EdtfError extends Schema.TaggedError<EdtfError, { readonly brand: u
 const mark = (qualifier: Option.Option<Qualifier>): string => Option.getOrElse(qualifier, () => "");
 
 const formatYear = (year: Year): string =>
-  `${mark(year.before)}${year.extended ? "Y" : ""}${year.negative ? "-" : ""}${year.digits}${Option.match(year.exponent, { onNone: () => "", onSome: (e) => `E${e}` })}${Option.match(year.significant, { onNone: () => "", onSome: (s) => `S${s}` })}${mark(year.after)}`;
+  `${mark(year.before)}${year.extended ? "Y" : ""}${year.negative ? "-" : ""}${year.digits}${Option.match(year.exponent, { onNone: () => "", onSome: (exponent) => `E${exponent}` })}${Option.match(year.significant, { onNone: () => "", onSome: (start) => `S${start}` })}${mark(year.after)}`;
 
 const formatPart = (part: Part): string => `-${mark(part.before)}${part.digits}${mark(part.after)}`;
 
 const formatDate = (date: Date): string =>
-  `${formatYear(date.year)}${Option.match(date.month, { onNone: () => "", onSome: formatPart })}${Option.match(date.day, { onNone: () => "", onSome: formatPart })}${Option.match(date.time, { onNone: () => "", onSome: (t) => `T${t}` })}`;
+  `${formatYear(date.year)}${Option.match(date.month, { onNone: () => "", onSome: formatPart })}${Option.match(date.day, { onNone: () => "", onSome: formatPart })}${Option.match(date.time, { onNone: () => "", onSome: (text) => `T${text}` })}`;
 
 const formatEndpoint = (end: Endpoint): string =>
   Match.valueTags(end, { Date: formatDate, Open: () => "..", Unknown: () => "" });
@@ -250,7 +250,7 @@ export const format = (value: Value): string =>
     Date: formatDate,
     Period: (period) => `${formatEndpoint(period.start)}/${formatEndpoint(period.end)}`,
     Set: (set) => {
-      const body = Arr.join(Arr.map(set.elements, formatElement), ",");
+      const body = Array.join(Array.map(set.elements, formatElement), ",");
       return set.kind === "oneOf" ? `[${body}]` : `{${body}}`;
     },
   });
@@ -266,13 +266,13 @@ const maxYear = 10n ** 15n;
 // A civil date with a bigint year, for the bound arithmetic.
 type Civil = readonly [year: bigint, month: number, day: number];
 
-const matches = (pattern: string, n: number): boolean => {
-  const written = String(n).padStart(pattern.length, "0");
+const matches = (pattern: string, count: number): boolean => {
+  const written = String(count).padStart(pattern.length, "0");
   return (
     written.length === pattern.length &&
-    Arr.every(
-      Arr.range(0, pattern.length - 1),
-      (i) => pattern[i] === "X" || pattern[i] === written[i],
+    Array.every(
+      Array.range(0, pattern.length - 1),
+      (index) => pattern[index] === "X" || pattern[index] === written[index],
     )
   );
 };
@@ -310,10 +310,10 @@ const candidateYears = (year: Year): ReadonlyArray<bigint> => {
   if (!year.digits.includes("X")) {
     return [yearValue(year)];
   }
-  const magnitudes = Arr.filter(Arr.range(0, 9999), (n) => matches(year.digits, n));
+  const magnitudes = Array.filter(Array.range(0, 9999), (count) => matches(year.digits, count));
   return year.negative
-    ? Arr.reverse(Arr.map(magnitudes, (n) => -BigInt(n)))
-    : Arr.map(magnitudes, BigInt);
+    ? Array.reverse(Array.map(magnitudes, (magnitude) => -BigInt(magnitude)))
+    : Array.map(magnitudes, BigInt);
 };
 
 // Sub-year groupings: the first month and the length in months, the
@@ -345,14 +345,14 @@ const groupings = [
 
 const grouping = (date: Date): Option.Option<readonly [number, number]> =>
   Option.flatMap(date.month, (month) =>
-    month.digits.includes("X") ? Option.none() : Arr.get(groupings, Number(month.digits) - 21),
+    month.digits.includes("X") ? Option.none() : Array.get(groupings, Number(month.digits) - 21),
   );
 
 const addMonths = ([year, month, day]: Civil, delta: number): Civil => {
   const index = year * 12n + BigInt(month - 1 + delta);
-  const y = floorDiv(index, 12n);
-  const m = Number(index - y * 12n) + 1;
-  return [y, m, Math.min(day, daysInMonth(y, m))];
+  const yValue = floorDiv(index, 12n);
+  const sum = Number(index - yValue * 12n) + 1;
+  return [yValue, sum, Math.min(day, daysInMonth(yValue, sum))];
 };
 
 const lastDay = (year: bigint, month: number): Civil => [year, month, daysInMonth(year, month)];
@@ -368,23 +368,23 @@ const civilDays = ([year, month, day]: Civil): bigint => daysFromCivil(year, mon
 // The first (or last) civil date a date can stand for, or none when no year,
 // month and day it allows make a real date.
 const extreme = (date: Date, last: boolean): Option.Option<Civil> => {
-  const order = <A>(as: ReadonlyArray<A>): ReadonlyArray<A> => (last ? Arr.reverse(as) : as);
+  const order = <A>(as: ReadonlyArray<A>): ReadonlyArray<A> => (last ? Array.reverse(as) : as);
   const months = Option.match(date.month, {
-    onNone: () => Arr.range(1, 12),
-    onSome: (month) => Arr.filter(Arr.range(1, 12), (m) => matches(month.digits, m)),
+    onNone: () => Array.range(1, 12),
+    onSome: (month) => Array.filter(Array.range(1, 12), (size) => matches(month.digits, size)),
   });
   const days = Option.match(date.day, {
-    onNone: () => Arr.range(1, 31),
-    onSome: (day) => Arr.filter(Arr.range(1, 31), (d) => matches(day.digits, d)),
+    onNone: () => Array.range(1, 31),
+    onSome: (day) => Array.filter(Array.range(1, 31), (delta) => matches(day.digits, delta)),
   });
   const inYear = (year: bigint): Option.Option<Civil> =>
-    Arr.findFirst(order(months), (month) =>
+    Array.findFirst(order(months), (month) =>
       Option.map(
-        Arr.findFirst(order(days), (day) => day <= daysInMonth(year, month)),
+        Array.findFirst(order(days), (day) => day <= daysInMonth(year, month)),
         (day): Civil => [year, month, day],
       ),
     );
-  return Arr.findFirst(order(candidateYears(date.year)), inYear);
+  return Array.findFirst(order(candidateYears(date.year)), inYear);
 };
 
 interface Qualified {
@@ -394,9 +394,9 @@ interface Qualified {
 }
 
 const markedAfter = (part: Option.Option<Marks>): boolean =>
-  Option.exists(part, (p) => Option.isSome(p.after));
+  Option.exists(part, (marks) => Option.isSome(marks.after));
 const markedBefore = (part: Option.Option<Marks>): boolean =>
-  Option.exists(part, (p) => Option.isSome(p.before));
+  Option.exists(part, (marks) => Option.isSome(marks.before));
 
 const qualified = (date: Date): Qualified => {
   const dayAfter = markedAfter(date.day);
@@ -428,28 +428,38 @@ const civilRange = (date: Date): Result.Result<readonly [Civil, Civil], string> 
 
 const dateBounds = (date: Date): Result.Result<readonly [bigint, bigint], string> =>
   Result.map(civilRange(date), ([first, last]) => {
-    const q = qualified(date);
+    const qualifiedResult = qualified(date);
     const months = Option.match(grouping(date), {
       onNone: () => 1,
       onSome: ([, length]) => length,
     });
-    const [from, to] = q.year
+    const [from, to] = qualifiedResult.year
       ? [addMonths(first, -12), addMonthsToEnd(last, 12)]
-      : q.month
+      : qualifiedResult.month
         ? [addMonths(first, -months), addMonthsToEnd(last, months)]
         : [first, last];
-    const widen = !q.year && !q.month && q.day ? 1n : 0n;
+    const widen = !qualifiedResult.year && !qualifiedResult.month && qualifiedResult.day ? 1n : 0n;
     return [civilDays(from) - widen, civilDays(to) + widen];
   });
 
 const boundsOfDate = (date: Date): readonly [bigint, bigint] =>
   Result.getOrElse(dateBounds(date), (): readonly [bigint, bigint] => [0n, 0n]);
 
-const minOption = (a: Option.Option<bigint>, b: Option.Option<bigint>): Option.Option<bigint> =>
-  Option.flatMap(a, (x) => Option.map(b, (y) => (x < y ? x : y)));
+const minOption = (
+  left: Option.Option<bigint>,
+  right: Option.Option<bigint>,
+): Option.Option<bigint> =>
+  Option.flatMap(left, (xValue) =>
+    Option.map(right, (yValue) => (xValue < yValue ? xValue : yValue)),
+  );
 
-const maxOption = (a: Option.Option<bigint>, b: Option.Option<bigint>): Option.Option<bigint> =>
-  Option.flatMap(a, (x) => Option.map(b, (y) => (x > y ? x : y)));
+const maxOption = (
+  left: Option.Option<bigint>,
+  right: Option.Option<bigint>,
+): Option.Option<bigint> =>
+  Option.flatMap(left, (xValue) =>
+    Option.map(right, (yValue) => (xValue > yValue ? xValue : yValue)),
+  );
 
 // An endpoint's date, if it has one: open and unknown ends have none.
 const endpointDate = (end: Endpoint): Option.Option<Date> =>
@@ -507,13 +517,13 @@ export const bounds = (value: Value): Bounds =>
       upper: upperOf(endpointDate(period.end)),
     }),
     Set: (set) => {
-      const all = Arr.map(set.elements, elementBounds);
+      const all = Array.map(set.elements, elementBounds);
       return {
-        lower: Arr.reduce(Arr.tailNonEmpty(all), Arr.headNonEmpty(all).lower, (acc, b) =>
-          minOption(acc, b.lower),
+        lower: Array.reduce(Array.tailNonEmpty(all), Array.headNonEmpty(all).lower, (acc, other) =>
+          minOption(acc, other.lower),
         ),
-        upper: Arr.reduce(Arr.tailNonEmpty(all), Arr.headNonEmpty(all).upper, (acc, b) =>
-          maxOption(acc, b.upper),
+        upper: Array.reduce(Array.tailNonEmpty(all), Array.headNonEmpty(all).upper, (acc, other) =>
+          maxOption(acc, other.upper),
         ),
       };
     },
@@ -682,7 +692,7 @@ const endpointRange = (end: Endpoint, open: bigint): readonly [bigint, bigint] =
  * @since 0.15.0
  */
 export const extent = (value: DateOrPeriod): Extent => {
-  const period: Period = P.isTagged(value, "Date")
+  const period: Period = Predicate.isTagged(value, "Date")
     ? { _tag: "Period", start: value, end: value }
     : value;
   const [earliestStart, start] = endpointRange(period.start, unboundedLower);
@@ -700,32 +710,34 @@ type Test = (a: Extent, b: Extent) => boolean;
 
 const flip =
   (test: Test): Test =>
-  (a, b) =>
-    test(b, a);
+  (left, right) =>
+    test(right, left);
 
-const certainlyBefore: Test = (a, b) => a.latestEnd < b.earliestStart;
-const possiblyBefore: Test = (a, b) => a.earliestEnd < b.latestStart;
-const certainlyContains: Test = (a, b) =>
-  a.latestStart <= b.earliestStart && b.latestEnd <= a.earliestEnd;
-const possiblyContains: Test = (a, b) =>
-  a.earliestStart <= b.latestStart && b.earliestEnd <= a.latestEnd;
+const certainlyBefore: Test = (left, right) => left.latestEnd < right.earliestStart;
+const possiblyBefore: Test = (left, right) => left.earliestEnd < right.latestStart;
+const certainlyContains: Test = (left, right) =>
+  left.latestStart <= right.earliestStart && right.latestEnd <= left.earliestEnd;
+const possiblyContains: Test = (left, right) =>
+  left.earliestStart <= right.latestStart && right.earliestEnd <= left.latestEnd;
 
 const tests: Readonly<Record<Certainty, Readonly<Record<Relation, Test>>>> = {
   certainly: {
     before: certainlyBefore,
     after: flip(certainlyBefore),
-    overlaps: (a, b) => a.latestStart <= b.earliestEnd && b.latestStart <= a.earliestEnd,
+    overlaps: (left, right) =>
+      left.latestStart <= right.earliestEnd && right.latestStart <= left.earliestEnd,
     contains: certainlyContains,
     during: flip(certainlyContains),
-    equals: (a, b) => certainlyContains(a, b) && certainlyContains(b, a),
+    equals: (left, right) => certainlyContains(left, right) && certainlyContains(right, left),
   },
   possibly: {
     before: possiblyBefore,
     after: flip(possiblyBefore),
-    overlaps: (a, b) => a.earliestStart <= b.latestEnd && b.earliestStart <= a.latestEnd,
+    overlaps: (left, right) =>
+      left.earliestStart <= right.latestEnd && right.earliestStart <= left.latestEnd,
     contains: possiblyContains,
     during: flip(possiblyContains),
-    equals: (a, b) => possiblyContains(a, b) && possiblyContains(b, a),
+    equals: (left, right) => possiblyContains(left, right) && possiblyContains(right, left),
   },
 };
 
@@ -795,17 +807,22 @@ export const asAt: {
 const datePattern =
   /^([?~%])?(?:Y(-)?(\d+)(?:E(\d+))?|(-)?([\dX]{4}))(?:S(\d+))?([?~%])?(?:-([?~%])?([\dX]{2})([?~%])?(?:-([?~%])?([\dX]{2})([?~%])?(?:T(\d{2}):(\d{2}):(\d{2})(Z|[+-]\d{2}(?::\d{2})?)?)?)?)?$/;
 
-const isQualifier = (s: string): s is Qualifier => s === "?" || s === "~" || s === "%";
+const isQualifier = (text: string): text is Qualifier =>
+  text === "?" || text === "~" || text === "%";
 
-const qualifier = (s: Option.Option<string>): Option.Option<Qualifier> =>
-  Option.filter(s, isQualifier);
+const qualifier = (option: Option.Option<string>): Option.Option<Qualifier> =>
+  Option.filter(option, isQualifier);
 
 const part = (
   before: Option.Option<string>,
   digits: Option.Option<string>,
   after: Option.Option<string>,
 ): Option.Option<Part> =>
-  Option.map(digits, (d) => ({ before: qualifier(before), digits: d, after: qualifier(after) }));
+  Option.map(digits, (text) => ({
+    before: qualifier(before),
+    digits: text,
+    after: qualifier(after),
+  }));
 
 const isMarked = (marks: Marks): boolean =>
   Option.isSome(marks.before) || Option.isSome(marks.after);
@@ -829,8 +846,8 @@ const checkTime = (
   });
   return !unqualified || date.year.digits.includes("X") || !Option.isSome(date.day)
     ? Option.some("a time needs a fully specified, unqualified date")
-    : Option.exists(date.month, (m) => m.digits.includes("X")) ||
-        Option.exists(date.day, (d) => d.digits.includes("X"))
+    : Option.exists(date.month, (match) => match.digits.includes("X")) ||
+        Option.exists(date.day, (data) => data.digits.includes("X"))
       ? Option.some("a time needs a fully specified, unqualified date")
       : hh > 23 || mm > 59 || ss > 59 || !offsetOk
         ? Option.some("time of day out of range")
@@ -839,7 +856,7 @@ const checkTime = (
 
 const firstFailed = (checks: ReadonlyArray<readonly [boolean, string]>): Option.Option<string> =>
   Option.map(
-    Arr.findFirst(checks, ([failed]) => failed),
+    Array.findFirst(checks, ([failed]) => failed),
     ([, reason]) => reason,
   );
 
@@ -865,7 +882,7 @@ const yearError = (date: Date): Option.Option<string> => {
     [year.negative && !yearHasX && magnitude === 0n, "year zero has no sign"],
     [magnitude > maxYear, `a year beyond ${maxYear} has no day count that fits 64 bits`],
     [
-      Option.exists(year.significant, (s) => s < 1 || s > totalDigits(year)),
+      Option.exists(year.significant, (start) => start < 1 || start > totalDigits(year)),
       "significant digits must be from 1 to the number of digits in the year",
     ],
     [Option.isSome(year.significant) && yearHasX, "a year with significant digits has no X digits"],
@@ -876,12 +893,13 @@ const yearError = (date: Date): Option.Option<string> => {
   ]);
 };
 
-const isMonthOrGrouping = (n: number): boolean => (n >= 1 && n <= 12) || (n >= 21 && n <= 41);
+const isMonthOrGrouping = (count: number): boolean =>
+  (count >= 1 && count <= 12) || (count >= 21 && count <= 41);
 
 const monthError = (date: Date): Option.Option<string> =>
   Option.flatMap(date.month, (month) =>
     month.digits.includes("X")
-      ? Arr.some(Arr.range(1, 12), (m) => matches(month.digits, m))
+      ? Array.some(Array.range(1, 12), (size) => matches(month.digits, size))
         ? Option.none()
         : Option.some(`month ${month.digits} matches no month`)
       : firstFailed([
@@ -897,8 +915,8 @@ const monthError = (date: Date): Option.Option<string> =>
 const dateError = (date: Date): Option.Option<string> =>
   Option.orElse(yearError(date), () => monthError(date));
 
-const parseMatch = (text: string, m: RegExpExecArray): Result.Result<Date, string> => {
-  const group = (i: number): Option.Option<string> => Option.fromUndefinedOr(m[i]);
+const parseMatch = (text: string, match: RegExpExecArray): Result.Result<Date, string> => {
+  const group = (index: number): Option.Option<string> => Option.fromUndefinedOr(match[index]);
   const extended = Option.isSome(group(3));
   const time = group(15);
   const date: Date = {
@@ -917,7 +935,7 @@ const parseMatch = (text: string, m: RegExpExecArray): Result.Result<Date, strin
     time: Option.map(time, () => text.slice(text.indexOf("T") + 1)),
   };
   const timeError = Option.flatMap(time, (hh) =>
-    checkTime(date, Number(hh), Number(m[16]), Number(m[17]), group(18)),
+    checkTime(date, Number(hh), Number(match[16]), Number(match[17]), group(18)),
   );
   return Option.match(
     Option.orElse(dateError(date), () => timeError),
@@ -931,7 +949,7 @@ const parseMatch = (text: string, m: RegExpExecArray): Result.Result<Date, strin
 const parseDateText = (text: string): Result.Result<Date, string> =>
   Option.match(Option.fromNullishOr(datePattern.exec(text)), {
     onNone: () => Result.fail(`expected an EDTF date, got "${text}"`),
-    onSome: (m) => parseMatch(text, m),
+    onSome: (match) => parseMatch(text, match),
   });
 
 interface Piece<A> {
@@ -984,13 +1002,13 @@ const elementAt = (input: string, piece: Piece<string>): Result.Result<Date | Ra
 
 // Splits `text` (starting at `offset` in the input) on commas.
 const split = (text: string, offset: number): ReadonlyArray<Piece<string>> =>
-  Arr.reduce(text.split(","), Arr.empty<Piece<string>>(), (pieces, value) => {
-    const previous = Arr.last(pieces);
+  Array.reduce(text.split(","), Array.empty<Piece<string>>(), (pieces, value) => {
+    const previous = Array.last(pieces);
     const start = Option.match(previous, {
       onNone: () => offset,
-      onSome: (p) => p.offset + p.value.length + 1,
+      onSome: (piece) => piece.offset + piece.value.length + 1,
     });
-    return Arr.append(pieces, { value, offset: start });
+    return Array.append(pieces, { value, offset: start });
   });
 
 const parseSet = (input: string): Result.Result<DateSet, EdtfError> => {
@@ -1001,9 +1019,9 @@ const parseSet = (input: string): Result.Result<DateSet, EdtfError> => {
   }
   const pieces = split(input.slice(1, -1), 1);
   return Result.flatMap(
-    Result.all(Arr.map(pieces, (piece) => elementAt(input, piece))),
+    Result.all(Array.map(pieces, (piece) => elementAt(input, piece))),
     (elements) =>
-      Arr.isArrayNonEmpty(elements)
+      Array.isArrayNonEmpty(elements)
         ? Result.succeed({ _tag: "Set", kind, elements })
         : failAt(input, 1, "a set has at least one element"),
   );
@@ -1014,7 +1032,7 @@ const parseInterval = (input: string, slash: number): Result.Result<Period, Edtf
     Result.flatMap(
       endpointAt(input, input.slice(slash + 1), slash + 1),
       (end): Result.Result<Period, EdtfError> =>
-        !P.isTagged(start, "Date") && !P.isTagged(end, "Date")
+        !Predicate.isTagged(start, "Date") && !Predicate.isTagged(end, "Date")
           ? failAt(input, 0, "an interval needs at least one date")
           : Option.exists(lowerOf(endpointDate(start)), (low) =>
                 Option.exists(upperOf(endpointDate(end)), (high) => low > high),
@@ -1068,7 +1086,9 @@ export const parse = (input: string): Result.Result<Value, EdtfError> => {
  */
 export const parseDate = (input: string): Result.Result<Date, EdtfError> =>
   Result.flatMap(parse(input), (value) =>
-    P.isTagged(value, "Date") ? Result.succeed(value) : failAt(input, 0, "expected a single date"),
+    Predicate.isTagged(value, "Date")
+      ? Result.succeed(value)
+      : failAt(input, 0, "expected a single date"),
   );
 
 /**
@@ -1087,7 +1107,9 @@ export const parseDate = (input: string): Result.Result<Date, EdtfError> =>
  */
 export const parsePeriod = (input: string): Result.Result<Period, EdtfError> =>
   Result.flatMap(parse(input), (value) =>
-    P.isTagged(value, "Period") ? Result.succeed(value) : failAt(input, 0, "expected an interval"),
+    Predicate.isTagged(value, "Period")
+      ? Result.succeed(value)
+      : failAt(input, 0, "expected an interval"),
   );
 
 // ---------------------------------------------------------------------------
@@ -1096,7 +1118,7 @@ export const parsePeriod = (input: string): Result.Result<Period, EdtfError> =>
 
 const fromString = <A extends Value>(
   name: string,
-  is: P.Refinement<unknown, A>,
+  is: Predicate.Refinement<unknown, A>,
   decode: (input: string) => Result.Result<A, EdtfError>,
 ) =>
   stringCodec({
@@ -1108,11 +1130,15 @@ const fromString = <A extends Value>(
   });
 
 // The declared side holds only values this module's decoders built.
-const isDate: P.Refinement<unknown, Date> = (u): u is Date => P.isTagged(u, "Date");
-const isPeriod: P.Refinement<unknown, Period> = (u): u is Period => P.isTagged(u, "Period");
-const isDateOrPeriod: P.Refinement<unknown, DateOrPeriod> = P.or(isDate, isPeriod);
-const isValue: P.Refinement<unknown, Value> = (u): u is Value =>
-  P.isTagged(u, "Date") || P.isTagged(u, "Period") || P.isTagged(u, "Set");
+const isDate: Predicate.Refinement<unknown, Date> = (input): input is Date =>
+  Predicate.isTagged(input, "Date");
+const isPeriod: Predicate.Refinement<unknown, Period> = (input): input is Period =>
+  Predicate.isTagged(input, "Period");
+const isDateOrPeriod: Predicate.Refinement<unknown, DateOrPeriod> = Predicate.or(isDate, isPeriod);
+const isValue: Predicate.Refinement<unknown, Value> = (input): input is Value =>
+  Predicate.isTagged(input, "Date") ||
+  Predicate.isTagged(input, "Period") ||
+  Predicate.isTagged(input, "Set");
 
 /**
  * A `Schema` from an EDTF string to a single {@link Date}; encodes with
@@ -1165,7 +1191,7 @@ export const Period = fromString("Period", isPeriod, parsePeriod);
  */
 export const DateOrPeriod = fromString("DateOrPeriod", isDateOrPeriod, (input) =>
   Result.flatMap(parse(input), (value) =>
-    P.isTagged(value, "Set")
+    Predicate.isTagged(value, "Set")
       ? failAt(input, 0, "expected a date or an interval")
       : Result.succeed(value),
   ),
@@ -1269,8 +1295,8 @@ const extendedYear = (year: number, significant: Option.Option<number>): Year =>
 const makeDate = (year: Year, month: Option.Option<number>, day: Option.Option<number>): Date => ({
   _tag: "Date",
   year,
-  month: Option.map(month, (m) => ({ ...noMarks, digits: String(m).padStart(2, "0") })),
-  day: Option.map(day, (d) => ({ ...noMarks, digits: String(d).padStart(2, "0") })),
+  month: Option.map(month, (size) => ({ ...noMarks, digits: String(size).padStart(2, "0") })),
+  day: Option.map(day, (delta) => ({ ...noMarks, digits: String(delta).padStart(2, "0") })),
   time: Option.none(),
 });
 
@@ -1312,21 +1338,28 @@ const fromDatedDay = (dated: Dated): Result.Result<Date, string> => {
     calendar === "julian"
       ? daysFromJulian(BigInt(year), month, day)
       : daysFromCivil(BigInt(year), month, day);
-  const [y, m, d] = civilFromDays(days);
+  const [yValue, size, delta] = civilFromDays(days);
   const roundTrips =
     calendar === "julian"
-      ? Arr.every(Arr.zip(julianFromDays(days).slice(1), [month, day]), ([a, b]) => a === b)
-      : m === month && d === day;
+      ? Array.every(
+          Array.zip(julianFromDays(days).slice(1), [month, day]),
+          ([first, second]) => first === second,
+        )
+      : size === month && delta === day;
   if (!roundTrips) {
     return Result.fail(
       `${year}-${month}-${day} is not a ${calendar === "julian" ? "Julian" : "Gregorian"} date`,
     );
   }
-  const written = String(Math.abs(Number(y)));
+  const written = String(Math.abs(Number(yValue)));
   return written.length > 4
     ? Result.fail("EDTF writes a month or day only in a four-digit year")
     : Result.succeed(
-        makeDate(plainYear(Number(y), written.padStart(4, "0")), Option.some(m), Option.some(d)),
+        makeDate(
+          plainYear(Number(yValue), written.padStart(4, "0")),
+          Option.some(size),
+          Option.some(delta),
+        ),
       );
 };
 
@@ -1424,8 +1457,8 @@ export const toDated = (date: Date, calendar: Calendar): Result.Result<Dated, Ed
     return refuse("a precision has no qualification, time of day or sub-year grouping");
   }
   if (
-    Option.exists(date.month, (m) => m.digits.includes("X")) ||
-    Option.exists(date.day, (d) => d.digits.includes("X"))
+    Option.exists(date.month, (match) => match.digits.includes("X")) ||
+    Option.exists(date.day, (data) => data.digits.includes("X"))
   ) {
     return refuse("a precision has no unspecified month or day digits");
   }
@@ -1436,11 +1469,17 @@ export const toDated = (date: Date, calendar: Calendar): Result.Result<Dated, Ed
   }
   if (Option.isSome(date.month) && Option.isSome(date.day)) {
     const [month, day] = [Number(date.month.value.digits), Number(date.day.value.digits)];
-    const [y, m, d] =
+    const [yValue, size, delta] =
       calendar === "julian"
         ? julianFromDays(daysFromCivil(BigInt(value), month, day))
         : [BigInt(value), month, day];
-    return Result.succeed({ year: Number(y), month: m, day: d, precision: 11, calendar });
+    return Result.succeed({
+      year: Number(yValue),
+      month: size,
+      day: delta,
+      precision: 11,
+      calendar,
+    });
   }
   const precision = Option.isSome(date.month)
     ? 10
@@ -1452,7 +1491,10 @@ export const toDated = (date: Date, calendar: Calendar): Result.Result<Dated, Ed
     ? refuse("the precision is coarser than a billion years")
     : Result.succeed({
         year: value,
-        month: Option.match(date.month, { onNone: () => 0, onSome: (m) => Number(m.digits) }),
+        month: Option.match(date.month, {
+          onNone: () => 0,
+          onSome: (match) => Number(match.digits),
+        }),
         day: 0,
         precision,
         calendar,

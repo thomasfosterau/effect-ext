@@ -107,9 +107,11 @@ const HOUR = 3600;
 const MINUTE = 60;
 const DEFAULT_TRANSITION_TIME = 2 * HOUR;
 
-const isAlpha = (c: string): boolean => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
-const isDigit = (c: string): boolean => c >= "0" && c <= "9";
-const isQuotedChar = (c: string): boolean => isAlpha(c) || isDigit(c) || c === "+" || c === "-";
+const isAlpha = (character: string): boolean =>
+  (character >= "a" && character <= "z") || (character >= "A" && character <= "Z");
+const isDigit = (character: string): boolean => character >= "0" && character <= "9";
+const isQuotedChar = (character: string): boolean =>
+  isAlpha(character) || isDigit(character) || character === "+" || character === "-";
 
 // `std` / `dst`: three or more letters, or three or more letters, digits,
 // `+` and `-` between angle brackets.
@@ -136,7 +138,7 @@ const digitRun = (min: number, max: number): Parser.Parser<number> =>
 
 const field = (count: number, max: number, label: string): Parser.Parser<number> =>
   digitRun(count, count).pipe(
-    Parser.filter((n) => n <= max),
+    Parser.filter((total) => total <= max),
     Parser.expected(label),
   );
 
@@ -157,6 +159,7 @@ const signedTime = (maxHours: number, hourDigits: number): Parser.Parser<number>
           Parser.preceded(Token.literal(":"), Parser.cut(field(2, 59, "seconds (00-59)"))),
         )
       : Option.none<number>();
+
     const total =
       hours * HOUR +
       Option.getOrElse(minutes, () => 0) * MINUTE +
@@ -178,7 +181,7 @@ const transitionTime: Parser.Parser<number> = signedTime(167, 3).pipe(
 const bounded = (min: number, max: number, label: string): Parser.Parser<number> =>
   Ascii.digit1.pipe(
     Parser.map(Number),
-    Parser.filter((n) => n >= min && n <= max),
+    Parser.filter((count) => count >= min && count <= max),
     Parser.expected(label),
   );
 
@@ -272,6 +275,7 @@ export const parser: Parser.Parser<PosixTz> = Parser.gen(function* () {
     utcOffset: Option.getOrElse(dstOffset, () => stdOffset + HOUR),
   };
   const dstRule = yield* Parser.opt(rule);
+
   return { std, dst: Option.some(dst), rule: dstRule };
 }).pipe(Parser.context("POSIX TZ string"));
 
@@ -301,7 +305,7 @@ export const parse = (input: string): Effect.Effect<PosixTz, ParseError.ParseErr
 const printName = (designation: string): string =>
   /^[A-Za-z]+$/.test(designation) ? designation : `<${designation}>`;
 
-const pad = (n: number): string => String(n).padStart(2, "0");
+const pad = (count: number): string => String(count).padStart(2, "0");
 
 // The shortest `[-]h[:mm[:ss]]` for a number of seconds, with its own sign.
 const printTime = (seconds: number): string => {
@@ -321,8 +325,9 @@ const printDate = (date: DateRule): string =>
     MonthWeekDay: ({ month, week, weekday }) => `M${month}.${week}.${weekday}`,
   });
 
-const printTransition = (t: Transition): string =>
-  printDate(t.date) + (t.time === DEFAULT_TRANSITION_TIME ? "" : `/${printTime(t.time)}`);
+const printTransition = (target: Transition): string =>
+  printDate(target.date) +
+  (target.time === DEFAULT_TRANSITION_TIME ? "" : `/${printTime(target.time)}`);
 
 /**
  * Prints a {@link PosixTz} as a POSIX TZ string, leaving out what the
@@ -351,13 +356,15 @@ export const format = (self: PosixTz): string => {
   const std = printName(self.std.name) + printTime(-self.std.utcOffset);
   const dst = Option.match(self.dst, {
     onNone: () => "",
-    onSome: (d) =>
-      printName(d.name) +
-      (d.utcOffset === self.std.utcOffset + HOUR ? "" : printTime(-d.utcOffset)),
+    onSome: (designation) =>
+      printName(designation.name) +
+      (designation.utcOffset === self.std.utcOffset + HOUR
+        ? ""
+        : printTime(-designation.utcOffset)),
   });
   const ruleText = Option.match(self.rule, {
     onNone: () => "",
-    onSome: (r) => `,${printTransition(r.start)},${printTransition(r.end)}`,
+    onSome: (result) => `,${printTransition(result.start)},${printTransition(result.end)}`,
   });
   return std + dst + ruleText;
 };

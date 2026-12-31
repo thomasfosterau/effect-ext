@@ -49,17 +49,20 @@ export const concat = <C extends Column.Column>(
   out.set(storage(self));
   const tail = storage(that);
   if (self._tag === "Categorical") {
-    for (let i = 0; i < that.length; i++) out[self.length + i] = remap[tail[i]] ?? 0;
+    for (let index = 0; index < that.length; index++)
+      out[self.length + index] = remap[tail[index]] ?? 0;
   } else out.set(tail, self.length);
   if (Option.isNone(self.validity) && Option.isNone(that.validity)) {
     return withStorage(self, out, length, Option.none());
   }
-  const a = Bitmap.read(self.validity);
-  const b = Bitmap.read(that.validity);
+  const firstReadResult = Bitmap.read(self.validity);
+  const secondReadResult = Bitmap.read(that.validity);
   const validity = Bitmap.make(length);
-  for (let i = 0; i < self.length; i++) if (a.all || Bitmap.get(a.bits, i)) Bitmap.set(validity, i);
-  for (let i = 0; i < that.length; i++) {
-    if (b.all || Bitmap.get(b.bits, i)) Bitmap.set(validity, self.length + i);
+  for (let index = 0; index < self.length; index++)
+    if (firstReadResult.all || Bitmap.get(firstReadResult.bits, index)) Bitmap.set(validity, index);
+  for (let index = 0; index < that.length; index++) {
+    if (secondReadResult.all || Bitmap.get(secondReadResult.bits, index))
+      Bitmap.set(validity, self.length + index);
   }
   return withStorage(self, out, length, Bitmap.normalise(validity, length));
 };
@@ -70,6 +73,6 @@ export const cast = <N extends DType.Name>(
   dtype: DType.DType<N>,
 ): Column.Numeric<N> => {
   const values = allocate(dtype, self.length);
-  for (let i = 0; i < self.length; i++) values[i] = self.values[i];
+  for (let index = 0; index < self.length; index++) values[index] = self.values[index];
   return { ...self, dtype, values };
 };

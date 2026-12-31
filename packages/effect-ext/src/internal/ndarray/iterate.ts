@@ -9,18 +9,18 @@ export interface Strided {
 
 /** The number of elements in a shape. @internal */
 export const sizeOf = (shape: ReadonlyArray<number>): number => {
-  let n = 1;
-  for (let i = 0; i < shape.length; i++) n *= shape[i];
-  return n;
+  let count = 1;
+  for (let index = 0; index < shape.length; index++) count *= shape[index];
+  return count;
 };
 
 /** Row-major (C order) strides, in elements. @internal */
 export const contiguousStrides = (shape: ReadonlyArray<number>): Array<number> => {
   const strides = new Array<number>(shape.length);
   let step = 1;
-  for (let i = shape.length - 1; i >= 0; i--) {
-    strides[i] = step;
-    step *= shape[i];
+  for (let index = shape.length - 1; index >= 0; index--) {
+    strides[index] = step;
+    step *= shape[index];
   }
   return strides;
 };
@@ -31,11 +31,11 @@ export const isContiguous = (
   strides: ReadonlyArray<number>,
 ): boolean => {
   let step = 1;
-  for (let i = shape.length - 1; i >= 0; i--) {
-    const n = shape[i];
-    if (n === 0) return true;
-    if (n !== 1 && strides[i] !== step) return false;
-    step *= n;
+  for (let index = shape.length - 1; index >= 0; index--) {
+    const shapeEntry = shape[index];
+    if (shapeEntry === 0) return true;
+    if (shapeEntry !== 1 && strides[index] !== step) return false;
+    step *= shapeEntry;
   }
   return true;
 };
@@ -46,19 +46,19 @@ export const broadcastShapes = (
   shapes: ReadonlyArray<ReadonlyArray<number>>,
 ): Array<number> => {
   let ndim = 0;
-  for (const s of shapes) ndim = Math.max(ndim, s.length);
+  for (const shape of shapes) ndim = Math.max(ndim, shape.length);
   const out = new Array<number>(ndim).fill(1);
-  for (const s of shapes) {
-    const pad = ndim - s.length;
-    for (let i = 0; i < s.length; i++) {
-      const n = s[i];
-      const m = out[pad + i];
-      if (n === m || n === 1) continue;
-      if (m === 1) out[pad + i] = n;
+  for (const shape of shapes) {
+    const pad = ndim - shape.length;
+    for (let index = 0; index < shape.length; index++) {
+      const count = shape[index];
+      const outEntry = out[pad + index];
+      if (count === outEntry || count === 1) continue;
+      if (outEntry === 1) out[pad + index] = count;
       else {
         throw new InvalidArgumentError({
           operation,
-          reason: `shapes ${shapes.map((x) => `[${x.join(", ")}]`).join(", ")} do not broadcast`,
+          reason: `shapes ${shapes.map((xValue) => `[${xValue.join(", ")}]`).join(", ")} do not broadcast`,
         });
       }
     }
@@ -74,8 +74,8 @@ export const broadcastStrides = (
 ): Array<number> => {
   const pad = target.length - shape.length;
   const out = new Array<number>(target.length).fill(0);
-  for (let i = 0; i < shape.length; i++) {
-    out[pad + i] = shape[i] === 1 && target[pad + i] !== 1 ? 0 : strides[i];
+  for (let index = 0; index < shape.length; index++) {
+    out[pad + index] = shape[index] === 1 && target[pad + index] !== 1 ? 0 : strides[index];
   }
   return out;
 };
@@ -88,22 +88,23 @@ const mergeAxes = (
   shape: ReadonlyArray<number>,
   operands: ReadonlyArray<Strided>,
 ): { readonly dims: Array<number>; readonly strides: Array<Array<number>> } | undefined => {
-  const k = operands.length;
+  const length = operands.length;
   const dims: Array<number> = [];
   const strides: Array<Array<number>> = operands.map(() => []);
-  for (let i = shape.length - 1; i >= 0; i--) {
-    const n = shape[i];
-    if (n === 0) return undefined;
-    if (n === 1) continue;
+  for (let index = shape.length - 1; index >= 0; index--) {
+    const shapeEntry = shape[index];
+    if (shapeEntry === 0) return undefined;
+    if (shapeEntry === 1) continue;
     const last = dims.length - 1;
     let merge = last >= 0;
-    for (let j = 0; merge && j < k; j++) {
-      merge = operands[j].strides[i] === dims[last] * strides[j][last];
+    for (let innerIndex = 0; merge && innerIndex < length; innerIndex++) {
+      merge = operands[innerIndex].strides[index] === dims[last] * strides[innerIndex][last];
     }
-    if (merge) dims[last] = dims[last] * n;
+    if (merge) dims[last] = dims[last] * shapeEntry;
     else {
-      dims.push(n);
-      for (let j = 0; j < k; j++) strides[j].push(operands[j].strides[i]);
+      dims.push(shapeEntry);
+      for (let innerIndex = 0; innerIndex < length; innerIndex++)
+        strides[innerIndex].push(operands[innerIndex].strides[index]);
     }
   }
   return { dims, strides };
@@ -116,7 +117,7 @@ const odometer = (
   offsets: Int32Array,
   row: () => void,
 ): void => {
-  const k = offsets.length;
+  const length = offsets.length;
   const outer = dims.length - 1;
   const counter = new Array<number>(outer).fill(0);
   for (;;) {
@@ -124,10 +125,11 @@ const odometer = (
     let axis = 0;
     for (; axis < outer; axis++) {
       counter[axis]++;
-      for (let j = 0; j < k; j++) offsets[j] = offsets[j] + strides[j][axis + 1];
+      for (let innerIndex = 0; innerIndex < length; innerIndex++)
+        offsets[innerIndex] = offsets[innerIndex] + strides[innerIndex][axis + 1];
       if (counter[axis] < dims[axis + 1]) break;
-      for (let j = 0; j < k; j++) {
-        offsets[j] = offsets[j] - counter[axis] * strides[j][axis + 1];
+      for (let innerIndex = 0; innerIndex < length; innerIndex++) {
+        offsets[innerIndex] = offsets[innerIndex] - counter[axis] * strides[innerIndex][axis + 1];
       }
       counter[axis] = 0;
     }
@@ -146,19 +148,21 @@ const odometer = (
 export const forEachRow = (
   shape: ReadonlyArray<number>,
   operands: ReadonlyArray<Strided>,
-  f: (n: number, offsets: Int32Array, inner: Int32Array) => void,
+  transform: (n: number, offsets: Int32Array, inner: Int32Array) => void,
 ): void => {
-  const k = operands.length;
-  const offsets = new Int32Array(k);
-  const inner = new Int32Array(k);
-  for (let j = 0; j < k; j++) offsets[j] = operands[j].offset;
+  const length = operands.length;
+  const offsets = new Int32Array(length);
+  const inner = new Int32Array(length);
+  for (let innerIndex = 0; innerIndex < length; innerIndex++)
+    offsets[innerIndex] = operands[innerIndex].offset;
   const merged = mergeAxes(shape, operands);
   if (merged === undefined) return;
   const { dims, strides } = merged;
   if (dims.length === 0) {
-    f(1, offsets, inner);
+    transform(1, offsets, inner);
     return;
   }
-  for (let j = 0; j < k; j++) inner[j] = strides[j][0]!;
-  odometer(dims, strides, offsets, () => f(dims[0], offsets, inner));
+  for (let innerIndex = 0; innerIndex < length; innerIndex++)
+    inner[innerIndex] = strides[innerIndex][0]!;
+  odometer(dims, strides, offsets, () => transform(dims[0], offsets, inner));
 };

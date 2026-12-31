@@ -11,7 +11,7 @@ import type {
   FileHandleLike,
 } from "@thomasfosterau/effect-platform-worker-shared/BrowserFileSystem";
 import * as MemoryFileSystemHandle from "@thomasfosterau/effect-platform-worker-shared/MemoryFileSystemHandle";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
@@ -46,7 +46,7 @@ export interface Options {
 export interface Control {
   readonly disk: FileSystem.FileSystem;
   readonly listening: Effect.Effect<void>;
-  readonly drop: (paths: Arr.NonEmptyReadonlyArray<string>) => Effect.Effect<void>;
+  readonly drop: (paths: Array.NonEmptyReadonlyArray<string>) => Effect.Effect<void>;
   readonly dropText: Effect.Effect<void>;
   readonly prevented: Effect.Effect<number>;
 }
@@ -69,19 +69,19 @@ type Listener = (event: DragEventLike) => void;
 class TestDropTarget implements DropTargetLike {
   #listeners: ReadonlyArray<{ readonly type: string; readonly listener: Listener }> = [];
   get dropListeners(): number {
-    return Arr.filter(this.#listeners, (entry) => entry.type === "drop").length;
+    return Array.filter(this.#listeners, (entry) => entry.type === "drop").length;
   }
   addEventListener(type: string, listener: Listener): void {
-    this.#listeners = Arr.append(this.#listeners, { type, listener });
+    this.#listeners = Array.append(this.#listeners, { type, listener });
   }
   removeEventListener(type: string, listener: Listener): void {
-    this.#listeners = Arr.filter(
+    this.#listeners = Array.filter(
       this.#listeners,
       (entry) => entry.type !== type || entry.listener !== listener,
     );
   }
   dispatch(type: string, event: DragEventLike): void {
-    Arr.forEach(this.#listeners, (entry) => {
+    Array.forEach(this.#listeners, (entry) => {
       if (entry.type === type) entry.listener(event);
     });
   }
@@ -95,8 +95,8 @@ interface Entry {
 
 const entryAt = (root: DirectoryHandleLike, path: string): Promise<Entry> => {
   const parts = BrowserFileSystem.segments(path);
-  const name = Option.getOrElse(Arr.last(parts), () => "");
-  const parent = Arr.reduce(Arr.dropRight(parts, 1), Promise.resolve(root), (directory, part) =>
+  const name = Option.getOrElse(Array.last(parts), () => "");
+  const parent = Array.reduce(Array.dropRight(parts, 1), Promise.resolve(root), (directory, part) =>
     directory.then((self) => self.getDirectoryHandle(part)),
   );
   return parent.then((directory) =>
@@ -183,11 +183,11 @@ export const make = (options?: Options): Fixture => {
         Effect.map(
           Effect.orDie(
             Effect.tryPromise({
-              try: () => Promise.all(Arr.map(paths, (path) => entryAt(root, path))),
+              try: () => Promise.all(Array.map(paths, (path) => entryAt(root, path))),
               catch: (cause) => new Cause.UnknownError(cause),
             }),
           ),
-          (entries) => dropItems((live) => Arr.map(entries, fileItem(live))),
+          (entries) => dropItems((live) => Array.map(entries, fileItem(live))),
         ),
       dropText: Effect.sync(() =>
         dropItems(() => [

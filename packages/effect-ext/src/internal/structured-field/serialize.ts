@@ -4,7 +4,7 @@
  */
 import * as DateTime from "effect/DateTime";
 import * as Base64 from "effect/encoding/Base64";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import type * as Result from "effect/Result";
 import { catchInvalid, Invalid } from "./parse.ts";
 import {
@@ -80,9 +80,9 @@ const serializeDisplayString = (value: string): string => {
 };
 
 const serializeBareItem = (value: BareItem): string => {
-  if (P.isNumber(value)) return serializeInteger(value);
-  if (P.isString(value)) return serializeString(value);
-  if (P.isBoolean(value)) return value ? "?1" : "?0";
+  if (Predicate.isNumber(value)) return serializeInteger(value);
+  if (Predicate.isString(value)) return serializeString(value);
+  if (Predicate.isBoolean(value)) return value ? "?1" : "?0";
   if (value instanceof Uint8Array) return `:${Base64.encode(value)}:`;
   if (value instanceof Decimal) return serializeDecimal(value.value);
   if (value instanceof Token) {
@@ -113,7 +113,7 @@ const serializeParameters = (params: Parameters): string => {
 };
 
 const serializeMember = (member: Member): string =>
-  P.isTagged(member, "InnerList")
+  Predicate.isTagged(member, "InnerList")
     ? `(${member.items.map(serializeMember).join(" ")})${serializeParameters(member.params)}`
     : serializeBareItem(member.value) + serializeParameters(member.params);
 
@@ -124,7 +124,7 @@ export const list = (members: ReadonlyArray<Member>): string =>
 
 export const dictionary = (members: ReadonlyMap<string, Member>): string =>
   Array.from(members, ([key, member]) =>
-    P.isTagged(member, "Item") && member.value === true
+    Predicate.isTagged(member, "Item") && member.value === true
       ? serializeKey(key) + serializeParameters(member.params)
       : `${serializeKey(key)}=${serializeMember(member)}`,
   ).join(", ");

@@ -42,10 +42,12 @@ const makeStub = (
               reason: new AiError.UnknownError({ description: "stubbed failure" }),
             });
           }
+
           calls.push(options);
           return behaviour.respond(options);
         }),
     });
+
     return { model, calls };
   });
 
@@ -81,6 +83,7 @@ describe("ModerationModel", () => {
           }),
         });
         const result = yield* model.moderate({ inputs: [] });
+
         return { response: result, callCount: calls.length };
       });
 
@@ -188,6 +191,7 @@ describe("ModerationModel", () => {
         const result = yield* stub.model.moderate({
           inputs: ["caption", [{ type: "text", text: "alt" }, image]],
         });
+
         return { response: result, calls: stub.calls };
       });
 
@@ -205,6 +209,7 @@ describe("ModerationModel", () => {
             respond: () => ({ results: [], ...unreported }),
           });
           const result = yield* Effect.flip(model.moderate({ inputs: ["x", []] }));
+
           return { failure: result, callCount: calls.length };
         });
 

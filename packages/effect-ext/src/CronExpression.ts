@@ -10,18 +10,18 @@ import type * as ParseError from "@thomasfosterau/effect-parse/ParseError";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as ParserSchema from "@thomasfosterau/effect-parse/ParserSchema";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cron from "effect/Cron";
 import type * as DateTime from "effect/DateTime";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 
 interface FieldKind {
   readonly name: string;
   readonly min: number;
   readonly max: number;
-  readonly aliases: R.ReadonlyRecord<string, number>;
+  readonly aliases: Record.ReadonlyRecord<string, number>;
 }
 
 const second: FieldKind = { name: "second", min: 0, max: 59, aliases: {} };
@@ -55,24 +55,25 @@ const weekday: FieldKind = {
   aliases: { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 },
 };
 
-const isAlpha = (c: string): boolean => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
-const isBlank = (c: string): boolean => c === " " || c === "\t";
+const isAlpha = (character: string): boolean =>
+  (character >= "a" && character <= "z") || (character >= "A" && character <= "Z");
+const isBlank = (character: string): boolean => character === " " || character === "\t";
 
 const blanks = Token.takeWhile(isBlank, { min: 1 });
 
 // One value of a field: a number in range, or a name (case-insensitive).
 const value = (kind: FieldKind): Parser.Parser<number> => {
-  const names = R.keys(kind.aliases);
-  const label = Arr.isReadonlyArrayEmpty(names)
+  const names = Record.keys(kind.aliases);
+  const label = Array.isReadonlyArrayEmpty(names)
     ? `${kind.name} (${kind.min}-${kind.max})`
-    : `${kind.name} (${kind.min}-${kind.max} or ${Arr.join(names, ", ")})`;
+    : `${kind.name} (${kind.min}-${kind.max} or ${Array.join(names, ", ")})`;
   return Parser.alt(
     Ascii.digit1.pipe(
       Parser.map(Number),
-      Parser.filter((n) => n >= kind.min && n <= kind.max),
+      Parser.filter((count) => count >= kind.min && count <= kind.max),
     ),
     Token.takeWhile(isAlpha, { min: 1 }).pipe(
-      Parser.filterMap((name) => R.get(kind.aliases, name.toLowerCase())),
+      Parser.filterMap((name) => Record.get(kind.aliases, name.toLowerCase())),
     ),
   ).pipe(Parser.expected(label));
 };
@@ -88,12 +89,13 @@ const base = (kind: FieldKind) =>
           Token.literal("-"),
           Parser.cut(
             value(kind).pipe(
-              Parser.filter((n) => n >= from),
+              Parser.filter((count) => count >= from),
               Parser.expected(`end of the ${kind.name} range (${from}-${kind.max})`),
             ),
           ),
         ),
       );
+
       return Option.match(to, {
         onNone: () => ({ from, to: from, star: false, single: true }),
         onSome: (end) => ({ from, to: end, star: false, single: false }),
@@ -107,7 +109,7 @@ const step = (kind: FieldKind): Parser.Parser<number> =>
     Parser.cut(
       Ascii.digit1.pipe(
         Parser.map(Number),
-        Parser.filter((n) => n >= 1 && n <= kind.max),
+        Parser.filter((count) => count >= 1 && count <= kind.max),
         Parser.expected(`step (1-${kind.max})`),
       ),
     ),
@@ -125,10 +127,11 @@ const item = (kind: FieldKind): Parser.Parser<Item> =>
   Parser.gen(function* () {
     const { from, to, star, single } = yield* base(kind);
     const by = yield* Parser.opt(step(kind));
+
     const stride = Option.getOrElse(by, () => 1);
     const end = single && Option.isSome(by) ? kind.max : to;
     return {
-      values: Arr.filter(Arr.range(from, end), (n) => (n - from) % stride === 0),
+      values: Array.filter(Array.range(from, end), (count) => (count - from) % stride === 0),
       every: star && stride === 1,
       star,
     };
@@ -144,12 +147,14 @@ interface Field {
 const field = (kind: FieldKind): Parser.Parser<Field> =>
   Parser.separated(item(kind), Token.literal(","), { min: 1 }).pipe(
     Parser.map((items): Field => ({
-      values: Arr.some(items, (i) => i.every) ? [] : Arr.flatMap(items, (i: Item) => i.values),
-      star: Arr.headNonEmpty(items).star,
+      values: Array.some(items, (innerItem) => innerItem.every)
+        ? []
+        : Array.flatMap(items, (innerItem: Item) => innerItem.values),
+      star: Array.headNonEmpty(items).star,
     })),
   );
 
-const macros: R.ReadonlyRecord<string, string> = {
+const macros: Record.ReadonlyRecord<string, string> = {
   yearly: "0 0 1 1 *",
   annually: "0 0 1 1 *",
   monthly: "0 0 1 * *",
@@ -181,8 +186,8 @@ const build = (
     weekdays: fields.weekdays.values,
     and:
       (fields.days.star || fields.weekdays.star) &&
-      Arr.isReadonlyArrayNonEmpty(fields.days.values) &&
-      Arr.isReadonlyArrayNonEmpty(fields.weekdays.values),
+      Array.isReadonlyArrayNonEmpty(fields.days.values) &&
+      Array.isReadonlyArrayNonEmpty(fields.weekdays.values),
   });
 
 const fieldsParser = (count: 5 | 6) =>
@@ -198,13 +203,14 @@ const fieldsParser = (count: 5 | 6) =>
     const months = yield* field(month);
     yield* blanks;
     const weekdays = yield* field(weekday);
+
     return { seconds, minutes, hours, days, months, weekdays };
   });
 
 // How many blank-separated fields the input has, without consuming it.
 const fieldCount = Parser.peek(
   Parser.separated(
-    Token.takeWhile((c: string) => !isBlank(c), { min: 1 }),
+    Token.takeWhile((character: string) => !isBlank(character), { min: 1 }),
     blanks,
     { min: 1 },
   ),
@@ -212,6 +218,7 @@ const fieldCount = Parser.peek(
 
 const fieldsOf = Parser.gen(function* () {
   const count = yield* fieldCount;
+
   return count === 5 || count === 6
     ? yield* Parser.cut(fieldsParser(count))
     : yield* Parser.cut(Parser.failMessage(`a cron expression has 5 or 6 fields, found ${count}`));
@@ -221,7 +228,7 @@ const macro = Parser.preceded(
   Token.literal("@"),
   Parser.cut(
     Token.takeWhile(isAlpha, { min: 1 }).pipe(
-      Parser.filterMap((name) => R.get(macros, name.toLowerCase())),
+      Parser.filterMap((name) => Record.get(macros, name.toLowerCase())),
       Parser.expected("@yearly, @annually, @monthly, @weekly, @daily, @midnight or @hourly"),
     ),
   ),

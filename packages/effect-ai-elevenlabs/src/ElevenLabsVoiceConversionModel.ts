@@ -101,6 +101,7 @@ export const make = (
             form,
             audioRequestOptions(outputFormat),
           );
+
           return {
             audio: result.audio,
             mediaType: Option.getOrElse(result.contentType, () =>

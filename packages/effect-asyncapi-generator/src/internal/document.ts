@@ -1,9 +1,9 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as JsonPointer from "effect/JsonPointer";
 import type * as JsonSchema from "effect/JsonSchema";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
@@ -65,24 +65,24 @@ export const fail = (message: string): never => {
   throw new DocumentError({ message });
 };
 
-const isJsonObject = (u: unknown): u is JsonObject => P.isObject(u);
+const isJsonObject = (input: unknown): input is JsonObject => Predicate.isObject(input);
 
 const stringMember = (object: JsonObject, key: string): Option.Option<string> =>
-  Option.filter(R.get(object, key), P.isString);
+  Option.filter(Record.get(object, key), Predicate.isString);
 
 const objectMember = (object: JsonObject, key: string): Option.Option<JsonObject> =>
-  Option.filter(R.get(object, key), isJsonObject);
+  Option.filter(Record.get(object, key), isJsonObject);
 
 const recordMember = (object: JsonObject, key: string): ReadonlyArray<readonly [string, unknown]> =>
   Option.match(objectMember(object, key), {
     onNone: () => [],
-    onSome: (record) => R.toEntries(record),
+    onSome: (record) => Record.toEntries(record),
   });
 
 const arrayMember = (object: JsonObject, key: string): ReadonlyArray<unknown> =>
-  Option.match(R.get(object, key), {
+  Option.match(Record.get(object, key), {
     onNone: () => [],
-    onSome: (value) => (Arr.isArray(value) ? value : []),
+    onSome: (value) => (Array.isArray(value) ? value : []),
   });
 
 const decodeFragment = ($ref: string): string =>
@@ -97,13 +97,13 @@ const decodeFragment = ($ref: string): string =>
  */
 const referenceTokens = ($ref: string): ReadonlyArray<string> => {
   if (!$ref.startsWith("#/")) fail(`${$ref}: only references within the document are supported`);
-  return Arr.map(decodeFragment($ref).slice(2).split("/"), JsonPointer.unescapeToken);
+  return Array.map(decodeFragment($ref).slice(2).split("/"), JsonPointer.unescapeToken);
 };
 
 /** Follows a local JSON Pointer reference (`#/a/b`) through the document. */
 const follow = (document: JsonObject, $ref: string): unknown => {
   const root: unknown = document;
-  return Arr.reduce(referenceTokens($ref), root, (node, token) =>
+  return Array.reduce(referenceTokens($ref), root, (node, token) =>
     isJsonObject(node) && Object.hasOwn(node, token)
       ? node[token]
       : fail(`${$ref}: the reference does not resolve`),
@@ -114,8 +114,8 @@ const follow = (document: JsonObject, $ref: string): unknown => {
 const pointerTo = (pointer: string, ...tokens: ReadonlyArray<string>): string =>
   `${pointer}${JsonPointer.formatUriFragment(tokens).slice(1)}`;
 
-const isReference = (u: unknown): u is { readonly $ref: string } =>
-  isJsonObject(u) && P.isString(u.$ref);
+const isReference = (input: unknown): input is { readonly $ref: string } =>
+  isJsonObject(input) && Predicate.isString(input.$ref);
 
 /** A resolved value and the JSON Pointer it was found at. */
 interface Located {
@@ -134,13 +134,13 @@ const locate = (
   seen: ReadonlyArray<string> = [],
 ): Located => {
   if (!isReference(value)) return { value, pointer };
-  if (Arr.contains(seen, value.$ref)) fail(`${value.$ref}: the reference is circular`);
+  if (Array.contains(seen, value.$ref)) fail(`${value.$ref}: the reference is circular`);
   return locate(
     document,
     follow(document, value.$ref),
     // One spelling per place, however the reference wrote it.
     JsonPointer.formatUriFragment(referenceTokens(value.$ref)),
-    Arr.append(seen, value.$ref),
+    Array.append(seen, value.$ref),
   );
 };
 
@@ -167,7 +167,7 @@ const payloadSchema = (
   if (isReference(value) && value.$ref.startsWith(componentsSchemasPrefix))
     return { $ref: value.$ref };
   const resolved = resolve(document, value);
-  if (P.isBoolean(resolved)) return resolved ? {} : { not: {} };
+  if (Predicate.isBoolean(resolved)) return resolved ? {} : { not: {} };
   if (!isJsonObject(resolved)) return fail(`${where}: the schema is not an object`);
   const format = stringMember(resolved, "schemaFormat");
   if (Option.isNone(format)) return resolved;
@@ -179,7 +179,7 @@ const payloadSchema = (
   }
   return payloadSchema(
     document,
-    R.get(resolved, "schema").pipe(Option.getOrUndefined),
+    Record.get(resolved, "schema").pipe(Option.getOrUndefined),
     where,
     warn,
   );
@@ -206,8 +206,8 @@ export const readDocument = (input: unknown): DocumentModel => {
   };
 
   const components = Option.getOrElse(objectMember(document, "components"), () => ({}));
-  const schemas = R.fromEntries(
-    Arr.map(recordMember(components, "schemas"), ([key, value]) => [
+  const schemas = Record.fromEntries(
+    Array.map(recordMember(components, "schemas"), ([key, value]) => [
       key,
       payloadSchema(document, value, `components.schemas.${key}`, warn),
     ]),
@@ -218,14 +218,14 @@ export const readDocument = (input: unknown): DocumentModel => {
   const messages: Record<string, MessageModel> = {};
   const message = (value: unknown, key: string, pointer: string): MessageModel => {
     const located = locate(document, value, pointer);
-    return Option.getOrElse(R.get(messages, located.pointer), () => {
+    return Option.getOrElse(Record.get(messages, located.pointer), () => {
       const resolved = located.value;
       if (!isJsonObject(resolved)) return fail(`message ${key}: the message is not an object`);
       const model: MessageModel = {
         name: Option.getOrElse(stringMember(resolved, "name"), () => key),
         payload: payloadSchema(
           document,
-          Option.getOrUndefined(R.get(resolved, "payload")),
+          Option.getOrUndefined(Record.get(resolved, "payload")),
           `message ${key}`,
           warn,
         ),
@@ -237,7 +237,7 @@ export const readDocument = (input: unknown): DocumentModel => {
       return model;
     });
   };
-  Arr.forEach(recordMember(components, "messages"), ([key, value]) =>
+  Array.forEach(recordMember(components, "messages"), ([key, value]) =>
     message(value, key, pointerTo("#", "components", "messages", key)),
   );
 
@@ -248,11 +248,11 @@ export const readDocument = (input: unknown): DocumentModel => {
     readonly sent: Array<MessageModel>;
   }
   const channels: Record<string, ChannelState> = {};
-  Arr.forEach(recordMember(document, "channels"), ([id, value]) => {
+  Array.forEach(recordMember(document, "channels"), ([id, value]) => {
     const located = locate(document, value, pointerTo("#", "channels", id));
     const channel = located.value;
     if (!isJsonObject(channel)) return fail(`channel ${id}: the channel is not an object`);
-    Arr.forEach(recordMember(channel, "messages"), ([key, message_]) =>
+    Array.forEach(recordMember(channel, "messages"), ([key, message_]) =>
       message(message_, key, pointerTo(located.pointer, "messages", key)),
     );
     channels[located.pointer] = { id, channel, received: [], sent: [] };
@@ -260,24 +260,28 @@ export const readDocument = (input: unknown): DocumentModel => {
   });
 
   const rpcs: Array<RpcModel> = [];
-  Arr.forEach(recordMember(document, "operations"), ([id, value]) => {
+  Array.forEach(recordMember(document, "operations"), ([id, value]) => {
     const operation = resolve(document, value);
     if (!isJsonObject(operation)) return fail(`operation ${id}: the operation is not an object`);
     const action = stringMember(operation, "action");
     const channelPointer = locate(
       document,
-      Option.getOrUndefined(R.get(operation, "channel")),
+      Option.getOrUndefined(Record.get(operation, "channel")),
       pointerTo("#", "operations", id, "channel"),
     ).pointer;
-    const state = Option.getOrElse(R.get(channels, channelPointer), () =>
+    const state = Option.getOrElse(Record.get(channels, channelPointer), () =>
       fail(`operation ${id}: its channel is not one of the document's channels`),
     );
-    const operationMessages = Arr.map(arrayMember(operation, "messages"), (value_, i) =>
-      message(value_, `${id}.${i}`, pointerTo("#", "operations", id, "messages", String(i))),
+    const operationMessages = Array.map(arrayMember(operation, "messages"), (value_, index) =>
+      message(
+        value_,
+        `${id}.${index}`,
+        pointerTo("#", "operations", id, "messages", String(index)),
+      ),
     );
     const side = Option.contains(action, "send") ? state.sent : state.received;
-    Arr.forEach(operationMessages, (model) => {
-      if (!Arr.contains(side, model)) side.push(model);
+    Array.forEach(operationMessages, (model) => {
+      if (!Array.contains(side, model)) side.push(model);
     });
     Option.map(objectMember(operation, "x-effect-rpc"), (rpc) => {
       const schema = (key: string) =>
@@ -286,7 +290,7 @@ export const readDocument = (input: unknown): DocumentModel => {
         );
       rpcs.push({
         tag: Option.getOrElse(stringMember(rpc, "tag"), () => id),
-        stream: Option.contains(R.get(rpc, "stream"), true),
+        stream: Option.contains(Record.get(rpc, "stream"), true),
         payload: schema("payload"),
         success: schema("success"),
         error: schema("error"),
@@ -300,13 +304,13 @@ export const readDocument = (input: unknown): DocumentModel => {
 
   return {
     title: Option.getOrElse(
-      Option.flatMap(info, (i) => stringMember(i, "title")),
+      Option.flatMap(info, (jsonObject) => stringMember(jsonObject, "title")),
       () => "AsyncApi",
     ),
-    description: Option.flatMap(info, (i) => stringMember(i, "description")),
+    description: Option.flatMap(info, (jsonObject) => stringMember(jsonObject, "description")),
     schemas,
-    messages: R.values(messages),
-    channels: Arr.map(R.values(channels), ({ id, channel, received, sent }) => ({
+    messages: Record.values(messages),
+    channels: Array.map(Record.values(channels), ({ id, channel, received, sent }) => ({
       id,
       address: stringMember(channel, "address"),
       description: Option.orElse(stringMember(channel, "description"), () =>

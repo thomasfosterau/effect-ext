@@ -38,6 +38,7 @@ describe("TestGeolocation", () => {
           const current = yield* Effect.forkChild(geolocation.getCurrentPosition());
           // Subscribed or not, the fiber sees this fix: it is also the latest.
           yield* control.setPosition({ latitude: 10, longitude: 0 });
+
           return (yield* Fiber.join(current)).coords.latitude;
         }),
         TestGeolocation.layer(),
@@ -78,6 +79,7 @@ describe("TestGeolocation", () => {
             });
             yield* control.fail(failure);
             const error = yield* Effect.flip(Stream.runDrain(geolocation.watchPosition()));
+
             return error.reason._tag;
           }),
         { concurrency: 1 },

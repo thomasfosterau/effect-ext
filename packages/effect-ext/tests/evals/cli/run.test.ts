@@ -33,8 +33,8 @@ const baseConfig = {
   filter: Option.none<string>(),
 };
 
-describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
-  t.effect("runs a passing suite through a stubbed LanguageModel layer", () =>
+describeLayerPerTest(testLayer)("cli/Run.runEvals", (test) => {
+  test.effect("runs a passing suite through a stubbed LanguageModel layer", () =>
     Effect.gen(function* () {
       const report = yield* runEvals({ ...baseConfig, globs: [fixture("sample.eval.ts")] });
 
@@ -47,7 +47,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
     }),
   );
 
-  t.effect("reports a layer failure that is neither an Error nor a string as JSON", () =>
+  test.effect("reports a layer failure that is neither an Error nor a string as JSON", () =>
     Effect.gen(function* () {
       const report = yield* runEvals({
         ...baseConfig,
@@ -61,7 +61,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
     }),
   );
 
-  t.effect("falls back to String(value) for a layer failure JSON cannot serialise", () =>
+  test.effect("falls back to String(value) for a layer failure JSON cannot serialise", () =>
     Effect.gen(function* () {
       const report = yield* runEvals({
         ...baseConfig,
@@ -74,7 +74,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
     }),
   );
 
-  t.effect("marks the run failed when an executed suite misses its threshold", () =>
+  test.effect("marks the run failed when an executed suite misses its threshold", () =>
     Effect.gen(function* () {
       const report = yield* runEvals({ ...baseConfig, globs: [fixture("failing.eval.ts")] });
 
@@ -86,7 +86,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
     }),
   );
 
-  t.effect(
+  test.effect(
     "skips a file whose layer fails with a ConfigError, naming the missing config, and does not fail the run",
     () =>
       Effect.gen(function* () {
@@ -104,7 +104,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
       }),
   );
 
-  t.effect("records a file that fails to load/validate as failed, and fails the run", () =>
+  test.effect("records a file that fails to load/validate as failed, and fails the run", () =>
     Effect.gen(function* () {
       const report = yield* runEvals({ ...baseConfig, globs: [fixture("invalid.eval.ts")] });
 
@@ -115,7 +115,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
     }),
   );
 
-  t.effect("--filter excludes files whose every suite name misses the substring", () =>
+  test.effect("--filter excludes files whose every suite name misses the substring", () =>
     Effect.gen(function* () {
       const report = yield* runEvals({
         ...baseConfig,
@@ -130,7 +130,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
     }),
   );
 
-  t.effect("--filter runs only suites whose name contains the substring", () =>
+  test.effect("--filter runs only suites whose name contains the substring", () =>
     Effect.gen(function* () {
       const report = yield* runEvals({
         ...baseConfig,
@@ -143,7 +143,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
     }),
   );
 
-  t.effect("--trials overrides the eval file's own default", () =>
+  test.effect("--trials overrides the eval file's own default", () =>
     Effect.gen(function* () {
       const report = yield* runEvals({
         ...baseConfig,
@@ -155,7 +155,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
     }),
   );
 
-  t.effect("force: true bypasses the cache even after a prior run populated it", () =>
+  test.effect("force: true bypasses the cache even after a prior run populated it", () =>
     Effect.gen(function* () {
       const config = { ...baseConfig, globs: [fixture("sample.eval.ts")] };
 
@@ -163,6 +163,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
         const r1 = yield* runEvals(config);
         const r2 = yield* runEvals(config);
         const r3 = yield* runEvals({ ...config, force: true });
+
         return [r1, r2, r3] as const;
       });
 
@@ -175,7 +176,7 @@ describeLayerPerTest(testLayer)("cli/Run.runEvals", (t) => {
     }),
   );
 
-  t.effect(
+  test.effect(
     "returns a failed-run report instead of throwing when glob discovery itself errors",
     () =>
       Effect.gen(function* () {

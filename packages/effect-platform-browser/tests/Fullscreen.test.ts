@@ -25,11 +25,12 @@ describe("Fullscreen.enter", () => {
           const seen = yield* observe(Fullscreen.changes, 3);
           const during = yield* Effect.scoped(
             Effect.andThen(
-              Fullscreen.Fullscreen.use((f) => f.enter(video)),
+              Fullscreen.Fullscreen.use((field) => field.enter(video)),
               Fullscreen.element,
             ),
           );
           const changes = (yield* Fiber.join(seen)).map(Option.map((element) => element === video));
+
           return {
             during: Option.contains(during, video),
             after: yield* Fullscreen.element,
@@ -75,6 +76,7 @@ describe("Fullscreen.enter", () => {
               return yield* Fullscreen.element;
             }),
           );
+
           return {
             slides: Option.contains(afterSwap, slides),
             left,
@@ -93,7 +95,7 @@ describe("Fullscreen.enter", () => {
           const control = yield* TestFullscreen.Control;
           const video = yield* control.element("video");
           return yield* Effect.flip(
-            Effect.scoped(Fullscreen.Fullscreen.use((f) => f.enter(video))),
+            Effect.scoped(Fullscreen.Fullscreen.use((field) => field.enter(video))),
           );
         }),
         { allow: false },
@@ -125,10 +127,11 @@ describe("Fullscreen.enter", () => {
           yield* control.setAllowed(true);
           const shown = yield* Effect.scoped(
             Effect.andThen(
-              Fullscreen.Fullscreen.use((f) => f.enter(video)),
+              Fullscreen.Fullscreen.use((field) => field.enter(video)),
               Fullscreen.element,
             ),
           );
+
           return {
             seen: (yield* Fiber.join(seen)).map(Option.isSome),
             shown: Option.isSome(shown),
@@ -172,6 +175,7 @@ describe("Fullscreen.withFullscreen", () => {
           const direct = yield* Fullscreen.withFullscreen(Fullscreen.element, video, {
             navigationUI: "hide",
           });
+
           return {
             piped: Option.contains(piped, video),
             direct: Option.contains(direct, video),

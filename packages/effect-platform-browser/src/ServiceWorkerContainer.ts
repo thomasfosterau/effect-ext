@@ -15,7 +15,7 @@ import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -225,12 +225,12 @@ const SYNC_REJECTIONS = {
 } satisfies Readonly<Record<string, ContainerErrorReason>>;
 
 const isContainer = (value: unknown): value is ServiceWorkerContainerLike =>
-  P.hasProperty(value, "register") && P.isFunction(value.register);
+  Predicate.hasProperty(value, "register") && Predicate.isFunction(value.register);
 
 const ambient = (): Option.Option<ServiceWorkerContainerLike> => {
   const realm: object = globalThis;
-  return P.hasProperty(realm, "navigator") &&
-    P.hasProperty(realm.navigator, "serviceWorker") &&
+  return Predicate.hasProperty(realm, "navigator") &&
+    Predicate.hasProperty(realm.navigator, "serviceWorker") &&
     isContainer(realm.navigator.serviceWorker)
     ? Option.some(realm.navigator.serviceWorker)
     : Option.none();

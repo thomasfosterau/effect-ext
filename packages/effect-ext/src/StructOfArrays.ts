@@ -28,7 +28,7 @@
  * @since 0.1.0
  */
 import * as Panic from "./Panic.ts";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { format } from "effect/Formatter";
 import { dual } from "effect/Function";
@@ -36,8 +36,8 @@ import { NodeInspectSymbol } from "effect/Inspectable";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import { pipeArguments, type Pipeable } from "effect/Pipeable";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import type * as Scope from "effect/Scope";
 import * as Allocator from "./Allocator.ts";
@@ -140,8 +140,8 @@ class StructOfArraysImpl<F extends Layout.Fields> implements StructOfArrays<F> {
   constructor(fields: F, allocator: Allocator.Allocator) {
     this.fields = fields;
     this.allocator = allocator;
-    this.keys = R.keys(fields);
-    this.columns = Arr.sort(
+    this.keys = Record.keys(fields);
+    this.columns = Array.sort(
       this.keys.map((key): Column => ({
         key,
         layout: fields[key],
@@ -151,10 +151,10 @@ class StructOfArraysImpl<F extends Layout.Fields> implements StructOfArrays<F> {
       })),
       ColumnOrder,
     );
-    this.byKey = R.fromEntries(this.columns.map((column) => [column.key, column]));
+    this.byKey = Record.fromEntries(this.columns.map((column) => [column.key, column]));
     this.keyOrder = this.keys.map((key) => this.byKey[key]);
-    this.recordSize = this.columns.reduce((n, column) => n + column.size, 0);
-    this.align = this.columns.reduce((n, column) => Math.max(n, column.layout.align), 1);
+    this.recordSize = this.columns.reduce((total, column) => total + column.size, 0);
+    this.align = this.columns.reduce((total, column) => Math.max(total, column.layout.align), 1);
   }
 
   get length(): number {
@@ -174,14 +174,14 @@ class StructOfArraysImpl<F extends Layout.Fields> implements StructOfArrays<F> {
     const next = columnOffsets(columns, capacity);
     const size = capacity * this.recordSize;
     const moveColumns = (bytes: Uint8Array, order: ReadonlyArray<number>) =>
-      order.forEach((i) =>
+      order.forEach((index) =>
         bytes.copyWithin(
-          next[i],
-          columns[i].offset,
-          columns[i].offset + this.len * columns[i].size,
+          next[index],
+          columns[index].offset,
+          columns[index].offset + this.len * columns[index].size,
         ),
       );
-    const ascending = columns.map((_, i) => i);
+    const ascending = columns.map((_, index) => index);
     const result = Option.match(this.block, {
       onNone: () => this.allocator.allocate(size, this.align),
       onSome: (block) => {
@@ -199,8 +199,8 @@ class StructOfArraysImpl<F extends Layout.Fields> implements StructOfArrays<F> {
       },
     });
     if (Result.isFailure(result)) return Result.fail(result.failure);
-    columns.forEach((column, i) => {
-      column.offset = next[i];
+    columns.forEach((column, index) => {
+      column.offset = next[index];
     });
     this.block = Option.some(result.success);
     this.cap = capacity;
@@ -253,7 +253,7 @@ class StructOfArraysImpl<F extends Layout.Fields> implements StructOfArrays<F> {
   [Symbol.iterator](): Iterator<Layout.StructType<F>> {
     return indexed(
       () => this.len,
-      (i) => this.read(i),
+      (index) => this.read(index),
     );
   }
 
@@ -262,7 +262,7 @@ class StructOfArraysImpl<F extends Layout.Fields> implements StructOfArrays<F> {
   }
 
   toJSON() {
-    return { _id: "StructOfArrays" as const, values: Array.from(this) };
+    return { _id: "StructOfArrays" as const, values: globalThis.Array.from(this) };
   }
 
   toString() {
@@ -293,8 +293,13 @@ const isIndex = (self: StructOfArraysImpl<any>, index: number) =>
   Number.isSafeInteger(index) && index >= 0 && index < self.len;
 
 /** A typed array over `length` slots of a primitive column, from slot `start`. */
-const primitiveView = (s: StructOfArraysImpl<any>, key: string, start: number, length: number) => {
-  const col = s.byKey[key];
+const primitiveView = (
+  structOfArraysImpl: StructOfArraysImpl<any>,
+  key: string,
+  start: number,
+  length: number,
+) => {
+  const col = structOfArraysImpl.byKey[key];
   const layout = col.layout;
   if (!Layout.isPrimitive(layout)) {
     throw new Panic.InvalidArgumentError({
@@ -302,7 +307,7 @@ const primitiveView = (s: StructOfArraysImpl<any>, key: string, start: number, l
       reason: `field "${key}" is not a primitive layout`,
     });
   }
-  return Option.match(s.block, {
+  return Option.match(structOfArraysImpl.block, {
     onNone: () => new layout.TypedArray(new ArrayBuffer(0), 0, 0),
     onSome: (block) =>
       new layout.TypedArray(block.buffer, block.byteOffset + col.offset + start * col.size, length),
@@ -331,8 +336,8 @@ const checkIndex = (self: StructOfArraysImpl<any>, index: number) => {
  * @since 0.1.0
  * @category guards
  */
-export const isStructOfArrays = (u: unknown): u is StructOfArrays<Layout.Fields> =>
-  P.hasProperty(u, TypeId);
+export const isStructOfArrays = (input: unknown): input is StructOfArrays<Layout.Fields> =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Creates an empty container using the current allocator. Accepts either a
@@ -429,8 +434,9 @@ export const fromIterable = <F extends Layout.Fields>(
   fields: F | Layout.Struct<F>,
   records: Iterable<Layout.StructType<F>>,
 ): Effect.Effect<StructOfArrays<F>, Allocator.AllocationError> =>
-  Effect.tap(make(fields, { capacity: Array.isArray(records) ? records.length : 0 }), (self) =>
-    extend(self, records),
+  Effect.tap(
+    make(fields, { capacity: globalThis.Array.isArray(records) ? records.length : 0 }),
+    (self) => extend(self, records),
   );
 
 /**
@@ -461,17 +467,17 @@ export const fromIterable = <F extends Layout.Fields>(
  */
 export const free = <F extends Layout.Fields>(self: StructOfArrays<F>): Effect.Effect<void> =>
   Effect.sync(() => {
-    const s = impl(self);
-    if (Option.isSome(s.block)) {
-      s.allocator.deallocate(s.block.value);
-      s.block = Option.none();
-      s.view = emptyView;
+    const structOfArraysImpl = impl(self);
+    if (Option.isSome(structOfArraysImpl.block)) {
+      structOfArraysImpl.allocator.deallocate(structOfArraysImpl.block.value);
+      structOfArraysImpl.block = Option.none();
+      structOfArraysImpl.view = emptyView;
     }
-    s.columns.forEach((column) => {
+    structOfArraysImpl.columns.forEach((column) => {
       column.offset = 0;
     });
-    s.cap = 0;
-    s.len = 0;
+    structOfArraysImpl.cap = 0;
+    structOfArraysImpl.len = 0;
   });
 
 /**
@@ -577,8 +583,10 @@ export const get: {
     index: number,
   ): Option.Option<Layout.StructType<F>>;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, index: number) => {
-  const s = impl(self);
-  return isIndex(s, index) ? Option.some(s.read(index)) : Option.none();
+  const structOfArraysImpl = impl(self);
+  return isIndex(structOfArraysImpl, index)
+    ? Option.some(structOfArraysImpl.read(index))
+    : Option.none();
 });
 
 /**
@@ -610,9 +618,9 @@ export const getUnsafe: {
   (index: number): <F extends Layout.Fields>(self: StructOfArrays<F>) => Layout.StructType<F>;
   <F extends Layout.Fields>(self: StructOfArrays<F>, index: number): Layout.StructType<F>;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, index: number) => {
-  const s = impl(self);
-  checkIndex(s, index);
-  return s.read(index);
+  const structOfArraysImpl = impl(self);
+  checkIndex(structOfArraysImpl, index);
+  return structOfArraysImpl.read(index);
 });
 
 /**
@@ -659,9 +667,9 @@ export const set: {
     index: number,
     value: Layout.StructType<F>,
   ) => {
-    const s = impl(self);
-    if (!isIndex(s, index)) return false;
-    s.write(index, value);
+    const structOfArraysImpl = impl(self);
+    if (!isIndex(structOfArraysImpl, index)) return false;
+    structOfArraysImpl.write(index, value);
     return true;
   },
 );
@@ -704,9 +712,9 @@ export const getField: {
 } = dual(
   3,
   <F extends Layout.Fields>(self: StructOfArrays<F>, index: number, key: keyof F & string) => {
-    const s = impl(self);
-    checkIndex(s, index);
-    return s.readField(s.byKey[key], index);
+    const structOfArraysImpl = impl(self);
+    checkIndex(structOfArraysImpl, index);
+    return structOfArraysImpl.readField(structOfArraysImpl.byKey[key], index);
   },
 );
 
@@ -756,9 +764,9 @@ export const setField: {
     key: K,
     value: Layout.Type<F[K]>,
   ) => {
-    const s = impl(self);
-    checkIndex(s, index);
-    s.writeField(s.byKey[key], index, value);
+    const structOfArraysImpl = impl(self);
+    checkIndex(structOfArraysImpl, index);
+    structOfArraysImpl.writeField(structOfArraysImpl.byKey[key], index, value);
   },
 );
 
@@ -798,8 +806,8 @@ export const column: {
     key: K,
   ): Layout.TypedArrayOf<F[K]>;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, key: PrimitiveKeys<F>) => {
-  const s = impl(self);
-  return primitiveView(s, key, 0, s.len);
+  const structOfArraysImpl = impl(self);
+  return primitiveView(structOfArraysImpl, key, 0, structOfArraysImpl.len);
 });
 
 /**
@@ -840,8 +848,13 @@ export const spareColumn: {
     key: K,
   ): Layout.TypedArrayOf<F[K]>;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, key: PrimitiveKeys<F>) => {
-  const s = impl(self);
-  return primitiveView(s, key, s.len, s.cap - s.len);
+  const structOfArraysImpl = impl(self);
+  return primitiveView(
+    structOfArraysImpl,
+    key,
+    structOfArraysImpl.len,
+    structOfArraysImpl.cap - structOfArraysImpl.len,
+  );
 });
 
 /**
@@ -876,11 +889,11 @@ export const values: {
     key: K,
   ): IterableIterator<Layout.Type<F[K]>>;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, key: keyof F & string) => {
-  const s = impl(self);
-  const col = s.byKey[key];
+  const structOfArraysImpl = impl(self);
+  const col = structOfArraysImpl.byKey[key];
   return indexed(
-    () => s.len,
-    (i) => s.readField(col, i),
+    () => structOfArraysImpl.len,
+    (index) => structOfArraysImpl.readField(col, index),
   );
 });
 
@@ -991,10 +1004,14 @@ export const shrinkToFit = <F extends Layout.Fields>(
   self: StructOfArrays<F>,
 ): Effect.Effect<void, Allocator.AllocationError> =>
   Effect.suspend(() => {
-    const s = impl(self);
-    if (Option.isNone(s.block) || s.len === s.cap) return Effect.void;
-    if (s.len === 0) return free(self);
-    return Effect.fromResult(s.resize(s.len));
+    const structOfArraysImpl = impl(self);
+    if (
+      Option.isNone(structOfArraysImpl.block) ||
+      structOfArraysImpl.len === structOfArraysImpl.cap
+    )
+      return Effect.void;
+    if (structOfArraysImpl.len === 0) return free(self);
+    return Effect.fromResult(structOfArraysImpl.resize(structOfArraysImpl.len));
   });
 
 /**
@@ -1027,10 +1044,10 @@ export const push: {
   ): Effect.Effect<void, Allocator.AllocationError>;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, value: Layout.StructType<F>) =>
   Effect.suspend(() => {
-    const s = impl(self);
-    const result = s.reserve(1);
+    const structOfArraysImpl = impl(self);
+    const result = structOfArraysImpl.reserve(1);
     if (Result.isFailure(result)) return Effect.fail(result.failure);
-    s.write(s.len++, value);
+    structOfArraysImpl.write(structOfArraysImpl.len++, value);
     return Effect.void;
   }),
 );
@@ -1066,12 +1083,12 @@ export const pushResult: {
     value: Layout.StructType<F>,
   ): Result.Result<void, Allocator.AllocationError>;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, value: Layout.StructType<F>) => {
-  const s = impl(self);
-  if (s.len >= s.cap) {
-    const result = s.reserve(1);
+  const structOfArraysImpl = impl(self);
+  if (structOfArraysImpl.len >= structOfArraysImpl.cap) {
+    const result = structOfArraysImpl.reserve(1);
     if (Result.isFailure(result)) return result;
   }
-  s.pushUnsafe(value);
+  structOfArraysImpl.pushUnsafe(value);
   return Result.void;
 });
 
@@ -1136,11 +1153,15 @@ export const setLenUnsafe: {
   (length: number): <F extends Layout.Fields>(self: StructOfArrays<F>) => void;
   <F extends Layout.Fields>(self: StructOfArrays<F>, length: number): void;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, newLength: number) => {
-  const s = impl(self);
-  if (!Number.isSafeInteger(newLength) || newLength < 0 || newLength > s.cap) {
-    throw new Panic.CapacityError({ type: "StructOfArrays", length: newLength, capacity: s.cap });
+  const structOfArraysImpl = impl(self);
+  if (!Number.isSafeInteger(newLength) || newLength < 0 || newLength > structOfArraysImpl.cap) {
+    throw new Panic.CapacityError({
+      type: "StructOfArrays",
+      length: newLength,
+      capacity: structOfArraysImpl.cap,
+    });
   }
-  s.len = newLength;
+  structOfArraysImpl.len = newLength;
 });
 
 /**
@@ -1181,11 +1202,11 @@ export const extend: {
   2,
   <F extends Layout.Fields>(self: StructOfArrays<F>, records: Iterable<Layout.StructType<F>>) =>
     Effect.suspend(() => {
-      const s = impl(self);
-      const items = Arr.fromIterable(records);
-      const result = s.reserve(items.length);
+      const structOfArraysImpl = impl(self);
+      const items = Array.fromIterable(records);
+      const result = structOfArraysImpl.reserve(items.length);
       if (Result.isFailure(result)) return Effect.fail(result.failure);
-      items.forEach((value) => s.write(s.len++, value));
+      items.forEach((value) => structOfArraysImpl.write(structOfArraysImpl.len++, value));
       return Effect.void;
     }),
 );
@@ -1219,9 +1240,9 @@ export const extend: {
 export const pop = <F extends Layout.Fields>(
   self: StructOfArrays<F>,
 ): Option.Option<Layout.StructType<F>> => {
-  const s = impl(self);
-  if (s.len === 0) return Option.none();
-  return Option.some(s.read(--s.len));
+  const structOfArraysImpl = impl(self);
+  if (structOfArraysImpl.len === 0) return Option.none();
+  return Option.some(structOfArraysImpl.read(--structOfArraysImpl.len));
 };
 
 /**
@@ -1260,11 +1281,11 @@ export const swapRemove: {
     index: number,
   ): Option.Option<Layout.StructType<F>>;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, index: number) => {
-  const s = impl(self);
-  if (!isIndex(s, index)) return Option.none();
-  const value = s.read(index);
-  const last = --s.len;
-  if (index !== last) s.move(index, last);
+  const structOfArraysImpl = impl(self);
+  if (!isIndex(structOfArraysImpl, index)) return Option.none();
+  const value = structOfArraysImpl.read(index);
+  const last = --structOfArraysImpl.len;
+  if (index !== last) structOfArraysImpl.move(index, last);
   return Option.some(value);
 });
 
@@ -1298,8 +1319,9 @@ export const truncate: {
   (length: number): <F extends Layout.Fields>(self: StructOfArrays<F>) => void;
   <F extends Layout.Fields>(self: StructOfArrays<F>, length: number): void;
 } = dual(2, <F extends Layout.Fields>(self: StructOfArrays<F>, newLength: number) => {
-  const s = impl(self);
-  if (newLength < s.len) s.len = Math.max(0, Math.floor(newLength));
+  const structOfArraysImpl = impl(self);
+  if (newLength < structOfArraysImpl.len)
+    structOfArraysImpl.len = Math.max(0, Math.floor(newLength));
 });
 
 /**
@@ -1357,4 +1379,4 @@ export const clear = <F extends Layout.Fields>(self: StructOfArrays<F>): void =>
  */
 export const toArray = <F extends Layout.Fields>(
   self: StructOfArrays<F>,
-): Array<Layout.StructType<F>> => Array.from(self);
+): Array<Layout.StructType<F>> => globalThis.Array.from(self);

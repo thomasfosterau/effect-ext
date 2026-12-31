@@ -25,6 +25,7 @@ const makeStub = (
           say(options),
         ),
     });
+
     return { speaker, calls };
   });
 

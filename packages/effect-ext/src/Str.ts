@@ -36,8 +36,8 @@
  * @since 0.1.0
  */
 import * as Panic from "./Panic.ts";
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as Equivalence_ from "effect/Equivalence";
 import { dual } from "effect/Function";
 import * as Hash from "effect/Hash";
@@ -45,7 +45,7 @@ import { NodeInspectSymbol } from "effect/Inspectable";
 import * as Option from "effect/Option";
 import type * as Order_ from "effect/Order";
 import { pipeArguments, type Pipeable } from "effect/Pipeable";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Utf8 from "./internal/utf8.ts";
@@ -66,7 +66,7 @@ export type TypeId = typeof TypeId;
  * @since 0.1.0
  * @category models
  */
-export interface Str extends Eq.Equal, Pipeable, Iterable<string> {
+export interface Str extends Equal.Equal, Pipeable, Iterable<string> {
   readonly [TypeId]: TypeId;
   /** Decodes the string into a JavaScript string. */
   toString(): string;
@@ -131,7 +131,7 @@ class StrImpl implements Str {
     return this.toString();
   }
 
-  [Eq.symbol](that: Eq.Equal): boolean {
+  [Equal.symbol](that: Equal.Equal): boolean {
     return that instanceof StrImpl && Utf8.bytesEqual(this.bytes, that.bytes);
   }
 
@@ -179,14 +179,14 @@ const sub = (self: Str, [start, end]: Utf8.Range): Str => {
 };
 
 const toMatcher = (pattern: Pattern): Utf8.Matcher =>
-  P.isString(pattern)
+  Predicate.isString(pattern)
     ? Utf8.needle(Utf8.encoder.encode(pattern))
-    : P.isFunction(pattern)
+    : Predicate.isFunction(pattern)
       ? Utf8.predicate(pattern)
       : Utf8.needle(bytesOf(pattern));
 
-const toBytes = (s: Str | string): Uint8Array =>
-  P.isString(s) ? Utf8.encoder.encode(s) : bytesOf(s);
+const toBytes = (text: Str | string): Uint8Array =>
+  Predicate.isString(text) ? Utf8.encoder.encode(text) : bytesOf(text);
 
 /** Unwraps an index from a searcher result. */
 const found = ([start]: Utf8.Range): Option.Option<number> =>
@@ -208,7 +208,7 @@ const found = ([start]: Utf8.Range): Option.Option<number> =>
  * @since 0.1.0
  * @category guards
  */
-export const isStr = (u: unknown): u is Str => P.hasProperty(u, TypeId);
+export const isStr = (input: unknown): input is Str => Predicate.hasProperty(input, TypeId);
 
 /**
  * The empty string.
@@ -233,8 +233,8 @@ export const empty: Str = new StrImpl(new Uint8Array(0), Option.some(""));
  * @since 0.1.0
  * @category constructors
  */
-export const fromString = (s: string): Str =>
-  new StrImpl(Utf8.encoder.encode(s), s.isWellFormed() ? Option.some(s) : Option.none());
+export const fromString = (text: string): Str =>
+  new StrImpl(Utf8.encoder.encode(text), text.isWellFormed() ? Option.some(text) : Option.none());
 
 /**
  * Validates and copies bytes, like Rust's `str::from_utf8`.
@@ -417,8 +417,8 @@ export const bytes = (self: Str): IterableIterator<number> => bytesOf(self).valu
  * @category getters
  */
 export const chars = (self: Str): IterableIterator<string> => {
-  const b = bytesOf(self);
-  return Utf8.chars(() => b);
+  const bytesOfResult = bytesOf(self);
+  return Utf8.chars(() => bytesOfResult);
 };
 
 /**
@@ -436,8 +436,8 @@ export const chars = (self: Str): IterableIterator<string> => {
  * @category getters
  */
 export const charIndices = (self: Str): IterableIterator<readonly [number, string]> => {
-  const b = bytesOf(self);
-  return Utf8.charIndices(() => b);
+  const bytesOfResult = bytesOf(self);
+  return Utf8.charIndices(() => bytesOfResult);
 };
 
 /**
@@ -535,9 +535,11 @@ export const get: {
 } = dual(
   (args) => isStr(args[0]),
   (self: Str, start: number, end?: number): Option.Option<Str> => {
-    const b = bytesOf(self);
-    const stop = end ?? b.byteLength;
-    return start <= stop && Utf8.isCharBoundary(b, start) && Utf8.isCharBoundary(b, stop)
+    const bytesOfResult = bytesOf(self);
+    const stop = end ?? bytesOfResult.byteLength;
+    return start <= stop &&
+      Utf8.isCharBoundary(bytesOfResult, start) &&
+      Utf8.isCharBoundary(bytesOfResult, stop)
       ? Option.some(sub(self, [start, stop]))
       : Option.none();
   },
@@ -693,8 +695,10 @@ export const endsWith: {
   (pattern: Pattern): (self: Str) => boolean;
   (self: Str, pattern: Pattern): boolean;
 } = dual(2, (self: Str, pattern: Pattern): boolean => {
-  const b = bytesOf(self);
-  return Option.isSome(found(toMatcher(pattern)(b).matchEndingAt(b.byteLength)));
+  const bytesOfResult = bytesOf(self);
+  return Option.isSome(
+    found(toMatcher(pattern)(bytesOfResult).matchEndingAt(bytesOfResult.byteLength)),
+  );
 });
 
 /**
@@ -742,8 +746,8 @@ export const rfind: {
   (pattern: Pattern): (self: Str) => Option.Option<number>;
   (self: Str, pattern: Pattern): Option.Option<number>;
 } = dual(2, (self: Str, pattern: Pattern): Option.Option<number> => {
-  const b = bytesOf(self);
-  return found(toMatcher(pattern)(b).prev(b.byteLength));
+  const bytesOfResult = bytesOf(self);
+  return found(toMatcher(pattern)(bytesOfResult).prev(bytesOfResult.byteLength));
 });
 
 /**
@@ -844,7 +848,7 @@ export const rsplit: {
 );
 
 /**
- * Like {@link split}, but returns at most `n` substrings; the last holds the
+ * Like {@link split}, but returns at most `count` substrings; the last holds the
  * rest of the string. Like Rust's `str::splitn`.
  *
  * @example
@@ -861,8 +865,8 @@ export const rsplit: {
 export const splitn: {
   (n: number, pattern: Pattern): (self: Str) => Array<Str>;
   (self: Str, n: number, pattern: Pattern): Array<Str>;
-} = dual(3, (self: Str, n: number, pattern: Pattern): Array<Str> =>
-  Utf8.splitRanges(bytesOf(self), toMatcher(pattern), n).map((range) => sub(self, range)),
+} = dual(3, (self: Str, count: number, pattern: Pattern): Array<Str> =>
+  Utf8.splitRanges(bytesOf(self), toMatcher(pattern), count).map((range) => sub(self, range)),
 );
 
 /**
@@ -883,8 +887,8 @@ export const splitn: {
 export const rsplitn: {
   (n: number, pattern: Pattern): (self: Str) => Array<Str>;
   (self: Str, n: number, pattern: Pattern): Array<Str>;
-} = dual(3, (self: Str, n: number, pattern: Pattern): Array<Str> =>
-  Utf8.rsplitRanges(bytesOf(self), toMatcher(pattern), n).map((range) => sub(self, range)),
+} = dual(3, (self: Str, count: number, pattern: Pattern): Array<Str> =>
+  Utf8.rsplitRanges(bytesOf(self), toMatcher(pattern), count).map((range) => sub(self, range)),
 );
 
 /**
@@ -909,7 +913,7 @@ export const splitTerminator: {
   (self: Str, pattern: Pattern): Array<Str>;
 } = dual(2, (self: Str, pattern: Pattern): Array<Str> => {
   const pieces = split(self, pattern);
-  return Arr.isReadonlyArrayNonEmpty(pieces) && isEmpty(Arr.lastNonEmpty(pieces))
+  return Array.isReadonlyArrayNonEmpty(pieces) && isEmpty(Array.lastNonEmpty(pieces))
     ? pieces.slice(0, -1)
     : pieces;
 });
@@ -933,12 +937,12 @@ export const splitInclusive: {
   (pattern: Pattern): (self: Str) => Array<Str>;
   (self: Str, pattern: Pattern): Array<Str>;
 } = dual(2, (self: Str, pattern: Pattern): Array<Str> => {
-  const b = bytesOf(self);
-  const ends = Utf8.matchRanges(b, toMatcher(pattern)).map(([, end]) => end);
+  const bytesOfResult = bytesOf(self);
+  const ends = Utf8.matchRanges(bytesOfResult, toMatcher(pattern)).map(([, end]) => end);
   const starts = [0, ...ends];
-  const pieces = ends.map((end, i): Utf8.Range => [starts[i], end]);
+  const pieces = ends.map((end, index): Utf8.Range => [starts[index], end]);
   const rest = starts[ends.length];
-  if (rest < b.byteLength) pieces.push([rest, b.byteLength]);
+  if (rest < bytesOfResult.byteLength) pieces.push([rest, bytesOfResult.byteLength]);
   return pieces.map((range) => sub(self, range));
 });
 
@@ -964,11 +968,11 @@ export const splitOnce: {
   (pattern: Pattern): (self: Str) => Option.Option<readonly [Str, Str]>;
   (self: Str, pattern: Pattern): Option.Option<readonly [Str, Str]>;
 } = dual(2, (self: Str, pattern: Pattern): Option.Option<readonly [Str, Str]> => {
-  const b = bytesOf(self);
-  const [start, end] = toMatcher(pattern)(b).next(0);
+  const bytesOfResult = bytesOf(self);
+  const [start, end] = toMatcher(pattern)(bytesOfResult).next(0);
   return start === -1
     ? Option.none()
-    : Option.some([sub(self, [0, start]), sub(self, [end, b.byteLength])] as const);
+    : Option.some([sub(self, [0, start]), sub(self, [end, bytesOfResult.byteLength])] as const);
 });
 
 /**
@@ -991,11 +995,11 @@ export const rsplitOnce: {
   (pattern: Pattern): (self: Str) => Option.Option<readonly [Str, Str]>;
   (self: Str, pattern: Pattern): Option.Option<readonly [Str, Str]>;
 } = dual(2, (self: Str, pattern: Pattern): Option.Option<readonly [Str, Str]> => {
-  const b = bytesOf(self);
-  const [start, end] = toMatcher(pattern)(b).prev(b.byteLength);
+  const bytesOfResult = bytesOf(self);
+  const [start, end] = toMatcher(pattern)(bytesOfResult).prev(bytesOfResult.byteLength);
   return start === -1
     ? Option.none()
-    : Option.some([sub(self, [0, start]), sub(self, [end, b.byteLength])] as const);
+    : Option.some([sub(self, [0, start]), sub(self, [end, bytesOfResult.byteLength])] as const);
 });
 
 /**
@@ -1054,14 +1058,16 @@ export const splitAsciiWhitespace = (self: Str): Array<Str> =>
  * @category splitting
  */
 export const lines = (self: Str): Array<Str> => {
-  const b = bytesOf(self);
-  const pieces = Utf8.splitRanges(b, Utf8.needle(new Uint8Array([0x0a])));
+  const bytesOfResult = bytesOf(self);
+  const pieces = Utf8.splitRanges(bytesOfResult, Utf8.needle(new Uint8Array([0x0a])));
   const last = pieces.length - 1;
   return pieces
-    .filter(([start, end], i) => i < last || end > start)
-    .map(([start, end], i): Utf8.Range =>
+    .filter(([start, end], index) => index < last || end > start)
+    .map(([start, end], index): Utf8.Range =>
       // Only lines that were terminated by "\n" lose a trailing "\r".
-      i < last && end > start && b[end - 1] === 0x0d ? [start, end - 1] : [start, end],
+      index < last && end > start && bytesOfResult[end - 1] === 0x0d
+        ? [start, end - 1]
+        : [start, end],
     )
     .map((range) => sub(self, range));
 };
@@ -1187,10 +1193,10 @@ export const trimMatches: {
   (pattern: Pattern): (self: Str) => Str;
   (self: Str, pattern: Pattern): Str;
 } = dual(2, (self: Str, pattern: Pattern): Str => {
-  const b = bytesOf(self);
+  const bytesOfResult = bytesOf(self);
   const matcher = toMatcher(pattern);
-  const start = Utf8.trimStartOffset(b, matcher);
-  return sub(self, [start, Utf8.trimEndOffset(b, matcher, start)]);
+  const start = Utf8.trimStartOffset(bytesOfResult, matcher);
+  return sub(self, [start, Utf8.trimEndOffset(bytesOfResult, matcher, start)]);
 });
 
 /**
@@ -1214,8 +1220,11 @@ export const trimStartMatches: {
   (pattern: Pattern): (self: Str) => Str;
   (self: Str, pattern: Pattern): Str;
 } = dual(2, (self: Str, pattern: Pattern): Str => {
-  const b = bytesOf(self);
-  return sub(self, [Utf8.trimStartOffset(b, toMatcher(pattern)), b.byteLength]);
+  const bytesOfResult = bytesOf(self);
+  return sub(self, [
+    Utf8.trimStartOffset(bytesOfResult, toMatcher(pattern)),
+    bytesOfResult.byteLength,
+  ]);
 });
 
 /**
@@ -1266,9 +1275,9 @@ export const stripPrefix: {
   (pattern: Pattern): (self: Str) => Option.Option<Str>;
   (self: Str, pattern: Pattern): Option.Option<Str>;
 } = dual(2, (self: Str, pattern: Pattern): Option.Option<Str> => {
-  const b = bytesOf(self);
-  const [start, end] = toMatcher(pattern)(b).matchAt(0);
-  return start === -1 ? Option.none() : Option.some(sub(self, [end, b.byteLength]));
+  const bytesOfResult = bytesOf(self);
+  const [start, end] = toMatcher(pattern)(bytesOfResult).matchAt(0);
+  return start === -1 ? Option.none() : Option.some(sub(self, [end, bytesOfResult.byteLength]));
 });
 
 /**
@@ -1295,8 +1304,8 @@ export const stripSuffix: {
   (pattern: Pattern): (self: Str) => Option.Option<Str>;
   (self: Str, pattern: Pattern): Option.Option<Str>;
 } = dual(2, (self: Str, pattern: Pattern): Option.Option<Str> => {
-  const b = bytesOf(self);
-  const [start] = toMatcher(pattern)(b).matchEndingAt(b.byteLength);
+  const bytesOfResult = bytesOf(self);
+  const [start] = toMatcher(pattern)(bytesOfResult).matchEndingAt(bytesOfResult.byteLength);
   return start === -1 ? Option.none() : Option.some(sub(self, [0, start]));
 });
 
@@ -1356,7 +1365,7 @@ export const replacen: {
 );
 
 /**
- * The string repeated `n` times, like Rust's `str::repeat`.
+ * The string repeated `count` times, like Rust's `str::repeat`.
  *
  * @example
  * ```ts
@@ -1372,17 +1381,17 @@ export const replacen: {
 export const repeat: {
   (n: number): (self: Str) => Str;
   (self: Str, n: number): Str;
-} = dual(2, (self: Str, n: number): Str => {
-  if (!Number.isSafeInteger(n) || n < 0) {
+} = dual(2, (self: Str, count: number): Str => {
+  if (!Number.isSafeInteger(count) || count < 0) {
     throw new Panic.InvalidArgumentError({
       operation: "Str.repeat",
-      reason: `invalid repeat count ${n}`,
+      reason: `invalid repeat count ${count}`,
     });
   }
-  const b = bytesOf(self);
+  const bytesOfResult = bytesOf(self);
   return new StrImpl(
     Utf8.joinBytes(
-      Array.from({ length: n }, () => b),
+      globalThis.Array.from({ length: count }, () => bytesOfResult),
       new Uint8Array(0),
     ),
   );
@@ -1523,7 +1532,7 @@ export const concat: {
  * @category transforming
  */
 export const join = (strings: Iterable<Str | string>, separator: Str | string = empty): Str =>
-  new StrImpl(Utf8.joinBytes(Arr.fromIterable(strings).map(toBytes), toBytes(separator)));
+  new StrImpl(Utf8.joinBytes(Array.fromIterable(strings).map(toBytes), toBytes(separator)));
 
 // ---------------------------------------------------------------------------
 // Instances

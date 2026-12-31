@@ -7,13 +7,13 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import { flow, identity } from "effect/Function";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { AiError, EmbeddingModel } from "effect/ai";
@@ -145,16 +145,19 @@ export const reasonOf = (
   Effect.gen(function* () {
     const failure = failureOf(body);
     const http = { response: { status, headers: yield* redactHeaders(responseHeaders) }, body };
-    const metadata = { cloudflare: R.getSomes({ errorCode: Option.map(failure, (f) => f.code) }) };
+    const metadata = {
+      cloudflare: Record.getSomes({ errorCode: Option.map(failure, (field) => field.code) }),
+    };
     const common = {
       http,
       metadata,
-      ...R.getSomes({ description: Option.map(failure, (f) => f.message) }),
+      ...Record.getSomes({ description: Option.map(failure, (field) => field.message) }),
     };
     if (Option.exists(failure, ({ code }) => code === ALLOCATION_USED)) {
       return new AiError.QuotaExhaustedError({ http, metadata });
     }
     const retryAfter = yield* retryAfterFromHeaders(responseHeaders);
+
     return Match.value(status).pipe(
       Match.when(
         429,
@@ -221,22 +224,22 @@ const MAX_TEXTS = 100;
 export const embeddingsInChunks = (
   model: string,
   embed: (
-    inputs: Arr.NonEmptyReadonlyArray<string>,
+    inputs: Array.NonEmptyReadonlyArray<string>,
   ) => Effect.Effect<EmbeddingModel.ProviderResponse, AiError.AiError>,
 ): Effect.Effect<EmbeddingModel.EmbeddingModel> =>
   EmbeddingModel.make({
     batchKey: embeddingBatchKey,
     embedMany: ({ inputs }) =>
       Effect.gen(function* () {
-        const responses = yield* Effect.forEach(Arr.chunksOf(inputs, MAX_TEXTS), embed, {
+        const responses = yield* Effect.forEach(Array.chunksOf(inputs, MAX_TEXTS), embed, {
           concurrency: 1,
         });
         const inputTokens = Option.getOrUndefined(
           Option.map(
             Option.all(
-              Arr.map(responses, ({ usage }) => Option.fromUndefinedOr(usage.inputTokens)),
+              Array.map(responses, ({ usage }) => Option.fromUndefinedOr(usage.inputTokens)),
             ),
-            Arr.reduce(0, (total, tokens) => total + tokens),
+            Array.reduce(0, (total, tokens) => total + tokens),
           ),
         );
         yield* annotateCurrentSpan({
@@ -245,8 +248,9 @@ export const embeddingsInChunks = (
           request: { model },
           usage: { inputTokens },
         });
+
         return {
-          results: Arr.flatMap(responses, ({ results }) => results),
+          results: Array.flatMap(responses, ({ results }) => results),
           usage: { inputTokens },
         };
       }),

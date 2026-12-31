@@ -24,7 +24,7 @@ const urls = (tabs: AppTabs.Tabs) => tabs.tabs.map((tab) => tab.entries.map((ent
 const current = (tabs: AppTabs.Tabs) =>
   Option.map(
     Option.flatMap(tabs.current, (id) =>
-      Option.fromUndefinedOr(tabs.tabs.find((t) => t.id === id)),
+      Option.fromUndefinedOr(tabs.tabs.find((tab) => tab.id === id)),
     ),
     (tab) => tab.entries[tab.index]?.url,
   );
@@ -129,7 +129,7 @@ describe("AppTabs histories", () => {
         yield* tabs.scroll(10);
         expect(yield* tabs.state).toStrictEqual(
           yield* Effect.provide(
-            Effect.flatMap(AppTabs.make(), (t) => t.state),
+            Effect.flatMap(AppTabs.make(), (appTabsService) => appTabsService.state),
             KeyValueStore.layerMemory,
           ),
         );
@@ -212,6 +212,7 @@ const three = (tabs: Service) =>
     yield* push(tabs, "/a");
     yield* tabs.open(page("/b"), { newTab: true });
     yield* tabs.open(page("/c"), { newTab: true });
+
     return (yield* tabs.state).tabs.map((tab) => tab.id);
   });
 
@@ -219,12 +220,12 @@ describe("AppTabs tab operations", () => {
   it.effect("moves a tab, clamping the position", () =>
     withTabs((tabs) =>
       Effect.gen(function* () {
-        const [a, b, c] = yield* three(tabs);
-        yield* tabs.move(a ?? 0, 10);
+        const [first, second, third] = yield* three(tabs);
+        yield* tabs.move(first ?? 0, 10);
         expect(urls(yield* tabs.state)).toStrictEqual([["/b"], ["/c"], ["/a"]]);
-        yield* tabs.move(c ?? 0, -3);
+        yield* tabs.move(third ?? 0, -3);
         expect(urls(yield* tabs.state)).toStrictEqual([["/c"], ["/b"], ["/a"]]);
-        expect(b).toBeDefined();
+        expect(second).toBeDefined();
       }),
     ),
   );
@@ -232,16 +233,20 @@ describe("AppTabs tab operations", () => {
   it.effect("closes tabs, moving to a neighbour, and restores them", () =>
     withTabs((tabs) =>
       Effect.gen(function* () {
-        const [a, b, c] = yield* three(tabs);
+        const [first, second, third] = yield* three(tabs);
         // Current is c, the last: closing it moves to b.
-        expect(yield* tabs.close(c ?? 0)).toStrictEqual(Option.some({ url: "/b", replace: true }));
-        yield* tabs.switchTo(a ?? 0);
+        expect(yield* tabs.close(third ?? 0)).toStrictEqual(
+          Option.some({ url: "/b", replace: true }),
+        );
+        yield* tabs.switchTo(first ?? 0);
         // a is first: its neighbour is the next one, b.
-        expect(yield* tabs.close(a ?? 0)).toStrictEqual(Option.some({ url: "/b", replace: true }));
+        expect(yield* tabs.close(first ?? 0)).toStrictEqual(
+          Option.some({ url: "/b", replace: true }),
+        );
         expect(yield* tabs.restore).toStrictEqual({ url: "/a", replace: true });
         // Closing a tab that is not current goes nowhere.
-        expect(yield* tabs.close(b ?? 0)).toStrictEqual(Option.none());
-        yield* tabs.close(a ?? 0);
+        expect(yield* tabs.close(second ?? 0)).toStrictEqual(Option.none());
+        yield* tabs.close(first ?? 0);
         const state = yield* tabs.state;
         expect(state.tabs).toStrictEqual([]);
         expect(state.current).toStrictEqual(Option.none());

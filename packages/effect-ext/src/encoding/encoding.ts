@@ -11,11 +11,11 @@ import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Cjk from "../internal/encoding/cjk.ts";
 import * as Decoder from "../internal/encoding/decoder.ts";
 import * as Encoder from "../internal/encoding/encoder.ts";
@@ -68,9 +68,9 @@ export const ENCODING_NAMES: ReadonlyArray<EncodingName> = NAMES;
  * @category labels
  */
 export const getEncoding = (label: string): Option.Option<EncodingName> =>
-  R.get<string, EncodingName>(
+  Record.get<string, EncodingName>(
     LABELS,
-    Str.toLowerCase(label.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "")),
+    String.toLowerCase(label.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "")),
   );
 
 /**

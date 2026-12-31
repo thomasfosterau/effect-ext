@@ -26,7 +26,7 @@ const Person = Schema.Struct({
 });
 type Person = typeof Person.Type;
 
-const p = Query.fields<Person>();
+const fields = Query.fields<Person>();
 const options = { maxLimit: 50 };
 const at = (iso: string) => DateTime.makeUnsafe(iso);
 
@@ -62,14 +62,18 @@ describe("brackets", () => {
           "&sort=-age,name&page[offset]=0&page[limit]=10&include=friends",
       );
       expect(query.filter).toStrictEqual(
-        Query.and(p.gte("age", 18), p.oneOf("name", ["Ada", "Cy", "Zed"]), p.isSome("nickname")),
+        Query.and(
+          fields.gte("age", 18),
+          fields.oneOf("name", ["Ada", "Cy", "Zed"]),
+          fields.isSome("nickname"),
+        ),
       );
-      expect(query.sort).toStrictEqual([p.desc("age"), p.asc("name")]);
+      expect(query.sort).toStrictEqual([fields.desc("age"), fields.asc("name")]);
       expect(query.limit).toStrictEqual(Option.some(10));
       expect(names(query)).toStrictEqual(["Cy", "Ada"]);
-      expect((yield* brackets("filter[name]=Bo")).filter).toStrictEqual(p.eq("name", "Bo"));
+      expect((yield* brackets("filter[name]=Bo")).filter).toStrictEqual(fields.eq("name", "Bo"));
       expect((yield* brackets("filter[nickname][present]=false")).filter).toStrictEqual(
-        p.isNone("nickname"),
+        fields.isNone("nickname"),
       );
     }),
   );
@@ -80,7 +84,7 @@ describe("brackets", () => {
         "filter[joined][lt]=2021-06-01T00:00:00Z&filter[nickname]=Prof",
       );
       expect(query.filter).toStrictEqual(
-        Query.and(p.lt("joined", at("2021-06-01T00:00:00Z")), p.eq("nickname", "Prof")),
+        Query.and(fields.lt("joined", at("2021-06-01T00:00:00Z")), fields.eq("nickname", "Prof")),
       );
       expect(names(query)).toStrictEqual(["Cy"]);
     }),
@@ -127,7 +131,11 @@ describe("brackets", () => {
         "filter[name][contains]=y&filter[nickname]=Prof&filter[nickname][present]=true",
       );
       expect(query.filter).toStrictEqual(
-        Query.and(p.contains("name", "y"), p.eq("nickname", "Prof"), p.isSome("nickname")),
+        Query.and(
+          fields.contains("name", "y"),
+          fields.eq("nickname", "Prof"),
+          fields.isSome("nickname"),
+        ),
       );
       const params = yield* QueryParams.encode(Person, QueryParams.brackets(), options)(query);
       expect(params.toString()).toBe(
@@ -137,16 +145,19 @@ describe("brackets", () => {
   );
 
   it("cannot print or, a general not, a nested and, or a list value holding the separator", () => {
-    expect(Result.isFailure(printBrackets(Query.or(p.eq("name", "A"), p.eq("name", "B"))))).toBe(
-      true,
-    );
-    expect(Result.isFailure(printBrackets(Query.not(p.eq("name", "A"))))).toBe(true);
+    expect(
+      Result.isFailure(printBrackets(Query.or(fields.eq("name", "A"), fields.eq("name", "B")))),
+    ).toBe(true);
+    expect(Result.isFailure(printBrackets(Query.not(fields.eq("name", "A"))))).toBe(true);
     expect(
       Result.isFailure(
-        printBrackets({ _tag: "And", filters: [Query.and(p.gt("age", 1), p.lt("age", 9))] }),
+        printBrackets({
+          _tag: "And",
+          filters: [Query.and(fields.gt("age", 1), fields.lt("age", 9))],
+        }),
       ),
     ).toBe(true);
-    expect(Result.isFailure(printBrackets(p.oneOf("name", ["a,b"])))).toBe(true);
+    expect(Result.isFailure(printBrackets(fields.oneOf("name", ["a,b"])))).toBe(true);
     expect(Result.map(printBrackets(Query.all), String)).toStrictEqual(Result.succeed(""));
   });
 });
@@ -162,7 +173,7 @@ describe("odata", () => {
         $top: "10",
       });
       expect(names(query)).toStrictEqual(["Cy", "O'Neil"]);
-      expect(query.sort).toStrictEqual([p.desc("age"), p.asc("name")]);
+      expect(query.sort).toStrictEqual([fields.desc("age"), fields.asc("name")]);
     }),
   );
 
@@ -170,7 +181,10 @@ describe("odata", () => {
     Effect.gen(function* () {
       const query = yield* odata({ $filter: "name eq 'Bo' or not age lt 36 and nickname ne null" });
       expect(query.filter).toStrictEqual(
-        Query.or(p.eq("name", "Bo"), Query.and(Query.not(p.lt("age", 36)), p.isSome("nickname"))),
+        Query.or(
+          fields.eq("name", "Bo"),
+          Query.and(Query.not(fields.lt("age", 36)), fields.isSome("nickname")),
+        ),
       );
       expect(names(query)).toStrictEqual(["Ada", "Bo", "Cy"]);
     }),
@@ -227,7 +241,7 @@ describe("the schema step", () => {
     Effect.gen(function* () {
       const aliased = decodeWith(QueryParams.brackets(), { ...options, aliases: { age: "years" } });
       expect((yield* aliased("filter[years][gt]=30&sort=years")).sort).toStrictEqual([
-        p.asc("age"),
+        fields.asc("age"),
       ]);
       expect((yield* Effect.flip(aliased("filter[age][gt]=30"))).message).toBe(
         'unknown field "age"',
@@ -287,10 +301,10 @@ describe("the schema step", () => {
 describe("encode", () => {
   const query = pipe(
     Query.make<Person>(),
-    Query.where(p.gte("joined", at("2021-01-01T00:00:00Z"))),
-    Query.where(p.oneOf("name", ["Cy", "O'Neil"])),
-    Query.where(p.isNone("nickname")),
-    Query.orderBy(p.desc("age"), p.asc("name")),
+    Query.where(fields.gte("joined", at("2021-01-01T00:00:00Z"))),
+    Query.where(fields.oneOf("name", ["Cy", "O'Neil"])),
+    Query.where(fields.isNone("nickname")),
+    Query.orderBy(fields.desc("age"), fields.asc("name")),
     Query.skip(2),
     Query.take(5),
   );
@@ -313,8 +327,8 @@ describe("encode", () => {
     Effect.gen(function* () {
       const opts = { ...options, aliases: { name: "fullName" } };
       const filter = Query.or(
-        Query.not(p.contains("name", "it's")),
-        Query.and(p.ne("age", 1), p.isSome("nickname")),
+        Query.not(fields.contains("name", "it's")),
+        Query.and(fields.ne("age", 1), fields.isSome("nickname")),
       );
       const withFilter = Query.take(Query.where(Query.make<Person>(), filter), 50);
       const params = yield* QueryParams.encode(Person, QueryParams.odata(), opts)(withFilter);
@@ -330,7 +344,7 @@ describe("encode", () => {
 
   it.effect("fails for a value its field's schema cannot encode", () =>
     Effect.gen(function* () {
-      const nan = Query.where(Query.make<Person>(), p.eq("age", Number.NaN));
+      const nan = Query.where(Query.make<Person>(), fields.eq("age", Number.NaN));
       const error = yield* Effect.flip(
         QueryParams.encode(Person, QueryParams.odata(), options)(nan),
       );
@@ -394,8 +408,8 @@ describe("paths and relationships", () => {
     maxLimit: 50,
     relationships,
   };
-  const c = Query.fields<Concept>();
-  const n = Query.fields<Note>();
+  const firstFields = Query.fields<Concept>();
+  const secondFields = Query.fields<Note>();
   const where = (filter: Query.Filter<Concept>) =>
     Query.take(Query.where(Query.make<Concept>(), filter), 50);
   const decodeIn =
@@ -407,13 +421,15 @@ describe("paths and relationships", () => {
       );
   const bracketsIn = decodeIn(QueryParams.brackets());
   const odataIn = decodeIn(QueryParams.odata());
-  const aboutCat = Query.exists("notes", n.contains("text", "cat"));
+  const aboutCat = Query.exists("notes", secondFields.contains("text", "cat"));
 
   it.effect("reads a dotted path as a nested field, and through a relationship as Exists", () =>
     Effect.gen(function* () {
-      expect(yield* bracketsIn("filter[label.en]=Cat")).toStrictEqual(c.eq("label.en", "Cat"));
+      expect(yield* bracketsIn("filter[label.en]=Cat")).toStrictEqual(
+        firstFields.eq("label.en", "Cat"),
+      );
       expect(yield* bracketsIn("filter[label.alt.en][startsWith]=Fel")).toStrictEqual(
-        c.startsWith("label.alt.en", "Fel"),
+        firstFields.startsWith("label.alt.en", "Fel"),
       );
       expect(yield* bracketsIn("filter[notes.text][contains]=cat")).toStrictEqual(aboutCat);
       expect(yield* bracketsIn("filter[narrower.notes.text][contains]=cat")).toStrictEqual(
@@ -425,14 +441,16 @@ describe("paths and relationships", () => {
       // Two parameters through one relationship are two Exists: each may match another note.
       expect(
         yield* bracketsIn("filter[notes.text][contains]=cat&filter[notes.text][endsWith]=s"),
-      ).toStrictEqual(Query.and(aboutCat, Query.exists("notes", n.endsWith("text", "s"))));
+      ).toStrictEqual(
+        Query.and(aboutCat, Query.exists("notes", secondFields.endsWith("text", "s"))),
+      );
     }),
   );
 
   it.effect("reads OData paths and the any / all lambdas", () =>
     Effect.gen(function* () {
       expect(yield* odataIn({ $filter: "label/alt/en eq 'Feline'" })).toStrictEqual(
-        c.eq("label.alt.en", "Feline"),
+        firstFields.eq("label.alt.en", "Feline"),
       );
       expect(yield* odataIn({ $filter: "notes/any(x: contains(x/text, 'cat'))" })).toStrictEqual(
         aboutCat,
@@ -444,13 +462,15 @@ describe("paths and relationships", () => {
         yield* odataIn({
           $filter: "narrower/any(a : a/id eq 'kitten' and a/notes/any(b: contains(b/text, 'cat')))",
         }),
-      ).toStrictEqual(Query.exists("narrower", Query.and(c.eq("id", "kitten"), aboutCat)));
+      ).toStrictEqual(
+        Query.exists("narrower", Query.and(firstFields.eq("id", "kitten"), aboutCat)),
+      );
       expect(yield* odataIn({ $filter: "notes/all(x: contains(x/text, 'cat'))" })).toStrictEqual(
-        Query.not(Query.exists("notes", Query.not(n.contains("text", "cat")))),
+        Query.not(Query.exists("notes", Query.not(secondFields.contains("text", "cat")))),
       );
       // A path through a relationship outside a lambda is an Exists too.
       expect(yield* odataIn({ $filter: "notes/text eq 'a'" })).toStrictEqual(
-        Query.exists("notes", n.eq("text", "a")),
+        Query.exists("notes", secondFields.eq("text", "a")),
       );
     }),
   );
@@ -493,14 +513,16 @@ describe("paths and relationships", () => {
         ...conceptOptions,
         aliases: { label: "name" },
       });
-      expect(yield* aliased("filter[name.en]=Cat")).toStrictEqual(c.eq("label.en", "Cat"));
+      expect(yield* aliased("filter[name.en]=Cat")).toStrictEqual(
+        firstFields.eq("label.en", "Cat"),
+      );
       const encode = QueryParams.encode(Concept, QueryParams.brackets(), {
         ...conceptOptions,
         aliases: { label: "name" },
       });
-      expect(decodeURIComponent(String(yield* encode(where(c.eq("label.en", "Cat")))))).toBe(
-        "filter[name.en]=Cat&page[limit]=50",
-      );
+      expect(
+        decodeURIComponent(String(yield* encode(where(firstFields.eq("label.en", "Cat"))))),
+      ).toBe("filter[name.en]=Cat&page[limit]=50");
     }),
   );
 
@@ -528,27 +550,37 @@ describe("paths and relationships", () => {
     expect(Result.isFailure(printConcept(Query.exists("notes", Query.all)))).toBe(true);
     expect(
       Result.isFailure(
-        printConcept(Query.exists("notes", Query.and(n.eq("text", "a"), n.contains("text", "b")))),
+        printConcept(
+          Query.exists(
+            "notes",
+            Query.and(secondFields.eq("text", "a"), secondFields.contains("text", "b")),
+          ),
+        ),
       ),
     ).toBe(true);
     expect(
-      Result.isFailure(printConcept(Query.not(Query.exists("notes", n.eq("text", "a"))))),
+      Result.isFailure(
+        printConcept(Query.not(Query.exists("notes", secondFields.eq("text", "a")))),
+      ),
     ).toBe(true);
   });
 
   it.effect("round-trips paths and relationships through both dialects", () =>
     Effect.gen(function* () {
       const both: ReadonlyArray<Query.Filter<Concept>> = [
-        c.eq("label.alt.en", "Feline"),
-        Query.and(c.oneOf("label.en", ["Cat", "Kitten"]), aboutCat),
-        Query.exists("narrower", Query.exists("notes", n.eq("text", "a"))),
+        firstFields.eq("label.alt.en", "Feline"),
+        Query.and(firstFields.oneOf("label.en", ["Cat", "Kitten"]), aboutCat),
+        Query.exists("narrower", Query.exists("notes", secondFields.eq("text", "a"))),
         Query.not(Query.exists("notes", { _tag: "Present", field: "text" })),
       ];
       const odataOnly: ReadonlyArray<Query.Filter<Concept>> = [
         Query.exists("notes", Query.all),
-        Query.exists("notes", Query.or(n.eq("text", "a"), n.eq("text", "b"))),
-        Query.or(aboutCat, Query.exists("narrower", Query.and(c.eq("id", "kitten"), aboutCat))),
-        Query.not(Query.exists("notes", Query.not(n.contains("text", "cat")))),
+        Query.exists("notes", Query.or(secondFields.eq("text", "a"), secondFields.eq("text", "b"))),
+        Query.or(
+          aboutCat,
+          Query.exists("narrower", Query.and(firstFields.eq("id", "kitten"), aboutCat)),
+        ),
+        Query.not(Query.exists("notes", Query.not(secondFields.contains("text", "cat")))),
       ];
       const roundTrip = (dialect: QueryParams.Dialect, filter: Query.Filter<Concept>) =>
         Effect.flatMap(
@@ -556,9 +588,13 @@ describe("paths and relationships", () => {
           QueryParams.decode(Concept, dialect, conceptOptions),
         );
       const filters = (dialect: QueryParams.Dialect, cases: ReadonlyArray<Query.Filter<Concept>>) =>
-        Effect.forEach(cases, (filter) => Effect.map(roundTrip(dialect, filter), (q) => q.filter), {
-          concurrency: 1,
-        });
+        Effect.forEach(
+          cases,
+          (filter) => Effect.map(roundTrip(dialect, filter), (query) => query.filter),
+          {
+            concurrency: 1,
+          },
+        );
       expect(yield* filters(QueryParams.brackets(), both)).toStrictEqual(both);
       expect(yield* filters(QueryParams.odata(), [...both, ...odataOnly])).toStrictEqual([
         ...both,
@@ -570,7 +606,7 @@ describe("paths and relationships", () => {
 
 describe("date relations", () => {
   const Office = Schema.Struct({ holder: Schema.String, valid: Schema.Option(Edtf.Period) });
-  const o = Query.fields<typeof Office.Type>();
+  const fieldsResult = Query.fields<typeof Office.Type>();
   const date = Schema.decodeSync(Edtf.Date);
   const since1980 = Schema.decodeSync(Edtf.Period)("1980/..");
   const read = (dialect: QueryParams.Dialect, search: string | Record<string, string>) =>
@@ -578,8 +614,8 @@ describe("date relations", () => {
 
   it.effect("reads a certainty and a relation as one operator, over a date or a period", () =>
     Effect.gen(function* () {
-      const asAt = o.asAt("valid", date("1985-06"), "certainly");
-      const during = o.relates("valid", "during", "possibly", since1980);
+      const asAt = fieldsResult.asAt("valid", date("1985-06"), "certainly");
+      const during = fieldsResult.relates("valid", "during", "possibly", since1980);
       expect(
         (yield* read(
           QueryParams.brackets(),

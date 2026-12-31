@@ -18,12 +18,12 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Headers from "effect/http/Headers";
 import * as HashSet from "effect/HashSet";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { pctEncode } from "../internal/uri-template/encoding.ts";
@@ -89,9 +89,9 @@ export interface LinkOptions {
 const normaliseRel = (rel: string): string => (rel.includes(":") ? rel : rel.toLowerCase());
 
 const relsOf = (value: string): ReadonlyArray<string> =>
-  Arr.dedupe(
-    Arr.map(
-      Arr.filter(value.split(/\s+/u), (rel) => rel !== ""),
+  Array.dedupe(
+    Array.map(
+      Array.filter(value.split(/\s+/u), (rel) => rel !== ""),
       normaliseRel,
     ),
   );
@@ -118,15 +118,15 @@ export const make = (target: string, options?: LinkOptions): Link => {
     rel:
       rel === undefined
         ? []
-        : P.isString(rel)
+        : Predicate.isString(rel)
           ? relsOf(rel)
-          : Arr.dedupe(Arr.map(rel, normaliseRel)),
+          : Array.dedupe(Array.map(rel, normaliseRel)),
     anchor: Option.fromUndefinedOr(options?.anchor),
     type: Option.fromUndefinedOr(options?.type),
     media: Option.fromUndefinedOr(options?.media),
     title: Option.fromUndefinedOr(options?.title),
     titleStar: Option.map(Option.fromUndefinedOr(titleStar), (value) =>
-      P.isString(value) ? { value, language: Option.none() } : value,
+      Predicate.isString(value) ? { value, language: Option.none() } : value,
     ),
     hreflang: options?.hreflang ?? [],
     params: options?.params ?? [],
@@ -176,15 +176,15 @@ type Parameter = readonly [name: string, value: string];
 /** The value of the first occurrence of `name`, if any. */
 const first = (parameters: ReadonlyArray<Parameter>, name: string): Option.Option<string> =>
   Option.map(
-    Arr.findFirst(parameters, ([key]) => key === name),
+    Array.findFirst(parameters, ([key]) => key === name),
     ([, value]) => value,
   );
 
 const SINGLE = HashSet.make("rel", "anchor", "type", "media", "title", "title*", "hreflang");
 
 const linkOf = (target: string, rawParameters: string, base?: string | URL): Link => {
-  const parameters = Arr.map(
-    Arr.fromIterable(rawParameters.matchAll(PARAMETERS)),
+  const parameters = Array.map(
+    Array.fromIterable(rawParameters.matchAll(PARAMETERS)),
     ([, name = "", value = ""]): Parameter => [name.toLowerCase(), unquote(value)],
   );
   return {
@@ -195,11 +195,11 @@ const linkOf = (target: string, rawParameters: string, base?: string | URL): Lin
     media: first(parameters, "media"),
     title: first(parameters, "title"),
     titleStar: Option.flatMap(first(parameters, "title*"), decodeExtended),
-    hreflang: Arr.map(
-      Arr.filter(parameters, ([name]) => name === "hreflang"),
+    hreflang: Array.map(
+      Array.filter(parameters, ([name]) => name === "hreflang"),
       ([, value]) => value,
     ),
-    params: Arr.filter(parameters, ([name]) => !HashSet.has(SINGLE, name)),
+    params: Array.filter(parameters, ([name]) => !HashSet.has(SINGLE, name)),
   };
 };
 
@@ -224,7 +224,7 @@ const linkOf = (target: string, rawParameters: string, base?: string | URL): Lin
  * @category parsing
  */
 export const parse = (header: string, base?: string | URL): ReadonlyArray<Link> =>
-  Arr.map(Arr.fromIterable(header.matchAll(LINK_VALUE)), ([, target = "", parameters = ""]) =>
+  Array.map(Array.fromIterable(header.matchAll(LINK_VALUE)), ([, target = "", parameters = ""]) =>
     linkOf(target.trim(), parameters, base),
   );
 
@@ -241,14 +241,16 @@ const encodeExtended = (extended: ExtendedValue): string =>
 
 const serializeLink = (link: Link): string => {
   const parameters: ReadonlyArray<string> = [
-    ...(Arr.isReadonlyArrayNonEmpty(link.rel) ? [`rel=${tokenOrQuoted(link.rel.join(" "))}`] : []),
+    ...(Array.isReadonlyArrayNonEmpty(link.rel)
+      ? [`rel=${tokenOrQuoted(link.rel.join(" "))}`]
+      : []),
     ...Option.toArray(Option.map(link.anchor, (anchor) => `anchor=${quote(anchor)}`)),
     ...Option.toArray(Option.map(link.type, (type) => `type=${tokenOrQuoted(type)}`)),
     ...Option.toArray(Option.map(link.media, (media) => `media=${tokenOrQuoted(media)}`)),
-    ...Arr.map(link.hreflang, (hreflang) => `hreflang=${tokenOrQuoted(hreflang)}`),
+    ...Array.map(link.hreflang, (hreflang) => `hreflang=${tokenOrQuoted(hreflang)}`),
     ...Option.toArray(Option.map(link.title, (title) => `title=${quote(title)}`)),
     ...Option.toArray(Option.map(link.titleStar, (title) => `title*=${encodeExtended(title)}`)),
-    ...Arr.map(link.params, ([name, value]) => `${name}=${tokenOrQuoted(value)}`),
+    ...Array.map(link.params, ([name, value]) => `${name}=${tokenOrQuoted(value)}`),
   ];
   return [`<${link.target}>`, ...parameters].join("; ");
 };
@@ -275,7 +277,7 @@ const serializeLink = (link: Link): string => {
  * @category serialising
  */
 export const serialize = (links: ReadonlyArray<Link>): string =>
-  Arr.map(links, serializeLink).join(", ");
+  Array.map(links, serializeLink).join(", ");
 
 // ---- querying ----
 
@@ -310,7 +312,7 @@ export const hasRel = (link: Link, rel: string): boolean => link.rel.includes(no
  * @category querying
  */
 export const findRel = (links: ReadonlyArray<Link>, rel: string): Option.Option<Link> =>
-  Arr.findFirst(links, (link) => hasRel(link, rel));
+  Array.findFirst(links, (link) => hasRel(link, rel));
 
 /**
  * Every link with the relation type `rel`, in order.
@@ -327,7 +329,7 @@ export const findRel = (links: ReadonlyArray<Link>, rel: string): Option.Option<
  * @category querying
  */
 export const filterRel = (links: ReadonlyArray<Link>, rel: string): ReadonlyArray<Link> =>
-  Arr.filter(links, (link) => hasRel(link, rel));
+  Array.filter(links, (link) => hasRel(link, rel));
 
 /**
  * The decoded side of {@link LinkHeaderFromString}: the links of a header.
@@ -338,8 +340,10 @@ export const filterRel = (links: ReadonlyArray<Link>, rel: string): ReadonlyArra
 export type LinkHeaderFromString = typeof LinkHeaderFromString.Type;
 
 const isLinks = (input: unknown): input is ReadonlyArray<Link> =>
-  Array.isArray(input) &&
-  input.every((link) => P.hasProperty(link, "target") && P.hasProperty(link, "rel"));
+  globalThis.Array.isArray(input) &&
+  input.every(
+    (link) => Predicate.hasProperty(link, "target") && Predicate.hasProperty(link, "rel"),
+  );
 
 /**
  * A `Link` header value as a schema: decodes by {@link parse} (with no
@@ -369,7 +373,7 @@ export const LinkHeaderFromString: Schema.Codec<ReadonlyArray<Link>, string> = S
 
 const TYPED_PARAMS = ["anchor", "type", "media", "title", "hreflang"] as const;
 
-const isTypedParam = (name: string): boolean => Arr.contains(TYPED_PARAMS, name);
+const isTypedParam = (name: string): boolean => Array.contains(TYPED_PARAMS, name);
 
 /**
  * A {@link Link} from Effect's `Headers.Link` (what `Headers.parseLink` and
@@ -392,14 +396,14 @@ export const fromHeadersLink = (link: Headers.Link): Link => {
   const param = (name: string) => Option.fromUndefinedOr(link.params[name]);
   return {
     target: link.target,
-    rel: Arr.dedupe(Arr.map(link.rel, normaliseRel)),
+    rel: Array.dedupe(Array.map(link.rel, normaliseRel)),
     anchor: param("anchor"),
     type: param("type"),
     media: param("media"),
     title: param("title"),
     titleStar: Option.none(),
     hreflang: Option.toArray(param("hreflang")),
-    params: Arr.filter(R.toEntries(link.params), ([name]) => !isTypedParam(name)),
+    params: Array.filter(Record.toEntries(link.params), ([name]) => !isTypedParam(name)),
   };
 };
 
@@ -433,17 +437,17 @@ export const toHeadersLink = (link: Link): Headers.Link => {
         () => link.title,
       ),
     ],
-    ["hreflang", Arr.head(link.hreflang)],
+    ["hreflang", Array.head(link.hreflang)],
   ];
-  const present = Arr.getSomes(
-    Arr.map(typed, ([name, value]) =>
-      Option.map(value, (v): readonly [string, string] => [name, v]),
+  const present = Array.getSomes(
+    Array.map(typed, ([name, value]) =>
+      Option.map(value, (text): readonly [string, string] => [name, text]),
     ),
   );
-  const params = Arr.reduce(
+  const params = Array.reduce(
     [...present, ...link.params],
-    R.empty<string, string>(),
-    (acc, [name, value]) => (R.has(acc, name) ? acc : R.set(acc, name, value)),
+    Record.empty<string, string>(),
+    (acc, [name, value]) => (Record.has(acc, name) ? acc : Record.set(acc, name, value)),
   );
   return { target: link.target, rel: link.rel, params };
 };

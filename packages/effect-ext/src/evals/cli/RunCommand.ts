@@ -15,7 +15,7 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -83,7 +83,7 @@ export const runCommand = Command.make(
         }),
       );
 
-      const reporters = Arr.isReadonlyArrayNonEmpty(config.reporter)
+      const reporters = Array.isReadonlyArrayNonEmpty(config.reporter)
         ? config.reporter
         : DEFAULT_REPORTERS;
 

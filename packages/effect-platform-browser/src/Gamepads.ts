@@ -9,7 +9,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -202,8 +202,8 @@ const snapshot = (pad: GamepadLike): GamepadState => ({
   id: pad.id,
   mapping: pad.mapping,
   timestamp: pad.timestamp,
-  buttons: Arr.map(pad.buttons, ({ pressed, touched, value }) => ({ pressed, touched, value })),
-  axes: Arr.copy(pad.axes),
+  buttons: Array.map(pad.buttons, ({ pressed, touched, value }) => ({ pressed, touched, value })),
+  axes: Array.copy(pad.axes),
 });
 
 /** Chromium answers a rumble it can't do, where others reject. */
@@ -227,7 +227,7 @@ const unsupported = failure("Unsupported", undefined);
 
 const over = ({ window, getGamepads }: GamepadsEnvironment): Gamepads["Service"] => {
   const pads = Effect.map(Effect.try({ try: getGamepads, catch: toError }), (slots) =>
-    Arr.getSomes(Arr.map(slots, Option.fromNullOr)),
+    Array.getSomes(Array.map(slots, Option.fromNullOr)),
   );
   const changes = (type: Connection["type"]) =>
     Stream.map(
@@ -236,10 +236,10 @@ const over = ({ window, getGamepads }: GamepadsEnvironment): Gamepads["Service"]
     );
   return Gamepads.of({
     supported: true,
-    connected: Effect.map(pads, Arr.map(snapshot)),
+    connected: Effect.map(pads, Array.map(snapshot)),
     connections: Stream.merge(changes("connected"), changes("disconnected")),
     rumble: Effect.fnUntraced(function* (index, effect) {
-      const found = Arr.findFirst(yield* pads, (pad) => pad.index === index);
+      const found = Array.findFirst(yield* pads, (pad) => pad.index === index);
       const pad = yield* Effect.mapError(Effect.fromOption(found), () =>
         failure("NotFound", undefined),
       );
@@ -402,8 +402,8 @@ export const states: Stream.Stream<
   Gamepads | Frames.Frames
 > = Frames.ticks.pipe(
   Stream.mapEffect(() => connected),
-  Stream.changesWith(Arr.makeEquivalence(sameReading)),
-  Stream.filter(Arr.isReadonlyArrayNonEmpty),
+  Stream.changesWith(Array.makeEquivalence(sameReading)),
+  Stream.filter(Array.isReadonlyArrayNonEmpty),
 );
 
 /**

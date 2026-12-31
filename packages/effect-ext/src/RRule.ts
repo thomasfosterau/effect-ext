@@ -10,10 +10,10 @@ import type * as ParseError from "@thomasfosterau/effect-parse/ParseError";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as ParserSchema from "@thomasfosterau/effect-parse/ParserSchema";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { daysInMonth } from "./internal/time/calendar.ts";
 
 /**
@@ -122,18 +122,19 @@ const frequencies: ReadonlyArray<Frequency> = [
 ];
 const weekdays: ReadonlyArray<Weekday> = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
-const isAlpha = (c: string): boolean => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
+const isAlpha = (character: string): boolean =>
+  (character >= "a" && character <= "z") || (character >= "A" && character <= "Z");
 
 const word = <A extends string>(choices: ReadonlyArray<A>, label: string): Parser.Parser<A> =>
   Token.takeWhile(isAlpha, { min: 1 }).pipe(
-    Parser.filterMap((w) => Arr.findFirst(choices, (c) => c === w.toUpperCase())),
+    Parser.filterMap((text) => Array.findFirst(choices, (choice) => choice === text.toUpperCase())),
     Parser.expected(label),
   );
 
-const frequency = word(frequencies, `frequency (${Arr.join(frequencies, ", ")})`);
+const frequency = word(frequencies, `frequency (${Array.join(frequencies, ", ")})`);
 const weekday = word(weekdays, "weekday (SU, MO, TU, WE, TH, FR or SA)");
 
-const isDigit = (c: string): boolean => c >= "0" && c <= "9";
+const isDigit = (character: string): boolean => character >= "0" && character <= "9";
 
 // Exactly `count` digits: `UNTIL`'s fields run together (`20261231`).
 const digits = (count: number): Parser.Parser<number> =>
@@ -141,7 +142,7 @@ const digits = (count: number): Parser.Parser<number> =>
 
 const inRange = (count: number, min: number, max: number, label: string): Parser.Parser<number> =>
   digits(count).pipe(
-    Parser.filter((n) => n >= min && n <= max),
+    Parser.filter((total) => total >= min && total <= max),
     Parser.expected(label),
   );
 
@@ -164,13 +165,14 @@ const until: Parser.Parser<Until> = Parser.gen(function* () {
   const last = daysInMonth(year, month);
   const day = yield* inRange(2, 1, last, `day of month (01-${last})`);
   const time = yield* Parser.opt(untilTime);
+
   return { year, month, day, time };
 });
 
 const positive = (label: string): Parser.Parser<number> =>
   Ascii.digit1.pipe(
     Parser.map(Number),
-    Parser.filter((n) => n >= 1 && Number.isSafeInteger(n)),
+    Parser.filter((count) => count >= 1 && Number.isSafeInteger(count)),
     Parser.expected(label),
   );
 
@@ -179,10 +181,13 @@ const positive = (label: string): Parser.Parser<number> =>
 const numbers = (min: number, max: number, signed: boolean, label: string) => {
   const one = Parser.gen(function* () {
     const sign = signed ? yield* Parser.opt(Token.oneOf("+-")) : Option.none<string>();
-    const n = yield* Ascii.digit1.pipe(Parser.map(Number));
-    return Option.contains(sign, "-") ? -n : n;
+    const count = yield* Ascii.digit1.pipe(Parser.map(Number));
+
+    return Option.contains(sign, "-") ? -count : count;
   }).pipe(
-    Parser.filter((n) => (signed ? n !== 0 && Math.abs(n) <= max : n >= min && n <= max)),
+    Parser.filter((count) =>
+      signed ? count !== 0 && Math.abs(count) <= max : count >= min && count <= max,
+    ),
     Parser.expected(label),
   );
   return Parser.separated(one, Token.literal(","), { min: 1 });
@@ -192,12 +197,13 @@ const weekdayNum: Parser.Parser<WeekdayNum> = Parser.struct({
   ordinal: Parser.opt(
     Parser.gen(function* () {
       const sign = yield* Parser.opt(Token.oneOf("+-"));
-      const n = yield* Ascii.digit1.pipe(
+      const count = yield* Ascii.digit1.pipe(
         Parser.map(Number),
-        Parser.filter((v) => v >= 1 && v <= 53),
+        Parser.filter((value) => value >= 1 && value <= 53),
         Parser.expected("week ordinal (1-53)"),
       );
-      return Option.contains(sign, "-") ? -n : n;
+
+      return Option.contains(sign, "-") ? -count : count;
     }),
   ),
   weekday,
@@ -213,7 +219,7 @@ const field =
   <K extends keyof Fragment>(key: K) =>
   (value: NonNullable<Fragment[K]>): Fragment => ({ [key]: value });
 
-const fragmentParsers: R.ReadonlyRecord<string, Parser.Parser<Fragment>> = {
+const fragmentParsers: Record.ReadonlyRecord<string, Parser.Parser<Fragment>> = {
   FREQ: frequency.pipe(Parser.map(field("freq"))),
   UNTIL: until.pipe(Parser.map(field("until"))),
   COUNT: positive("count (1 or more)").pipe(Parser.map(field("count"))),
@@ -232,17 +238,17 @@ const fragmentParsers: R.ReadonlyRecord<string, Parser.Parser<Fragment>> = {
   WKST: weekday.pipe(Parser.map(field("weekStart"))),
 };
 
-const partNames = R.keys(fragmentParsers);
+const partNames = Record.keys(fragmentParsers);
 
 // A part name and the parser for its value.
 const partName = Token.takeWhile(isAlpha, { min: 1 }).pipe(
-  Parser.filterMap((w) =>
-    Option.map(R.get(fragmentParsers, w.toUpperCase()), (value) => ({
-      name: w.toUpperCase(),
+  Parser.filterMap((text) =>
+    Option.map(Record.get(fragmentParsers, text.toUpperCase()), (value) => ({
+      name: text.toUpperCase(),
       value,
     })),
   ),
-  Parser.expected(`rule part (${Arr.join(partNames, ", ")})`),
+  Parser.expected(`rule part (${Array.join(partNames, ", ")})`),
 );
 
 // The parts, each at most once: a repeated name fails where its value starts.
@@ -250,20 +256,21 @@ const parts = (seen: ReadonlyArray<string>): Parser.Parser<Fragment> =>
   Parser.gen(function* () {
     const { name, value } = yield* partName;
     yield* Parser.cut(Token.literal("="));
-    if (Arr.contains(seen, name)) {
+    if (Array.contains(seen, name)) {
       return yield* Parser.cut(Parser.failMessage(`${name} appears more than once`));
     }
     const fragment = yield* Parser.cut(value);
     const rest = yield* Parser.opt(
       Parser.preceded(
         Token.literal(";"),
-        Parser.suspend(() => parts(Arr.append(seen, name))),
+        Parser.suspend(() => parts(Array.append(seen, name))),
       ),
     );
+
     return { ...fragment, ...Option.getOrElse(rest, (): Fragment => ({})) };
   });
 
-const restricted = (f: Frequency): boolean => f !== "MONTHLY" && f !== "YEARLY";
+const restricted = (value: Frequency): boolean => value !== "MONTHLY" && value !== "YEARLY";
 
 // RFC 5545 §3.3.10's MUST NOTs that span parts.
 const violation = (rule: RRule): Option.Option<string> => {
@@ -273,27 +280,27 @@ const violation = (rule: RRule): Option.Option<string> => {
       "UNTIL and COUNT cannot both be given",
     ],
     [
-      Arr.some(rule.byDay, (d) => Option.isSome(d.ordinal)) &&
+      Array.some(rule.byDay, (data) => Option.isSome(data.ordinal)) &&
         (restricted(rule.freq) ||
-          (rule.freq === "YEARLY" && Arr.isReadonlyArrayNonEmpty(rule.byWeekNo))),
+          (rule.freq === "YEARLY" && Array.isReadonlyArrayNonEmpty(rule.byWeekNo))),
       "BYDAY ordinals (2MO, -1FR) need FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO",
     ],
     [
-      Arr.isReadonlyArrayNonEmpty(rule.byMonthDay) && rule.freq === "WEEKLY",
+      Array.isReadonlyArrayNonEmpty(rule.byMonthDay) && rule.freq === "WEEKLY",
       "BYMONTHDAY cannot be used with FREQ=WEEKLY",
     ],
     [
-      Arr.isReadonlyArrayNonEmpty(rule.byYearDay) &&
+      Array.isReadonlyArrayNonEmpty(rule.byYearDay) &&
         (rule.freq === "DAILY" || rule.freq === "WEEKLY" || rule.freq === "MONTHLY"),
       "BYYEARDAY cannot be used with FREQ=DAILY, WEEKLY or MONTHLY",
     ],
     [
-      Arr.isReadonlyArrayNonEmpty(rule.byWeekNo) && rule.freq !== "YEARLY",
+      Array.isReadonlyArrayNonEmpty(rule.byWeekNo) && rule.freq !== "YEARLY",
       "BYWEEKNO needs FREQ=YEARLY",
     ],
     [
-      Arr.isReadonlyArrayNonEmpty(rule.bySetPos) &&
-        !Arr.some(
+      Array.isReadonlyArrayNonEmpty(rule.bySetPos) &&
+        !Array.some(
           [
             rule.bySecond,
             rule.byMinute,
@@ -304,12 +311,12 @@ const violation = (rule: RRule): Option.Option<string> => {
             rule.byWeekNo,
             rule.byMonth,
           ],
-          (list: ReadonlyArray<unknown>) => Arr.isReadonlyArrayNonEmpty(list),
+          (list: ReadonlyArray<unknown>) => Array.isReadonlyArrayNonEmpty(list),
         ),
       "BYSETPOS needs another BY… part",
     ],
   ];
-  return Arr.findFirst(checks, ([failed]) => failed).pipe(Option.map(([, message]) => message));
+  return Array.findFirst(checks, ([failed]) => failed).pipe(Option.map(([, message]) => message));
 };
 
 const empty: ReadonlyArray<never> = [];
@@ -398,17 +405,20 @@ export const parser: Parser.Parser<RRule> = Parser.gen(function* () {
 export const parse = (input: string): Effect.Effect<RRule, ParseError.ParseError> =>
   Parser.parseEffect(parser, input);
 
-const pad = (n: number, width: number): string => String(n).padStart(width, "0");
+const pad = (count: number, width: number): string => String(count).padStart(width, "0");
 
-const printUntil = (u: Until): string =>
-  `${pad(u.year, 4)}${pad(u.month, 2)}${pad(u.day, 2)}` +
-  Option.match(u.time, {
+const printUntil = (input: Until): string =>
+  `${pad(input.year, 4)}${pad(input.month, 2)}${pad(input.day, 2)}` +
+  Option.match(input.time, {
     onNone: () => "",
-    onSome: (t) => `T${pad(t.hour, 2)}${pad(t.minute, 2)}${pad(t.second, 2)}${t.utc ? "Z" : ""}`,
+    onSome: (target) =>
+      `T${pad(target.hour, 2)}${pad(target.minute, 2)}${pad(target.second, 2)}${target.utc ? "Z" : ""}`,
   });
 
 const printList = (name: string, values: ReadonlyArray<string | number>): ReadonlyArray<string> =>
-  Arr.isReadonlyArrayEmpty(values) ? [] : [`${name}=${Arr.join(Arr.map(values, String), ",")}`];
+  Array.isReadonlyArrayEmpty(values)
+    ? []
+    : [`${name}=${Array.join(Array.map(values, String), ",")}`];
 
 /**
  * Prints an {@link RRule} as an RFC 5545 `recur` value: `FREQ` first, then
@@ -432,20 +442,21 @@ const printList = (name: string, values: ReadonlyArray<string | number>): Readon
  * @since 0.1.0
  */
 export const format = (self: RRule): string =>
-  Arr.join(
+  Array.join(
     [
       `FREQ=${self.freq}`,
-      ...Arr.fromOption(Option.map(self.until, (u) => `UNTIL=${printUntil(u)}`)),
-      ...Arr.fromOption(Option.map(self.count, (n) => `COUNT=${n}`)),
+      ...Array.fromOption(Option.map(self.until, (input) => `UNTIL=${printUntil(input)}`)),
+      ...Array.fromOption(Option.map(self.count, (count) => `COUNT=${count}`)),
       ...(self.interval === 1 ? [] : [`INTERVAL=${self.interval}`]),
       ...printList("BYSECOND", self.bySecond),
       ...printList("BYMINUTE", self.byMinute),
       ...printList("BYHOUR", self.byHour),
       ...printList(
         "BYDAY",
-        Arr.map(
+        Array.map(
           self.byDay,
-          (d) => `${Option.match(d.ordinal, { onNone: () => "", onSome: String })}${d.weekday}`,
+          (data) =>
+            `${Option.match(data.ordinal, { onNone: () => "", onSome: String })}${data.weekday}`,
         ),
       ),
       ...printList("BYMONTHDAY", self.byMonthDay),

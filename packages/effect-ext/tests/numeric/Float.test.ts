@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -8,13 +8,13 @@ import * as fc from "fast-check";
 import * as Float from "@thomasfosterau/effect-ext/Float";
 
 describe("Float.F64", () => {
-  const F = Float.F64;
+  const f64 = Float.F64;
   it("total order", () => {
-    const sorted = Arr.sort(
+    const sorted = Array.sort(
       [3, Number.NaN, 0, -0, -1, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY],
-      F.Order,
+      f64.Order,
     );
-    expect(sorted.map((x) => (Object.is(x, -0) ? "-0" : String(x)))).toEqual([
+    expect(sorted.map((xValue) => (Object.is(xValue, -0) ? "-0" : String(xValue)))).toEqual([
       "-Infinity",
       "-1",
       "-0",
@@ -23,49 +23,49 @@ describe("Float.F64", () => {
       "Infinity",
       "NaN",
     ]);
-    expect(F.Equivalence(Number.NaN, Number.NaN)).toBe(true);
-    expect(F.Equivalence(0, -0)).toBe(false);
+    expect(f64.Equivalence(Number.NaN, Number.NaN)).toBe(true);
+    expect(f64.Equivalence(0, -0)).toBe(false);
   });
   it("rounding", () => {
-    expect(F.round(2.5)).toBe(3);
-    expect(F.round(-2.5)).toBe(-3);
-    expect(F.roundTiesEven(2.5)).toBe(2);
-    expect(F.roundTiesEven(3.5)).toBe(4);
-    expect(F.roundTiesEven(-2.5)).toBe(-2);
-    expect(F.roundTiesEven(2.4)).toBe(2);
-    expect(F.fract(-1.25)).toBe(-0.25);
-    expect(F.trunc(-1.7)).toBe(-1);
+    expect(f64.round(2.5)).toBe(3);
+    expect(f64.round(-2.5)).toBe(-3);
+    expect(f64.roundTiesEven(2.5)).toBe(2);
+    expect(f64.roundTiesEven(3.5)).toBe(4);
+    expect(f64.roundTiesEven(-2.5)).toBe(-2);
+    expect(f64.roundTiesEven(2.4)).toBe(2);
+    expect(f64.fract(-1.25)).toBe(-0.25);
+    expect(f64.trunc(-1.7)).toBe(-1);
   });
   it("next representable values", () => {
-    expect(F.nextUp(1)).toBe(1 + Number.EPSILON);
-    expect(F.nextDown(1)).toBe(1 - Number.EPSILON / 2);
-    expect(F.nextUp(0)).toBe(Number.MIN_VALUE);
-    expect(F.nextUp(-Number.MIN_VALUE)).toBe(-0);
-    expect(F.nextDown(0)).toBe(-Number.MIN_VALUE);
-    expect(F.nextUp(Number.MAX_VALUE)).toBe(Number.POSITIVE_INFINITY);
-    expect(F.nextUp(Number.NEGATIVE_INFINITY)).toBe(-Number.MAX_VALUE);
+    expect(f64.nextUp(1)).toBe(1 + Number.EPSILON);
+    expect(f64.nextDown(1)).toBe(1 - Number.EPSILON / 2);
+    expect(f64.nextUp(0)).toBe(Number.MIN_VALUE);
+    expect(f64.nextUp(-Number.MIN_VALUE)).toBe(-0);
+    expect(f64.nextDown(0)).toBe(-Number.MIN_VALUE);
+    expect(f64.nextUp(Number.MAX_VALUE)).toBe(Number.POSITIVE_INFINITY);
+    expect(f64.nextUp(Number.NEGATIVE_INFINITY)).toBe(-Number.MAX_VALUE);
   });
   it("classification and sign", () => {
-    expect(F.isSubnormal(Number.MIN_VALUE)).toBe(true);
-    expect(F.isNormal(1)).toBe(true);
-    expect(F.isNormal(0)).toBe(false);
-    expect(F.isSignNegative(-0)).toBe(true);
-    expect(F.signum(-0)).toBe(-1);
-    expect(F.signum(0)).toBe(1);
-    expect(F.copysign(3, -0)).toBe(-3);
-    expect(F.min(Number.NaN, 1)).toBe(1);
-    expect(F.max(2, Number.NaN)).toBe(2);
-    expect(F.log(8, 2)).toBeCloseTo(3);
-    expect(F.powi(2, 10)).toBe(1024);
-    expect(F.toDegrees(Math.PI)).toBe(180);
+    expect(f64.isSubnormal(Number.MIN_VALUE)).toBe(true);
+    expect(f64.isNormal(1)).toBe(true);
+    expect(f64.isNormal(0)).toBe(false);
+    expect(f64.isSignNegative(-0)).toBe(true);
+    expect(f64.signum(-0)).toBe(-1);
+    expect(f64.signum(0)).toBe(1);
+    expect(f64.copysign(3, -0)).toBe(-3);
+    expect(f64.min(Number.NaN, 1)).toBe(1);
+    expect(f64.max(2, Number.NaN)).toBe(2);
+    expect(f64.log(8, 2)).toBeCloseTo(3);
+    expect(f64.powi(2, 10)).toBe(1024);
+    expect(f64.toDegrees(Math.PI)).toBe(180);
   });
 });
 
 describe("F32", () => {
   it("rounds to single precision", () => {
-    const x = F32.from(0.1);
-    expect(x).toBe(Math.fround(0.1));
-    expect(F32.add(x, x)).toBe(Math.fround(x + x));
+    const f32 = F32.from(0.1);
+    expect(f32).toBe(Math.fround(0.1));
+    expect(F32.add(f32, f32)).toBe(Math.fround(f32 + f32));
     expect(F32.is(0.1)).toBe(false);
     expect(F32.is(0.5)).toBe(true);
     expect(F32.nextUp(F32.from(1))).toBe(1 + 2 ** -23);
@@ -94,7 +94,7 @@ describe("NotNaN / Finite", () => {
 
 const everyOperation = <A extends number>(
   name: string,
-  F: Float.Float<A>,
+  frequencies: Float.Float<A>,
   round: (n: number) => number,
   minSubnormal: number,
 ) =>
@@ -108,190 +108,224 @@ const everyOperation = <A extends number>(
     );
 
     it("constants and predicates", () => {
-      expect([F.zero, F.one, F.minValue, F.maxValue]).toEqual([0, 1, -Inf, Inf]);
-      expect(Object.is(F.negZero, -0)).toBe(true);
-      expect(F.isZero(F.negZero)).toBe(true);
-      expect(F.isZero(F.minPositive)).toBe(false);
-      expect(F.isOne(F.one)).toBe(true);
-      expect(F.isOne(F.nextUp(F.one))).toBe(false);
-      expect(F.isNaN(F.nan)).toBe(true);
-      expect(F.isFinite(F.infinity)).toBe(false);
-      expect(F.isFinite(F.maxFinite)).toBe(true);
-      expect(F.isInfinite(F.infinity)).toBe(true);
-      expect(F.isInfinite(F.negInfinity)).toBe(true);
-      expect(F.isInfinite(F.maxFinite)).toBe(false);
-      expect(F.isInfinite(F.nan)).toBe(false);
+      expect([
+        frequencies.zero,
+        frequencies.one,
+        frequencies.minValue,
+        frequencies.maxValue,
+      ]).toEqual([0, 1, -Inf, Inf]);
+      expect(Object.is(frequencies.negZero, -0)).toBe(true);
+      expect(frequencies.isZero(frequencies.negZero)).toBe(true);
+      expect(frequencies.isZero(frequencies.minPositive)).toBe(false);
+      expect(frequencies.isOne(frequencies.one)).toBe(true);
+      expect(frequencies.isOne(frequencies.nextUp(frequencies.one))).toBe(false);
+      expect(frequencies.isNaN(frequencies.nan)).toBe(true);
+      expect(frequencies.isFinite(frequencies.infinity)).toBe(false);
+      expect(frequencies.isFinite(frequencies.maxFinite)).toBe(true);
+      expect(frequencies.isInfinite(frequencies.infinity)).toBe(true);
+      expect(frequencies.isInfinite(frequencies.negInfinity)).toBe(true);
+      expect(frequencies.isInfinite(frequencies.maxFinite)).toBe(false);
+      expect(frequencies.isInfinite(frequencies.nan)).toBe(false);
       // Rust: `f64::NAN.is_sign_positive()` depends on the NaN's sign bit; here NaN is neither.
       expect([
-        F.isSignPositive(F.zero),
-        F.isSignPositive(F.negZero),
-        F.isSignPositive(F.from(-1)),
+        frequencies.isSignPositive(frequencies.zero),
+        frequencies.isSignPositive(frequencies.negZero),
+        frequencies.isSignPositive(frequencies.from(-1)),
       ]).toEqual([true, false, false]);
       expect([
-        F.isSignNegative(F.zero),
-        F.isSignNegative(F.negZero),
-        F.isSignNegative(F.from(-1)),
-        F.isSignNegative(F.one),
+        frequencies.isSignNegative(frequencies.zero),
+        frequencies.isSignNegative(frequencies.negZero),
+        frequencies.isSignNegative(frequencies.from(-1)),
+        frequencies.isSignNegative(frequencies.one),
       ]).toEqual([false, true, true, false]);
-      expect(F.isSubnormal(F.from(minSubnormal))).toBe(true);
-      expect(F.isNormal(F.minPositive)).toBe(true);
-      expect(F.isSubnormal(F.zero)).toBe(false);
-      expect(F.isNormal(F.infinity)).toBe(false);
-      expect(F.epsilon).toBe(F.nextUp(F.one) - 1);
+      expect(frequencies.isSubnormal(frequencies.from(minSubnormal))).toBe(true);
+      expect(frequencies.isNormal(frequencies.minPositive)).toBe(true);
+      expect(frequencies.isSubnormal(frequencies.zero)).toBe(false);
+      expect(frequencies.isNormal(frequencies.infinity)).toBe(false);
+      expect(frequencies.epsilon).toBe(frequencies.nextUp(frequencies.one) - 1);
     });
 
     it("arithmetic rounds the exact double result to the type", () => {
       fc.assert(
         fc.property(any, any, (x0, y0) => {
-          const x = F.from(x0);
-          const y = F.from(y0);
-          expect(F.add(x, y)).toBe(round(x + y));
-          expect(F.sub(x, y)).toBe(round(x - y));
-          expect(F.mul(x, y)).toBe(round(x * y));
-          expect(F.div(x, y)).toBe(round(x / y));
-          expect(F.sub(y)(x)).toBe(round(x - y));
-          expect(F.recip(x)).toBe(round(1 / x));
-          expect(F.negate(x)).toBe(-x);
-          expect(F.abs(x)).toBe(Math.abs(x));
-          expect(F.hypot(x, y)).toBe(round(Math.hypot(x, y)));
-          expect(F.atan2(x, y)).toBe(round(Math.atan2(x, y)));
-          expect(F.powf(x, y)).toBe(round(x ** y));
-          expect(F.log(x, y)).toBe(round(Math.log(x) / Math.log(y)));
-          expect(F.mulAdd(x, y, F.one)).toBe(round(x * y + 1));
+          const firstValue = frequencies.from(x0);
+          const secondValue = frequencies.from(y0);
+          expect(frequencies.add(firstValue, secondValue)).toBe(round(firstValue + secondValue));
+          expect(frequencies.sub(firstValue, secondValue)).toBe(round(firstValue - secondValue));
+          expect(frequencies.mul(firstValue, secondValue)).toBe(round(firstValue * secondValue));
+          expect(frequencies.div(firstValue, secondValue)).toBe(round(firstValue / secondValue));
+          expect(frequencies.sub(secondValue)(firstValue)).toBe(round(firstValue - secondValue));
+          expect(frequencies.recip(firstValue)).toBe(round(1 / firstValue));
+          expect(frequencies.negate(firstValue)).toBe(-firstValue);
+          expect(frequencies.abs(firstValue)).toBe(Math.abs(firstValue));
+          expect(frequencies.hypot(firstValue, secondValue)).toBe(
+            round(Math.hypot(firstValue, secondValue)),
+          );
+          expect(frequencies.atan2(firstValue, secondValue)).toBe(
+            round(Math.atan2(firstValue, secondValue)),
+          );
+          expect(frequencies.powf(firstValue, secondValue)).toBe(round(firstValue ** secondValue));
+          expect(frequencies.log(firstValue, secondValue)).toBe(
+            round(Math.log(firstValue) / Math.log(secondValue)),
+          );
+          expect(frequencies.mulAdd(firstValue, secondValue, frequencies.one)).toBe(
+            round(firstValue * secondValue + 1),
+          );
         }),
         { numRuns: 300 },
       );
       // IEEE 754 specials.
-      expect(F.div(F.one, F.zero)).toBe(Inf);
-      expect(F.div(F.one, F.negZero)).toBe(-Inf);
-      expect(F.recip(F.negZero)).toBe(-Inf);
-      expect(F.isNaN(F.div(F.zero, F.zero))).toBe(true);
-      expect(F.isNaN(F.mul(F.infinity, F.zero))).toBe(true);
-      expect(F.hypot(F.infinity, F.nan)).toBe(Inf);
-      expect(F.abs(F.negZero)).toBe(0);
-      expect(Object.is(F.abs(F.negZero), 0)).toBe(true);
+      expect(frequencies.div(frequencies.one, frequencies.zero)).toBe(Inf);
+      expect(frequencies.div(frequencies.one, frequencies.negZero)).toBe(-Inf);
+      expect(frequencies.recip(frequencies.negZero)).toBe(-Inf);
+      expect(frequencies.isNaN(frequencies.div(frequencies.zero, frequencies.zero))).toBe(true);
+      expect(frequencies.isNaN(frequencies.mul(frequencies.infinity, frequencies.zero))).toBe(true);
+      expect(frequencies.hypot(frequencies.infinity, frequencies.nan)).toBe(Inf);
+      expect(frequencies.abs(frequencies.negZero)).toBe(0);
+      expect(Object.is(frequencies.abs(frequencies.negZero), 0)).toBe(true);
     });
 
     it("unary functions agree with Math, rounded", () => {
       fc.assert(
         fc.property(any, (x0) => {
-          const x = F.from(x0);
-          expect(F.floor(x)).toBe(round(Math.floor(x)));
-          expect(F.ceil(x)).toBe(round(Math.ceil(x)));
-          expect(F.trunc(x)).toBe(round(Math.trunc(x)));
-          expect(F.sqrt(x)).toBe(round(Math.sqrt(x)));
-          expect(F.cbrt(x)).toBe(round(Math.cbrt(x)));
-          expect(F.exp(x)).toBe(round(Math.exp(x)));
-          expect(F.exp2(x)).toBe(round(2 ** x));
-          expect(F.expm1(x)).toBe(round(Math.expm1(x)));
-          expect(F.ln(x)).toBe(round(Math.log(x)));
-          expect(F.ln1p(x)).toBe(round(Math.log1p(x)));
-          expect(F.log2(x)).toBe(round(Math.log2(x)));
-          expect(F.log10(x)).toBe(round(Math.log10(x)));
-          expect(F.sin(x)).toBe(round(Math.sin(x)));
-          expect(F.cos(x)).toBe(round(Math.cos(x)));
-          expect(F.tan(x)).toBe(round(Math.tan(x)));
-          expect(F.asin(x)).toBe(round(Math.asin(x)));
-          expect(F.acos(x)).toBe(round(Math.acos(x)));
-          expect(F.atan(x)).toBe(round(Math.atan(x)));
-          expect(F.sinh(x)).toBe(round(Math.sinh(x)));
-          expect(F.cosh(x)).toBe(round(Math.cosh(x)));
-          expect(F.tanh(x)).toBe(round(Math.tanh(x)));
-          expect(F.asinh(x)).toBe(round(Math.asinh(x)));
-          expect(F.acosh(x)).toBe(round(Math.acosh(x)));
-          expect(F.atanh(x)).toBe(round(Math.atanh(x)));
-          expect(F.toRadians(x)).toBe(round((x * Math.PI) / 180));
-          expect(F.toDegrees(x)).toBe(round((x * 180) / Math.PI));
+          const value = frequencies.from(x0);
+          expect(frequencies.floor(value)).toBe(round(Math.floor(value)));
+          expect(frequencies.ceil(value)).toBe(round(Math.ceil(value)));
+          expect(frequencies.trunc(value)).toBe(round(Math.trunc(value)));
+          expect(frequencies.sqrt(value)).toBe(round(Math.sqrt(value)));
+          expect(frequencies.cbrt(value)).toBe(round(Math.cbrt(value)));
+          expect(frequencies.exp(value)).toBe(round(Math.exp(value)));
+          expect(frequencies.exp2(value)).toBe(round(2 ** value));
+          expect(frequencies.expm1(value)).toBe(round(Math.expm1(value)));
+          expect(frequencies.ln(value)).toBe(round(Math.log(value)));
+          expect(frequencies.ln1p(value)).toBe(round(Math.log1p(value)));
+          expect(frequencies.log2(value)).toBe(round(Math.log2(value)));
+          expect(frequencies.log10(value)).toBe(round(Math.log10(value)));
+          expect(frequencies.sin(value)).toBe(round(Math.sin(value)));
+          expect(frequencies.cos(value)).toBe(round(Math.cos(value)));
+          expect(frequencies.tan(value)).toBe(round(Math.tan(value)));
+          expect(frequencies.asin(value)).toBe(round(Math.asin(value)));
+          expect(frequencies.acos(value)).toBe(round(Math.acos(value)));
+          expect(frequencies.atan(value)).toBe(round(Math.atan(value)));
+          expect(frequencies.sinh(value)).toBe(round(Math.sinh(value)));
+          expect(frequencies.cosh(value)).toBe(round(Math.cosh(value)));
+          expect(frequencies.tanh(value)).toBe(round(Math.tanh(value)));
+          expect(frequencies.asinh(value)).toBe(round(Math.asinh(value)));
+          expect(frequencies.acosh(value)).toBe(round(Math.acosh(value)));
+          expect(frequencies.atanh(value)).toBe(round(Math.atanh(value)));
+          expect(frequencies.toRadians(value)).toBe(round((value * Math.PI) / 180));
+          expect(frequencies.toDegrees(value)).toBe(round((value * 180) / Math.PI));
         }),
         { numRuns: 200 },
       );
-      expect(F.exp2(F.from(10))).toBe(1024);
-      expect(F.toRadians(F.from(180))).toBe(round(Math.PI));
-      expect(F.sqrt(F.from(-1))).toBeNaN();
-      expect(F.ln(F.zero)).toBe(-Inf);
+      expect(frequencies.exp2(frequencies.from(10))).toBe(1024);
+      expect(frequencies.toRadians(frequencies.from(180))).toBe(round(Math.PI));
+      expect(frequencies.sqrt(frequencies.from(-1))).toBeNaN();
+      expect(frequencies.ln(frequencies.zero)).toBe(-Inf);
     });
 
     it("signum and copysign (Rust semantics)", () => {
       // Rust: `f64::NAN.signum()` is NaN; `0.0.signum() == 1.0`; `(-0.0).signum() == -1.0`.
-      expect(F.signum(F.nan)).toBeNaN();
+      expect(frequencies.signum(frequencies.nan)).toBeNaN();
       expect([
-        F.signum(F.zero),
-        F.signum(F.negZero),
-        F.signum(F.from(-3)),
-        F.signum(F.infinity),
+        frequencies.signum(frequencies.zero),
+        frequencies.signum(frequencies.negZero),
+        frequencies.signum(frequencies.from(-3)),
+        frequencies.signum(frequencies.infinity),
       ]).toEqual([1, -1, -1, 1]);
-      expect(F.copysign(F.from(3), F.one)).toBe(3);
-      expect(F.copysign(F.from(-3), F.zero)).toBe(3);
-      expect(F.copysign(F.from(3), F.negInfinity)).toBe(-3);
-      expect(Object.is(F.copysign(F.zero, F.negZero), -0)).toBe(true);
-      expect(F.powi(F.from(2), -2)).toBe(0.25);
-      expect(F.powi(F.from(2), 3.9)).toBe(8);
+      expect(frequencies.copysign(frequencies.from(3), frequencies.one)).toBe(3);
+      expect(frequencies.copysign(frequencies.from(-3), frequencies.zero)).toBe(3);
+      expect(frequencies.copysign(frequencies.from(3), frequencies.negInfinity)).toBe(-3);
+      expect(Object.is(frequencies.copysign(frequencies.zero, frequencies.negZero), -0)).toBe(true);
+      expect(frequencies.powi(frequencies.from(2), -2)).toBe(0.25);
+      expect(frequencies.powi(frequencies.from(2), 3.9)).toBe(8);
     });
 
     it("min / max ignore NaN (IEEE minNum / maxNum); clamp keeps NaN", () => {
       fc.assert(
         fc.property(finite, finite, (x0, y0) => {
-          const x = F.from(x0);
-          const y = F.from(y0);
-          expect(F.min(x, y)).toBe(Math.min(x, y) === 0 ? (x <= y ? x : y) : Math.min(x, y));
-          expect(F.max(x, y)).toBe(Math.max(x, y) === 0 ? (x >= y ? x : y) : Math.max(x, y));
-          expect(F.min(F.nan, x)).toBe(x);
-          expect(F.min(x, F.nan)).toBe(x);
-          expect(F.max(F.nan, x)).toBe(x);
-          expect(F.max(x, F.nan)).toBe(x);
-          const [lo, hi] = x <= y ? [x, y] : [y, x];
-          const c = F.clamp(F.from(0.5), lo, hi);
-          expect(c).toBe(0.5 < lo ? lo : 0.5 > hi ? hi : 0.5);
+          const firstValue = frequencies.from(x0);
+          const secondValue = frequencies.from(y0);
+          expect(frequencies.min(firstValue, secondValue)).toBe(
+            Math.min(firstValue, secondValue) === 0
+              ? firstValue <= secondValue
+                ? firstValue
+                : secondValue
+              : Math.min(firstValue, secondValue),
+          );
+          expect(frequencies.max(firstValue, secondValue)).toBe(
+            Math.max(firstValue, secondValue) === 0
+              ? firstValue >= secondValue
+                ? firstValue
+                : secondValue
+              : Math.max(firstValue, secondValue),
+          );
+          expect(frequencies.min(frequencies.nan, firstValue)).toBe(firstValue);
+          expect(frequencies.min(firstValue, frequencies.nan)).toBe(firstValue);
+          expect(frequencies.max(frequencies.nan, firstValue)).toBe(firstValue);
+          expect(frequencies.max(firstValue, frequencies.nan)).toBe(firstValue);
+          const [lo, hi] =
+            firstValue <= secondValue ? [firstValue, secondValue] : [secondValue, firstValue];
+          const clampResult = frequencies.clamp(frequencies.from(0.5), lo, hi);
+          expect(clampResult).toBe(0.5 < lo ? lo : 0.5 > hi ? hi : 0.5);
         }),
         { numRuns: 300 },
       );
-      expect(F.min(F.from(1), F.from(2))).toBe(1);
-      expect(F.min(F.from(2), F.from(1))).toBe(1);
-      expect(F.max(F.from(1), F.from(2))).toBe(2);
-      expect(F.max(F.from(2), F.from(1))).toBe(2);
-      expect(F.min(F.nan, F.nan)).toBeNaN();
-      expect(F.clamp(F.from(-5), F.from(-1), F.from(1))).toBe(-1);
-      expect(F.clamp(F.from(5), F.from(-1), F.from(1))).toBe(1);
-      expect(F.clamp(F.from(0.5), F.from(-1), F.from(1))).toBe(0.5);
-      expect(F.clamp(F.nan, F.from(-1), F.from(1))).toBeNaN();
+      expect(frequencies.min(frequencies.from(1), frequencies.from(2))).toBe(1);
+      expect(frequencies.min(frequencies.from(2), frequencies.from(1))).toBe(1);
+      expect(frequencies.max(frequencies.from(1), frequencies.from(2))).toBe(2);
+      expect(frequencies.max(frequencies.from(2), frequencies.from(1))).toBe(2);
+      expect(frequencies.min(frequencies.nan, frequencies.nan)).toBeNaN();
+      expect(
+        frequencies.clamp(frequencies.from(-5), frequencies.from(-1), frequencies.from(1)),
+      ).toBe(-1);
+      expect(
+        frequencies.clamp(frequencies.from(5), frequencies.from(-1), frequencies.from(1)),
+      ).toBe(1);
+      expect(
+        frequencies.clamp(frequencies.from(0.5), frequencies.from(-1), frequencies.from(1)),
+      ).toBe(0.5);
+      expect(
+        frequencies.clamp(frequencies.nan, frequencies.from(-1), frequencies.from(1)),
+      ).toBeNaN();
     });
 
     it("nextUp / nextDown step one ulp, through zero and the subnormals", () => {
-      expect(F.nextUp(F.zero)).toBe(minSubnormal);
-      expect(F.nextUp(F.negZero)).toBe(minSubnormal);
-      expect(F.nextDown(F.zero)).toBe(-minSubnormal);
-      expect(F.nextUp(F.infinity)).toBe(Inf);
-      expect(F.nextUp(F.nan)).toBeNaN();
-      expect(F.nextDown(F.negInfinity)).toBe(-Inf);
-      expect(F.nextUp(F.maxFinite)).toBe(Inf);
-      expect(F.nextDown(F.infinity)).toBe(F.maxFinite);
+      expect(frequencies.nextUp(frequencies.zero)).toBe(minSubnormal);
+      expect(frequencies.nextUp(frequencies.negZero)).toBe(minSubnormal);
+      expect(frequencies.nextDown(frequencies.zero)).toBe(-minSubnormal);
+      expect(frequencies.nextUp(frequencies.infinity)).toBe(Inf);
+      expect(frequencies.nextUp(frequencies.nan)).toBeNaN();
+      expect(frequencies.nextDown(frequencies.negInfinity)).toBe(-Inf);
+      expect(frequencies.nextUp(frequencies.maxFinite)).toBe(Inf);
+      expect(frequencies.nextDown(frequencies.infinity)).toBe(frequencies.maxFinite);
       fc.assert(
         fc.property(finite, (x0) => {
-          const x = F.from(x0);
-          const up = F.nextUp(x);
-          expect(up > x).toBe(true);
-          expect(F.nextDown(up)).toBe(x === 0 ? 0 : x);
+          const value = frequencies.from(x0);
+          const up = frequencies.nextUp(value);
+          expect(up > value).toBe(true);
+          expect(frequencies.nextDown(up)).toBe(value === 0 ? 0 : value);
           // Nothing representable lies strictly between.
-          expect(round((x + up) / 2) === x || round((x + up) / 2) === up).toBe(true);
+          expect(round((value + up) / 2) === value || round((value + up) / 2) === up).toBe(true);
         }),
         { numRuns: 300 },
       );
     });
 
     it("total order sorts -0 before +0 and NaN last", () => {
-      expect(F.Order(F.negZero, F.zero)).toBe(-1);
-      expect(F.Order(F.zero, F.negZero)).toBe(1);
-      expect(F.Order(F.zero, F.zero)).toBe(0);
-      expect(F.Order(F.nan, F.infinity)).toBe(1);
-      expect(F.Order(F.infinity, F.nan)).toBe(-1);
-      expect(F.Order(F.nan, F.nan)).toBe(0);
-      expect(F.Order(F.from(1), F.from(2))).toBe(-1);
-      expect(F.Order(F.from(2), F.from(1))).toBe(1);
-      expect(F.Equivalence(F.one, F.one)).toBe(true);
+      expect(frequencies.Order(frequencies.negZero, frequencies.zero)).toBe(-1);
+      expect(frequencies.Order(frequencies.zero, frequencies.negZero)).toBe(1);
+      expect(frequencies.Order(frequencies.zero, frequencies.zero)).toBe(0);
+      expect(frequencies.Order(frequencies.nan, frequencies.infinity)).toBe(1);
+      expect(frequencies.Order(frequencies.infinity, frequencies.nan)).toBe(-1);
+      expect(frequencies.Order(frequencies.nan, frequencies.nan)).toBe(0);
+      expect(frequencies.Order(frequencies.from(1), frequencies.from(2))).toBe(-1);
+      expect(frequencies.Order(frequencies.from(2), frequencies.from(1))).toBe(1);
+      expect(frequencies.Equivalence(frequencies.one, frequencies.one)).toBe(true);
     });
   });
 
-everyOperation("F64", Float.F64, (n) => n, 2 ** -1074);
+everyOperation("F64", Float.F64, (count) => count, 2 ** -1074);
 everyOperation("F32", F32, Math.fround, 2 ** -149);
 
 describe("Float.totalOrder", () => {
@@ -329,7 +363,7 @@ describe("NotNaN / Finite: remaining operations", () => {
     expect(NotNaN.is(Number.NaN)).toBe(false);
     expect(Finite.is(-0)).toBe(true);
     expect(Finite.option(Number.NaN)).toEqual(Option.none());
-    expect(Arr.sort([Finite(3), Finite(-1), Finite(2)], Finite.Order)).toEqual([-1, 2, 3]);
+    expect(Array.sort([Finite(3), Finite(-1), Finite(2)], Finite.Order)).toEqual([-1, 2, 3]);
     expect(Result.isFailure(Schema.decodeResult(NotNaN.schema)(Number.NaN))).toBe(true);
     expect(Schema.decodeResult(NotNaN.schema)(Number.POSITIVE_INFINITY)).toEqual(
       Result.succeed(Number.POSITIVE_INFINITY),
@@ -339,9 +373,9 @@ describe("NotNaN / Finite: remaining operations", () => {
 
 describe("F32 schemas", () => {
   it("schemaRounding encodes the f32 unchanged", () => {
-    const x = F32.from(0.1);
-    expect(Schema.encodeSync(F32.schemaRounding)(x)).toBe(Math.fround(0.1));
-    expect(Schema.encodeSync(F32.schema)(x)).toBe(Math.fround(0.1));
+    const f32 = F32.from(0.1);
+    expect(Schema.encodeSync(F32.schemaRounding)(f32)).toBe(Math.fround(0.1));
+    expect(Schema.encodeSync(F32.schema)(f32)).toBe(Math.fround(0.1));
     expect(F32.is(Number.NaN)).toBe(true);
     expect(F32.is("0.5")).toBe(false);
     expect(Schema.decodeResult(F32.schemaRounding)(1e39)).toEqual(

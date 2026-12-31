@@ -11,7 +11,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { element, escapeXml, optionalElement, XML_DECLARATION } from "./internal/xml.ts";
@@ -117,7 +117,7 @@ const optionalUrl = (name: string, base: Origin.Origin, path?: string): string =
   path === undefined ? "" : element(name, absolute(base, path));
 
 const persons = (base: Origin.Origin, people?: ReadonlyArray<AtomPerson>): string =>
-  Arr.map(
+  Array.map(
     people ?? [],
     (person) =>
       `<author>${element("name", person.name)}${optionalElement("email", person.email)}${optionalUrl("uri", base, person.uri)}</author>`,
@@ -157,7 +157,7 @@ export const renderAtomEntry = (base: Origin.Origin, entry: AtomEntry): string =
     entry.published === undefined ? "" : element("published", DateTime.formatIso(entry.published)),
     link("alternate", url),
     persons(base, entry.authors),
-    ...Arr.map(entry.categories ?? [], (term) => `<category term="${escapeXml(term)}"/>`),
+    ...Array.map(entry.categories ?? [], (term) => `<category term="${escapeXml(term)}"/>`),
     optionalElement("summary", entry.summary),
     entry.content === undefined ? "" : `<content type="html">${escapeXml(entry.content)}</content>`,
     "</entry>",
@@ -206,7 +206,7 @@ export const renderAtom = (options: AtomFeedOptions, entries: Iterable<AtomEntry
     optionalElement("rights", options.rights),
     optionalUrl("icon", base, options.icon),
     optionalUrl("logo", base, options.logo),
-    ...Arr.map(Arr.fromIterable(entries), (entry) => renderAtomEntry(base, entry)),
+    ...Array.map(Array.fromIterable(entries), (entry) => renderAtomEntry(base, entry)),
     "</feed>",
   ].join("");
 };

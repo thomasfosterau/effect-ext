@@ -147,14 +147,15 @@ const roundTrips = (
       encoding,
       bomHandling: "keep",
     });
+
     return text.length > 1000 && back === text;
   });
 
 const pairs = (leads: readonly [number, number], trails: readonly [number, number]) =>
-  Array.from({ length: leads[1] - leads[0] + 1 }, (_, l) =>
+  Array.from({ length: leads[1] - leads[0] + 1 }, (_, index) =>
     Array.from(
       { length: trails[1] - trails[0] + 1 },
-      (_trailing, t) => [leads[0] + l, trails[0] + t] as const,
+      (_trailing, time) => [leads[0] + index, trails[0] + time] as const,
     ),
   ).flat();
 

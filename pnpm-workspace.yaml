@@ -37,7 +37,7 @@ catalog:
   # `vite-plus`.
   "@effect/tsgo": 0.80.0
   "@effect/vitest": 4.2.0
-  "@enfect/oxlint": 0.10.0
+  "@enfect/oxlint": 0.15.0
   "@thomasfosterau/effect-parse": ^0.11.0
   # The HTML and XML parsers the crawl examples (examples/crawl) read pages and feeds with.
   "@thomasfosterau/effect-xml": ^0.6.0

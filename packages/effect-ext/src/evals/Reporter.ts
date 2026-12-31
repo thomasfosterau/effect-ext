@@ -51,11 +51,11 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { renderJunit } from "./internal/junit.ts";
 import { renderMarkdown } from "./internal/markdown.ts";
@@ -90,20 +90,20 @@ const passFail = (passed: boolean): string => (passed ? "PASS" : "FAIL");
  */
 export const formatTerminalTable = (result: Result.SuiteResult): string => {
   const header = `Suite: ${result.suite} — ${passFail(result.passed)} (${result.durationMillis}ms, ${result.cases.length} case${result.cases.length === 1 ? "" : "s"})`;
-  const caseLines = Arr.flatMap(result.cases, (caseResult, index) => [
+  const caseLines = Array.flatMap(result.cases, (caseResult, index) => [
     `  [${index}] ${passFail(caseResult.passed)} (${caseResult.trials} trial${caseResult.trials === 1 ? "" : "s"})`,
-    ...Arr.map(
+    ...Array.map(
       caseResult.taskFailures,
       (taskFailure) =>
         `      task failed (trial ${taskFailure.trial}): ${String(taskFailure.error)}`,
     ),
-    ...Arr.map(
+    ...Array.map(
       caseResult.metrics,
       (metric) =>
         `      ${metric.metric.padEnd(24)} ${passFail(metric.passed).padEnd(4)} ${Result.formatSpread(metric.summary).padEnd(40)} ${Result.lastReason(metric)}`,
     ),
   ]);
-  const usageLines = R.isEmptyReadonlyRecord(result.usage.models)
+  const usageLines = Record.isEmptyReadonlyRecord(result.usage.models)
     ? []
     : [`  Tokens: ${Usage.format(result.usage)}`];
   return [header, ...caseLines, ...usageLines].join("\n");

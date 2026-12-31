@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { handleRequest, Releases } from "../../src/cloudflare/api.ts";
 import { handleBatch, handleMessage, Outcome } from "../../src/cloudflare/consumer.ts";
 import { fetched, newsroomSite, web } from "../support.ts";
@@ -19,11 +19,14 @@ const drain = (
   env: Env,
 ): Effect.Effect<ReadonlyArray<string>, never, Effect.Services<ReturnType<typeof handleBatch>>> => {
   const batch = env.queue.sent.splice(0);
-  if (!Arr.isArrayNonEmpty(batch)) return Effect.succeed([]);
-  const messages = Arr.map(batch, (sent) => message(sent.body));
-  return Effect.flatMap(handleBatch(Arr.map(messages, (m) => m.delivered)), () => {
-    expect(Arr.every(messages, (m) => m.outcome.acked)).toBe(true);
-    return Effect.map(drain(env), (rest) => [...Arr.map(batch, (sent) => sent.body.url), ...rest]);
+  if (!Array.isArrayNonEmpty(batch)) return Effect.succeed([]);
+  const messages = Array.map(batch, (sent) => message(sent.body));
+  return Effect.flatMap(handleBatch(Array.map(messages, (match) => match.delivered)), () => {
+    expect(Array.every(messages, (match) => match.outcome.acked)).toBe(true);
+    return Effect.map(drain(env), (rest) => [
+      ...Array.map(batch, (sent) => sent.body.url),
+      ...rest,
+    ]);
   });
 };
 
@@ -42,9 +45,9 @@ describe("the newsroom crawl on Queues and D1", () => {
         expect(registered.status).toBe(202);
         const delivered = yield* drain(env);
 
-        expect(Arr.dedupe(delivered)).toEqual(delivered);
-        expect(Arr.sort(delivered, Str.Order)).toEqual(
-          Arr.map(
+        expect(Array.dedupe(delivered)).toEqual(delivered);
+        expect(Array.sort(delivered, String.Order)).toEqual(
+          Array.map(
             [
               "",
               "/2024/ancient",
@@ -67,7 +70,7 @@ describe("the newsroom crawl on Queues and D1", () => {
           yield* settle(() => response.text()),
         );
         expect(
-          Arr.map(releases, (release) => [
+          Array.map(releases, (release) => [
             release.url.replace(`${NEWSROOM}/`, ""),
             Option.getOrUndefined(release.title),
             Option.getOrUndefined(Option.map(release.published, DateTime.formatIsoDate)),

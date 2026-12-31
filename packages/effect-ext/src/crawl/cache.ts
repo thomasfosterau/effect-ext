@@ -8,7 +8,7 @@
  *
  * @since 0.7.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -16,9 +16,9 @@ import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Headers from "effect/http/Headers";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -108,19 +108,19 @@ export const makeMemory = (
     /** Drops the least recently used entries until both bounds hold. */
     const evict = (): void => {
       if (entries.size <= maxEntries && bytes <= maxBytes) return;
-      const { urls } = Arr.reduce(
-        Arr.fromIterable(entries),
-        { size: entries.size, held: bytes, urls: Arr.empty<string>() },
+      const { urls } = Array.reduce(
+        Array.fromIterable(entries),
+        { size: entries.size, held: bytes, urls: Array.empty<string>() },
         (state, [url, entry]) =>
           state.size > maxEntries || state.held > maxBytes
             ? {
                 size: state.size - 1,
                 held: state.held - entry.body.byteLength,
-                urls: Arr.append(state.urls, url),
+                urls: Array.append(state.urls, url),
               }
             : state,
       );
-      Arr.forEach(urls, drop);
+      Array.forEach(urls, drop);
     };
     return HttpCacheStore.of({
       get: (url) =>
@@ -182,12 +182,12 @@ export const layerMemory: Layer.Layer<HttpCacheStore> = Layer.effect(HttpCacheSt
  * @category parsing
  */
 export const parseCacheControl = (value: string): Readonly<Record<string, string>> =>
-  R.fromEntries(
-    Arr.filterMap(Str.split(value, ","), (part) => {
-      const [name, ...rest] = Str.split(part, "=");
-      const key = Str.toLowerCase(Str.trim(name));
+  Record.fromEntries(
+    Array.filterMap(String.split(value, ","), (part) => {
+      const [name, ...rest] = String.split(part, "=");
+      const key = String.toLowerCase(String.trim(name));
       if (key === "") return Result.failVoid;
-      const argument = Str.trim(Arr.join(rest, "="));
+      const argument = String.trim(Array.join(rest, "="));
       return Result.succeed([key, argument.replace(/^"(.*)"$/s, "$1")] as const);
     }),
   );
@@ -237,10 +237,13 @@ const HEURISTIC_MAX_SECONDS = 24 * 60 * 60;
  * @category freshness
  */
 export const freshnessLifetime = (entry: CachedResponse): number => {
-  const maxAge = seconds(R.get(directivesOf(entry.headers), "max-age"));
+  const maxAge = seconds(Record.get(directivesOf(entry.headers), "max-age"));
   if (Option.isSome(maxAge)) return maxAge.value;
-  const date = Option.getOrElse(dateMillis(R.get(entry.headers, "date")), () => entry.responseTime);
-  const expires = R.get(entry.headers, "expires");
+  const date = Option.getOrElse(
+    dateMillis(Record.get(entry.headers, "date")),
+    () => entry.responseTime,
+  );
+  const expires = Record.get(entry.headers, "expires");
   if (Option.isSome(expires)) {
     // An invalid `Expires` (`0`, say) means already expired.
     return Option.match(dateMillis(expires), {
@@ -249,7 +252,7 @@ export const freshnessLifetime = (entry: CachedResponse): number => {
     });
   }
   if (!HashSet.has(HEURISTIC_STATUSES, entry.status)) return 0;
-  return Option.match(dateMillis(R.get(entry.headers, "last-modified")), {
+  return Option.match(dateMillis(Record.get(entry.headers, "last-modified")), {
     onNone: () => 0,
     onSome: (modified) =>
       Math.min(HEURISTIC_MAX_SECONDS, Math.max(0, ((date - modified) / 1000) * HEURISTIC_FRACTION)),
@@ -271,8 +274,8 @@ export const freshnessLifetime = (entry: CachedResponse): number => {
  * @category freshness
  */
 export const currentAge = (entry: CachedResponse, nowMillis: number): number => {
-  const ageValue = Option.getOrElse(seconds(R.get(entry.headers, "age")), () => 0);
-  const apparentAge = Option.match(dateMillis(R.get(entry.headers, "date")), {
+  const ageValue = Option.getOrElse(seconds(Record.get(entry.headers, "age")), () => 0);
+  const apparentAge = Option.match(dateMillis(Record.get(entry.headers, "date")), {
     onNone: () => 0,
     onSome: (date) => Math.max(0, (entry.responseTime - date) / 1000),
   });
@@ -329,7 +332,7 @@ export const isStorable = (
   if (status === 206) return false;
   const response = directivesOf(responseHeaders);
   if ("no-store" in response || "no-store" in directivesOf(requestHeaders)) return false;
-  if (Arr.some(varyNames(responseHeaders), (name) => name === "*")) return false;
+  if (Array.some(varyNames(responseHeaders), (name) => name === "*")) return false;
   const explicit =
     "max-age" in response ||
     responseHeaders["expires"] !== undefined ||
@@ -339,24 +342,29 @@ export const isStorable = (
 };
 
 const varyNames = (headers: Readonly<Record<string, string>>): ReadonlyArray<string> =>
-  Arr.filter(
-    Arr.map(Str.split(headers["vary"] ?? "", ","), (name) => Str.toLowerCase(Str.trim(name))),
-    Str.isNonEmpty,
+  Array.filter(
+    Array.map(String.split(headers["vary"] ?? "", ","), (name) =>
+      String.toLowerCase(String.trim(name)),
+    ),
+    String.isNonEmpty,
   );
 
 const varyValues = (
   requestHeaders: Readonly<Record<string, string>>,
   responseHeaders: Readonly<Record<string, string>>,
 ): Record<string, string> =>
-  R.fromEntries(
-    Arr.map(varyNames(responseHeaders), (name) => [name, requestHeaders[name] ?? ""] as const),
+  Record.fromEntries(
+    Array.map(varyNames(responseHeaders), (name) => [name, requestHeaders[name] ?? ""] as const),
   );
 
 const matchesVary = (
   entry: CachedResponse,
   requestHeaders: Readonly<Record<string, string>>,
 ): boolean =>
-  Arr.every(R.toEntries(entry.vary), ([name, value]) => (requestHeaders[name] ?? "") === value);
+  Array.every(
+    Record.toEntries(entry.vary),
+    ([name, value]) => (requestHeaders[name] ?? "") === value,
+  );
 
 /** Headers a `304` must not overwrite in the stored response (RFC 9111 §3.2). */
 const NOT_UPDATED = HashSet.make(
@@ -441,9 +449,9 @@ export const cached = <E, R>(
         onSome: (entry) =>
           HttpClientRequest.setHeaders(
             request,
-            R.getSomes({
-              "if-none-match": R.get(entry.headers, "etag"),
-              "if-modified-since": R.get(entry.headers, "last-modified"),
+            Record.getSomes({
+              "if-none-match": Record.get(entry.headers, "etag"),
+              "if-modified-since": Record.get(entry.headers, "last-modified"),
             }),
           ),
       });
@@ -455,7 +463,7 @@ export const cached = <E, R>(
           ...stored.value,
           headers: {
             ...stored.value.headers,
-            ...R.filter(responseHeaders, (_, name) => !HashSet.has(NOT_UPDATED, name)),
+            ...Record.filter(responseHeaders, (_, name) => !HashSet.has(NOT_UPDATED, name)),
           },
           requestTime,
           responseTime,
@@ -486,6 +494,7 @@ export const cached = <E, R>(
         body: new Uint8Array(yield* response.arrayBuffer),
       };
       yield* store.set(url, entry);
+
       return fromEntry(request, entry);
     }),
   );

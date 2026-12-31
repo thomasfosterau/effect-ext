@@ -7,7 +7,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -130,7 +130,7 @@ const launchQueue = () => {
   const flush = (): void =>
     Option.match(consumer.current, {
       onNone: () => undefined,
-      onSome: (consume) => Arr.forEach(queued.splice(0), consume),
+      onSome: (consume) => Array.forEach(queued.splice(0), consume),
     });
   const queue: LaunchQueueLike = {
     setConsumer: (consume) => {

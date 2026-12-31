@@ -5,12 +5,12 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import {
@@ -99,7 +99,7 @@ export interface Fold<S> {
 }
 
 const numberField = (entry: EntryLike, field: string): Option.Option<number> =>
-  P.hasProperty(entry, field) && P.isNumber(entry[field])
+  Predicate.hasProperty(entry, field) && Predicate.isNumber(entry[field])
     ? Option.some(entry[field])
     : Option.none();
 
@@ -194,7 +194,8 @@ export const cumulativeLayoutShift: Fold<LayoutShiftState> = {
   entryType: "layout-shift",
   initial: { largest: Option.none(), window: 0, windowStart: 0, lastShift: 0 },
   step: (state, entry) => {
-    const recentInput = P.hasProperty(entry, "hadRecentInput") && entry.hadRecentInput === true;
+    const recentInput =
+      Predicate.hasProperty(entry, "hadRecentInput") && entry.hadRecentInput === true;
     return Option.match(numberField(entry, "value"), {
       onNone: () => state,
       onSome: (value) => {
@@ -251,8 +252,8 @@ export const interactionToNextPaint: Fold<HashMap.HashMap<number, number>> = {
       },
     ),
   value: (state) => {
-    const slowest = Arr.sort(Arr.fromIterable(HashMap.values(state)), Order.flip(Order.Number));
-    return Arr.get(slowest, Math.min(Math.floor(slowest.length / 50), slowest.length - 1));
+    const slowest = Array.sort(Array.fromIterable(HashMap.values(state)), Order.flip(Order.Number));
+    return Array.get(slowest, Math.min(Math.floor(slowest.length / 50), slowest.length - 1));
   },
 };
 
@@ -283,7 +284,7 @@ const toMetric = (name: Name, value: number): Metric => ({
  */
 export const fold = <S>(metric: Fold<S>, entries: Iterable<EntryLike>): Option.Option<Metric> =>
   Option.map(
-    metric.value(Arr.reduce(Arr.fromIterable(entries), metric.initial, metric.step)),
+    metric.value(Array.reduce(Array.fromIterable(entries), metric.initial, metric.step)),
     (value) => toMetric(metric.name, value),
   );
 
@@ -361,7 +362,7 @@ export const all: Stream.Stream<Metric, PerformanceError> = /*#__PURE__*/ Stream
 );
 
 /**
- * Runs `f` on each metric as it changes, for as long as the page lives:
+ * Runs `transform` on each metric as it changes, for as long as the page lives:
  * the usual way to report vitals to an analytics endpoint.
  *
  * @example
@@ -376,5 +377,5 @@ export const all: Stream.Stream<Metric, PerformanceError> = /*#__PURE__*/ Stream
  * @category combinators
  */
 export const report = <E, R>(
-  f: (metric: Metric) => Effect.Effect<void, E, R>,
-): Effect.Effect<void, E | PerformanceError, R> => Stream.runForEach(all, f);
+  transform: (metric: Metric) => Effect.Effect<void, E, R>,
+): Effect.Effect<void, E | PerformanceError, R> => Stream.runForEach(all, transform);

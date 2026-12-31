@@ -6,7 +6,7 @@
  *
  * @since 0.16.0
  */
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 
 /**
@@ -63,7 +63,7 @@ export type Position = typeof Position.Type;
  */
 export const LinearRing = Schema.Array(Position).check(
   Schema.isMinLength(4),
-  Schema.makeFilter((ring: ReadonlyArray<Position>) => Eq.equals(ring.at(0), ring.at(-1)), {
+  Schema.makeFilter((ring: ReadonlyArray<Position>) => Equal.equals(ring.at(0), ring.at(-1)), {
     identifier: "closedRing",
     title: "a closed ring",
     description: "a ring whose last position equals its first",

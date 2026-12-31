@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -12,8 +12,8 @@ describe("memoryRobotsCache", () => {
     Effect.gen(function* () {
       const cache = yield* memoryRobotsCache;
       yield* Effect.forEach(
-        Arr.range(1, 1000),
-        (n) => cache.put(Origin.make(`https://${n}.example`), "", 1),
+        Array.range(1, 1000),
+        (count) => cache.put(Origin.make(`https://${count}.example`), "", 1),
         {
           concurrency: 1,
         },

@@ -12,13 +12,13 @@
  *
  * @since 0.11.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
 import { parseFeedDate } from "./internal/feed/date.ts";
 import type { JsonFeedAuthor, JsonFeedItem } from "./JsonFeed.ts";
@@ -257,20 +257,20 @@ const ROOT = /* @__PURE__ */ new RegExp(`^${MISC}(?:${DOCTYPE}${MISC})?<([A-Za-z
  * @category detection
  */
 export const detect = (content: string, mimeType?: string): Option.Option<FeedFormat> => {
-  const body = Str.trimStart(Str.startsWith("\uFEFF")(content) ? content.slice(1) : content);
+  const body = String.trimStart(String.startsWith("\uFEFF")(content) ? content.slice(1) : content);
   const fromMime = Option.flatMap(Option.fromNullishOr(mimeType), (type) =>
     Option.map(
-      Arr.findFirst(
+      Array.findFirst(
         MIME_FORMATS,
-        ([name]) => name === Str.toLowerCase(Str.trim(type.split(";")[0] ?? "")),
+        ([name]) => name === String.toLowerCase(String.trim(type.split(";")[0] ?? "")),
       ),
       ([, format]) => format,
     ),
   );
-  if (Str.startsWith("{")(body)) return Option.some("json");
+  if (String.startsWith("{")(body)) return Option.some("json");
   const root = ROOT.exec(body);
   if (root === null) return fromMime;
-  const local = Str.toLowerCase(root[1]?.split(":").at(-1) ?? "");
+  const local = String.toLowerCase(root[1]?.split(":").at(-1) ?? "");
   if (local === "rss") return Option.some("rss");
   if (local === "feed") return Option.some("atom");
   if (local === "rdf") return Option.some("rdf");
@@ -282,11 +282,11 @@ export const detect = (content: string, mimeType?: string): Option.Option<FeedFo
 type Report = (path: string, message: string) => void;
 
 const nonEmpty = (value: Option.Option<string>): Option.Option<string> =>
-  Option.filter(Option.map(value, Str.trim), Str.isNonEmpty);
+  Option.filter(Option.map(value, String.trim), String.isNonEmpty);
 
 const resolve = (base: Option.Option<string>, href: string): Option.Option<string> => {
-  const target = Str.trim(href);
-  if (Str.isEmpty(target)) return Option.none();
+  const target = String.trim(href);
+  if (String.isEmpty(target)) return Option.none();
   return Result.getSuccess(
     Result.try(() => new URL(target, Option.getOrUndefined(base)).toString()),
   );
@@ -316,7 +316,7 @@ const dateAt = (report: Report, path: string, text: Option.Option<string>) =>
 
 /** RSS's `email (Name)` / `Name <email>`, or a bare name. */
 const rssPerson = (text: string): FeedPerson => {
-  const value = Str.trim(text);
+  const value = String.trim(text);
   const parenthesised = /^(\S+@\S+)\s*\((.*)\)$/.exec(value);
   if (parenthesised !== null) {
     return {
@@ -349,11 +349,11 @@ const linkTo =
   });
 
 const alternateLinks = (url: Option.Option<string>): ReadonlyArray<FeedLink> =>
-  Arr.map(Arr.fromOption(url), linkTo("alternate"));
+  Array.map(Array.fromOption(url), linkTo("alternate"));
 
 const alternate = (links: ReadonlyArray<FeedLink>): Option.Option<string> =>
   Option.map(
-    Arr.findFirst(links, (link) => link.rel === "alternate"),
+    Array.findFirst(links, (link) => link.rel === "alternate"),
     (link) => link.href,
   );
 
@@ -364,7 +364,7 @@ const plain = (value: Option.Option<string>): Option.Option<FeedText> =>
   Option.map(nonEmpty(value), (text) => ({ type: "text", value: text, src: Option.none() }));
 
 const unique = (values: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Arr.dedupe(Arr.filter(Arr.map(values, Str.trim), Str.isNonEmpty));
+  Array.dedupe(Array.filter(Array.map(values, String.trim), String.isNonEmpty));
 
 const enclosureOf = (
   base: Option.Option<string>,
@@ -378,7 +378,7 @@ const enclosureOf = (
   );
 
 const dedupeEnclosures = (enclosures: ReadonlyArray<FeedEnclosure>) =>
-  Arr.dedupeWith(enclosures, (a, b) => a.url === b.url);
+  Array.dedupeWith(enclosures, (left, right) => left.url === right.url);
 
 // ── RSS 2.0 / 0.9x ─────────────────────────────────────────────────────
 
@@ -386,12 +386,15 @@ const none = Option.none<string>();
 
 const rssCategories = (element: Xml.XmlElement): ReadonlyArray<string> =>
   unique([
-    ...Arr.map(element.childElements(none, "category"), (category) => category.textContent),
-    ...Arr.map(element.childElements(Option.some(DC_NS), "subject"), (s) => s.textContent),
-    ...Arr.flatMap(element.childElements(Option.some(ITUNES_NS), "category"), (category) =>
-      Arr.getSomes([
+    ...Array.map(element.childElements(none, "category"), (category) => category.textContent),
+    ...Array.map(
+      element.childElements(Option.some(DC_NS), "subject"),
+      (childElement) => childElement.textContent,
+    ),
+    ...Array.flatMap(element.childElements(Option.some(ITUNES_NS), "category"), (category) =>
+      Array.getSomes([
         category.attribute("text"),
-        ...Arr.map(category.childElements(Option.some(ITUNES_NS), "category"), (sub) =>
+        ...Array.map(category.childElements(Option.some(ITUNES_NS), "category"), (sub) =>
           sub.attribute("text"),
         ),
       ]),
@@ -420,8 +423,8 @@ const rssItem =
     );
     const url = Option.orElse(link, () => permalink);
     const enclosures = dedupeEnclosures(
-      Arr.getSomes([
-        ...Arr.map(item.childElements(none, "enclosure"), (enclosure) => {
+      Array.getSomes([
+        ...Array.map(item.childElements(none, "enclosure"), (enclosure) => {
           const found = enclosureOf(
             base,
             enclosure.attribute("url"),
@@ -431,10 +434,10 @@ const rssItem =
           if (Option.isNone(found)) report(`${path}/enclosure`, "no url; dropped");
           return found;
         }),
-        ...Arr.map(
+        ...Array.map(
           [
             ...item.childElements(Option.some(MEDIA_NS), "content"),
-            ...Arr.flatMap(item.childElements(Option.some(MEDIA_NS), "group"), (group) =>
+            ...Array.flatMap(item.childElements(Option.some(MEDIA_NS), "group"), (group) =>
               group.childElements(Option.some(MEDIA_NS), "content"),
             ),
           ],
@@ -448,11 +451,14 @@ const rssItem =
         ),
       ]),
     );
-    const authors = Arr.map(
+    const authors = Array.map(
       unique([
-        ...Arr.getSomes([text("author")]),
-        ...Arr.map(item.childElements(Option.some(DC_NS), "creator"), (c) => c.textContent),
-        ...Arr.getSomes([nonEmpty(item.text(Option.some(ITUNES_NS), "author"))]),
+        ...Array.getSomes([text("author")]),
+        ...Array.map(
+          item.childElements(Option.some(DC_NS), "creator"),
+          (childElement) => childElement.textContent,
+        ),
+        ...Array.getSomes([nonEmpty(item.text(Option.some(ITUNES_NS), "author"))]),
       ]),
       rssPerson,
     );
@@ -512,12 +518,12 @@ const rss = (
   const text = (name: string) => nonEmpty(element.text(none, name));
   const link = Option.flatMap(text("link"), (href) => resolve(base, href));
   const self = Option.flatMap(
-    Arr.findFirst(element.childElements(Option.some(ATOM_NS), "link"), (l) =>
-      Option.contains(l.attribute("rel"), "self"),
+    Array.findFirst(element.childElements(Option.some(ATOM_NS), "link"), (childElement) =>
+      Option.contains(childElement.attribute("rel"), "self"),
     ),
-    (l) => Option.flatMap(l.attribute("href"), (href) => resolve(base, href)),
+    (xmlElement) => Option.flatMap(xmlElement.attribute("href"), (href) => resolve(base, href)),
   );
-  const links = Arr.getSomes([
+  const links = Array.getSomes([
     Option.map(link, (href): FeedLink => ({
       href,
       rel: "alternate",
@@ -543,9 +549,9 @@ const rss = (
     url: link,
     feedUrl: self,
     links,
-    authors: Arr.map(
+    authors: Array.map(
       unique(
-        Arr.getSomes([
+        Array.getSomes([
           text("managingEditor"),
           nonEmpty(element.text(Option.some(ITUNES_NS), "author")),
         ]),
@@ -569,7 +575,7 @@ const rss = (
       () => itunesImage(base, element),
     ),
     categories: rssCategories(element),
-    entries: Arr.map(items, rssItem(base, report, "/rss/channel")),
+    entries: Array.map(items, rssItem(base, report, "/rss/channel")),
   });
 };
 
@@ -580,7 +586,7 @@ const rdf = (
   base: Option.Option<string>,
   report: Report,
 ): Result.Result<Omit<Feed, "diagnostics">, FeedError> => {
-  const found = Arr.findFirst([RSS_1_NS, RSS_090_NS], (ns) =>
+  const found = Array.findFirst([RSS_1_NS, RSS_090_NS], (ns) =>
     Option.map(root.child(Option.some(ns), "channel"), (channel) => [ns, channel] as const),
   );
   if (Option.isNone(found)) {
@@ -599,8 +605,13 @@ const rdf = (
     url: link,
     feedUrl: Option.none(),
     links: alternateLinks(link),
-    authors: Arr.map(
-      unique(Arr.map(channel.childElements(Option.some(DC_NS), "creator"), (c) => c.textContent)),
+    authors: Array.map(
+      unique(
+        Array.map(
+          channel.childElements(Option.some(DC_NS), "creator"),
+          (childElement) => childElement.textContent,
+        ),
+      ),
       rssPerson,
     ),
     language: nonEmpty(channel.text(Option.some(DC_NS), "language")),
@@ -610,9 +621,12 @@ const rdf = (
       (href) => resolve(base, href),
     ),
     categories: unique(
-      Arr.map(channel.childElements(Option.some(DC_NS), "subject"), (s) => s.textContent),
+      Array.map(
+        channel.childElements(Option.some(DC_NS), "subject"),
+        (childElement) => childElement.textContent,
+      ),
     ),
-    entries: Arr.map(root.childElements(ns, "item"), (item, index): FeedEntry => {
+    entries: Array.map(root.childElements(ns, "item"), (item, index): FeedEntry => {
       const path = `/RDF/item[${index + 1}]`;
       const url = Option.flatMap(nonEmpty(item.text(ns, "link")), (href) => resolve(base, href));
       return {
@@ -620,8 +634,13 @@ const rdf = (
         title: nonEmpty(item.text(ns, "title")),
         url,
         links: alternateLinks(url),
-        authors: Arr.map(
-          unique(Arr.map(item.childElements(Option.some(DC_NS), "creator"), (c) => c.textContent)),
+        authors: Array.map(
+          unique(
+            Array.map(
+              item.childElements(Option.some(DC_NS), "creator"),
+              (childElement) => childElement.textContent,
+            ),
+          ),
           rssPerson,
         ),
         published: dateAt(report, `${path}/dc:date`, item.text(Option.some(DC_NS), "date")),
@@ -630,7 +649,10 @@ const rdf = (
         content: html(item.text(Option.some(CONTENT_NS), "encoded")),
         enclosures: [],
         categories: unique(
-          Arr.map(item.childElements(Option.some(DC_NS), "subject"), (s) => s.textContent),
+          Array.map(
+            item.childElements(Option.some(DC_NS), "subject"),
+            (childElement) => childElement.textContent,
+          ),
         ),
         image: Option.none(),
         duration: Option.none(),
@@ -655,20 +677,20 @@ const atomText = (
   element: Xml.XmlElement,
   base: Option.Option<string>,
 ): Option.Option<FeedText> => {
-  const type = Str.toLowerCase(Option.getOrElse(element.attribute("type"), () => "text"));
+  const type = String.toLowerCase(Option.getOrElse(element.attribute("type"), () => "text"));
   const src = Option.flatMap(element.attribute("src"), (href) =>
     resolve(baseOf(element, base), href),
   );
   if (Option.isSome(src)) return Option.some({ type, value: "", src });
   if (type === "xhtml") {
     const div = Option.orElse(element.child(Option.some(XHTML_NS), "div"), () =>
-      Arr.head(element.elements),
+      Array.head(element.elements),
     );
     const value = Option.match(div, {
       onNone: () => element.textContent,
-      onSome: (wrapper) => Arr.join(Arr.map(wrapper.children, Xml.serialize), ""),
+      onSome: (wrapper) => Array.join(Array.map(wrapper.children, Xml.serialize), ""),
     });
-    return Option.some({ type, value: Str.trim(value), src: Option.none() });
+    return Option.some({ type, value: String.trim(value), src: Option.none() });
   }
   if (type === "text" || type === "html") {
     return Option.map(nonEmpty(Option.some(element.textContent)), (value) => ({
@@ -678,16 +700,16 @@ const atomText = (
     }));
   }
   // Other media types: XML types keep their markup, the rest is text (Base64 for binary).
-  const value = Arr.match(element.elements, {
+  const value = Array.match(element.elements, {
     onEmpty: () => element.textContent,
-    onNonEmpty: () => Arr.join(Arr.map(element.children, Xml.serialize), ""),
+    onNonEmpty: () => Array.join(Array.map(element.children, Xml.serialize), ""),
   });
-  return Option.some({ type, value: Str.trim(value), src: Option.none() });
+  return Option.some({ type, value: String.trim(value), src: Option.none() });
 };
 
 const atomLinks = (element: Xml.XmlElement, base: Option.Option<string>): ReadonlyArray<FeedLink> =>
-  Arr.getSomes(
-    Arr.map(element.childElements(atom, "link"), (link) =>
+  Array.getSomes(
+    Array.map(element.childElements(atom, "link"), (link) =>
       Option.map(
         Option.flatMap(link.attribute("href"), (href) => resolve(baseOf(link, base), href)),
         (href): FeedLink => ({
@@ -706,7 +728,7 @@ const atomPeople = (
   name: "author" | "contributor",
   base: Option.Option<string>,
 ): ReadonlyArray<FeedPerson> =>
-  Arr.map(element.childElements(atom, name), (person) => ({
+  Array.map(element.childElements(atom, name), (person) => ({
     name: nonEmpty(person.text(atom, "name")),
     email: nonEmpty(person.text(atom, "email")),
     url: Option.flatMap(nonEmpty(person.text(atom, "uri")), (href) =>
@@ -716,8 +738,8 @@ const atomPeople = (
 
 const atomCategories = (element: Xml.XmlElement) =>
   unique(
-    Arr.getSomes(
-      Arr.map(element.childElements(atom, "category"), (category) =>
+    Array.getSomes(
+      Array.map(element.childElements(atom, "category"), (category) =>
         Option.orElse(nonEmpty(category.attribute("label")), () => category.attribute("term")),
       ),
     ),
@@ -739,7 +761,7 @@ const atomFeed = (
     description: textOf(root, "subtitle"),
     url: alternate(links),
     feedUrl: Option.map(
-      Arr.findFirst(links, (link) => link.rel === "self"),
+      Array.findFirst(links, (link) => link.rel === "self"),
       (link) => link.href,
     ),
     links,
@@ -751,7 +773,7 @@ const atomFeed = (
       (href) => resolve(base, href),
     ),
     categories: atomCategories(root),
-    entries: Arr.map(root.childElements(atom, "entry"), (entry, index): FeedEntry => {
+    entries: Array.map(root.childElements(atom, "entry"), (entry, index): FeedEntry => {
       const path = `/feed/entry[${index + 1}]`;
       const entryBase = baseOf(entry, base);
       const entryLinks = atomLinks(entry, entryBase);
@@ -765,7 +787,7 @@ const atomFeed = (
         title,
         url: alternate(entryLinks),
         links: entryLinks,
-        authors: Arr.match(atomPeople(entry, "author", entryBase), {
+        authors: Array.match(atomPeople(entry, "author", entryBase), {
           onEmpty: () => atomPeople(root, "author", base),
           onNonEmpty: (people) => people,
         }),
@@ -775,8 +797,8 @@ const atomFeed = (
         content: Option.flatMap(entry.child(atom, "content"), (content) =>
           atomText(content, entryBase),
         ),
-        enclosures: Arr.map(
-          Arr.filter(entryLinks, (link) => link.rel === "enclosure"),
+        enclosures: Array.map(
+          Array.filter(entryLinks, (link) => link.rel === "enclosure"),
           (link) => ({ url: link.href, type: link.type, length: link.length }),
         ),
         categories: atomCategories(entry),
@@ -798,7 +820,7 @@ const jsonPeople = (
   base: Option.Option<string>,
   authors?: ReadonlyArray<JsonFeedAuthor>,
 ): ReadonlyArray<FeedPerson> =>
-  Arr.map(authors ?? [], (author) => ({
+  Array.map(authors ?? [], (author) => ({
     name: nonEmpty(Option.fromNullishOr(author.name)),
     email: Option.none(),
     url: Option.flatMap(Option.fromNullishOr(author.url), (href) => resolve(base, href)),
@@ -816,11 +838,11 @@ const jsonItem =
       id: nonEmpty(Option.some(item.id)),
       title: nonEmpty(Option.fromNullishOr(item.title)),
       url,
-      links: Arr.getSomes([
+      links: Array.getSomes([
         Option.map(url, linkTo("alternate")),
         Option.map(external, linkTo("related")),
       ]),
-      authors: Arr.match(jsonPeople(base, item.authors), {
+      authors: Array.match(jsonPeople(base, item.authors), {
         onEmpty: () => authors,
         onNonEmpty: (people) => people,
       }),
@@ -834,13 +856,13 @@ const jsonItem =
       content: Option.orElse(html(Option.fromNullishOr(item.content_html)), () =>
         plain(Option.fromNullishOr(item.content_text)),
       ),
-      enclosures: Arr.getSomes(
-        Arr.map(item.attachments ?? [], (attachment) =>
+      enclosures: Array.getSomes(
+        Array.map(item.attachments ?? [], (attachment) =>
           enclosureOf(
             base,
             Option.some(attachment.url),
             Option.some(attachment.mime_type),
-            Option.map(Option.fromNullishOr(attachment.size_in_bytes), String),
+            Option.map(Option.fromNullishOr(attachment.size_in_bytes), globalThis.String),
           ),
         ),
       ),
@@ -871,7 +893,7 @@ const jsonFeed = (
     description: plain(Option.fromNullishOr(feed.description)),
     url,
     feedUrl,
-    links: Arr.getSomes([
+    links: Array.getSomes([
       Option.map(url, linkTo("alternate")),
       Option.map(feedUrl, linkTo("self")),
       Option.flatMap(Option.fromNullishOr(feed.next_url), (href) =>
@@ -886,7 +908,7 @@ const jsonFeed = (
       (href) => resolve(itemBase, href),
     ),
     categories: [],
-    entries: Arr.map(feed.items, jsonItem(itemBase, report, authors)),
+    entries: Array.map(feed.items, jsonItem(itemBase, report, authors)),
   };
 };
 
@@ -960,7 +982,9 @@ export const parse = (content: string, options?: ParseOptions): Effect.Effect<Fe
             onFailure: (error) =>
               Effect.fail(new FeedError({ reason: "InvalidJson", message: error.message })),
             onSuccess: (parsed) => {
-              Arr.forEach(parsed.diagnostics, (d) => report(d.path, d.message));
+              Array.forEach(parsed.diagnostics, (diagnostic) =>
+                report(diagnostic.path, diagnostic.message),
+              );
               return Effect.succeed(finish(jsonFeed(parsed, base, report)));
             },
           }),

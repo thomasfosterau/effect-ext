@@ -5,11 +5,16 @@
  *
  * @internal
  */
-export const indexed = <A>(length: () => number, f: (index: number) => A): IterableIterator<A> => {
+export const indexed = <A>(
+  length: () => number,
+  transform: (index: number) => A,
+): IterableIterator<A> => {
   let index = 0;
   const iterator: IterableIterator<A> = {
     next: (): IteratorResult<A, undefined> =>
-      index < length() ? { done: false, value: f(index++) } : { done: true, value: undefined },
+      index < length()
+        ? { done: false, value: transform(index++) }
+        : { done: true, value: undefined },
     [Symbol.iterator]: () => iterator,
   };
   return iterator;

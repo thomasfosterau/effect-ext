@@ -63,14 +63,14 @@ export const locksContract = (label: string, layer: Layer.Layer<Locks.Locks>): v
               log.push(`${who}:end`);
             }),
           );
-        const a = yield* Effect.forkChild(hold("a"));
+        const firstFiber = yield* Effect.forkChild(hold("a"));
         yield* until((snapshot) => snapshot.held.some(named(name)));
-        const b = yield* Effect.forkChild(hold("b"));
+        const secondFiber = yield* Effect.forkChild(hold("b"));
         yield* until((snapshot) => snapshot.pending.some(named(name)));
-        const c = yield* Effect.forkChild(hold("c"));
+        const thirdFiber = yield* Effect.forkChild(hold("c"));
         yield* until((snapshot) => snapshot.pending.filter(named(name)).length === 2);
         yield* Deferred.succeed(gate, undefined);
-        yield* Fiber.joinAll([a, b, c]);
+        yield* Fiber.joinAll([firstFiber, secondFiber, thirdFiber]);
         expect(log).toStrictEqual(["a:start", "a:end", "b:start", "b:end", "c:start", "c:end"]);
       }).pipe(Effect.provide(layer)),
     );

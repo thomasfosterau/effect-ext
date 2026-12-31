@@ -37,11 +37,11 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 import * as SchemaIssue from "effect/SchemaIssue";
@@ -121,7 +121,7 @@ export interface Constrained<out C extends Constraints> {
  */
 export type Url<C extends Constraints = Constraints> = string & Constrained<C>;
 
-type OneOrMore<A> = A | Arr.NonEmptyReadonlyArray<A>;
+type OneOrMore<A> = A | Array.NonEmptyReadonlyArray<A>;
 
 /**
  * A prefix a component must start with, as opposed to a string it must
@@ -223,13 +223,13 @@ const inDomain = (hostname: string, domain: string): boolean =>
   hostname === domain || (!isIpAddress(hostname) && hostname.endsWith(`.${domain}`));
 
 const pathMatches = (pathname: string, pattern: string | Prefix): boolean =>
-  P.isString(pattern) ? pathname === pattern : pathname.startsWith(pattern.prefix);
+  Predicate.isString(pattern) ? pathname === pattern : pathname.startsWith(pattern.prefix);
 
 /** Whether any allowed value matches; no allowed values means no constraint. */
 const anyOf = <A>(allowed: Option.Option<OneOrMore<A>>, matches: (value: A) => boolean): boolean =>
   Option.match(allowed, {
     onNone: () => true,
-    onSome: (values) => Arr.ensure(values).some(matches),
+    onSome: (values) => Array.ensure(values).some(matches),
   });
 
 const check = (spec: Spec, url: globalThis.URL): boolean =>
@@ -261,19 +261,19 @@ export const satisfies: {
 } = dual(2, (self: globalThis.URL, spec: Spec): boolean => check(spec, self));
 
 const quote = (value: string | Prefix): string =>
-  P.isString(value) ? `"${value}"` : `"${value.prefix}"…`;
+  Predicate.isString(value) ? `"${value}"` : `"${value.prefix}"…`;
 
 const clause = <A extends string | Prefix>(
   name: string,
   allowed: Option.Option<OneOrMore<A>>,
 ): ReadonlyArray<string> =>
-  Arr.fromOption(
-    Option.map(allowed, (values) => `${name} ${Arr.ensure(values).map(quote).join(" or ")}`),
+  Array.fromOption(
+    Option.map(allowed, (values) => `${name} ${Array.ensure(values).map(quote).join(" or ")}`),
   );
 
 /** The spec in words, for a failed check's `expected`. */
 const describe = (spec: Spec): string =>
-  Arr.match(
+  Array.match(
     [
       ...clause("scheme", Option.fromUndefinedOr(spec.scheme)),
       ...clause("hostname", Option.fromUndefinedOr(spec.hostname)),
@@ -313,7 +313,7 @@ const describe = (spec: Spec): string =>
 export const is =
   <const S extends Spec>(spec: S) =>
   (value: unknown): value is Url<FromSpec<S>> =>
-    P.isString(value) &&
+    Predicate.isString(value) &&
     Option.exists(parseURL(value), (url) => url.href === value && check(spec, url));
 
 const isUrl = is({});

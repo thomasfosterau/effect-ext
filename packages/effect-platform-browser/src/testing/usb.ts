@@ -8,7 +8,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -189,7 +189,7 @@ export class TestUsbDevice implements UsbDeviceLike {
   selectConfiguration(configurationValue: number): Promise<void> {
     if (!this.#opened) return rejection("InvalidStateError", "the device is not open");
     return Option.match(
-      Arr.findFirst(
+      Array.findFirst(
         this.#configurations,
         (configuration) => configuration.configurationValue === configurationValue,
       ),
@@ -231,7 +231,7 @@ export class TestUsbDevice implements UsbDeviceLike {
     return this.#ready(true, () => {
       if (this.#halted.includes(endpointNumber)) return { status: "stall" as const };
       return Option.match(
-        Arr.findFirst(this.#queued, (entry) => entry.endpoint === endpointNumber),
+        Array.findFirst(this.#queued, (entry) => entry.endpoint === endpointNumber),
         {
           onNone: () =>
             new Promise<InTransferResultLike>((resolve, reject) => {
@@ -289,13 +289,13 @@ export class TestUsbDevice implements UsbDeviceLike {
   /** Data from the device on IN endpoint `endpoint`, for the transfer waiting on it or the next. */
   send(endpoint: number, data: Uint8Array): void {
     Option.match(
-      Arr.findFirstIndex(this.#pending, (pending) => pending.endpoint === endpoint),
+      Array.findFirstIndex(this.#pending, (pending) => pending.endpoint === endpoint),
       {
         onNone: () => {
           this.#queued.push({ endpoint, data });
         },
         onSome: (index) =>
-          Arr.forEach(this.#pending.splice(index, 1), (pending) =>
+          Array.forEach(this.#pending.splice(index, 1), (pending) =>
             pending.resolve(delivered(data, pending.length)),
           ),
       },
@@ -313,7 +313,7 @@ export class TestUsbDevice implements UsbDeviceLike {
     const stalled = this.#pending.filter((pending) => pending.endpoint === endpoint);
     const others = this.#pending.filter((pending) => pending.endpoint !== endpoint);
     this.#pending.splice(0, this.#pending.length, ...others);
-    Arr.forEach(stalled, (pending) => pending.resolve({ status: "stall" }));
+    Array.forEach(stalled, (pending) => pending.resolve({ status: "stall" }));
   }
 
   /** Unplugs the device: a waiting transfer fails with `NetworkError`, and it can no longer open. */
@@ -326,7 +326,7 @@ export class TestUsbDevice implements UsbDeviceLike {
   }
 
   #abort(name: string): void {
-    Arr.forEach(this.#pending.splice(0, this.#pending.length), (pending) =>
+    Array.forEach(this.#pending.splice(0, this.#pending.length), (pending) =>
       pending.reject(new DOMException("the transfer was cut short", name)),
     );
   }
@@ -338,7 +338,7 @@ export class TestUsbDevice implements UsbDeviceLike {
   #ready<A>(claimed: boolean, run: () => A | Promise<A>): Promise<A> {
     if (!this.#connected) return rejection("NetworkError", "the device is gone");
     if (!this.#opened) return rejection("InvalidStateError", "the device is not open");
-    if (claimed && Arr.isReadonlyArrayEmpty(this.#claimed))
+    if (claimed && Array.isReadonlyArrayEmpty(this.#claimed))
       return rejection("InvalidStateError", "no interface is claimed");
     return Promise.resolve(run());
   }
@@ -407,7 +407,7 @@ export const make = (options?: Options): Fixture => {
   const requests: Array<RequestOptions> = [];
   const listeners: Array<{ readonly type: string; readonly listener: Listener }> = [];
   const dispatch = (type: string, device: TestUsbDevice): void =>
-    Arr.forEach(
+    Array.forEach(
       listeners.filter((entry) => entry.type === type),
       (entry) => entry.listener({ target: device }),
     );
@@ -422,7 +422,7 @@ export const make = (options?: Options): Fixture => {
     },
     removeEventListener: (type, listener) => {
       Option.map(
-        Arr.findFirstIndex(
+        Array.findFirstIndex(
           listeners,
           (entry) => entry.type === type && entry.listener === listener,
         ),

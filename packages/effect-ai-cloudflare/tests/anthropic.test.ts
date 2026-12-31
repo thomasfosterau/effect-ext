@@ -81,8 +81,8 @@ describe("languageModelLayer", () => {
       binding: { ai, gatewayId: "website" },
       model: "claude-sonnet-4-6",
     }).pipe(Layer.provide(FetchHttpClient.layer)),
-  )((t) => {
-    t.effect("routes generateText through the resolved gateway URL with no x-api-key", () =>
+  )((test) => {
+    test.effect("routes generateText through the resolved gateway URL with no x-api-key", () =>
       Effect.gen(function* () {
         const { calls, fetch } = stubFetch({
           status: 200,
@@ -102,7 +102,7 @@ describe("languageModelLayer", () => {
       }),
     );
 
-    t.effect("fails with AiError when the gateway responds with an error status", () =>
+    test.effect("fails with AiError when the gateway responds with an error status", () =>
       Effect.gen(function* () {
         const { fetch } = stubFetch({
           status: 401,

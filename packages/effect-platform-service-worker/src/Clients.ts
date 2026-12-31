@@ -9,11 +9,11 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as WorkerMessaging from "@thomasfosterau/effect-platform-worker-shared/WorkerMessaging";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
@@ -130,14 +130,14 @@ const REJECTIONS = {
 const ambient = (): Option.Option<ClientsLike> => {
   const self: unknown = globalThis;
   return isInstanceOfGlobal(self, "ServiceWorkerGlobalScope") &&
-    P.hasProperty(self, "clients") &&
+    Predicate.hasProperty(self, "clients") &&
     isClients(self.clients)
     ? Option.some(self.clients)
     : Option.none();
 };
 
 const isClients = (value: unknown): value is ClientsLike =>
-  P.hasProperty(value, "matchAll") && P.isFunction(value.matchAll);
+  Predicate.hasProperty(value, "matchAll") && Predicate.isFunction(value.matchAll);
 
 /**
  * The worker's `Clients`. Defaults to `self.clients` in a service worker,
@@ -204,7 +204,9 @@ const withClients = <A>(
  * @category guards
  */
 export const isWindowClient = (client: ClientLike): client is WindowClientLike =>
-  client.type === "window" && P.hasProperty(client, "focus") && P.isFunction(client.focus);
+  client.type === "window" &&
+  Predicate.hasProperty(client, "focus") &&
+  Predicate.isFunction(client.focus);
 
 /**
  * The client with `id` (a `FetchEvent`'s `clientId`, a message's
@@ -296,7 +298,7 @@ export const matchAll = (
  */
 export const windows: Effect.Effect<ReadonlyArray<WindowClientLike>, ClientsError> = Effect.map(
   matchAll({ type: "window", includeUncontrolled: true }),
-  Arr.filter(isWindowClient),
+  Array.filter(isWindowClient),
 );
 
 /**
@@ -449,7 +451,7 @@ export const focusOrOpen = (
   const target = withoutFragment(new URL(url, base).href);
   return Effect.flatMap(windows, (found) =>
     Option.match(
-      Arr.findFirst(found, (client) => withoutFragment(client.url) === target),
+      Array.findFirst(found, (client) => withoutFragment(client.url) === target),
       {
         onNone: () => openWindow(target),
         onSome: (client) => Effect.asSome(focus(client)),

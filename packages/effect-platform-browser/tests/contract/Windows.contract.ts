@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as WorkerMessaging from "@thomasfosterau/effect-platform-worker-shared/WorkerMessaging";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import type * as Layer from "effect/Layer";
@@ -59,7 +59,7 @@ export const windowsContract = <R>(
           (origins) => Effect.timeoutOption(Windows.connect(peer, origins), "300 millis"),
           { concurrency: "unbounded" },
         );
-        expect(Arr.map(connected, Option.isSome)).toStrictEqual([false, false]);
+        expect(Array.map(connected, Option.isSome)).toStrictEqual([false, false]);
       }).pipe(Effect.provide(layer)),
     );
 

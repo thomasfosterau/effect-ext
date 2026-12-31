@@ -22,10 +22,10 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { Uuid } from "./Ids.ts";
@@ -287,7 +287,7 @@ export interface IdListOptions {
 export type IdListCodec = Schema.Codec<ReadonlyArray<string>, string | ReadonlyArray<string>>;
 
 const joinRepeated = SchemaTransformation.transform<string, string | ReadonlyArray<string>>({
-  decode: (value) => (P.isString(value) ? value : value.join(",")),
+  decode: (value) => (Predicate.isString(value) ? value : value.join(",")),
   encode: (value) => value,
 });
 
@@ -297,7 +297,7 @@ const splitCommas = SchemaTransformation.transform<ReadonlyArray<string>, string
 });
 
 const dedupeIds = SchemaTransformation.transform<ReadonlyArray<string>, ReadonlyArray<string>>({
-  decode: (value) => Arr.dedupe(value),
+  decode: (value) => Array.dedupe(value),
   encode: (value) => value,
 });
 

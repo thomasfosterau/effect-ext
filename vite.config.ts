@@ -5,6 +5,7 @@
  * per file group in `overrides`, each with its reason.
  */
 
+import * as Record from "effect/Record";
 import { defineConfig } from "vite-plus";
 import { recommended } from "@effect/tsgo/oxlint-presets";
 import effect from "@enfect/oxlint";
@@ -40,12 +41,7 @@ const coverageFloors = {
   "packages/effect-platform-service-worker/src/**": serviceWorkerFloor,
   "packages/effect-platform-browser/src/**": browserFloor,
   "packages/effect-asyncapi-generator/src/**": asyncApiGeneratorFloor,
-  ...Object.fromEntries(
-    Object.entries(effectExtGlobFloors).map(([glob, floor]) => [
-      `packages/effect-ext/${glob}`,
-      floor,
-    ]),
-  ),
+  ...Record.mapKeys(effectExtGlobFloors, (glob) => `packages/effect-ext/${glob}`),
 } satisfies Readonly<Record<string, CoverageFloor>>;
 
 /** effect-ext's AI abstractions; the same list as `aiModules` in its vite.config.ts. */
@@ -137,6 +133,9 @@ export default defineConfig({
       perf: "error",
     },
     rules: {
+      // `Bitmap.make`, `DataFrame.make`, `FixedInt.make` and the rest build plain
+      // values, not services; the rule matches the `make` name alone.
+      "effect/no-service-constructor-imports": "off",
       "eslint/no-unused-vars": [
         "warn",
         {
@@ -182,8 +181,8 @@ export default defineConfig({
             "it.scoped",
             "it.flakyTest",
             "arena.effect",
-            "t.effect",
-            "t.effect.each",
+            "test.effect",
+            "test.effect.each",
           ],
         },
       ],
@@ -237,7 +236,7 @@ export default defineConfig({
           "effect/no-length-comparison": "off",
           "effect/no-runtime-typeof": "off",
           "effect/no-unsafe-dictionary-type": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
           "effect/prefer-effect-is": "off",
           "effect/prefer-option-over-null": "off",
           "effect/use-command-executor-service": "off",
@@ -455,7 +454,7 @@ export default defineConfig({
           // the idiom.
           "effect/imperative-loops": "off",
           "effect/no-length-comparison": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
           "effect/avoid-native-object-helpers": "off",
           "effect/use-console-service": "off",
           "effect/use-filesystem-service": "off",
@@ -468,7 +467,7 @@ export default defineConfig({
           "effect/use-command-executor-service": "off",
           "effect/use-temp-file-scoped": "off",
           "effect/avoid-try-catch": "off",
-          "effect/prefer-arr-sort": "off",
+          "effect/prefer-array-sort": "off",
           "effect/no-service-constructor-imports": "off",
           // No Schema or tagged-error runtime is loaded here: the dist guard
           // reports through a thrown `Error` and reads `package.json` and
@@ -909,7 +908,7 @@ export default defineConfig({
       // Miller–Rabin, continued fractions, the lazy range generators). Each
       // iterates a scalar state until a numeric condition holds; there is no
       // collection to map or fold and the iteration count is unknown up
-      // front, so an `Arr` combinator would first have to materialise one.
+      // front, so an `Array` combinator would first have to materialise one.
       // Recursion is no alternative (no tail calls: inputs would be bounded by
       // stack depth), and the generators must stay lazy, since a range may be
       // unbounded. The public modules call these kernels, so a loop anywhere
@@ -951,7 +950,7 @@ export default defineConfig({
           "effect/no-unknown-returns": "off",
           "effect/no-unknown-parameters": "off",
           "effect/no-length-comparison": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
           "effect/avoid-native-object-helpers": "off",
           "effect/prefer-option-over-null": "off",
           "unicorn/no-new-array": "off",
@@ -1017,7 +1016,7 @@ export default defineConfig({
           "effect/avoid-direct-tag-checks": "off",
           "effect/avoid-native-object-helpers": "off",
           "effect/no-known-value-widening": "off",
-          "effect/prefer-arr-sort": "off",
+          "effect/prefer-array-sort": "off",
           "unicorn/no-array-sort": "off",
         },
       },
@@ -1453,12 +1452,7 @@ export default defineConfig({
       exclude: ["**/*.d.ts", "packages/effect-ext/src/evals/cli/main.ts"],
       // Per package; a weaker check than `vp run -r test:coverage`, since
       // here one package's tests also cover another's files.
-      thresholds: Object.fromEntries(
-        Object.entries(coverageFloors).map(([glob, floor]) => [
-          glob,
-          { ...resolveCoverageThresholds(floor) },
-        ]),
-      ),
+      thresholds: Record.map(coverageFloors, (floor) => ({ ...resolveCoverageThresholds(floor) })),
     },
   },
 });

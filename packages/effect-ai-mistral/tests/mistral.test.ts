@@ -21,16 +21,16 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Layer from "effect/Layer";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Struct from "effect/Struct";
 import * as Schema from "effect/Schema";
@@ -88,7 +88,7 @@ const makeFetch = (respond: (captured: CapturedRequest) => Response) => {
     const captured: CapturedRequest = {
       url: request.url,
       authorization: Option.fromNullishOr(request.headers.get("authorization")),
-      headers: R.fromEntries(request.headers),
+      headers: Record.fromEntries(request.headers),
       body,
     };
     calls.push(captured);
@@ -108,8 +108,9 @@ const jsonResponse = (body: Schema.Json, status = 200): Response =>
 
 const sseResponse = (frames: ReadonlyArray<unknown>): Response => {
   const text =
-    frames.map((frame) => `data: ${P.isString(frame) ? frame : toJson(frame)}\n\n`).join("") +
-    "data: [DONE]\n\n";
+    frames
+      .map((frame) => `data: ${Predicate.isString(frame) ? frame : toJson(frame)}\n\n`)
+      .join("") + "data: [DONE]\n\n";
   return new Response(text, {
     status: 200,
     headers: { "content-type": "text/event-stream" },
@@ -147,8 +148,8 @@ const modelLayer = (options?: {
 // ── Text generation ───────────────────────────────────────────────────
 
 describe("MistralLanguageModel.generateText", () => {
-  layer(modelLayer())((t) => {
-    t.effect("decodes mixed reasoning and answer chunks without mixing their text", () =>
+  layer(modelLayer())((test) => {
+    test.effect("decodes mixed reasoning and answer chunks without mixing their text", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(
@@ -185,7 +186,7 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect(
+    test.effect(
       "posts to the chat-completions endpoint with a bearer token and decodes the reply",
       () =>
         Effect.gen(function* () {
@@ -213,8 +214,8 @@ describe("MistralLanguageModel.generateText", () => {
       Layer.provide(MistralClient.layer({})),
       Layer.provide(FetchHttpClient.layer),
     ),
-  )((t) => {
-    t.effect("omits the authorization header when constructed without an API key", () =>
+  )((test) => {
+    test.effect("omits the authorization header when constructed without an API key", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -227,8 +228,8 @@ describe("MistralLanguageModel.generateText", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("translates each prompt message into its Mistral wire form", () =>
+  layer(modelLayer())((test) => {
+    test.effect("translates each prompt message into its Mistral wire form", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -299,7 +300,7 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("collapses a text-only user message into a plain string", () =>
+    test.effect("collapses a text-only user message into a plain string", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -311,7 +312,7 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("sends a PDF file part as a document_url block", () =>
+    test.effect("sends a PDF file part as a document_url block", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -343,7 +344,7 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("reports reasoning tokens from completion_tokens_details", () =>
+    test.effect("reports reasoning tokens from completion_tokens_details", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(
@@ -366,7 +367,7 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("rejects unsupported (non-image) file parts with an AiError", () =>
+    test.effect("rejects unsupported (non-image) file parts with an AiError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -384,7 +385,7 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("maps a 429 to a RateLimitError with its Retry-After delay", () =>
+    test.effect("maps a 429 to a RateLimitError with its Retry-After delay", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           Response.json(
@@ -404,7 +405,7 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect(
+    test.effect(
       "sends URL and wildcard-typed images, a tool-call-only turn and a text tool result",
       () =>
         Effect.gen(function* () {
@@ -469,7 +470,7 @@ describe("MistralLanguageModel.generateText", () => {
         }),
     );
 
-    t.effect("omits a tool result's content key when the result is undefined", () =>
+    test.effect("omits a tool result's content key when the result is undefined", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -495,7 +496,7 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("maps a success body that is not JSON at all to an InvalidOutputError", () =>
+    test.effect("maps a success body that is not JSON at all to an InvalidOutputError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(
           () =>
@@ -515,7 +516,7 @@ describe("MistralLanguageModel.generateText", () => {
       }),
     );
 
-    t.effect("maps an undecodable success body to an AiError", () =>
+    test.effect("maps an undecodable success body to an AiError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ not: "a completion" }));
 
@@ -533,8 +534,8 @@ describe("MistralLanguageModel.generateText", () => {
 // ── Configuration ─────────────────────────────────────────────────────
 
 describe("MistralLanguageModel configuration", () => {
-  layer(modelLayer({ config: { temperature: 0.2, maxTokens: 128 } }))((t) => {
-    t.effect("threads construction-time config into the request", () =>
+  layer(modelLayer({ config: { temperature: 0.2, maxTokens: 128 } }))((test) => {
+    test.effect("threads construction-time config into the request", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -551,8 +552,8 @@ describe("MistralLanguageModel configuration", () => {
     modelLayer({
       config: { reasoningEffort: "high", parallelToolCalls: false, safePrompt: true },
     }),
-  )((t) => {
-    t.effect("sends reasoning_effort, parallel_tool_calls and safe_prompt when set", () =>
+  )((test) => {
+    test.effect("sends reasoning_effort, parallel_tool_calls and safe_prompt when set", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -569,8 +570,8 @@ describe("MistralLanguageModel configuration", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("leaves the reasoning and safety fields out when unset", () =>
+  layer(modelLayer())((test) => {
+    test.effect("leaves the reasoning and safety fields out when unset", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -585,8 +586,8 @@ describe("MistralLanguageModel configuration", () => {
     );
   });
 
-  layer(modelLayer({ config: { temperature: 0.2 } }))((t) => {
-    t.effect("lets withConfigOverride win over construction-time config", () =>
+  layer(modelLayer({ config: { temperature: 0.2 } }))((test) => {
+    test.effect("lets withConfigOverride win over construction-time config", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -609,8 +610,8 @@ describe("MistralLanguageModel configuration", () => {
       Layer.provide(clientLayer),
       Layer.provide(FetchHttpClient.layer),
     ),
-  )((t) => {
-    t.effect("provides the model through a Config-driven client layer", () =>
+  )((test) => {
+    test.effect("provides the model through a Config-driven client layer", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -630,8 +631,8 @@ describe("MistralLanguageModel configuration", () => {
       Layer.provide(MistralClient.layer({ apiKey: Redacted.make("test-key") })),
       Layer.provide(FetchHttpClient.layer),
     ),
-  )((t) => {
-    t.effect("builds an AiModel descriptor that provides the model and its config", () =>
+  )((test) => {
+    test.effect("builds an AiModel descriptor that provides the model and its config", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -649,8 +650,8 @@ describe("MistralLanguageModel configuration", () => {
 
 // ── Structured output ─────────────────────────────────────────────────
 
-layer(modelLayer())("MistralLanguageModel.generateObject", (t) => {
-  t.effect("requests a json_schema response format and decodes the object", () =>
+layer(modelLayer())("MistralLanguageModel.generateObject", (test) => {
+  test.effect("requests a json_schema response format and decodes the object", () =>
     Effect.gen(function* () {
       const { calls, fetch } = makeFetch(() =>
         jsonResponse(
@@ -707,8 +708,8 @@ const weatherToolRequest = {
 };
 
 describe("MistralLanguageModel tool calling", () => {
-  layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
-    t.effect("sends tool definitions and resolves the model's tool call", () =>
+  layer(Layer.merge(modelLayer(), weatherHandlers))((test) => {
+    test.effect("sends tool definitions and resolves the model's tool call", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() =>
           jsonResponse(
@@ -747,7 +748,7 @@ describe("MistralLanguageModel tool calling", () => {
       }),
     );
 
-    t.effect('maps a required tool choice to Mistral\'s "any"', () =>
+    test.effect('maps a required tool choice to Mistral\'s "any"', () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() =>
           jsonResponse(
@@ -783,7 +784,7 @@ describe("MistralLanguageModel tool calling", () => {
       }),
     );
 
-    t.effect('sends the full tool set with Mistral\'s "none" for a none tool choice', () =>
+    test.effect('sends the full tool set with Mistral\'s "none" for a none tool choice', () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -807,7 +808,7 @@ describe("MistralLanguageModel tool calling", () => {
       }),
     );
 
-    t.effect('keeps Mistral\'s "auto" for an auto oneOf subset', () =>
+    test.effect('keeps Mistral\'s "auto" for an auto oneOf subset', () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -823,8 +824,8 @@ describe("MistralLanguageModel tool calling", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("sends neither tools nor tool_choice without a toolkit", () =>
+  layer(modelLayer())((test) => {
+    test.effect("sends neither tools nor tool_choice without a toolkit", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -843,8 +844,8 @@ describe("MistralLanguageModel tool calling", () => {
 // ── Streaming ─────────────────────────────────────────────────────────
 
 describe("MistralLanguageModel telemetry", () => {
-  layer(modelLayer({ config: { temperature: 0.2, maxTokens: 128 } }))((t) => {
-    t.effect("writes the GenAI request, response and usage attributes on the span", () =>
+  layer(modelLayer({ config: { temperature: 0.2, maxTokens: 128 } }))((test) => {
+    test.effect("writes the GenAI request, response and usage attributes on the span", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse(completion()));
         const { tracer, spans } = recordingTracer();
@@ -857,7 +858,7 @@ describe("MistralLanguageModel telemetry", () => {
         const attributes = spans.find(
           (span) => span.name === "LanguageModel.generateText",
         )?.attributes;
-        expect(R.fromEntries(attributes ?? [])).toMatchObject({
+        expect(Record.fromEntries(attributes ?? [])).toMatchObject({
           "gen_ai.provider.name": "mistral_ai",
           "gen_ai.operation.name": "chat",
           "gen_ai.request.model": "mistral-large-latest",
@@ -871,7 +872,7 @@ describe("MistralLanguageModel telemetry", () => {
       }),
     );
 
-    t.effect("writes the response attributes from the final streaming chunk", () =>
+    test.effect("writes the response attributes from the final streaming chunk", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -898,7 +899,7 @@ describe("MistralLanguageModel telemetry", () => {
         const attributes = spans.find(
           (span) => span.name === "LanguageModel.streamText",
         )?.attributes;
-        expect(R.fromEntries(attributes ?? [])).toMatchObject({
+        expect(Record.fromEntries(attributes ?? [])).toMatchObject({
           "gen_ai.provider.name": "mistral_ai",
           "gen_ai.response.id": "s1",
           "gen_ai.response.finish_reasons": ["stop"],
@@ -911,8 +912,8 @@ describe("MistralLanguageModel telemetry", () => {
 });
 
 describe("MistralLanguageModel.streamText", () => {
-  layer(modelLayer())((t) => {
-    t.effect("closes pending reasoning even when the stream finishes without answer text", () =>
+  layer(modelLayer())((test) => {
+    test.effect("closes pending reasoning even when the stream finishes without answer text", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -950,7 +951,7 @@ describe("MistralLanguageModel.streamText", () => {
       }),
     );
 
-    t.effect("ends reasoning before mixed-chunk answer text and keeps later string deltas", () =>
+    test.effect("ends reasoning before mixed-chunk answer text and keeps later string deltas", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -1012,8 +1013,8 @@ describe("MistralLanguageModel.streamText", () => {
     );
   });
 
-  layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
-    t.effect('streams with the full tool set and Mistral\'s "none" for a none tool choice', () =>
+  layer(Layer.merge(modelLayer(), weatherHandlers))((test) => {
+    test.effect('streams with the full tool set and Mistral\'s "none" for a none tool choice', () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() =>
           sseResponse([
@@ -1049,8 +1050,8 @@ describe("MistralLanguageModel.streamText", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("emits bracketed text parts and a finish part from an SSE stream", () =>
+  layer(modelLayer())((test) => {
+    test.effect("emits bracketed text parts and a finish part from an SSE stream", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -1096,8 +1097,8 @@ describe("MistralLanguageModel.streamText", () => {
     );
   });
 
-  layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
-    t.effect("assembles a streamed tool call across chunks", () =>
+  layer(Layer.merge(modelLayer(), weatherHandlers))((test) => {
+    test.effect("assembles a streamed tool call across chunks", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -1154,8 +1155,8 @@ describe("MistralLanguageModel.streamText", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("finishes a stream that ends with a usage-only chunk", () =>
+  layer(modelLayer())((test) => {
+    test.effect("finishes a stream that ends with a usage-only chunk", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           sseResponse([
@@ -1231,10 +1232,12 @@ const textDeltaFrame = (text: string) => ({
   choices: [{ index: 0, delta: { content: text } }],
 });
 
-layer(modelLayer())("MistralLanguageModel.streamText backpressure and interruption", (t) => {
-  t.effect("pulls SSE frames incrementally — a partial consumer does not drain the body", () =>
+layer(modelLayer())("MistralLanguageModel.streamText backpressure and interruption", (test) => {
+  test.effect("pulls SSE frames incrementally — a partial consumer does not drain the body", () =>
     Effect.gen(function* () {
-      const frames = Array.from({ length: 50 }, (_, i) => textDeltaFrame(`t${i}`));
+      const frames = globalThis.Array.from({ length: 50 }, (_, index) =>
+        textDeltaFrame(`t${index}`),
+      );
       const { fetch, state } = makeChunkedSseFetch(frames);
       // The pull count at the moment each text delta reached the consumer.
       const pulledAtDelta: Array<number> = [];
@@ -1257,7 +1260,7 @@ layer(modelLayer())("MistralLanguageModel.streamText backpressure and interrupti
     }),
   );
 
-  t.effect("aborts the in-flight HTTP stream when the consuming Effect is interrupted", () =>
+  test.effect("aborts the in-flight HTTP stream when the consuming Effect is interrupted", () =>
     Effect.gen(function* () {
       const { fetch, state } = makeChunkedSseFetch([textDeltaFrame("Hello")], true);
 
@@ -1298,8 +1301,8 @@ describe("MistralLanguageModel request construction", () => {
         frequencyPenalty: 0.25,
       },
     }),
-  )((t) => {
-    t.effect("threads every tunable config field into the request body", () =>
+  )((test) => {
+    test.effect("threads every tunable config field into the request body", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -1318,8 +1321,8 @@ describe("MistralLanguageModel request construction", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("encodes image file parts from a URL object, an http URL, and raw base64", () =>
+  layer(modelLayer())((test) => {
+    test.effect("encodes image file parts from a URL object, an http URL, and raw base64", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -1328,7 +1331,11 @@ describe("MistralLanguageModel request construction", () => {
             {
               role: "user",
               content: [
-                { type: "file", mediaType: "image/*", data: new URL("https://img.example/a.png") },
+                {
+                  type: "file",
+                  mediaType: "image/*",
+                  data: new URL("https://img.example/a.png"),
+                },
                 { type: "file", mediaType: "image/png", data: "https://img.example/b.png" },
                 { type: "file", mediaType: "image/jpeg", data: "QUJD" },
               ],
@@ -1346,45 +1353,47 @@ describe("MistralLanguageModel request construction", () => {
       }),
     );
 
-    t.effect("emits a content-less assistant message and drops provider-executed tool calls", () =>
-      Effect.gen(function* () {
-        const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
+    test.effect(
+      "emits a content-less assistant message and drops provider-executed tool calls",
+      () =>
+        Effect.gen(function* () {
+          const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
-        yield* LanguageModel.generateText({
-          prompt: [
-            {
-              role: "assistant",
-              content: [
-                {
-                  type: "tool-call",
-                  id: "call_a",
-                  name: "get_weather",
-                  params: { city: "Rome" },
-                  providerExecuted: false,
-                },
-                {
-                  type: "tool-call",
-                  id: "call_b",
-                  name: "search",
-                  params: {},
-                  providerExecuted: true,
-                },
-              ],
-            },
-            { role: "user", content: "and now?" },
-          ],
-        }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+          yield* LanguageModel.generateText({
+            prompt: [
+              {
+                role: "assistant",
+                content: [
+                  {
+                    type: "tool-call",
+                    id: "call_a",
+                    name: "get_weather",
+                    params: { city: "Rome" },
+                    providerExecuted: false,
+                  },
+                  {
+                    type: "tool-call",
+                    id: "call_b",
+                    name: "search",
+                    params: {},
+                    providerExecuted: true,
+                  },
+                ],
+              },
+              { role: "user", content: "and now?" },
+            ],
+          }).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
 
-        expect(calls[0]?.body.messages?.[0]).toMatchObject({
-          content: null,
-          tool_calls: [{ id: "call_a" }],
-        });
-      }),
+          expect(calls[0]?.body.messages?.[0]).toMatchObject({
+            content: null,
+            tool_calls: [{ id: "call_a" }],
+          });
+        }),
     );
   });
 
-  layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
-    t.effect("pins a specific tool via a { tool } choice", () =>
+  layer(Layer.merge(modelLayer(), weatherHandlers))((test) => {
+    test.effect("pins a specific tool via a { tool } choice", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() =>
           jsonResponse(
@@ -1423,7 +1432,7 @@ describe("MistralLanguageModel request construction", () => {
       }),
     );
 
-    t.effect("restricts tools to a required oneOf subset", () =>
+    test.effect("restricts tools to a required oneOf subset", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() =>
           jsonResponse(
@@ -1462,15 +1471,15 @@ describe("MistralLanguageModel request construction", () => {
   });
 });
 
-layer(modelLayer())("MistralLanguageModel finish reasons", (t) => {
+layer(modelLayer())("MistralLanguageModel finish reasons", (test) => {
   const cases: ReadonlyArray<readonly [string, string]> = [
     ["content_filter", "content-filter"],
     ["model_length", "length"],
     ["something_new", "other"],
   ];
 
-  Arr.forEach(cases, ([wire, expected]) => {
-    t.effect(`maps the "${wire}" finish reason to "${expected}"`, () =>
+  Array.forEach(cases, ([wire, expected]) => {
+    test.effect(`maps the "${wire}" finish reason to "${expected}"`, () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(
@@ -1503,8 +1512,8 @@ describe("MistralClient", () => {
       Layer.provide(MistralClient.layer({ apiKey: Redacted.make("k") })),
       Layer.provide(FetchHttpClient.layer),
     ),
-  )((t) => {
-    t.effect("maps a transport failure to an AiError", () =>
+  )((test) => {
+    test.effect("maps a transport failure to an AiError", () =>
       expectFailureInstanceOf(
         LanguageModel.generateText({ prompt: "hi" }).pipe(
           Effect.provideService(FetchHttpClient.Fetch, networkDownFetch),
@@ -1525,8 +1534,8 @@ describe("MistralClient", () => {
       ),
       Layer.provide(FetchHttpClient.layer),
     ),
-  )((t) => {
-    t.effect("applies a transformClient to outgoing requests", () =>
+  )((test) => {
+    test.effect("applies a transformClient to outgoing requests", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -1543,8 +1552,8 @@ describe("MistralClient", () => {
 // ── Remaining branch coverage ─────────────────────────────────────────
 
 describe("MistralLanguageModel response edge cases", () => {
-  layer(Layer.merge(modelLayer(), weatherHandlers))((t) => {
-    t.effect("synthesises an id for a tool call the model returned without one", () =>
+  layer(Layer.merge(modelLayer(), weatherHandlers))((test) => {
+    test.effect("synthesises an id for a tool call the model returned without one", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(
@@ -1581,8 +1590,8 @@ describe("MistralLanguageModel response edge cases", () => {
     );
   });
 
-  layer(modelLayer())((t) => {
-    t.effect("produces an unknown finish for a choiceless completion", () =>
+  layer(modelLayer())((test) => {
+    test.effect("produces an unknown finish for a choiceless completion", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(completion({ choices: [], usage: { prompt_tokens: 1 } })),
@@ -1596,7 +1605,7 @@ describe("MistralLanguageModel response edge cases", () => {
       }),
     );
 
-    t.effect("maps a null finish reason to unknown", () =>
+    test.effect("maps a null finish reason to unknown", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(
@@ -1616,7 +1625,7 @@ describe("MistralLanguageModel response edge cases", () => {
       }),
     );
 
-    t.effect("maps the error finish reason", () =>
+    test.effect("maps the error finish reason", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() =>
           jsonResponse(
@@ -1636,7 +1645,7 @@ describe("MistralLanguageModel response edge cases", () => {
       }),
     );
 
-    t.effect("fails the stream when a chunk frame carries a non-finite number literal", () =>
+    test.effect("fails the stream when a chunk frame carries a non-finite number literal", () =>
       Effect.gen(function* () {
         // `1e400` overflows a double: `JSON.parse` read it as `Infinity`, but
         // `Schema.Json` rejects a non-finite number, so the frame reaches the
@@ -1657,7 +1666,7 @@ describe("MistralLanguageModel response edge cases", () => {
       }),
     );
 
-    t.effect("fails the stream when a chunk frame is not valid JSON", () =>
+    test.effect("fails the stream when a chunk frame is not valid JSON", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => sseResponse(["this is not json"]));
 
@@ -1671,7 +1680,7 @@ describe("MistralLanguageModel response edge cases", () => {
       }),
     );
 
-    t.effect(
+    test.effect(
       "maps an SSE framing failure (an event over the decoder's size cap) to an InvalidOutputError",
       () =>
         Effect.gen(function* () {
@@ -1703,7 +1712,7 @@ describe("MistralLanguageModel response edge cases", () => {
         }),
     );
 
-    t.effect("supports the data-first withConfigOverride form", () =>
+    test.effect("supports the data-first withConfigOverride form", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -1721,8 +1730,8 @@ describe("MistralLanguageModel response edge cases", () => {
 });
 
 describe("MistralClient failure mapping", () => {
-  layer(modelLayer())((t) => {
-    t.effect("maps a streaming request's 503 to an InternalProviderError", () =>
+  layer(modelLayer())((test) => {
+    test.effect("maps a streaming request's 503 to an InternalProviderError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => jsonResponse({ message: "overloaded" }, 503));
 
@@ -1736,7 +1745,7 @@ describe("MistralClient failure mapping", () => {
       }),
     );
 
-    t.effect("maps a stream frame that breaks the chunk schema to an InvalidOutputError", () =>
+    test.effect("maps a stream frame that breaks the chunk schema to an InvalidOutputError", () =>
       Effect.gen(function* () {
         const { fetch } = makeFetch(() => sseResponse([{ id: "s1", choices: "nope" }]));
 
@@ -1757,8 +1766,8 @@ describe("MistralLanguageModel minimal tools and turns", () => {
   const pingToolkit = Toolkit.make(pingTool);
   const pingHandlers = pingToolkit.toLayer({ ping: () => Effect.succeed("pong") });
 
-  layer(Layer.merge(modelLayer(), pingHandlers))((t) => {
-    t.effect("omits an absent description and sends a text-only assistant turn as text", () =>
+  layer(Layer.merge(modelLayer(), pingHandlers))((test) => {
+    test.effect("omits an absent description and sends a text-only assistant turn as text", () =>
       Effect.gen(function* () {
         const { calls, fetch } = makeFetch(() => jsonResponse(completion()));
 
@@ -1818,8 +1827,8 @@ layer(
     Layer.provide(MistralClient.layer({ apiKey: Redacted.make("test-key") })),
     Layer.provide(FetchHttpClient.layer),
   ),
-)("MistralDocumentParseModel", (t) => {
-  t.effect("parses the chosen pages of a PDF with their images", () =>
+)("MistralDocumentParseModel", (test) => {
+  test.effect("parses the chosen pages of a PDF with their images", () =>
     Effect.gen(function* () {
       const { calls, outcome } = yield* parseWith(
         { document: pdf, pages: [2, 0], includeImages: true },
@@ -1861,7 +1870,7 @@ layer(
     }),
   );
 
-  t.effect("sends an image as an image URL, and asks for every page by default", () =>
+  test.effect("sends an image as an image URL, and asks for every page by default", () =>
     Effect.gen(function* () {
       const { calls, outcome } = yield* parseWith(
         {
@@ -1884,7 +1893,7 @@ layer(
     }),
   );
 
-  t.effect("refuses another media type without a request", () =>
+  test.effect("refuses another media type without a request", () =>
     Effect.gen(function* () {
       const { calls, outcome } = yield* parseWith(
         {
@@ -1902,7 +1911,7 @@ layer(
     }),
   );
 
-  t.effect("maps an unreadable image, an HTTP failure and a malformed body to AiError", () =>
+  test.effect("maps an unreadable image, an HTTP failure and a malformed body to AiError", () =>
     Effect.gen(function* () {
       const image = yield* parseWith({ document: pdf }, () =>
         jsonResponse(ocrBody([{ id: "img-0.png", image_base64: "nope" }])),

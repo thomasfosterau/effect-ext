@@ -10,12 +10,12 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
@@ -263,7 +263,7 @@ const over = <M>({ session, metadata }: MediaSessionEnvironment<M>): MediaSessio
             concurrency: 1,
             discard: true,
           }),
-          () => Effect.sync(() => Arr.forEach(actions, (action) => release(queue, action))),
+          () => Effect.sync(() => Array.forEach(actions, (action) => release(queue, action))),
         ),
       ),
     setMetadata: ({ artwork, ...text }) =>
@@ -290,7 +290,7 @@ const over = <M>({ session, metadata }: MediaSessionEnvironment<M>): MediaSessio
       const state = positionState(position);
       const clear = attempt(() => session.setPositionState());
       // Safari takes no empty state.
-      if (Eq.equals(state, {})) return clear;
+      if (Equal.equals(state, {})) return clear;
       const set = attempt(() => session.setPositionState(state));
       // Firefox and Safari take no infinite duration: a live stream shows no
       // position there.

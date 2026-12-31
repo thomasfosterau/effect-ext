@@ -70,8 +70,8 @@ const runCli = (
 
 describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live: true })(
   "cli/RunCommand — run",
-  (t) => {
-    t.effect("prints the terminal report and leaves exitCode unset for a passing run", () =>
+  (test) => {
+    test.effect("prints the terminal report and leaves exitCode unset for a passing run", () =>
       Effect.gen(function* () {
         const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
@@ -84,7 +84,7 @@ describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live:
       }),
     );
 
-    t.effect("sets exitCode to 1 when an executed suite fails its threshold", () =>
+    test.effect("sets exitCode to 1 when an executed suite fails its threshold", () =>
       Effect.gen(function* () {
         vi.spyOn(console, "log").mockImplementation(() => {});
 
@@ -94,7 +94,7 @@ describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live:
       }),
     );
 
-    t.effect("prints a SKIP line for a credential-gated file and leaves exitCode unset", () =>
+    test.effect("prints a SKIP line for a credential-gated file and leaves exitCode unset", () =>
       Effect.gen(function* () {
         const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
@@ -108,7 +108,7 @@ describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live:
       }),
     );
 
-    t.effect("prints a FAIL line and sets exitCode for a file that fails to load", () =>
+    test.effect("prints a FAIL line and sets exitCode for a file that fails to load", () =>
       Effect.gen(function* () {
         const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
@@ -121,7 +121,7 @@ describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live:
       }),
     );
 
-    t.effect("--reporter json writes the combined report and skips the terminal table", () =>
+    test.effect("--reporter json writes the combined report and skips the terminal table", () =>
       Effect.gen(function* () {
         const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
         const writes: Array<{ path: string; content: string }> = [];
@@ -144,7 +144,7 @@ describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live:
       }),
     );
 
-    t.effect("defaults to both terminal and json when --reporter is omitted", () =>
+    test.effect("defaults to both terminal and json when --reporter is omitted", () =>
       Effect.gen(function* () {
         const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
         const writes: Array<{ path: string; content: string }> = [];
@@ -157,7 +157,7 @@ describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live:
       }),
     );
 
-    t.effect(
+    test.effect(
       "--baseline reports a regression, which --fail-on-regression turns into a failure",
       () =>
         Effect.gen(function* () {
@@ -179,7 +179,7 @@ describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live:
         }),
     );
 
-    t.effect("refuses an unreadable or missing baseline before running anything", () =>
+    test.effect("refuses an unreadable or missing baseline before running anything", () =>
       Effect.gen(function* () {
         const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -198,7 +198,7 @@ describeLayerPerTest(Layer.merge(NodeServices.layer, Cache.layerMemory), { live:
       }),
     );
 
-    t.effect("--reporter junit and github cover the files that did not run", () =>
+    test.effect("--reporter junit and github cover the files that did not run", () =>
       Effect.gen(function* () {
         vi.spyOn(console, "log").mockImplementation(() => {});
         const writes: Array<{ path: string; content: string }> = [];

@@ -9,11 +9,13 @@ const stage = Layer.effect(
   Stage,
   Effect.gen(function* () {
     const control = yield* TestDomObservers.Control;
+
     return {
       element: Effect.fn("Stage.element")(function* (size: Size) {
         const element = control.element(`element-${String(++counter)}`);
         yield* control.setSize(element, size);
         yield* control.setIntersecting(element, true, 1);
+
         return element;
       }),
       resize: control.setSize,

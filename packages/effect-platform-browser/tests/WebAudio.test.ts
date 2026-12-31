@@ -95,6 +95,7 @@ describe("WebAudio", () => {
           yield* WebAudio.worklet(context, new URL("https://example.com/gate.js"));
           const open = yield* control.open;
           yield* Effect.tryPromise({ try: () => context.close(), catch: String });
+
           return open;
         }),
       );

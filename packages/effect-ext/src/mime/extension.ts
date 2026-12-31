@@ -5,10 +5,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 import { parse as parseMediaType, type MediaType } from "./media-type.ts";
 
 /**
@@ -19,7 +19,7 @@ import { parse as parseMediaType, type MediaType } from "./media-type.ts";
  * @since 0.1.0
  * @category models
  */
-export type ExtensionTable = R.ReadonlyRecord<string, string>;
+export type ExtensionTable = Record.ReadonlyRecord<string, string>;
 
 /**
  * The curated default table.
@@ -108,7 +108,7 @@ export const DEFAULT_EXTENSIONS: ExtensionTable = {
 const extensionOf = (nameOrExtension: string): string => {
   const base = nameOrExtension.slice(nameOrExtension.lastIndexOf("/") + 1);
   const dot = base.lastIndexOf(".");
-  return Str.toLowerCase(dot < 0 ? base : base.slice(dot + 1));
+  return String.toLowerCase(dot < 0 ? base : base.slice(dot + 1));
 };
 
 /**
@@ -132,7 +132,7 @@ export const mimeTypeFor = (
   nameOrExtension: string,
   table: ExtensionTable = DEFAULT_EXTENSIONS,
 ): Option.Option<MediaType> =>
-  Option.flatMap(R.get(table, extensionOf(nameOrExtension)), parseMediaType);
+  Option.flatMap(Record.get(table, extensionOf(nameOrExtension)), parseMediaType);
 
 /**
  * The preferred extension (without the dot) for a MIME type essence: the
@@ -153,9 +153,9 @@ export const extensionFor = (
   mimeType: string,
   table: ExtensionTable = DEFAULT_EXTENSIONS,
 ): Option.Option<string> => {
-  const wanted = Str.toLowerCase(mimeType.split(";")[0]?.trim() ?? "");
+  const wanted = String.toLowerCase(mimeType.split(";")[0]?.trim() ?? "");
   return Option.map(
-    Arr.findFirst(R.toEntries(table), ([, type]) => type === wanted),
+    Array.findFirst(Record.toEntries(table), ([, type]) => type === wanted),
     ([extension]) => extension,
   );
 };
@@ -177,9 +177,9 @@ export const extensionFor = (
  * @category tables
  */
 export const extend = (
-  entries: R.ReadonlyRecord<string, string>,
+  entries: Record.ReadonlyRecord<string, string>,
   base: ExtensionTable = DEFAULT_EXTENSIONS,
 ): ExtensionTable => ({
   ...base,
-  ...R.mapKeys(entries, (extension) => Str.toLowerCase(extension.replace(/^\./, ""))),
+  ...Record.mapKeys(entries, (extension) => String.toLowerCase(extension.replace(/^\./, ""))),
 });

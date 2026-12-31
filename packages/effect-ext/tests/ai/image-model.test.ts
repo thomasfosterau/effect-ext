@@ -40,10 +40,12 @@ const makeStub = (
               reason: new AiError.UnknownError({ description: "stubbed failure" }),
             });
           }
+
           calls.push(options);
           return behaviour.respond(options);
         }),
     });
+
     return { model, calls };
   });
 
@@ -62,6 +64,7 @@ describe("ImageModel", () => {
           }),
         });
         const result = yield* model.generate({ prompt: "a cat", size: "512x512", count: 2 });
+
         return { response: result, calls: stubCalls };
       });
 

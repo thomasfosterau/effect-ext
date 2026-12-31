@@ -4,7 +4,7 @@
  * `tests/browser/Animations.browser.ts`.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import { Animations } from "@thomasfosterau/effect-platform-browser";
@@ -90,7 +90,7 @@ describe("Animations.animate", () => {
         (effect) => Effect.flip(effect),
         { concurrency: 1 },
       );
-      expect(Arr.map(errors, (error) => error.message)).toStrictEqual([
+      expect(Array.map(errors, (error) => error.message)).toStrictEqual([
         "finished: Cancelled",
         "commitStyles: InvalidState",
         "animate: Invalid",

@@ -34,7 +34,7 @@ const eventually = <R>(
         ),
   );
 
-const isWaiting = Effect.flatMap(control, (c) => c.waiting);
+const isWaiting = Effect.flatMap(control, (current) => current.waiting);
 
 const reason = <A, R>(effect: Effect.Effect<A, Credentials.CredentialsError, R>) =>
   Effect.map(Effect.flip(effect), (error) => error.reason);
@@ -317,7 +317,7 @@ describe.each([
 describe("TestCredentials", () => {
   it.effect("maps each rejection onto a reason", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       const names = [
         "NotAllowedError",
         "SecurityError",
@@ -327,29 +327,32 @@ describe("TestCredentials", () => {
       ];
       const reasons = yield* Effect.forEach(
         names,
-        (name) => Effect.andThen(c.failNext(name), reason(Credentials.register(creation))),
+        (name) =>
+          Effect.andThen(currentControl.failNext(name), reason(Credentials.register(creation))),
         { concurrency: 1 },
       );
       expect(reasons).toEqual(["NotAllowed", "Security", "Constraint", "Aborted", "Failed"]);
-      yield* c.failNext("NotAllowedError");
+      yield* currentControl.failNext("NotAllowedError");
       expect(yield* reason(Credentials.authenticate(request))).toBe("NotAllowed");
     }).pipe(Effect.provide(TestCredentials.layer())),
   );
 
   it.effect("waits on autofill for a conditional sign-in, until the user picks a passkey", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       const registered = yield* Credentials.register(creation);
       const fiber = yield* Effect.forkChild(Credentials.authenticate(request, "conditional"));
       yield* eventually(isWaiting);
-      yield* c.pick(registered.id);
+      yield* currentControl.pick(registered.id);
       expect((yield* Fiber.join(fiber)).id).toBe(registered.id);
-      expect(yield* c.waiting).toBe(false);
+      expect(yield* currentControl.waiting).toBe(false);
       const other = yield* Effect.forkChild(Credentials.authenticate(request, "conditional"));
       yield* eventually(isWaiting);
-      yield* c.pick("bm9wZQ");
+      yield* currentControl.pick("bm9wZQ");
       expect(yield* reason(Fiber.join(other))).toBe("NotAllowed");
-      expect((yield* c.requests).map((r) => [r.ceremony, r.mediation])).toEqual([
+      expect(
+        (yield* currentControl.requests).map((result) => [result.ceremony, result.mediation]),
+      ).toEqual([
         ["create", Option.none()],
         ["get", Option.some("conditional")],
         ["get", Option.some("conditional")],
@@ -359,11 +362,11 @@ describe("TestCredentials", () => {
 
   it.effect("aborts a conditional sign-in when the fiber is interrupted", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       const fiber = yield* Effect.forkChild(Credentials.authenticate(request, "conditional"));
       yield* eventually(isWaiting);
       yield* Fiber.interrupt(fiber);
-      expect(yield* c.waiting).toBe(false);
+      expect(yield* currentControl.waiting).toBe(false);
     }).pipe(Effect.provide(TestCredentials.layer())),
   );
 
@@ -430,7 +433,7 @@ describe("TestCredentials", () => {
 describe("Credentials passwords", () => {
   it.effect("stores a password, replacing one with the same id, and fills it back", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       expect((yield* Credentials.Credentials).passwordsSupported).toBe(true);
       yield* Credentials.storePassword({ id: "ada@example.com", password: "old" });
       yield* Credentials.storePassword({
@@ -439,7 +442,9 @@ describe("Credentials passwords", () => {
         name: "Ada",
         iconURL: "https://example.com/ada.png",
       });
-      expect((yield* c.passwords).map((stored) => stored.password)).toEqual(["correct horse"]);
+      expect((yield* currentControl.passwords).map((stored) => stored.password)).toEqual([
+        "correct horse",
+      ]);
       expect(yield* Credentials.password()).toEqual(
         Option.some({
           id: "ada@example.com",
@@ -448,7 +453,9 @@ describe("Credentials passwords", () => {
           iconURL: Option.some("https://example.com/ada.png"),
         }),
       );
-      expect((yield* c.requests).map((r) => [r.ceremony, r.mediation])).toEqual([
+      expect(
+        (yield* currentControl.requests).map((result) => [result.ceremony, result.mediation]),
+      ).toEqual([
         ["store", Option.none()],
         ["store", Option.none()],
         ["password", Option.none()],
@@ -468,43 +475,43 @@ describe("Credentials passwords", () => {
 
   it.effect("signs in silently only until preventSilentAccess, then asks", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       expect(yield* Credentials.password("silent")).toEqual(Option.none());
       expect(yield* Credentials.password("optional")).toEqual(Option.none());
       yield* Credentials.storePassword({ id: "ada", password: "pw" });
       yield* Credentials.preventSilentAccess;
-      expect(yield* c.silentAccess).toBe(false);
+      expect(yield* currentControl.silentAccess).toBe(false);
       expect(yield* Credentials.password("silent")).toEqual(Option.none());
-      yield* c.dismissNext;
+      yield* currentControl.dismissNext;
       expect(yield* Credentials.password("optional")).toEqual(Option.none());
       expect(Option.isSome(yield* Credentials.password("optional"))).toBe(true);
-      expect(yield* c.silentAccess).toBe(true);
+      expect(yield* currentControl.silentAccess).toBe(true);
       expect(Option.isSome(yield* Credentials.password("silent"))).toBe(true);
     }).pipe(Effect.provide(TestCredentials.layer())),
   );
 
   it.effect("asks with required, and picks the first of several", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       yield* Credentials.storePassword({ id: "ada", password: "pw" });
       yield* Credentials.storePassword({ id: "grace", password: "pw2" });
       expect(yield* Credentials.password("silent")).toEqual(Option.none());
       const picked = yield* Credentials.password("required");
       expect(Option.map(picked, (found) => found.id)).toEqual(Option.some("ada"));
-      yield* c.dismissNext;
+      yield* currentControl.dismissNext;
       expect(yield* Credentials.password("required")).toEqual(Option.none());
     }).pipe(Effect.provide(TestCredentials.layer())),
   );
 
   it.effect("fails an empty password, a rejected store, and a rejected request", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       expect(yield* reason(Credentials.storePassword({ id: "ada", password: "" }))).toBe("Failed");
-      yield* c.failNext("SecurityError");
+      yield* currentControl.failNext("SecurityError");
       expect(yield* reason(Credentials.storePassword({ id: "ada", password: "pw" }))).toBe(
         "Security",
       );
-      yield* c.failNext("NotAllowedError");
+      yield* currentControl.failNext("NotAllowedError");
       expect(yield* reason(Credentials.password())).toBe("NotAllowed");
     }).pipe(Effect.provide(TestCredentials.layer())),
   );
@@ -543,10 +550,10 @@ describe("Credentials passwords", () => {
 describe("Credentials identity", () => {
   it.effect("signs in through the first provider with an account, then auto-selects", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       expect((yield* Credentials.Credentials).identitySupported).toBe(true);
-      yield* c.identityAccount(configURL, "old-token");
-      yield* c.identityAccount(configURL, "id-token");
+      yield* currentControl.identityAccount(configURL, "old-token");
+      yield* currentControl.identityAccount(configURL, "id-token");
       const offered: Credentials.IdentityRequest = {
         providers: [
           { configURL: "https://other.example/fedcm.json", clientId: "x" },
@@ -563,7 +570,7 @@ describe("Credentials identity", () => {
       });
       expect((yield* Credentials.identity(offered, "silent")).isAutoSelected).toBe(true);
       expect((yield* Credentials.identity(offered, "required")).isAutoSelected).toBe(false);
-      expect((yield* c.requests).map((r) => r.ceremony)).toEqual(
+      expect((yield* currentControl.requests).map((result) => result.ceremony)).toEqual(
         Array.from({ length: 4 }, () => "identity"),
       );
     }).pipe(Effect.provide(TestCredentials.layer())),
@@ -571,15 +578,15 @@ describe("Credentials identity", () => {
 
   it.effect("fails Network with no account, a dismissed prompt, or after a disconnect", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       expect(yield* reason(Credentials.identity(identityRequest))).toBe("Network");
-      yield* c.identityAccount(configURL, "id-token");
-      yield* c.dismissNext;
+      yield* currentControl.identityAccount(configURL, "id-token");
+      yield* currentControl.dismissNext;
       expect(yield* reason(Credentials.identity(identityRequest))).toBe("Network");
       yield* Credentials.identity(identityRequest);
       yield* Credentials.disconnectIdentity(disconnect);
       yield* Credentials.disconnectIdentity(disconnect);
-      expect(yield* c.disconnects).toEqual([disconnect, disconnect]);
+      expect(yield* currentControl.disconnects).toEqual([disconnect, disconnect]);
       expect(yield* reason(Credentials.identity(identityRequest, "silent"))).toBe("Network");
       yield* Credentials.identity(identityRequest);
       yield* Credentials.preventSilentAccess;

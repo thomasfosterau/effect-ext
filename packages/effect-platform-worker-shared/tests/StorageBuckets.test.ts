@@ -1,6 +1,6 @@
 /** `StorageBuckets` over a fake manager, and over default storage without one. */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -37,6 +37,7 @@ const exercise = (bucket: StorageBuckets.Bucket) =>
       yield* fs.writeFileString("/a.txt", "a");
       return yield* fs.readDirectory("/");
     }).pipe(Effect.provide(BrowserFileSystem.layerHandle(root)));
+
     return {
       name: bucket.name,
       isolated: bucket.isolated,
@@ -112,13 +113,13 @@ describe("StorageBuckets", () => {
         },
         { concurrency: 1 },
       );
-      expect(Arr.map(errors, ([opened]) => opened.reason)).toStrictEqual([
+      expect(Array.map(errors, ([opened]) => opened.reason)).toStrictEqual([
         "Invalid",
         "QuotaExceeded",
         "NotAllowed",
         "Failed",
       ]);
-      expect(Arr.map(Arr.take(errors, 1).flat(), (error) => error.message)).toStrictEqual([
+      expect(Array.map(Array.take(errors, 1).flat(), (error) => error.message)).toStrictEqual([
         "open A b: Invalid",
         "keys: Invalid",
       ]);

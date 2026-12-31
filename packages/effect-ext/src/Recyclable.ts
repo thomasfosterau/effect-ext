@@ -6,7 +6,7 @@
  *
  * @since 0.8.0
  */
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 
 /**
  * The key of the method that resets a `Recyclable` value.
@@ -28,7 +28,7 @@ export interface Recyclable {
 }
 
 /**
- * Whether `u` implements {@link Recyclable}.
+ * Whether `input` implements {@link Recyclable}.
  *
  * @example
  * ```ts
@@ -47,8 +47,8 @@ export interface Recyclable {
  * @since 0.8.0
  * @category guards
  */
-export const isRecyclable = (u: unknown): u is Recyclable =>
-  P.hasProperty(u, symbol) && P.isFunction(u[symbol]);
+export const isRecyclable = (input: unknown): input is Recyclable =>
+  Predicate.hasProperty(input, symbol) && Predicate.isFunction(input[symbol]);
 
 /**
  * Resets `self` in place.

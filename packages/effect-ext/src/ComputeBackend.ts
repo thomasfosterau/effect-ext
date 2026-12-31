@@ -142,10 +142,10 @@ const allocationFailed =
   (error: Allocator.AllocationError): ComputeError =>
     new ComputeError({ backend: "cpu", operation, reason: error.message, cause: error });
 
-const sameSignature = (a: Kernel.Signature, b: Kernel.Signature): boolean =>
-  a.dtype === b.dtype &&
-  a.shape.length === b.shape.length &&
-  a.shape.every((n, i) => n === b.shape[i]);
+const sameSignature = (left: Kernel.Signature, right: Kernel.Signature): boolean =>
+  left.dtype === right.dtype &&
+  left.shape.length === right.shape.length &&
+  left.shape.every((shapeEntry, index) => shapeEntry === right.shape[index]);
 
 /**
  * Checks `output` against the kernel's signature for `inputs`, panicking with

@@ -18,7 +18,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as FixedInt from "./FixedInt.ts";
 import * as I8_ from "./I8.ts";
 import * as I16_ from "./I16.ts";
@@ -74,27 +74,29 @@ export interface WrappingInt<A> extends Integral<A>, Signed<A>, Bounded<A> {
  * @category constructors
  * @since 0.1.0
  */
-export const make = <A extends number | bigint>(T: FixedInt.FixedInt<A, any>): WrappingInt<A> => ({
-  zero: T.zero,
-  one: T.one,
-  minValue: T.MIN,
-  maxValue: T.MAX,
-  isZero: T.isZero,
-  isOne: T.isOne,
-  Equivalence: T.Equivalence,
-  Order: T.Order,
-  add: T.wrappingAdd,
-  sub: T.wrappingSub,
-  mul: T.wrappingMul,
-  div: T.wrappingDiv,
-  rem: T.wrappingRem,
-  negate: T.wrappingNeg,
-  abs: T.wrappingAbs,
-  signum: T.signum,
-  pow: T.wrappingPow,
-  shl: T.wrappingShl,
-  shr: T.wrappingShr,
-  from: T.wrappingFrom,
+export const make = <A extends number | bigint>(
+  fixedInt: FixedInt.FixedInt<A, any>,
+): WrappingInt<A> => ({
+  zero: fixedInt.zero,
+  one: fixedInt.one,
+  minValue: fixedInt.MIN,
+  maxValue: fixedInt.MAX,
+  isZero: fixedInt.isZero,
+  isOne: fixedInt.isOne,
+  Equivalence: fixedInt.Equivalence,
+  Order: fixedInt.Order,
+  add: fixedInt.wrappingAdd,
+  sub: fixedInt.wrappingSub,
+  mul: fixedInt.wrappingMul,
+  div: fixedInt.wrappingDiv,
+  rem: fixedInt.wrappingRem,
+  negate: fixedInt.wrappingNeg,
+  abs: fixedInt.wrappingAbs,
+  signum: fixedInt.signum,
+  pow: fixedInt.wrappingPow,
+  shl: fixedInt.wrappingShl,
+  shr: fixedInt.wrappingShr,
+  from: fixedInt.wrappingFrom,
 });
 
 /**
@@ -104,9 +106,9 @@ export const make = <A extends number | bigint>(T: FixedInt.FixedInt<A, any>): W
  * @since 0.1.0
  */
 export const sum =
-  <A>(T: WrappingOps<A> & { readonly zero: A }) =>
+  <A>(target: WrappingOps<A> & { readonly zero: A }) =>
   (values: Iterable<A>): A =>
-    Arr.reduce(values, T.zero, (acc, a) => T.wrappingAdd(acc, a));
+    Array.reduce(values, target.zero, (acc, value) => target.wrappingAdd(acc, value));
 
 /**
  * Wrapping arithmetic for `I8` (Rust's `Wrapping<i8>`).

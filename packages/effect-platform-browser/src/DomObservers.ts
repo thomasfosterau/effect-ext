@@ -6,7 +6,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
@@ -311,10 +311,15 @@ export class DomObservers extends Context.Service<
 >()("@thomasfosterau/effect-platform-browser/DomObservers") {}
 
 /** A plain copy of a platform rectangle (a `DOMRectReadOnly` carries more). */
-const toRect = ({ x, y, width, height }: Rect): Rect => ({ x, y, width, height });
+const toRect = ({ x: xValue, y: yValue, width, height }: Rect): Rect => ({
+  x: xValue,
+  y: yValue,
+  width,
+  height,
+});
 
 const toBoxSizes = (sizes: ReadonlyArray<BoxSize> = []): ReadonlyArray<BoxSize> =>
-  Arr.map(sizes, ({ inlineSize, blockSize }) => ({ inlineSize, blockSize }));
+  Array.map(sizes, ({ inlineSize, blockSize }) => ({ inlineSize, blockSize }));
 
 const toIntersection = (entry: IntersectionEntryLike): Intersection => ({
   target: entry.target,
@@ -337,8 +342,8 @@ const toResize = (entry: ResizeEntryLike): Resize => ({
 const toMutation = (record: MutationRecordLike): Mutation => ({
   type: record.type,
   target: record.target,
-  addedNodes: Array.from(record.addedNodes),
-  removedNodes: Array.from(record.removedNodes),
+  addedNodes: globalThis.Array.from(record.addedNodes),
+  removedNodes: globalThis.Array.from(record.removedNodes),
   attributeName: Option.fromNullOr(record.attributeName),
   oldValue: Option.fromNullOr(record.oldValue),
 });
@@ -394,7 +399,7 @@ export const make = (environment: DomObserversEnvironment): DomObservers["Servic
               observer.observe(target);
               return observer;
             },
-            Arr.map(toIntersection),
+            Array.map(toIntersection),
           ),
     resize: (target, options) =>
       ResizeObserver === undefined
@@ -406,7 +411,7 @@ export const make = (environment: DomObserversEnvironment): DomObservers["Servic
               observer.observe(target, options);
               return observer;
             },
-            Arr.map(toResize),
+            Array.map(toResize),
           ),
     mutation: (target, options) =>
       MutationObserver === undefined
@@ -418,7 +423,7 @@ export const make = (environment: DomObserversEnvironment): DomObservers["Servic
               observer.observe(target, options);
               return observer;
             },
-            (records) => [Arr.map(records, toMutation)],
+            (records) => [Array.map(records, toMutation)],
           ),
   });
 };

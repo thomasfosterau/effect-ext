@@ -129,25 +129,26 @@ export interface Float<A> extends OrderedNum<A>, Signed<A>, Fractional<A>, Bound
  * @category ordering
  * @since 0.1.0
  */
-export const totalOrder: Order.Order<number> = (a, b) => {
-  if (Number.isNaN(a) || Number.isNaN(b)) return flagOrder(Number.isNaN(a), Number.isNaN(b));
-  if (a !== b) return a < b ? -1 : 1;
+export const totalOrder: Order.Order<number> = (left, right) => {
+  if (Number.isNaN(left) || Number.isNaN(right))
+    return flagOrder(Number.isNaN(left), Number.isNaN(right));
+  if (left !== right) return left < right ? -1 : 1;
   // Equal under `===`: only `-0` and `+0` still differ, `-0` first.
-  return flagOrder(Object.is(b, -0), Object.is(a, -0));
+  return flagOrder(Object.is(right, -0), Object.is(left, -0));
 };
 
 /** Orders two flags with `false` first. */
-const flagOrder = (x: boolean, y: boolean): -1 | 0 | 1 => {
-  if (x === y) return 0;
-  return x ? 1 : -1;
+const flagOrder = (left: boolean, right: boolean): -1 | 0 | 1 => {
+  if (left === right) return 0;
+  return left ? 1 : -1;
 };
 
 /** Rounds half away from zero (`Math.round` rounds half toward +∞). */
-const roundAway = (n: number) => (n < 0 ? -Math.round(-n) : Math.round(n));
+const roundAway = (count: number) => (count < 0 ? -Math.round(-count) : Math.round(count));
 
 /** Rounds half to even (banker's rounding). */
-const roundTiesEven = (n: number) =>
-  Math.abs(n % 1) === 0.5 ? 2 * Math.round(n / 2) : Math.round(n);
+const roundTiesEven = (count: number) =>
+  Math.abs(count % 1) === 0.5 ? 2 * Math.round(count / 2) : Math.round(count);
 
 /** @internal */
 export const buildFloat = <A extends number>(config: {
@@ -159,21 +160,21 @@ export const buildFloat = <A extends number>(config: {
   readonly nextUp: (n: number) => number;
 }): Float<A> => {
   /** Brands a number that is already a value of the type. */
-  const value = (n: number): A =>
+  const value = (count: number): A =>
     // SAFETY: every caller passes a number the type represents exactly: the
     // output of `config.round` or `config.nextUp`, the negation of a value
     // (exact in IEEE 754), or one of the constants below (0, 1, ±0, ±Infinity,
     // NaN and the type's own epsilon / minPositive / maxFinite).
-    unsafeBrand<A, number>(n);
-  const r = (n: number): A => value(config.round(n));
-  const u =
-    (f: (n: number) => number) =>
-    (a: A): A =>
-      r(f(a));
-  const b = (f: (x: number, y: number) => number): Operator<A> =>
-    operator((x: A, y: A) => r(f(x, y)));
-  const nextUp = (n: A): A => value(config.nextUp(n));
-  const nextDown = (n: A): A => value(-config.nextUp(-n));
+    unsafeBrand<A, number>(count);
+  const resolve = (count: number): A => value(config.round(count));
+  const firstCallback =
+    (transform: (n: number) => number) =>
+    (innerValue: A): A =>
+      resolve(transform(innerValue));
+  const secondCallback = (transform: (x: number, y: number) => number): Operator<A> =>
+    operator((left: A, right: A) => resolve(transform(left, right)));
+  const nextUp = (node: A): A => value(config.nextUp(node));
+  const nextDown = (node: A): A => value(-config.nextUp(-node));
   return {
     mantissaDigits: config.mantissaDigits,
     zero: value(0),
@@ -187,80 +188,89 @@ export const buildFloat = <A extends number>(config: {
     maxFinite: value(config.maxFinite),
     minValue: value(Number.NEGATIVE_INFINITY),
     maxValue: value(Number.POSITIVE_INFINITY),
-    from: r,
-    isZero: (a) => a === 0,
-    isOne: (a) => a === 1,
+    from: resolve,
+    isZero: (innerValue) => innerValue === 0,
+    isOne: (innerValue) => innerValue === 1,
     Order: totalOrder,
-    Equivalence: (x, y) => totalOrder(x, y) === 0,
-    add: b((x, y) => x + y),
-    sub: b((x, y) => x - y),
-    mul: b((x, y) => x * y),
-    div: b((x, y) => x / y),
-    recip: u((x) => 1 / x),
-    negate: (a) => value(-a),
-    abs: u(Math.abs),
-    signum: (a) => (Number.isNaN(a) ? a : value(a > 0 || Object.is(a, 0) ? 1 : -1)),
+    Equivalence: (left, right) => totalOrder(left, right) === 0,
+    add: secondCallback((left, right) => left + right),
+    sub: secondCallback((left, right) => left - right),
+    mul: secondCallback((left, right) => left * right),
+    div: secondCallback((left, right) => left / right),
+    recip: firstCallback((xValue) => 1 / xValue),
+    negate: (innerValue) => value(-innerValue),
+    abs: firstCallback(Math.abs),
+    signum: (innerValue) =>
+      Number.isNaN(innerValue)
+        ? innerValue
+        : value(innerValue > 0 || Object.is(innerValue, 0) ? 1 : -1),
     isNaN: Number.isNaN,
     isFinite: Number.isFinite,
-    isInfinite: (a) => a === Number.POSITIVE_INFINITY || a === Number.NEGATIVE_INFINITY,
-    isNormal: (a) => Number.isFinite(a) && Math.abs(a) >= config.minPositive,
-    isSubnormal: (a) => a !== 0 && Math.abs(a) < config.minPositive,
-    isSignPositive: (a) => a > 0 || Object.is(a, 0),
-    isSignNegative: (a) => a < 0 || Object.is(a, -0),
-    floor: u(Math.floor),
-    ceil: u(Math.ceil),
-    round: u(roundAway),
-    roundTiesEven: u(roundTiesEven),
-    trunc: u(Math.trunc),
-    fract: u((x) => x - Math.trunc(x)),
-    sqrt: u(Math.sqrt),
-    cbrt: u(Math.cbrt),
-    exp: u(Math.exp),
-    exp2: u((x) => 2 ** x),
-    expm1: u(Math.expm1),
-    ln: u(Math.log),
-    ln1p: u(Math.log1p),
-    log2: u(Math.log2),
-    log10: u(Math.log10),
-    log: b((x, base) => Math.log(x) / Math.log(base)),
-    powi: operator((x: A, n: number) => r(x ** Math.trunc(n))),
-    powf: b((x, y) => x ** y),
-    hypot: b(Math.hypot),
-    atan2: b(Math.atan2),
-    copysign: b((x, s) => {
-      const mag = Math.abs(x);
-      return s < 0 || Object.is(s, -0) ? -mag : mag;
+    isInfinite: (innerValue) =>
+      innerValue === Number.POSITIVE_INFINITY || innerValue === Number.NEGATIVE_INFINITY,
+    isNormal: (innerValue) =>
+      Number.isFinite(innerValue) && Math.abs(innerValue) >= config.minPositive,
+    isSubnormal: (innerValue) => innerValue !== 0 && Math.abs(innerValue) < config.minPositive,
+    isSignPositive: (innerValue) => innerValue > 0 || Object.is(innerValue, 0),
+    isSignNegative: (innerValue) => innerValue < 0 || Object.is(innerValue, -0),
+    floor: firstCallback(Math.floor),
+    ceil: firstCallback(Math.ceil),
+    round: firstCallback(roundAway),
+    roundTiesEven: firstCallback(roundTiesEven),
+    trunc: firstCallback(Math.trunc),
+    fract: firstCallback((xValue) => xValue - Math.trunc(xValue)),
+    sqrt: firstCallback(Math.sqrt),
+    cbrt: firstCallback(Math.cbrt),
+    exp: firstCallback(Math.exp),
+    exp2: firstCallback((xValue) => 2 ** xValue),
+    expm1: firstCallback(Math.expm1),
+    ln: firstCallback(Math.log),
+    ln1p: firstCallback(Math.log1p),
+    log2: firstCallback(Math.log2),
+    log10: firstCallback(Math.log10),
+    log: secondCallback((xValue, base) => Math.log(xValue) / Math.log(base)),
+    powi: operator((item: A, count: number) => resolve(item ** Math.trunc(count))),
+    powf: secondCallback((left, right) => left ** right),
+    hypot: secondCallback(Math.hypot),
+    atan2: secondCallback(Math.atan2),
+    copysign: secondCallback((xValue, start) => {
+      const mag = Math.abs(xValue);
+      return start < 0 || Object.is(start, -0) ? -mag : mag;
     }),
-    sin: u(Math.sin),
-    cos: u(Math.cos),
-    tan: u(Math.tan),
-    asin: u(Math.asin),
-    acos: u(Math.acos),
-    atan: u(Math.atan),
-    sinh: u(Math.sinh),
-    cosh: u(Math.cosh),
-    tanh: u(Math.tanh),
-    asinh: u(Math.asinh),
-    acosh: u(Math.acosh),
-    atanh: u(Math.atanh),
-    mulAdd: (x, a, c) => r(x * a + c),
-    toDegrees: u((x) => (x * 180) / Math.PI),
-    toRadians: u((x) => (x * Math.PI) / 180),
+    sin: firstCallback(Math.sin),
+    cos: firstCallback(Math.cos),
+    tan: firstCallback(Math.tan),
+    asin: firstCallback(Math.asin),
+    acos: firstCallback(Math.acos),
+    atan: firstCallback(Math.atan),
+    sinh: firstCallback(Math.sinh),
+    cosh: firstCallback(Math.cosh),
+    tanh: firstCallback(Math.tanh),
+    asinh: firstCallback(Math.asinh),
+    acosh: firstCallback(Math.acosh),
+    atanh: firstCallback(Math.atanh),
+    mulAdd: (firstValue, secondValue, thirdValue) => resolve(firstValue * secondValue + thirdValue),
+    toDegrees: firstCallback((xValue) => (xValue * 180) / Math.PI),
+    toRadians: firstCallback((xValue) => (xValue * Math.PI) / 180),
     nextUp,
     nextDown,
-    min: operator((x: A, y: A) => (Number.isNaN(x) ? y : Number.isNaN(y) ? x : x <= y ? x : y)),
-    max: operator((x: A, y: A) => (Number.isNaN(x) ? y : Number.isNaN(y) ? x : x >= y ? x : y)),
-    clamp: (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x),
+    min: operator((left: A, right: A) =>
+      Number.isNaN(left) ? right : Number.isNaN(right) ? left : left <= right ? left : right,
+    ),
+    max: operator((left: A, right: A) =>
+      Number.isNaN(left) ? right : Number.isNaN(right) ? left : left >= right ? left : right,
+    ),
+    clamp: (item, lo, hi) => (item < lo ? lo : item > hi ? hi : item),
   };
 };
 
 const f64View = new DataView(new ArrayBuffer(8));
-const nextUp64 = (n: number): number => {
-  if (Number.isNaN(n) || n === Number.POSITIVE_INFINITY) return n;
-  if (n === 0) return Number.MIN_VALUE;
-  f64View.setFloat64(0, n);
+const nextUp64 = (count: number): number => {
+  if (Number.isNaN(count) || count === Number.POSITIVE_INFINITY) return count;
+  if (count === 0) return Number.MIN_VALUE;
+  f64View.setFloat64(0, count);
   const bits = f64View.getBigInt64(0);
-  f64View.setBigInt64(0, n > 0 ? bits + 1n : bits - 1n);
+  f64View.setBigInt64(0, count > 0 ? bits + 1n : bits - 1n);
   return f64View.getFloat64(0);
 };
 
@@ -271,7 +281,7 @@ const nextUp64 = (n: number): number => {
  * @since 0.1.0
  */
 export const F64: Float<number> = /* @__PURE__ */ buildFloat<number>({
-  round: (n) => n,
+  round: (count) => count,
   mantissaDigits: 53,
   epsilon: Number.EPSILON,
   minPositive: 2 ** -1022,
@@ -324,13 +334,13 @@ const refined = <A extends number & Brand.Brand<any>>(
   message: string,
   ctor: Brand.Constructor<A>,
 ): RefinedFloat<A> => {
-  const lift = (f: (x: number, y: number) => number): Operator<A, A, Option.Option<A>> =>
-    operator((x: A, y: A) => ctor.option(unbranded<A>(f(x, y))));
+  const lift = (transform: (x: number, y: number) => number): Operator<A, A, Option.Option<A>> =>
+    operator((left: A, right: A) => ctor.option(unbranded<A>(transform(left, right))));
   const extra = {
     schema: brandAs<A, number>(
       Schema.Number.pipe(
         Schema.check(
-          Schema.makeFilter((n: number) => ctor.is(unbranded<A>(n)) || message, {
+          Schema.makeFilter((count: number) => ctor.is(unbranded<A>(count)) || message, {
             // The identifier names the JSON Schema definition of the encoded number.
             identifier: `${name}Encoded`,
             title: name,
@@ -341,18 +351,21 @@ const refined = <A extends number & Brand.Brand<any>>(
       name,
     ),
     Order: Order.Number,
-    add: lift((x, y) => x + y),
-    sub: lift((x, y) => x - y),
-    mul: lift((x, y) => x * y),
-    div: lift((x, y) => x / y),
-    map: operator((x: A, f: (n: number) => number) => ctor.option(unbranded<A>(f(x)))),
+    add: lift((left, right) => left + right),
+    sub: lift((left, right) => left - right),
+    mul: lift((left, right) => left * right),
+    div: lift((left, right) => left / right),
+    map: operator((value: A, transform: (n: number) => number) =>
+      ctor.option(unbranded<A>(transform(value))),
+    ),
   };
   const self: RefinedFloat<A> = Object.assign(
-    (n: Brand.Brand.Unbranded<A>) => ctor(n),
+    (node: Brand.Brand.Unbranded<A>) => ctor(node),
     {
-      option: (n: Brand.Brand.Unbranded<A>) => ctor.option(n),
-      result: (n: Brand.Brand.Unbranded<A>) => ctor.result(n),
-      is: (u: Brand.Brand.Unbranded<A>): u is Brand.Brand.Unbranded<A> & A => ctor.is(u),
+      option: (node: Brand.Brand.Unbranded<A>) => ctor.option(node),
+      result: (node: Brand.Brand.Unbranded<A>) => ctor.result(node),
+      is: (input: Brand.Brand.Unbranded<A>): input is Brand.Brand.Unbranded<A> & A =>
+        ctor.is(input),
     },
     extra,
   );
@@ -368,7 +381,7 @@ const refined = <A extends number & Brand.Brand<any>>(
 export const NotNaN: RefinedFloat<NotNaN> = /* @__PURE__ */ refined(
   "NotNaN",
   "Expected a number that is not NaN",
-  Brand.make<NotNaN>((n) => !Number.isNaN(n) || "Expected a number that is not NaN"),
+  Brand.make<NotNaN>((count) => !Number.isNaN(count) || "Expected a number that is not NaN"),
 );
 
 /**
@@ -380,5 +393,5 @@ export const NotNaN: RefinedFloat<NotNaN> = /* @__PURE__ */ refined(
 export const Finite: RefinedFloat<Finite> = /* @__PURE__ */ refined(
   "Finite",
   "Expected a finite number",
-  Brand.make<Finite>((n) => Number.isFinite(n) || "Expected a finite number"),
+  Brand.make<Finite>((count) => Number.isFinite(count) || "Expected a finite number"),
 );

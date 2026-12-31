@@ -41,6 +41,7 @@ const run = (
           return { pages, usage: { pages: pages.length } };
         }),
     });
+
     return { calls, outcome: yield* Effect.result(model.parse(options)) };
   });
 };

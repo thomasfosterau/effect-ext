@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Layout from "@thomasfosterau/effect-ext/Layout";
 import * as Panic from "@thomasfosterau/effect-ext/Panic";
 
-const sizes = (l: Layout.Any) => [l.size, l.align, Layout.extent(l)];
+const sizes = (layout: Layout.Any) => [layout.size, layout.align, Layout.extent(layout)];
 
 describe("Layout", () => {
   it("alignUp is exact past 2^31 bytes", () => {
@@ -13,9 +13,11 @@ describe("Layout", () => {
   });
 
   it("primitives have matching size and alignment", () => {
-    expect([Layout.u8, Layout.i16, Layout.u32, Layout.f64, Layout.i64].map((l) => l.size)).toEqual([
-      1, 2, 4, 8, 8,
-    ]);
+    expect(
+      [Layout.u8, Layout.i16, Layout.u32, Layout.f64, Layout.i64].map(
+        (primitive) => primitive.size,
+      ),
+    ).toEqual([1, 2, 4, 8, 8]);
     expect(Layout.bool.size).toBe(1);
   });
 
@@ -30,43 +32,43 @@ describe("Layout", () => {
   });
 
   it("struct computes C-like offsets, alignment and padding", () => {
-    const S = Layout.struct({ a: Layout.u8, b: Layout.u32, c: Layout.u16 });
-    expect(S.offsets).toEqual({ a: 0, b: 4, c: 8 });
-    expect(S.align).toBe(4);
-    expect(S.size).toBe(12);
+    const struct = Layout.struct({ a: Layout.u8, b: Layout.u32, c: Layout.u16 });
+    expect(struct.offsets).toEqual({ a: 0, b: 4, c: 8 });
+    expect(struct.align).toBe(4);
+    expect(struct.size).toBe(12);
   });
 
   it("packed struct has no padding", () => {
-    const S = Layout.struct({ a: Layout.u8, b: Layout.u32, c: Layout.u16 }, { packed: true });
-    expect(S.offsets).toEqual({ a: 0, b: 1, c: 5 });
-    expect(S.align).toBe(1);
-    expect(S.size).toBe(7);
+    const struct = Layout.struct({ a: Layout.u8, b: Layout.u32, c: Layout.u16 }, { packed: true });
+    expect(struct.offsets).toEqual({ a: 0, b: 1, c: 5 });
+    expect(struct.align).toBe(1);
+    expect(struct.size).toBe(7);
   });
 
   it("nested structs and fixed arrays round-trip", () => {
     const Vec2 = Layout.struct({ x: Layout.f32, y: Layout.f32 });
-    const S = Layout.struct({
+    const struct = Layout.struct({
       position: Vec2,
       tags: Layout.array(Layout.u8, 3),
       id: Layout.u64,
     });
-    expect(S.offsets).toEqual({ position: 0, tags: 8, id: 16 });
-    expect(S.size).toBe(24);
-    const view = new DataView(new ArrayBuffer(S.size));
+    expect(struct.offsets).toEqual({ position: 0, tags: 8, id: 16 });
+    expect(struct.size).toBe(24);
+    const view = new DataView(new ArrayBuffer(struct.size));
     const value = { position: { x: 1.5, y: -2 }, tags: [1, 2, 3], id: 42n };
-    S.write(view, 0, value);
-    expect(S.read(view, 0)).toEqual(value);
+    struct.write(view, 0, value);
+    expect(struct.read(view, 0)).toEqual(value);
   });
 
   it("zero-length fixed arrays read as empty", () => {
-    const A = Layout.array(Layout.u32, 0);
-    expect(A.size).toBe(0);
-    expect(A.read(new DataView(new ArrayBuffer(0)), 0)).toEqual([]);
+    const fixedArray = Layout.array(Layout.u32, 0);
+    expect(fixedArray.size).toBe(0);
+    expect(fixedArray.read(new DataView(new ArrayBuffer(0)), 0)).toEqual([]);
   });
 
   it("fixed array rejects wrong lengths", () => {
-    const A = Layout.array(Layout.u8, 2);
-    expect(() => A.write(new DataView(new ArrayBuffer(2)), 0, [1])).toThrow(
+    const fixedArray = Layout.array(Layout.u8, 2);
+    expect(() => fixedArray.write(new DataView(new ArrayBuffer(2)), 0, [1])).toThrow(
       Panic.InvalidArgumentError,
     );
   });
@@ -83,26 +85,30 @@ describe("Layout", () => {
     const vec3f = Layout.vector(Layout.f32, 3);
 
     // The structure member layout example in the WGSL specification.
-    const A = Layout.struct({ u: Layout.f32, v: Layout.f32, w: vec2f, x: Layout.f32 });
-    const B = Layout.struct({
+    const firstStruct = Layout.struct({ u: Layout.f32, v: Layout.f32, w: vec2f, x: Layout.f32 });
+    const secondStruct = Layout.struct({
       a: vec2f,
       b: vec3f,
       c: Layout.f32,
       d: Layout.f32,
-      e: A,
+      e: firstStruct,
       f: vec3f,
-      g: Layout.array(A, 3),
+      g: Layout.array(firstStruct, 3),
       h: Layout.i32,
     });
 
     it("lays structs out as the specification's example", () => {
-      expect([A.offsets, A.align, A.size]).toEqual([{ u: 0, v: 4, w: 8, x: 16 }, 8, 24]);
-      expect([B.offsets, B.align, B.size]).toEqual([
+      expect([firstStruct.offsets, firstStruct.align, firstStruct.size]).toEqual([
+        { u: 0, v: 4, w: 8, x: 16 },
+        8,
+        24,
+      ]);
+      expect([secondStruct.offsets, secondStruct.align, secondStruct.size]).toEqual([
         { a: 0, b: 16, c: 28, d: 32, e: 40, f: 64, g: 80, h: 152 },
         16,
         160,
       ]);
-      expect(Layout.wgslIssues(B, "storage")).toEqual([]);
+      expect(Layout.wgslIssues(secondStruct, "storage")).toEqual([]);
     });
 
     it("pads vectors and matrix columns as WGSL does", () => {
@@ -116,7 +122,7 @@ describe("Layout", () => {
     });
 
     it("round-trips vectors and matrices, leaving the padding alone", () => {
-      const view = new DataView(new ArrayBuffer(B.size));
+      const view = new DataView(new ArrayBuffer(secondStruct.size));
       const value = {
         a: [1, 2],
         b: [3, 4, 5],
@@ -124,16 +130,21 @@ describe("Layout", () => {
         d: 7,
         e: { u: 8, v: 9, w: [10, 11], x: 12 },
         f: [13, 14, 15],
-        g: [A, A, A].map((_, i) => ({ u: i, v: i, w: [i, i], x: i })),
+        g: [firstStruct, firstStruct, firstStruct].map((_, index) => ({
+          u: index,
+          v: index,
+          w: [index, index],
+          x: index,
+        })),
         h: -1,
       };
-      B.write(view, 0, value);
-      expect(B.read(view, 0)).toEqual(value);
-      const m = Layout.matrix(Layout.i32, 2, 3);
-      const mv = new DataView(new ArrayBuffer(m.size));
-      m.write(mv, 0, [1, 2, 3, 4, 5, 6]);
+      secondStruct.write(view, 0, value);
+      expect(secondStruct.read(view, 0)).toEqual(value);
+      const matrix = Layout.matrix(Layout.i32, 2, 3);
+      const mv = new DataView(new ArrayBuffer(matrix.size));
+      matrix.write(mv, 0, [1, 2, 3, 4, 5, 6]);
       expect([mv.getInt32(12, true), mv.getInt32(16, true)]).toEqual([0, 4]);
-      expect(m.read(mv, 0)).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(matrix.read(mv, 0)).toEqual([1, 2, 3, 4, 5, 6]);
     });
 
     it("rejects vectors and matrices of the wrong length", () => {
@@ -168,8 +179,8 @@ describe("Layout", () => {
     });
 
     it("reports types WGSL has no name for", () => {
-      const S = Layout.struct({ flag: Layout.bool, wide: Layout.f64 });
-      expect(Layout.wgslIssues(S, "storage")).toEqual([
+      const struct = Layout.struct({ flag: Layout.bool, wide: Layout.f64 });
+      expect(Layout.wgslIssues(struct, "storage")).toEqual([
         "$.flag: bool has no WGSL type; use f32, i32 or u32",
         "$.wide: f64 has no WGSL type; use f32, i32 or u32",
       ]);

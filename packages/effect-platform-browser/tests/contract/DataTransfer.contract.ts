@@ -4,7 +4,7 @@
  * element.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -56,9 +56,9 @@ export const dataTransferContract = (label: string): void => {
         dispatch(target, "paste", "clipboardData");
         const pasted = yield* Fiber.join(fiber);
         expect(
-          Arr.map(pasted, ({ files, ...rest }) => ({
+          Array.map(pasted, ({ files, ...rest }) => ({
             ...rest,
-            files: Arr.map(files, (file) => file.name),
+            files: Array.map(files, (file) => file.name),
           })),
         ).toStrictEqual([
           { text: Option.some("hi"), html: Option.some("<b>hi</b>"), files: ["x.txt"] },
@@ -104,7 +104,7 @@ export const dataTransferContract = (label: string): void => {
           false,
           "",
         ]);
-        expect(Arr.map(events, (event) => event.defaultPrevented)).toStrictEqual([true, true]);
+        expect(Array.map(events, (event) => event.defaultPrevented)).toStrictEqual([true, true]);
         expect([
           transfers[1].getData("text/plain"),
           transfers[1].getData("text/uri-list"),

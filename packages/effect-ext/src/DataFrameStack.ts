@@ -24,9 +24,9 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Column from "./Column.ts";
 import * as DataFrame from "./DataFrame.ts";
 import * as DType from "./DType.ts";
@@ -56,22 +56,26 @@ export interface Long {
 /** The value columns, promoted to one type when numeric. */
 const valueColumns = (
   self: DataFrame.DataFrame,
-  names: Arr.NonEmptyReadonlyArray<string>,
+  names: Array.NonEmptyReadonlyArray<string>,
   operation: string,
-): Arr.NonEmptyArray<Column.Column> => {
-  const columns = Arr.map(names, (name) => DataFrame.column(self, name));
-  if (Arr.every(columns, (c) => P.isTagged(c, "Categorical"))) return columns;
-  const dtypes = Arr.map(columns, (c) => {
-    if (P.isTagged(c, "Categorical")) {
+): Array.NonEmptyArray<Column.Column> => {
+  const columns = Array.map(names, (name) => DataFrame.column(self, name));
+  if (Array.every(columns, (column) => Predicate.isTagged(column, "Categorical"))) return columns;
+  const dtypes = Array.map(columns, (column) => {
+    if (Predicate.isTagged(column, "Categorical")) {
       throw panic(operation, "the value columns must be all numeric or all categorical");
     }
-    return c.dtype;
+    return column.dtype;
   });
-  const dtype = Arr.reduce(Arr.tailNonEmpty(dtypes), Arr.headNonEmpty(dtypes), (a, b) =>
-    DType.promote(a, b),
+  const dtype = Array.reduce(
+    Array.tailNonEmpty(dtypes),
+    Array.headNonEmpty(dtypes),
+    (accumulated, dType) => DType.promote(accumulated, dType),
   );
-  return Arr.map(columns, (c) =>
-    P.isTagged(c, "Numeric") && c.dtype !== dtype ? Internal.cast(c, dtype) : c,
+  return Array.map(columns, (column) =>
+    Predicate.isTagged(column, "Numeric") && column.dtype !== dtype
+      ? Internal.cast(column, dtype)
+      : column,
   );
 };
 
@@ -81,32 +85,35 @@ const long = (
   operation: string,
   byColumn: boolean,
 ): DataFrame.DataFrame => {
-  const names = options.columns ?? Arr.filter(self.names, (name) => !options.index.includes(name));
-  if (!Arr.isReadonlyArrayNonEmpty(names)) throw panic(operation, "there are no value columns");
+  const names =
+    options.columns ?? Array.filter(self.names, (name) => !options.index.includes(name));
+  if (!Array.isReadonlyArrayNonEmpty(names)) throw panic(operation, "there are no value columns");
   const values = valueColumns(self, names, operation);
-  const n = self.length;
-  const k = names.length;
+  const count = self.length;
+  const length = names.length;
   // Long row r is row `row(r)` of value column `which(r)`.
-  const row = (r: number) => (byColumn ? r % n : Math.floor(r / k));
-  const which = (r: number) => (byColumn ? Math.floor(r / n) : r % k);
-  const rows = Int32Array.from({ length: n * k }, (_, r) => row(r));
-  const stacked = Arr.reduce(Arr.tailNonEmpty(values), Arr.headNonEmpty(values), (a, c) =>
-    Column.concat(a, c),
+  const row = (result: number) => (byColumn ? result % count : Math.floor(result / length));
+  const which = (result: number) => (byColumn ? Math.floor(result / count) : result % length);
+  const rows = Int32Array.from({ length: count * length }, (_, index) => row(index));
+  const stacked = Array.reduce(
+    Array.tailNonEmpty(values),
+    Array.headNonEmpty(values),
+    (accumulated, column) => Column.concat(accumulated, column),
   );
   return DataFrame.make({
-    ...R.fromEntries(
-      Arr.map(
+    ...Record.fromEntries(
+      Array.map(
         options.index,
         (name) => [name, Column.take(DataFrame.column(self, name), rows)] as const,
       ),
     ),
     [options.variable ?? "variable"]: Column.fromCodes(
       names,
-      Int32Array.from({ length: n * k }, (_, r) => which(r)),
+      Int32Array.from({ length: count * length }, (_, index) => which(index)),
     ),
     [options.value ?? "value"]: Column.take(
       stacked,
-      Int32Array.from({ length: n * k }, (_, r) => which(r) * n + row(r)),
+      Int32Array.from({ length: count * length }, (_, index) => which(index) * count + row(index)),
     ),
   });
 };
@@ -203,11 +210,11 @@ export const unstack = (
 ): DataFrame.DataFrame => {
   const keys = [...options.index, options.columns];
   const { groups, count } = Grouping.groups(
-    Arr.map(keys, (key) => DataFrame.column(self, key)),
+    Array.map(keys, (key) => DataFrame.column(self, key)),
     self.length,
     true,
   );
-  if (count !== groups.filter((g) => g >= 0).length) {
+  if (count !== groups.filter((group) => group >= 0).length) {
     throw panic("unstack", `${keys.join(", ")} repeat; use DataFrame.pivot to aggregate`);
   }
   return DataFrame.pivot(self, { ...options, aggregate: "first" });

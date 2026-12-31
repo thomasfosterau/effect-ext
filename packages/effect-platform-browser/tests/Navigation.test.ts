@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -62,7 +62,7 @@ describe("Navigation over the Navigation API", () => {
       yield* Navigation.navigate("/a#top");
       yield* control.back;
       const urls = yield* Fiber.join(seen);
-      expect(Arr.map(urls, (url) => `${url.pathname}${url.hash}`)).toStrictEqual([
+      expect(Array.map(urls, (url) => `${url.pathname}${url.hash}`)).toStrictEqual([
         "/",
         "/a",
         "/a#top",
@@ -122,12 +122,12 @@ const guarded = (api: "navigation" | "history") =>
       ],
       { concurrency: 1 },
     );
-    expect(reasons).toStrictEqual(Arr.makeBy(5, () => "InvalidUrl"));
+    expect(reasons).toStrictEqual(Array.makeBy(5, () => "InvalidUrl"));
     // A link the page did not route through `navigate` is the browser's to refuse.
     if (api === "navigation") yield* control.navigate("http://[");
     yield* Navigation.navigate("/next", { sameOrigin: true });
     const entries = yield* control.entries;
-    expect(Arr.some(entries, (entry) => entry.startsWith("javascript:"))).toBe(false);
+    expect(Array.some(entries, (entry) => entry.startsWith("javascript:"))).toBe(false);
     expect(entries).toContain("https://example.com/next");
   }).pipe(Effect.provide(TestNavigation.layer({ api })));
 
@@ -225,13 +225,16 @@ describe("Navigation over history", () => {
       const seen = yield* observe(Navigation.changes, 5);
       const second = yield* observe(Stream.take(Navigation.changes, 2), 2);
       yield* Navigation.navigate("/a");
-      expect(Arr.map(yield* Fiber.join(second), (url) => url.pathname)).toStrictEqual(["/", "/a"]);
+      expect(Array.map(yield* Fiber.join(second), (url) => url.pathname)).toStrictEqual([
+        "/",
+        "/a",
+      ]);
       yield* Navigation.navigate("/a#top");
       yield* Navigation.navigate("/b", { replace: true });
       yield* control.back;
       yield* control.navigate("/a#bottom");
       const urls = yield* Fiber.join(seen);
-      expect(Arr.map(urls, (url) => `${url.pathname}${url.hash}`)).toStrictEqual([
+      expect(Array.map(urls, (url) => `${url.pathname}${url.hash}`)).toStrictEqual([
         "/",
         "/a",
         "/a#top",
@@ -314,7 +317,7 @@ describe("Navigation without history", () => {
         ],
         { concurrency: 1 },
       );
-      expect(Arr.every(reasons, (reason) => reason === "Unsupported")).toBe(true);
+      expect(Array.every(reasons, (reason) => reason === "Unsupported")).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(TestNavigation.layer({ api: "none" }))),
   );
 

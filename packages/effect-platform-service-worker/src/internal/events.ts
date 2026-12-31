@@ -3,11 +3,11 @@
  * `EventLifetime` reference and binding it to an event, and running a
  * handler's effect inside `waitUntil`.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { MigrationFailed } from "./migrations.ts";
 
@@ -103,7 +103,7 @@ export const extendableHandler = <Event extends ExtendableEventLike, E, R>(
   type: string,
   handle: (event: Event) => Effect.Effect<unknown, E, R>,
 ): Handler<R> => {
-  const ready = Arr.contains(BEFORE_ACTIVE, type) ? Effect.void : migrated;
+  const ready = Array.contains(BEFORE_ACTIVE, type) ? Effect.void : migrated;
   return {
     type,
     migration: Option.none(),
@@ -191,7 +191,7 @@ export const taggedHandler = <
   handlers: Handlers,
 ): Handler<HandlerServices<Handlers>> =>
   extendableHandler<Event, unknown, HandlerServices<Handlers>>(type, (event) =>
-    Option.match(R.get(handlers, event.tag), {
+    Option.match(Record.get(handlers, event.tag), {
       onNone: () => Effect.logWarning(`service-worker: ${type} with no handler`, event.tag),
       onSome: (handle) => handle(event),
     }),

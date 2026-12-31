@@ -87,16 +87,16 @@ describe("Clients", () => {
   });
 
   it.effect("postTo and broadcast encode per client", () => {
-    const a = client("a");
-    const b = client("b");
+    const firstClientResult = client("a");
+    const secondClientResult = client("b");
     const At = Schema.Struct({ n: Schema.FiniteFromString });
     return Effect.gen(function* () {
-      yield* Clients.postTo(At)(a, { n: 1 });
-      expect(a.posted).toEqual([{ n: "1" }]);
+      yield* Clients.postTo(At)(firstClientResult, { n: 1 });
+      expect(firstClientResult.posted).toEqual([{ n: "1" }]);
       const reached = yield* Clients.broadcast(Schema.String, { type: "all" })("hi");
       expect(reached).toBe(2);
-      expect(b.posted).toEqual(["hi"]);
+      expect(secondClientResult.posted).toEqual(["hi"]);
       expect(yield* Clients.broadcast(Schema.String)("all windows")).toBe(2);
-    }).pipe(withClients(clientsStub([a, b])));
+    }).pipe(withClients(clientsStub([firstClientResult, secondClientResult])));
   });
 });

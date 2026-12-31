@@ -13,7 +13,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as FixedInt from "./FixedInt.ts";
 import * as I8_ from "./I8.ts";
 import * as I16_ from "./I16.ts";
@@ -78,12 +78,16 @@ export interface Overflowing<A> {
  * @since 0.1.0
  */
 export const sum =
-  <A>(T: OverflowingOps<A> & { readonly zero: A }) =>
+  <A>(target: OverflowingOps<A> & { readonly zero: A }) =>
   (values: Iterable<A>): readonly [A, boolean] =>
-    Arr.reduce<A, readonly [A, boolean]>(values, [T.zero, false], ([acc, overflowed], a) => {
-      const [next, o] = T.overflowingAdd(acc, a);
-      return [next, overflowed || o];
-    });
+    Array.reduce<A, readonly [A, boolean]>(
+      values,
+      [target.zero, false],
+      ([acc, overflowed], value) => {
+        const [next, flag] = target.overflowingAdd(acc, value);
+        return [next, overflowed || flag];
+      },
+    );
 
 /**
  * Builds an {@link Overflowing} instance from a fixed-width integer module.
@@ -91,18 +95,20 @@ export const sum =
  * @category constructors
  * @since 0.1.0
  */
-export const make = <A extends number | bigint>(T: FixedInt.FixedInt<A, any>): Overflowing<A> => ({
-  add: T.overflowingAdd,
-  sub: T.overflowingSub,
-  mul: T.overflowingMul,
-  div: T.overflowingDiv,
-  rem: T.overflowingRem,
-  neg: T.overflowingNeg,
-  abs: T.overflowingAbs,
-  pow: T.overflowingPow,
-  shl: T.overflowingShl,
-  shr: T.overflowingShr,
-  sum: sum(T),
+export const make = <A extends number | bigint>(
+  fixedInt: FixedInt.FixedInt<A, any>,
+): Overflowing<A> => ({
+  add: fixedInt.overflowingAdd,
+  sub: fixedInt.overflowingSub,
+  mul: fixedInt.overflowingMul,
+  div: fixedInt.overflowingDiv,
+  rem: fixedInt.overflowingRem,
+  neg: fixedInt.overflowingNeg,
+  abs: fixedInt.overflowingAbs,
+  pow: fixedInt.overflowingPow,
+  shl: fixedInt.overflowingShl,
+  shr: fixedInt.overflowingShr,
+  sum: sum(fixedInt),
 });
 
 /**

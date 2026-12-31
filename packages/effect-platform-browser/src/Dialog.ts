@@ -8,7 +8,7 @@
  */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
@@ -76,7 +76,7 @@ const tryDialog = (
   operation: "showModal" | "show",
   dialog: HTMLDialogElement,
 ): Effect.Effect<void, DialogError> =>
-  P.isFunction(dialog[operation])
+  Predicate.isFunction(dialog[operation])
     ? Effect.try({
         try: () => (operation === "showModal" ? dialog.showModal() : dialog.show()),
         catch: (cause) =>
@@ -167,6 +167,7 @@ export const modal = (
       // `close` is queued, so one from just before this call can arrive while
       // the dialog is open again.
       yield* DomEvents.next(dialog, "close", { filter: () => !dialog.open });
+
       const cancelled =
         dialog.returnValue === "" && lastCancel.some((event) => !event.defaultPrevented);
       return cancelled ? Option.none<string>() : Option.some(dialog.returnValue);

@@ -8,7 +8,7 @@
  * @since 0.2.0
  */
 import * as Blobs from "@thomasfosterau/effect-platform-worker-shared/Blobs";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -169,9 +169,13 @@ export const make = (platform?: AudioOutputLike): AudioOutput["Service"] => {
               },
             ],
           ];
-          Arr.forEach(listeners, ([type, f]) => element.addEventListener(type, f));
+          Array.forEach(listeners, ([type, transform]) =>
+            element.addEventListener(type, transform),
+          );
           return Effect.sync(() =>
-            Arr.forEach(listeners, ([type, f]) => element.removeEventListener(type, f)),
+            Array.forEach(listeners, ([type, transform]) =>
+              element.removeEventListener(type, transform),
+            ),
           );
         });
         element.src = url;

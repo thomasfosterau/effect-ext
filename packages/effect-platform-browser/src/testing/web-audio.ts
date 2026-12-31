@@ -10,7 +10,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -131,7 +131,7 @@ class FakeSource extends FakeNode {
     this.dispatchEvent(new Event("ended"));
   }
   override disconnect(): void {
-    this.#hardware.playing = Arr.filter(this.#hardware.playing, (source) => source !== this);
+    this.#hardware.playing = Array.filter(this.#hardware.playing, (source) => source !== this);
   }
 }
 
@@ -171,8 +171,8 @@ class FakeContext extends EventTarget {
   start(): void {
     const waiting = this.#waiting;
     this.#waiting = [];
-    if (Arr.isArrayNonEmpty(waiting)) this.enter("running");
-    Arr.forEach(waiting, (settle) => settle());
+    if (Array.isArrayNonEmpty(waiting)) this.enter("running");
+    Array.forEach(waiting, (settle) => settle());
   }
   resume(): Promise<void> {
     if (this.state === "closed") return refuse("InvalidStateError");
@@ -207,7 +207,7 @@ class FakeContext extends EventTarget {
     return Object.assign(new FakeNode(), { gain: { value: 1 } });
   }
   createMediaStreamSource(mediaStream: { getTracks(): ReadonlyArray<{ kind: string }> }) {
-    if (!Arr.some(mediaStream.getTracks(), ({ kind }) => kind === "audio")) {
+    if (!Array.some(mediaStream.getTracks(), ({ kind }) => kind === "audio")) {
       throw new DOMException("no audio track", "InvalidStateError");
     }
     return Object.assign(new FakeNode(), { mediaStream });
@@ -265,19 +265,19 @@ export const make = (options?: Options): Fixture => {
       setAllowed: (allowed) =>
         Effect.sync(() => {
           hardware.allowed = allowed;
-          if (allowed) Arr.forEach(hardware.contexts, (context) => context.start());
+          if (allowed) Array.forEach(hardware.contexts, (context) => context.start());
         }),
       setState: (state) =>
-        Effect.sync(() => Arr.forEach(hardware.contexts, (context) => context.enter(state))),
+        Effect.sync(() => Array.forEach(hardware.contexts, (context) => context.enter(state))),
       setLevel: (level) =>
         Effect.sync(() => {
           hardware.level = level;
         }),
-      finish: Effect.sync(() => Arr.forEach(hardware.playing, (source) => source.stop())),
-      open: Effect.sync(() => Arr.countBy(hardware.contexts, ({ state }) => state !== "closed")),
+      finish: Effect.sync(() => Array.forEach(hardware.playing, (source) => source.stop())),
+      open: Effect.sync(() => Array.countBy(hardware.contexts, ({ state }) => state !== "closed")),
       playing: Effect.sync(() => hardware.playing.length),
       played: Effect.sync(() => hardware.played),
-      modules: Effect.sync(() => Arr.copy(hardware.modules)),
+      modules: Effect.sync(() => Array.copy(hardware.modules)),
     }),
   };
 };

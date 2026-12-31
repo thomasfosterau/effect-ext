@@ -33,7 +33,7 @@ import * as Effect from "effect/Effect";
 import * as Equivalence from "effect/Equivalence";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
@@ -202,7 +202,7 @@ export const int = <const Min extends number, const Max extends number>(
 };
 
 /** Normalises `-0` to `0`. */
-const norm = (n: number) => n + 0;
+const norm = (count: number) => count + 0;
 
 const build = <A extends number>(
   options: Options<number, number>,
@@ -218,35 +218,37 @@ const build = <A extends number>(
   }
   const name = options.name ?? `${integer ? "ClampedInt" : "Clamped"}[${min}, ${max}]`;
   const width = max - min;
-  const isMember = (n: number) => n >= min && n <= max && (!integer || Number.isInteger(n));
+  const isMember = (count: number) =>
+    count >= min && count <= max && (!integer || Number.isInteger(count));
   /** Brands a number that is a member of the type (in range, and integral when `integer`). */
-  const member = (n: number): A =>
+  const member = (count: number): A =>
     // SAFETY: every caller passes `min`, `max`, a value that passed
     // `isMember`, or a value it has clamped / wrapped into `[min, max]`
     // (truncated first when `integer`).
-    unsafeBrand<A, number>(n);
-  const clamp = (n: number, operation = "clamp"): A => {
-    if (Number.isNaN(n)) throw new DomainError({ operation, type: name, reason: "result is NaN" });
-    const m = integer ? Math.trunc(n) : n;
-    return member(norm(m < min ? min : m > max ? max : m));
+    unsafeBrand<A, number>(count);
+  const clamp = (count: number, operation = "clamp"): A => {
+    if (Number.isNaN(count))
+      throw new DomainError({ operation, type: name, reason: "result is NaN" });
+    const truncated = integer ? Math.trunc(count) : count;
+    return member(norm(truncated < min ? min : truncated > max ? max : truncated));
   };
-  const wrap = (n: number): A => {
-    if (!Number.isFinite(n))
-      throw new DomainError({ operation: "wrap", type: name, reason: `cannot wrap ${n}` });
-    const m = integer ? Math.trunc(n) : n;
-    const w = integer ? width + 1 : width;
-    if (w === 0) return member(min);
-    const r = (((m - min) % w) + w) % w;
-    return member(norm(min + r));
+  const wrap = (count: number): A => {
+    if (!Number.isFinite(count))
+      throw new DomainError({ operation: "wrap", type: name, reason: `cannot wrap ${count}` });
+    const truncated = integer ? Math.trunc(count) : count;
+    const sum = integer ? width + 1 : width;
+    if (sum === 0) return member(min);
+    const remainder = (((truncated - min) % sum) + sum) % sum;
+    return member(norm(min + remainder));
   };
-  const from = (n: number): Option.Option<A> =>
-    isMember(n) ? Option.some(member(norm(n))) : Option.none();
-  const exact = (n: number) => (integer ? Math.trunc(n) : n);
+  const from = (count: number): Option.Option<A> =>
+    isMember(count) ? Option.some(member(norm(count))) : Option.none();
+  const exact = (count: number) => (integer ? Math.trunc(count) : count);
   /** Position of a member in the range, in `[0, 1]`. */
-  const position = (a: A): UnitInterval =>
+  const position = (value: A): UnitInterval =>
     // SAFETY: `min <= a <= max`, so `(a - min) / width` lies in `[0, 1]`
     // (and a zero-width range maps to 0).
-    unsafeBrand<UnitInterval, number>(width === 0 ? 0 : (a - min) / width);
+    unsafeBrand<UnitInterval, number>(width === 0 ? 0 : (value - min) / width);
 
   const schema = brandAs<A, number>(
     Schema.Finite.pipe(
@@ -259,12 +261,14 @@ const build = <A extends number>(
   );
   const schemaClamping: Schema.Codec<A, number> = Schema.Number.pipe(
     Schema.decodeTo(schema, {
-      decode: SchemaGetter.transformEffect((n: number) =>
-        Number.isNaN(n)
-          ? Effect.fail(new SchemaIssue.InvalidValue({ message: "expected a number, got NaN" }, n))
-          : Effect.succeed(clamp(n)),
+      decode: SchemaGetter.transformEffect((count: number) =>
+        Number.isNaN(count)
+          ? Effect.fail(
+              new SchemaIssue.InvalidValue({ message: "expected a number, got NaN" }, count),
+            )
+          : Effect.succeed(clamp(count)),
       ),
-      encode: SchemaGetter.transform((a: number) => a),
+      encode: SchemaGetter.transform((amount: number) => amount),
     }),
   );
 
@@ -279,31 +283,31 @@ const build = <A extends number>(
     Equivalence: Equivalence.Number,
     schema,
     schemaClamping,
-    is: (u): u is A => P.isNumber(u) && isMember(u),
-    make: (n) => clamp(n, "make"),
+    is: (input): input is A => Predicate.isNumber(input) && isMember(input),
+    make: (count) => clamp(count, "make"),
     from,
-    fromResult: (n) =>
-      isMember(n)
-        ? Result.succeed(member(norm(n)))
-        : Result.fail(new OutOfRangeError({ type: name, value: n, min, max })),
+    fromResult: (count) =>
+      isMember(count)
+        ? Result.succeed(member(norm(count)))
+        : Result.fail(new OutOfRangeError({ type: name, value: count, min, max })),
     wrap,
-    add: operator((a: A, b: number) => clamp(a + b, "add")),
-    sub: operator((a: A, b: number) => clamp(a - b, "subtract")),
-    mul: operator((a: A, b: number) => clamp(a * b, "multiply")),
-    div: operator((a: A, b: number) => {
-      if (b === 0) throw new DivisionByZeroError({ operation: "divide", type: name });
-      return clamp(a / b, "divide");
+    add: operator((value: A, second: number) => clamp(value + second, "add")),
+    sub: operator((value: A, second: number) => clamp(value - second, "subtract")),
+    mul: operator((value: A, second: number) => clamp(value * second, "multiply")),
+    div: operator((value: A, second: number) => {
+      if (second === 0) throw new DivisionByZeroError({ operation: "divide", type: name });
+      return clamp(value / second, "divide");
     }),
-    map: operator((a: A, f: (n: number) => number) => clamp(f(a), "map")),
-    wrappingAdd: operator((a: A, b: number) => wrap(a + b)),
-    wrappingSub: operator((a: A, b: number) => wrap(a - b)),
-    checkedAdd: operator((a: A, b: number) => from(exact(a + b))),
-    checkedSub: operator((a: A, b: number) => from(exact(a - b))),
-    lerp: (t) => clamp(min + t * width, "lerp"),
+    map: operator((value: A, transform: (n: number) => number) => clamp(transform(value), "map")),
+    wrappingAdd: operator((value: A, second: number) => wrap(value + second)),
+    wrappingSub: operator((value: A, second: number) => wrap(value - second)),
+    checkedAdd: operator((value: A, second: number) => from(exact(value + second))),
+    checkedSub: operator((value: A, second: number) => from(exact(value - second))),
+    lerp: (unitInterval) => clamp(min + unitInterval * width, "lerp"),
     normalize: position,
-    rescale: (to) => (a) => to.lerp(position(a)),
-    isMin: (a) => a === min,
-    isMax: (a) => a === max,
+    rescale: (to) => (value) => to.lerp(position(value)),
+    isMin: (value) => value === min,
+    isMax: (value) => value === max,
   };
   return self;
 };

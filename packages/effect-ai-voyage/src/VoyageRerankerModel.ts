@@ -14,7 +14,7 @@
 
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as RerankerModel from "@thomasfosterau/effect-ext/RerankerModel";
 import { annotateCurrentSpan } from "@thomasfosterau/effect-ext/AiProvider";
 import { VoyageClient } from "./VoyageClient";
@@ -79,8 +79,8 @@ export const make = Effect.fnUntraced(function* (
           model: options.model,
           query,
           documents,
-          ...(P.isNotUndefined(topN) ? { top_k: topN } : undefined),
-          ...(P.isNotUndefined(options.truncation)
+          ...(Predicate.isNotUndefined(topN) ? { top_k: topN } : undefined),
+          ...(Predicate.isNotUndefined(options.truncation)
             ? { truncation: options.truncation }
             : undefined),
         })

@@ -9,12 +9,12 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import type { MediaStreamLike, MediaStreamTrackLike } from "../MediaDevices.ts";
 import {
   type DataChannelLike,
@@ -88,7 +88,7 @@ class FakeChannel extends EventTarget implements DataChannelLike {
     this.dispatchEvent(new Event("open"));
   }
   send(data: string | Uint8Array): void {
-    const copy = P.isString(data) ? data : new Uint8Array(data).buffer;
+    const copy = Predicate.isString(data) ? data : new Uint8Array(data).buffer;
     queueMicrotask(() => {
       Option.map(this.twin, (twin) =>
         twin.dispatchEvent(new MessageEvent("message", { data: copy })),
@@ -162,7 +162,7 @@ class FakePeer extends EventTarget implements PeerConnectionLike {
     if (type === "answer" && this.signalingState !== "have-local-offer") {
       return refusal("InvalidStateError", "no offer to answer");
     }
-    const remote = Arr.findFirst(this.#network, (one) => one.#sdp === sdp);
+    const remote = Array.findFirst(this.#network, (one) => one.#sdp === sdp);
     if (Option.isNone(remote)) return refusal("OperationError", "not a description");
     this.remote = remote;
     // The offer made here is rolled back, so what it said is unsaid.
@@ -209,7 +209,7 @@ class FakePeer extends EventTarget implements PeerConnectionLike {
   close(): void {
     this.connectionState = "closed";
     this.signalingState = "closed";
-    Arr.forEach(this.channels, (channel) => {
+    Array.forEach(this.channels, (channel) => {
       channel.readyState = "closed";
       Option.map(channel.twin, (twin) => twin.lose());
     });
@@ -224,7 +224,7 @@ class FakePeer extends EventTarget implements PeerConnectionLike {
   }
 
   #give(give: (remote: FakePeer) => void, negotiate: boolean): void {
-    this.#waiting = Arr.append(this.#waiting, give);
+    this.#waiting = Array.append(this.#waiting, give);
     if (negotiate) this.#need();
     else this.#connect();
   }
@@ -274,7 +274,7 @@ class FakePeer extends EventTarget implements PeerConnectionLike {
     Option.map(
       Option.filter(this.remote, (remote) => this.#agrees(remote)),
       (remote) => {
-        Arr.forEach([this, remote], (one) => one.turn("connected"));
+        Array.forEach([this, remote], (one) => one.turn("connected"));
         this.#deliver(remote);
         remote.#deliver(this);
       },
@@ -284,7 +284,7 @@ class FakePeer extends EventTarget implements PeerConnectionLike {
   #deliver(remote: FakePeer): void {
     const waiting = this.#waiting;
     this.#waiting = [];
-    Arr.forEach(waiting, (give) => give(remote));
+    Array.forEach(waiting, (give) => give(remote));
   }
 }
 
@@ -316,12 +316,12 @@ export const make = (options?: Options): Fixture => {
     rtc: makeRtc(options?.supported === false ? undefined : Connection),
     control: Control.of({
       sever: Effect.sync(() =>
-        Arr.forEach(network, (one) => {
+        Array.forEach(network, (one) => {
           one.turn("failed");
-          Arr.forEach(one.channels, (channel) => channel.lose());
+          Array.forEach(one.channels, (channel) => channel.lose());
         }),
       ),
-      states: Effect.sync(() => Arr.map(network, (one) => one.connectionState)),
+      states: Effect.sync(() => Array.map(network, (one) => one.connectionState)),
     }),
   };
 };

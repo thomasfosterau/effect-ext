@@ -1,6 +1,6 @@
 /** The names the URL dialects give `Relate`'s operators: a certainty and a relation as one word. */
 
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Edtf from "../../Edtf.ts";
 
 export type RelateOp = `${Edtf.Certainty}${Capitalize<Edtf.Relation>}`;
@@ -27,6 +27,6 @@ export const RELATE_OPS = {
 } as const satisfies Readonly<Record<RelateOp, Operator>>;
 
 export const relateOp = (node: Operator): RelateOp =>
-  `${node.certainty}${Str.capitalize(node.relation)}`;
+  `${node.certainty}${String.capitalize(node.relation)}`;
 
 export const isRelateOp = (op: string): op is RelateOp => Object.hasOwn(RELATE_OPS, op);

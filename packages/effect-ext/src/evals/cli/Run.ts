@@ -30,9 +30,9 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as FileSystem from "effect/FileSystem";
@@ -68,8 +68,8 @@ const describeError = (cause: unknown): string => {
   if (cause instanceof GlobError) return `glob discovery failed: ${describeError(cause.cause)}`;
   if (cause instanceof EvalFileImportError) return `import failed: ${describeError(cause.cause)}`;
   if (cause instanceof InvalidEvalFileError) return cause.reason;
-  if (P.isError(cause)) return cause.message;
-  if (P.isString(cause)) return cause;
+  if (Predicate.isError(cause)) return cause.message;
+  if (Predicate.isString(cause)) return cause;
   return Option.getOrElse(encodeJson(cause), () => String(cause));
 };
 
@@ -156,7 +156,7 @@ const processFile = (
       filterSubstring === undefined
         ? evalFile.suites
         : evalFile.suites.filter((suite) => suite.name.includes(filterSubstring));
-    if (Arr.isReadonlyArrayEmpty(suites)) return { _tag: "NoMatch" as const };
+    if (Array.isReadonlyArrayEmpty(suites)) return { _tag: "NoMatch" as const };
 
     const runnerOptions = buildRunnerOptions(config, evalFile.options);
     return yield* runFile(file, suites, evalFile.layer, runnerOptions);
@@ -171,7 +171,7 @@ export const runEvals = (
   Cache.KeyValueStore.KeyValueStore | FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const patterns = Arr.isReadonlyArrayNonEmpty(config.globs) ? config.globs : [DEFAULT_GLOB];
+    const patterns = Array.isReadonlyArrayNonEmpty(config.globs) ? config.globs : [DEFAULT_GLOB];
     const filesResult = yield* Effect.result(findEvalFiles(patterns, config.cwd));
 
     if (EffectResult.isFailure(filesResult)) {
@@ -190,18 +190,25 @@ export const runEvals = (
       (file) => processFile(file, config, filterSubstring),
       { concurrency: 1 },
     );
-    const ran = Arr.filterMap(outcomes, (outcome) =>
-      P.isTagged(outcome, "Ran") ? EffectResult.succeed(outcome.result) : EffectResult.failVoid,
+    const ran = Array.filterMap(outcomes, (outcome) =>
+      Predicate.isTagged(outcome, "Ran")
+        ? EffectResult.succeed(outcome.result)
+        : EffectResult.failVoid,
     );
-    const skipped = Arr.filterMap(outcomes, (outcome) =>
-      P.isTagged(outcome, "Skipped") ? EffectResult.succeed(outcome.result) : EffectResult.failVoid,
+    const skipped = Array.filterMap(outcomes, (outcome) =>
+      Predicate.isTagged(outcome, "Skipped")
+        ? EffectResult.succeed(outcome.result)
+        : EffectResult.failVoid,
     );
-    const failed = Arr.filterMap(outcomes, (outcome) =>
-      P.isTagged(outcome, "Failed") ? EffectResult.succeed(outcome.result) : EffectResult.failVoid,
+    const failed = Array.filterMap(outcomes, (outcome) =>
+      Predicate.isTagged(outcome, "Failed")
+        ? EffectResult.succeed(outcome.result)
+        : EffectResult.failVoid,
     );
 
     const passed =
-      Arr.isReadonlyArrayEmpty(failed) && ran.every((f) => f.suites.every((s) => s.passed));
+      Array.isReadonlyArrayEmpty(failed) &&
+      ran.every((fileResult) => fileResult.suites.every((suite) => suite.passed));
 
     return { ran, skipped, failed, passed };
   });

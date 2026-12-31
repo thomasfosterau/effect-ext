@@ -18,15 +18,17 @@ import * as Wrapping from "@thomasfosterau/effect-ext/Wrapping";
 
 describe("Wrapping", () => {
   it("is a lawful ring modulo 2^bits", () => {
-    const W = Wrapping.I8;
+    const i8 = Wrapping.I8;
     const arb = fc.integer({ min: -128, max: 127 }).map(I8.make);
     fc.assert(
-      fc.property(arb, arb, arb, (a, b, c) => {
-        expect(W.add(W.add(a, b), c)).toBe(W.add(a, W.add(b, c)));
-        expect(W.mul(W.mul(a, b), c)).toBe(W.mul(a, W.mul(b, c)));
-        expect(W.mul(a, W.add(b, c))).toBe(W.add(W.mul(a, b), W.mul(a, c)));
-        expect(W.add(a, W.negate(a))).toBe(W.zero);
-        expect(W.sub(a, b)).toBe(W.add(a, W.negate(b)));
+      fc.property(arb, arb, arb, (first, second, third) => {
+        expect(i8.add(i8.add(first, second), third)).toBe(i8.add(first, i8.add(second, third)));
+        expect(i8.mul(i8.mul(first, second), third)).toBe(i8.mul(first, i8.mul(second, third)));
+        expect(i8.mul(first, i8.add(second, third))).toBe(
+          i8.add(i8.mul(first, second), i8.mul(first, third)),
+        );
+        expect(i8.add(first, i8.negate(first))).toBe(i8.zero);
+        expect(i8.sub(first, second)).toBe(i8.add(first, i8.negate(second)));
       }),
     );
   });
@@ -45,16 +47,16 @@ describe("Wrapping", () => {
 
 describe("Saturating", () => {
   it("clamps", () => {
-    const S = Saturating.I8;
-    expect(S.add(I8.make(100), I8.make(100))).toBe(127);
-    expect(S.sub(I8.make(-100), I8.make(100))).toBe(-128);
-    expect(S.mul(I8.make(-100), I8.make(2))).toBe(-128);
-    expect(S.div(I8.MIN, I8.make(-1))).toBe(127);
-    expect(S.rem(I8.MIN, I8.make(-1))).toBe(0);
-    expect(S.negate(I8.MIN)).toBe(127);
-    expect(S.abs(I8.MIN)).toBe(127);
-    expect(S.pow(I8.make(-2), 9)).toBe(-128);
-    expect(S.from(1e9)).toBe(127);
+    const i8 = Saturating.I8;
+    expect(i8.add(I8.make(100), I8.make(100))).toBe(127);
+    expect(i8.sub(I8.make(-100), I8.make(100))).toBe(-128);
+    expect(i8.mul(I8.make(-100), I8.make(2))).toBe(-128);
+    expect(i8.div(I8.MIN, I8.make(-1))).toBe(127);
+    expect(i8.rem(I8.MIN, I8.make(-1))).toBe(0);
+    expect(i8.negate(I8.MIN)).toBe(127);
+    expect(i8.abs(I8.MIN)).toBe(127);
+    expect(i8.pow(I8.make(-2), 9)).toBe(-128);
+    expect(i8.from(1e9)).toBe(127);
     expect(Saturating.sum(U8)([U8.make(200), U8.make(100), U8.make(1)])).toBe(255);
     expect(Saturating.U8.negate(U8.make(5))).toBe(0);
   });
@@ -92,15 +94,15 @@ describe("Result-returning arithmetic in Effect", () => {
       const exit = yield* Effect.exit(Effect.fromResult(U8.add(U8.MAX, U8.one)));
       expect(Exit.isFailure(exit)).toBe(true);
       const tag = yield* Effect.fromResult(U8.div(U8.one, U8.zero)).pipe(
-        Effect.catchTag("DivisionByZeroError", (e) => Effect.succeed(e.message)),
+        Effect.catchTag("DivisionByZeroError", (error) => Effect.succeed(error.message)),
       );
       expect(tag).toBe("U8: attempt to divide by zero");
     }),
   );
   it("errors are yieldable and structurally equal", () => {
-    const e = Result.getFailure(I8.add(I8.MAX, I8.one));
-    expect(Option.map(e, (x) => [x._tag, x.operation, x.type, x.message])).toEqual(
-      Option.some(["OverflowError", "add", "I8", "I8: attempt to add with overflow"]),
-    );
+    const failure = Result.getFailure(I8.add(I8.MAX, I8.one));
+    expect(
+      Option.map(failure, (error) => [error._tag, error.operation, error.type, error.message]),
+    ).toEqual(Option.some(["OverflowError", "add", "I8", "I8: attempt to add with overflow"]));
   });
 });

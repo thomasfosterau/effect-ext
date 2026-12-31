@@ -60,8 +60,11 @@ describe("LiveSpeech.speakerFromSynthesis", () => {
       yield* Speaker.say({ text: "Bonjour", voice: "Amélie", language: Locale.make("fr-FR") });
       yield* Speaker.say({ text: "Hello" });
       yield* Speaker.say({ text: "  " });
-      const spoken = yield* Effect.flatMap(TestSpeechSynthesis.Control, (c) => c.spoken);
-      expect(spoken.map((u) => [u.text, u.lang, u.voice])).toStrictEqual([
+      const spoken = yield* Effect.flatMap(
+        TestSpeechSynthesis.Control,
+        (current) => current.spoken,
+      );
+      expect(spoken.map((input) => [input.text, input.lang, input.voice])).toStrictEqual([
         ["Bonjour", "fr-FR", Option.some("fr-FR-voice")],
         ["Hello", "", Option.none()],
       ]);
@@ -70,9 +73,9 @@ describe("LiveSpeech.speakerFromSynthesis", () => {
 
   it.effect("maps the engine's failures onto AiError reasons", () =>
     Effect.gen(function* () {
-      const c = yield* TestSpeechSynthesis.Control;
+      const control = yield* TestSpeechSynthesis.Control;
       const failing = (code: string) =>
-        Effect.andThen(c.failNext(code), reasonOf(Speaker.say({ text: "Hello" })));
+        Effect.andThen(control.failNext(code), reasonOf(Speaker.say({ text: "Hello" })));
       expect([
         yield* failing("not-allowed"),
         yield* failing("text-too-long"),
@@ -103,7 +106,9 @@ describe("LiveSpeech.speakerFromSynthesis", () => {
 
   it.effect("reports a refusal as missing permissions", () =>
     Effect.gen(function* () {
-      yield* Effect.flatMap(TestSpeechSynthesis.Control, (c) => c.failNext("not-allowed"));
+      yield* Effect.flatMap(TestSpeechSynthesis.Control, (current) =>
+        current.failNext("not-allowed"),
+      );
       const error = yield* Effect.flip(Speaker.say({ text: "Hello" }));
       expect(error.reason).toMatchObject({ kind: "InsufficientPermissions" });
     }).pipe(Effect.provide(synthesis())),
@@ -116,7 +121,7 @@ describe("LiveSpeech.speakerFromModel", () => {
       generated.length = 0;
       yield* Speaker.say({ text: "Hello", voice: "nova", language: Locale.make("en-AU") });
       yield* Speaker.say({ text: "Again" });
-      const played = yield* Effect.flatMap(TestAudioOutput.Control, (c) => c.played);
+      const played = yield* Effect.flatMap(TestAudioOutput.Control, (current) => current.played);
       expect({ generated, played }).toStrictEqual({
         generated: [{ text: "Hello", voice: "nova" }, { text: "Again" }],
         played: [
@@ -136,9 +141,9 @@ describe("LiveSpeech.speakerFromModel", () => {
 
   it.effect("maps playback failures onto AiError reasons", () =>
     Effect.gen(function* () {
-      const c = yield* TestAudioOutput.Control;
+      const control = yield* TestAudioOutput.Control;
       const refused = (name: string) =>
-        Effect.andThen(c.refuseNext(name), reasonOf(Speaker.say({ text: "Hello" })));
+        Effect.andThen(control.refuseNext(name), reasonOf(Speaker.say({ text: "Hello" })));
       expect([
         yield* refused("NotAllowedError"),
         yield* refused("NotSupportedError"),
@@ -151,12 +156,12 @@ describe("LiveSpeech.speakerFromModel", () => {
 describe("LiveSpeech.dictationFromRecognition", () => {
   it.effect("listens continuously, in the language asked for, with final readings", () =>
     Effect.gen(function* () {
-      const c = yield* TestSpeechRecognition.Control;
-      yield* c.say(["turn on", "turn on the lights"]);
+      const control = yield* TestSpeechRecognition.Control;
+      yield* control.say(["turn on", "turn on the lights"]);
       const heard = yield* Stream.runCollect(
         Stream.take(Dictation.listen({ language: Locale.make("en-AU") }), 1),
       );
-      const [session] = yield* c.sessions;
+      const [session] = yield* control.sessions;
       expect({
         heard: heard.map((reading) => [reading.id, reading.text, reading.final]),
         lang: session?.lang,
@@ -173,8 +178,8 @@ describe("LiveSpeech.dictationFromRecognition", () => {
 
   it.effect("reports interim readings when asked", () =>
     Effect.gen(function* () {
-      yield* Effect.flatMap(TestSpeechRecognition.Control, (c) =>
-        c.say(["turn on", "turn on the lights"]),
+      yield* Effect.flatMap(TestSpeechRecognition.Control, (current) =>
+        current.say(["turn on", "turn on the lights"]),
       );
       const heard = yield* Stream.runCollect(
         Stream.take(Dictation.listen({ interimResults: true }), 2),
@@ -185,9 +190,9 @@ describe("LiveSpeech.dictationFromRecognition", () => {
 
   it.effect("maps the recogniser's failures onto AiError reasons", () =>
     Effect.gen(function* () {
-      const c = yield* TestSpeechRecognition.Control;
+      const control = yield* TestSpeechRecognition.Control;
       const failing = (code: string) =>
-        Effect.andThen(c.failNext(code), reasonOf(Stream.runDrain(Dictation.listen())));
+        Effect.andThen(control.failNext(code), reasonOf(Stream.runDrain(Dictation.listen())));
       expect([
         yield* failing("service-not-allowed"),
         yield* failing("language-not-supported"),

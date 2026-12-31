@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Column from "@thomasfosterau/effect-ext/Column";
 import * as DataFrame from "@thomasfosterau/effect-ext/DataFrame";
@@ -81,32 +81,32 @@ const fixtures = Schema.decodeUnknownSync(Fixtures)(raw);
 const toColumn = (spec: typeof ColumnSpec.Type): Column.Column =>
   spec.type === "categorical"
     ? Column.categorical(
-        Arr.map(spec.values, (v) => Option.filter(v, P.isString)),
+        Array.map(spec.values, (value) => Option.filter(value, Predicate.isString)),
         spec.categories === undefined ? {} : { categories: spec.categories },
       )
     : Column.fromOptions(
         DType.fromName(spec.type),
-        Arr.map(spec.values, (v) => Option.filter(v, P.isNumber)),
+        Array.map(spec.values, (value) => Option.filter(value, Predicate.isNumber)),
       );
 
-const toFrame = (spec: typeof Frame.Type) => DataFrame.make(R.map(spec, toColumn));
+const toFrame = (spec: typeof Frame.Type) => DataFrame.make(Record.map(spec, toColumn));
 
-const close = (a: Option.Option<Column.Value>, b: Option.Option<Column.Value>) =>
-  Option.isNone(a) || Option.isNone(b)
-    ? Option.isNone(a) && Option.isNone(b)
-    : P.isNumber(a.value) && P.isNumber(b.value)
-      ? Math.abs(a.value - b.value) <= 1e-12 * Math.max(1, Math.abs(b.value))
-      : a.value === b.value;
+const close = (left: Option.Option<Column.Value>, right: Option.Option<Column.Value>) =>
+  Option.isNone(left) || Option.isNone(right)
+    ? Option.isNone(left) && Option.isNone(right)
+    : Predicate.isNumber(left.value) && Predicate.isNumber(right.value)
+      ? Math.abs(left.value - right.value) <= 1e-12 * Math.max(1, Math.abs(right.value))
+      : left.value === right.value;
 
 const expectFrame = (frame: DataFrame.DataFrame, expected: typeof Columns.Type) => {
-  expect(frame.names).toEqual(Arr.map(expected, ([name]) => name));
+  expect(frame.names).toEqual(Array.map(expected, ([name]) => name));
   expected.forEach(([name, values]) => {
     const actual = Column.toArray(DataFrame.column(frame, name));
     expect(actual.length, name).toBe(values.length);
-    actual.forEach((value, i) => {
+    actual.forEach((value, index) => {
       expect(
-        close(value, values[i]),
-        `${name}[${i}]: ${String(value)} vs ${String(values[i])}`,
+        close(value, values[index]),
+        `${name}[${index}]: ${String(value)} vs ${String(values[index])}`,
       ).toBe(true);
     });
   });
@@ -124,7 +124,7 @@ describe("DataFrame against pandas and Polars", () => {
     const out = DataFrame.groupBy(
       people,
       fixture.keys,
-      R.map(fixture.aggregations, aggregationOf),
+      Record.map(fixture.aggregations, aggregationOf),
       {
         nullKeys: fixture.nullKeys,
       },
@@ -141,7 +141,7 @@ describe("DataFrame against pandas and Polars", () => {
   });
 
   it.each(fixtures.crossing)("crossing", (fixture) => {
-    expectFrame(DataFrame.crossing(R.map(fixture.columns, toColumn)), fixture.expected);
+    expectFrame(DataFrame.crossing(Record.map(fixture.columns, toColumn)), fixture.expected);
   });
 
   it.each(fixtures.join.cases)("$how join", (fixture) => {

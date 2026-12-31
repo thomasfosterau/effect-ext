@@ -6,11 +6,11 @@
  * decoding.
  */
 import { afterEach, describe, expect, it, vi } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Stream from "effect/Stream";
 import { Encoding } from "@thomasfosterau/effect-ext/Encoding";
 import { LABELS } from "../../src/internal/encoding/labels.ts";
@@ -34,12 +34,12 @@ const failureOf = <A, E>(exit: Exit.Exit<A, E>): Option.Option<E> =>
 describe("getEncoding", () => {
   it("has the standard's 40 encodings and 228 labels", () => {
     expect(Encoding.ENCODING_NAMES).toHaveLength(40);
-    expect(R.keys(LABELS)).toHaveLength(228);
+    expect(Record.keys(LABELS)).toHaveLength(228);
   });
 
   it("agrees with the runtime's TextDecoder on every label it supports", () => {
-    const disagreements = Arr.getSomes(
-      Arr.map(R.toEntries(LABELS), ([label, name]) => {
+    const disagreements = Array.getSomes(
+      Array.map(Record.toEntries(LABELS), ([label, name]) => {
         const runtime = Option.liftThrowable(() => new TextDecoder(label).encoding)();
         return Option.isSome(runtime) && runtime.value !== name.toLowerCase()
           ? Option.some([label, name, runtime.value])
@@ -327,11 +327,11 @@ describe("decodeStream", () => {
     "agrees with whole-input decoding under every chunking (%s)",
     (encoding) =>
       Effect.forEach(
-        Arr.cartesian(Arr.range(1, 40), [1, 2, 3, 5]),
+        Array.cartesian(Array.range(1, 40), [1, 2, 3, 5]),
         ([seed, size]) =>
           Effect.gen(function* () {
             const input = sample(seed, 12);
-            const chunks = Arr.map(Arr.range(0, Math.ceil(input.length / size) - 1), (index) =>
+            const chunks = Array.map(Array.range(0, Math.ceil(input.length / size) - 1), (index) =>
               input.subarray(index * size, index * size + size),
             );
             expect(yield* decodeChunks(chunks, { encoding })).toStrictEqual(

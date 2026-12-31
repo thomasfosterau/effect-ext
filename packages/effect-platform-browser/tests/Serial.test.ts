@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 import { Serial } from "@thomasfosterau/effect-platform-worker-shared";
 import { TestSerial } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
@@ -13,7 +13,7 @@ const outcome = <A>(call: () => Promise<A>): Effect.Effect<string> =>
   Effect.match(
     Effect.tryPromise({
       try: call,
-      catch: (cause) => (P.hasProperty(cause, "name") ? String(cause.name) : "unnamed"),
+      catch: (cause) => (Predicate.hasProperty(cause, "name") ? String(cause.name) : "unnamed"),
     }),
     { onFailure: (name) => name, onSuccess: () => "resolved" },
   );
@@ -105,6 +105,7 @@ describe("TestSerial", () => {
           const connection = yield* Serial.open(port, { baudRate: 9600 });
           const fiber = yield* Effect.forkDetach(Stream.runDrain(connection.read));
           yield* Effect.yieldNow;
+
           return fiber;
         }),
       );

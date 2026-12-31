@@ -1,6 +1,6 @@
 /** Suite results as JUnit XML, in the element order Jenkins' schema asks for. Not part of the public API. */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import { escapeXml, element, XML_DECLARATION } from "../../internal/xml.ts";
 import * as Result from "../Result.ts";
@@ -33,30 +33,30 @@ const caseProblem = (
   result: Result.CaseResult,
 ): Option.Option<{ readonly tag: "failure" | "error"; readonly xml: string }> => {
   if (result.passed) return Option.none();
-  const missed = Arr.filter(result.metrics, (metric) => !metric.passed);
+  const missed = Array.filter(result.metrics, (metric) => !metric.passed);
   const lines = [
-    ...Arr.map(
+    ...Array.map(
       result.taskFailures,
       (failure) => `task failed (trial ${failure.trial}): ${String(failure.error)}`,
     ),
-    ...Arr.map(
+    ...Array.map(
       missed,
       (metric) =>
         `${metric.metric}: ${Result.formatSpread(metric.summary)} ${Result.lastReason(metric)}`,
     ),
   ];
   const errored =
-    Arr.isReadonlyArrayNonEmpty(result.taskFailures) ||
-    Arr.some(missed, (metric) => metric.errorCount > 0);
+    Array.isReadonlyArrayNonEmpty(result.taskFailures) ||
+    Array.some(missed, (metric) => metric.errorCount > 0);
   const tag = errored ? "error" : "failure";
-  const message = Arr.isReadonlyArrayNonEmpty(result.taskFailures)
+  const message = Array.isReadonlyArrayNonEmpty(result.taskFailures)
     ? "the task failed"
-    : `failed ${Arr.map(missed, (metric) => metric.metric).join(", ")}`;
+    : `failed ${Array.map(missed, (metric) => metric.metric).join(", ")}`;
   return Option.some({ tag, xml: problem(tag, message, lines.join("\n")) });
 };
 
 const caseMillis = (result: Result.CaseResult): number =>
-  Arr.reduce(result.taskOutputs, 0, (total, output) => total + output.durationMillis);
+  Array.reduce(result.taskOutputs, 0, (total, output) => total + output.durationMillis);
 
 const testCase = (options: {
   readonly name: string;
@@ -66,14 +66,14 @@ const testCase = (options: {
 }): string =>
   [
     `    <testcase name="${escapeXml(options.name)}" classname="${escapeXml(options.suite)}" time="${seconds(options.millis)}">`,
-    ...Arr.map(options.body, (line) => `      ${line}`),
+    ...Array.map(options.body, (line) => `      ${line}`),
     "    </testcase>",
   ].join("\n");
 
 const suiteOf = (result: Result.SuiteResult): Suite => {
-  const problems = Arr.map(result.cases, caseProblem);
+  const problems = Array.map(result.cases, caseProblem);
   const count = (tag: "failure" | "error"): number =>
-    Arr.countBy(problems, (found) => Option.exists(found, (entry) => entry.tag === tag));
+    Array.countBy(problems, (found) => Option.exists(found, (entry) => entry.tag === tag));
   return {
     name: result.suite,
     tests: result.cases.length,
@@ -81,16 +81,16 @@ const suiteOf = (result: Result.SuiteResult): Suite => {
     errors: count("error"),
     skipped: 0,
     seconds: result.durationMillis / 1000,
-    cases: Arr.map(Arr.zip(result.cases, problems), ([caseResult, found], index) =>
+    cases: Array.map(Array.zip(result.cases, problems), ([caseResult, found], index) =>
       testCase({
         name: `[${index}] ${caseLabel(caseResult)}`,
         suite: result.suite,
         millis: caseMillis(caseResult),
         body: [
-          ...Arr.map(Option.toArray(found), (entry) => entry.xml),
+          ...Array.map(Option.toArray(found), (entry) => entry.xml),
           element(
             "system-out",
-            Arr.map(
+            Array.map(
               caseResult.metrics,
               (metric) => `${metric.metric}: ${Result.formatSpread(metric.summary)}`,
             ).join("\n"),
@@ -132,17 +132,17 @@ const renderSuite = (suite: Suite): string =>
 const total = (
   suites: ReadonlyArray<Suite>,
   key: "tests" | "failures" | "errors" | "seconds",
-): number => Arr.reduce(suites, 0, (sum, suite) => sum + suite[key]);
+): number => Array.reduce(suites, 0, (sum, suite) => sum + suite[key]);
 
 export const renderJunit = (
   results: ReadonlyArray<Result.SuiteResult>,
   files: ReadonlyArray<FileOutcome> = [],
 ): string => {
-  const suites = Arr.appendAll(Arr.map(results, suiteOf), Arr.map(files, suiteOfFile));
+  const suites = Array.appendAll(Array.map(results, suiteOf), Array.map(files, suiteOfFile));
   return [
     XML_DECLARATION,
     `<testsuites tests="${total(suites, "tests")}" failures="${total(suites, "failures")}" errors="${total(suites, "errors")}" time="${total(suites, "seconds").toFixed(3)}">`,
-    ...Arr.map(suites, renderSuite),
+    ...Array.map(suites, renderSuite),
     "</testsuites>",
     "",
   ].join("\n");

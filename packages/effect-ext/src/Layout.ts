@@ -9,11 +9,11 @@
  * @since 0.1.0
  */
 import * as Panic from "./Panic.ts";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import { pipeArguments, type Pipeable } from "effect/Pipeable";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Kernel from "./internal/record.ts";
 
 /**
@@ -308,10 +308,10 @@ export type AnyStruct = Struct<any>;
  * @since 0.1.0
  * @category utils
  */
-export const alignUp = (n: number, align: number): number =>
+export const alignUp = (count: number, align: number): number =>
   // Arithmetic, not `& ~(align - 1)`: bitwise operators truncate to 32 bits,
   // so `alignUp(2 ** 31, 8)` was negative.
-  Math.ceil(n / align) * align;
+  Math.ceil(count / align) * align;
 
 /**
  * Defines a struct layout.
@@ -346,7 +346,7 @@ export const struct = <const F extends Fields>(
   options?: { readonly packed?: boolean },
 ): Struct<F> => {
   const packed = options?.packed ?? false;
-  const keys = R.keys(fields);
+  const keys = Record.keys(fields);
   const fieldAlign = (field: Any) => (packed ? 1 : field.align);
   const placed = keys.reduce(
     (acc, key) => {
@@ -359,7 +359,7 @@ export const struct = <const F extends Fields>(
         align: Math.max(acc.align, fieldAlign(field)),
       };
     },
-    { offsets: R.empty<string, number>(), end: 0, align: 1 },
+    { offsets: Record.empty<string, number>(), end: 0, align: 1 },
   );
   const offsets = placed.offsets;
   const self = Object.create(Proto);
@@ -434,7 +434,9 @@ export const array = <L extends Any, const N extends number>(
   self.align = element.align;
   self.size = stride * length;
   self.read = (view: DataView, byteOffset: number): Array<Type<L>> =>
-    Array.from({ length }, (_, i) => element.read(view, byteOffset + i * stride));
+    globalThis.Array.from({ length }, (_, index) =>
+      element.read(view, byteOffset + index * stride),
+    );
   self.write = (view: DataView, byteOffset: number, value: ReadonlyArray<Type<L>>) => {
     if (value.length !== length) {
       throw new Panic.InvalidArgumentError({
@@ -442,7 +444,7 @@ export const array = <L extends Any, const N extends number>(
         reason: `expected ${length} elements, received ${value.length}`,
       });
     }
-    value.forEach((item, i) => element.write(view, byteOffset + i * stride, item));
+    value.forEach((item, index) => element.write(view, byteOffset + index * stride, item));
   };
   return self;
 };
@@ -507,7 +509,7 @@ export const vector = <L extends Scalar32, const N extends 2 | 3 | 4>(
   self.size = alignUp(length * width, self.align);
   self.extent = length * width;
   self.read = (view: DataView, byteOffset: number): Array<number> =>
-    Array.from({ length }, (_, i) => element.read(view, byteOffset + i * width));
+    globalThis.Array.from({ length }, (_, index) => element.read(view, byteOffset + index * width));
   self.write = (view: DataView, byteOffset: number, value: ReadonlyArray<number>) => {
     if (value.length !== length) {
       throw new Panic.InvalidArgumentError({
@@ -515,7 +517,7 @@ export const vector = <L extends Scalar32, const N extends 2 | 3 | 4>(
         reason: `expected ${length} elements, received ${value.length}`,
       });
     }
-    value.forEach((x, i) => element.write(view, byteOffset + i * width, x));
+    value.forEach((xValue, index) => element.write(view, byteOffset + index * width, xValue));
   };
   return self;
 };
@@ -571,7 +573,9 @@ export const matrix = <L extends Scalar32, const C extends 2 | 3 | 4, const R ex
   self.align = column.align;
   self.size = stride * columns;
   self.read = (view: DataView, byteOffset: number): Array<number> =>
-    Array.from({ length: columns }, (_, c) => column.read(view, byteOffset + c * stride)).flat();
+    globalThis.Array.from({ length: columns }, (_, index) =>
+      column.read(view, byteOffset + index * stride),
+    ).flat();
   self.write = (view: DataView, byteOffset: number, value: ReadonlyArray<number>) => {
     if (value.length !== columns * rows) {
       throw new Panic.InvalidArgumentError({
@@ -579,8 +583,12 @@ export const matrix = <L extends Scalar32, const C extends 2 | 3 | 4, const R ex
         reason: `expected ${columns * rows} elements, received ${value.length}`,
       });
     }
-    Array.from({ length: columns }, (_, c) =>
-      column.write(view, byteOffset + c * stride, value.slice(c * rows, (c + 1) * rows)),
+    globalThis.Array.from({ length: columns }, (_, index) =>
+      column.write(
+        view,
+        byteOffset + index * stride,
+        value.slice(index * rows, (index + 1) * rows),
+      ),
     );
   };
   return self;
@@ -602,14 +610,19 @@ export const matrix = <L extends Scalar32, const C extends 2 | 3 | 4, const R ex
  * @category getters
  */
 export const extent = (layout: Any): number =>
-  P.hasProperty(layout, "extent") && P.isNumber(layout.extent) ? layout.extent : layout.size;
+  Predicate.hasProperty(layout, "extent") && Predicate.isNumber(layout.extent)
+    ? layout.extent
+    : layout.size;
 
 type AddressSpace = "storage" | "uniform";
 
-const isFixedArray = (u: Any): u is FixedArray<Any, number> => P.isTagged(u, "FixedArray");
-const isStructLayout = (u: Any): u is AnyStruct => P.isTagged(u, "Struct");
-const isWgslScalar = (u: Any): boolean =>
-  P.isTagged(u, "f32") || P.isTagged(u, "i32") || P.isTagged(u, "u32");
+const isFixedArray = (layout: Any): layout is FixedArray<Any, number> =>
+  Predicate.isTagged(layout, "FixedArray");
+const isStructLayout = (layout: Any): layout is AnyStruct => Predicate.isTagged(layout, "Struct");
+const isWgslScalar = (layout: Any): boolean =>
+  Predicate.isTagged(layout, "f32") ||
+  Predicate.isTagged(layout, "i32") ||
+  Predicate.isTagged(layout, "u32");
 
 const UNIFORM = "in a uniform buffer";
 
@@ -631,24 +644,24 @@ const uniformMemberIssues = (
     Option.filter(next, () => isStructLayout(field)),
     {
       onNone: () => [],
-      onSome: (n) =>
-        owner.offsets[n] - offset < room
-          ? [`.${n}: must start at least ${room} bytes after the struct ${key} ${UNIFORM}`]
+      onSome: (name) =>
+        owner.offsets[name] - offset < room
+          ? [`.${name}: must start at least ${room} bytes after the struct ${key} ${UNIFORM}`]
           : [],
     },
   );
-  return Arr.appendAll(misaligned, crowded);
+  return Array.appendAll(misaligned, crowded);
 };
 
 const structIssues = (layout: AnyStruct, path: string, space: AddressSpace): Array<string> => {
   if (layout.packed) return [`${path}: a packed struct has no WGSL layout`];
-  const keys = R.keys(layout.fields);
-  return Arr.flatMap(keys, (key, i) =>
-    Arr.appendAll(
+  const keys = Record.keys(layout.fields);
+  return Array.flatMap(keys, (key, index) =>
+    Array.appendAll(
       wgslIssuesAt(layout.fields[key], `${path}.${key}`, space),
       space === "uniform"
-        ? Arr.map(
-            uniformMemberIssues(layout, key, Arr.get(keys, i + 1)),
+        ? Array.map(
+            uniformMemberIssues(layout, key, Array.get(keys, index + 1)),
             (issue) => `${path}${issue}`,
           )
         : [],
@@ -657,13 +670,17 @@ const structIssues = (layout: AnyStruct, path: string, space: AddressSpace): Arr
 };
 
 const wgslIssuesAt = (layout: Any, path: string, space: AddressSpace): Array<string> => {
-  if (P.isTagged(layout, "Vector") || P.isTagged(layout, "Matrix") || isWgslScalar(layout)) {
+  if (
+    Predicate.isTagged(layout, "Vector") ||
+    Predicate.isTagged(layout, "Matrix") ||
+    isWgslScalar(layout)
+  ) {
     return [];
   }
   if (isStructLayout(layout)) return structIssues(layout, path, space);
   if (isFixedArray(layout)) {
     const stride = layout.element.size;
-    return Arr.appendAll(
+    return Array.appendAll(
       wgslIssuesAt(layout.element, `${path}[]`, space),
       space === "uniform" && stride % 16 !== 0
         ? [
@@ -711,7 +728,7 @@ export const wgslIssues = (layout: Any, addressSpace: AddressSpace): ReadonlyArr
  * @since 0.1.0
  * @category guards
  */
-export const isLayout = (u: unknown): u is Any => P.hasProperty(u, TypeId);
+export const isLayout = (input: unknown): input is Any => Predicate.hasProperty(input, TypeId);
 
 /**
  * @example
@@ -725,8 +742,10 @@ export const isLayout = (u: unknown): u is Any => P.hasProperty(u, TypeId);
  * @since 0.1.0
  * @category guards
  */
-export const isPrimitive = (u: unknown): u is AnyPrimitive =>
-  isLayout(u) && P.hasProperty(u, "TypedArray") && P.isFunction(u.TypedArray);
+export const isPrimitive = (input: unknown): input is AnyPrimitive =>
+  isLayout(input) &&
+  Predicate.hasProperty(input, "TypedArray") &&
+  Predicate.isFunction(input.TypedArray);
 
 /**
  * @example
@@ -741,4 +760,5 @@ export const isPrimitive = (u: unknown): u is AnyPrimitive =>
  * @since 0.1.0
  * @category guards
  */
-export const isStruct = (u: unknown): u is AnyStruct => isLayout(u) && P.isTagged(u, "Struct");
+export const isStruct = (input: unknown): input is AnyStruct =>
+  isLayout(input) && Predicate.isTagged(input, "Struct");

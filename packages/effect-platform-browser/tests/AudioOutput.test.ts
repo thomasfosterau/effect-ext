@@ -21,18 +21,18 @@ const eventually = <R>(
         ),
   );
 
-const isPlaying = Effect.flatMap(control, (c) => c.playing);
+const isPlaying = Effect.flatMap(control, (current) => current.playing);
 
 describe("AudioOutput", () => {
   it.effect("plays a clip to the end and revokes its URL", () =>
     Effect.gen(function* () {
       yield* AudioOutput.play(CLIP, "audio/mpeg");
-      const c = yield* control;
+      const currentControl = yield* control;
       expect({
         supported: (yield* AudioOutput.AudioOutput).supported,
-        played: yield* c.played,
-        open: yield* c.openUrls,
-        playing: yield* c.playing,
+        played: yield* currentControl.played,
+        open: yield* currentControl.openUrls,
+        playing: yield* currentControl.playing,
       }).toStrictEqual({
         supported: true,
         played: [{ mediaType: "audio/mpeg", byteLength: 3 }],
@@ -46,11 +46,11 @@ describe("AudioOutput", () => {
     Effect.gen(function* () {
       const fiber = yield* Effect.forkChild(AudioOutput.play(CLIP, "audio/wav"));
       yield* eventually(isPlaying);
-      const c = yield* control;
+      const currentControl = yield* control;
       expect(fiber.pollUnsafe()).toBeUndefined();
-      yield* c.finish;
+      yield* currentControl.finish;
       yield* Fiber.join(fiber);
-      expect(yield* c.openUrls).toBe(0);
+      expect(yield* currentControl.openUrls).toBe(0);
     }).pipe(Effect.provide(TestAudioOutput.layer({ hold: true }))),
   );
 
@@ -59,8 +59,11 @@ describe("AudioOutput", () => {
       const fiber = yield* Effect.forkChild(AudioOutput.play(CLIP, "audio/wav"));
       yield* eventually(isPlaying);
       yield* Fiber.interrupt(fiber);
-      const c = yield* control;
-      expect([yield* c.playing, yield* c.openUrls]).toStrictEqual([false, 0]);
+      const currentControl = yield* control;
+      expect([yield* currentControl.playing, yield* currentControl.openUrls]).toStrictEqual([
+        false,
+        0,
+      ]);
     }).pipe(Effect.provide(TestAudioOutput.layer({ hold: true }))),
   );
 
@@ -68,27 +71,30 @@ describe("AudioOutput", () => {
     Effect.gen(function* () {
       const fiber = yield* Effect.forkChild(Effect.flip(AudioOutput.play(CLIP, "audio/wav")));
       yield* eventually(isPlaying);
-      yield* Effect.flatMap(control, (c) => c.failCurrent);
+      yield* Effect.flatMap(control, (current) => current.failCurrent);
       expect((yield* Fiber.join(fiber)).reason).toBe("Failed");
-      expect(yield* Effect.flatMap(control, (c) => c.openUrls)).toBe(0);
+      expect(yield* Effect.flatMap(control, (current) => current.openUrls)).toBe(0);
     }).pipe(Effect.provide(TestAudioOutput.layer({ hold: true }))),
   );
 
   it.effect("maps play() rejections by name", () =>
     Effect.gen(function* () {
-      const c = yield* control;
+      const currentControl = yield* control;
       const refused = (name: string) =>
         Effect.andThen(
-          c.refuseNext(name),
-          Effect.map(Effect.flip(AudioOutput.play(CLIP, "audio/x-unknown")), (e) => e.reason),
+          currentControl.refuseNext(name),
+          Effect.map(
+            Effect.flip(AudioOutput.play(CLIP, "audio/x-unknown")),
+            (error) => error.reason,
+          ),
         );
       expect([
         yield* refused("NotAllowedError"),
         yield* refused("NotSupportedError"),
         yield* refused("AbortError"),
       ]).toStrictEqual(["NotAllowed", "NotSupported", "Failed"]);
-      expect(yield* c.openUrls).toBe(0);
-      expect((yield* c.played).length).toBe(3);
+      expect(yield* currentControl.openUrls).toBe(0);
+      expect((yield* currentControl.played).length).toBe(3);
     }).pipe(Effect.provide(TestAudioOutput.layer())),
   );
 

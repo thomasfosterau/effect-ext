@@ -11,7 +11,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Sse from "effect/encoding/Sse";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
@@ -251,7 +251,7 @@ describe("AiProvider.annotateCurrentSpan", () => {
         usage: { inputTokens: 4 },
       }).pipe(Effect.withSpan("embed"), Effect.provideService(Tracer.Tracer, tracer));
 
-      expect(R.fromEntries(spans[0]?.attributes ?? [])).toMatchObject({
+      expect(Record.fromEntries(spans[0]?.attributes ?? [])).toMatchObject({
         "gen_ai.provider.name": "cohere",
         "gen_ai.operation.name": "embeddings",
         "gen_ai.request.model": "embed-v4.0",

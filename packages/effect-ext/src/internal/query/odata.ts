@@ -5,10 +5,10 @@
  * `/` path separator is `Query`'s `.`, and `rel/any(x: …)` is an `Exists`.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import type * as Query from "../../Query.ts";
 import { RELATE_OPS, relateOp } from "./relate.ts";
@@ -67,7 +67,7 @@ type MakeCall = (field: string, value: string) => Query.Expr;
 /** The function `$filter` may call on a field and a value under a name. */
 const callNamed = (name: string): Option.Option<MakeCall> =>
   Option.orElse(
-    Option.map(R.get<string, Query.TextOp>(TEXT, name), (op): MakeCall => (field, value) => ({
+    Option.map(Record.get<string, Query.TextOp>(TEXT, name), (op): MakeCall => (field, value) => ({
       _tag: "Text",
       field,
       op,
@@ -75,7 +75,7 @@ const callNamed = (name: string): Option.Option<MakeCall> =>
     })),
     () =>
       Option.map(
-        R.get<string, Pick<Query.Relate, "relation" | "certainty">>(RELATE_OPS, name),
+        Record.get<string, Pick<Query.Relate, "relation" | "certainty">>(RELATE_OPS, name),
         (members): MakeCall =>
           (field, value) => ({ _tag: "Relate", field, ...members, value }),
       ),
@@ -83,10 +83,10 @@ const callNamed = (name: string): Option.Option<MakeCall> =>
 
 /** Splits `$filter` text into tokens, or names the offset of the first bad character. */
 const tokenize = (input: string): Result.Result<ReadonlyArray<Token>, string> => {
-  const matches = Arr.fromIterable(
+  const matches = Array.fromIterable(
     input.matchAll(/\s+|('(?:[^']|'')*')|([(),])|([^\s(),']+)|([\s\S])/g),
   );
-  return Arr.reduce(
+  return Array.reduce(
     matches,
     Result.succeed<Array<Token>>([]),
     (acc, match): Result.Result<Array<Token>, string> =>
@@ -111,21 +111,22 @@ const tokenize = (input: string): Result.Result<ReadonlyArray<Token>, string> =>
 
 const quote = (text: string): string => `"${text}"`;
 
-const at = (tokens: ReadonlyArray<Token>, i: number): Option.Option<Token> => Arr.get(tokens, i);
+const at = (tokens: ReadonlyArray<Token>, index: number): Option.Option<Token> =>
+  Array.get(tokens, index);
 
-const is = (tokens: ReadonlyArray<Token>, i: number, text: string): boolean =>
-  Option.exists(at(tokens, i), (token) => token.kind !== "string" && token.text === text);
+const is = (tokens: ReadonlyArray<Token>, index: number, text: string): boolean =>
+  Option.exists(at(tokens, index), (token) => token.kind !== "string" && token.text === text);
 
-const describe = (tokens: ReadonlyArray<Token>, i: number): string =>
-  Option.match(at(tokens, i), {
+const describe = (tokens: ReadonlyArray<Token>, index: number): string =>
+  Option.match(at(tokens, index), {
     onNone: () => "end of input",
     onSome: (token) => `${quote(token.text)} at ${token.offset}`,
   });
 
-const expectToken = (tokens: ReadonlyArray<Token>, i: number, text: string): Step<undefined> =>
-  is(tokens, i, text)
-    ? Result.succeed([undefined, i + 1])
-    : Result.fail(`expected ${quote(text)}, found ${describe(tokens, i)}`);
+const expectToken = (tokens: ReadonlyArray<Token>, index: number, text: string): Step<undefined> =>
+  is(tokens, index, text)
+    ? Result.succeed([undefined, index + 1])
+    : Result.fail(`expected ${quote(text)}, found ${describe(tokens, index)}`);
 
 const unquote = (text: string): string => text.slice(1, -1).replaceAll("''", "'");
 
@@ -136,33 +137,33 @@ const toPath = (ctx: Ctx, token: Token): Result.Result<string, string> => {
     onNone: () => Result.succeed(segments),
     onSome: (variable) =>
       segments[0] === variable && segments.length > 1
-        ? Result.succeed(Arr.drop(segments, 1))
+        ? Result.succeed(Array.drop(segments, 1))
         : Result.fail(
             `inside a lambda a path starts with ${quote(`${variable}/`)}, found ${quote(token.text)} at ${token.offset}`,
           ),
   });
   return Result.flatMap(relative, (rest) =>
-    Arr.some(rest, (segment) => segment === "")
+    Array.some(rest, (segment) => segment === "")
       ? Result.fail(`malformed path ${quote(token.text)} at ${token.offset}`)
       : Result.succeed(rest.join(".")),
   );
 };
 
-const identifier: Parser<string> = (ctx, i) =>
+const identifier: Parser<string> = (ctx, index) =>
   Option.match(
-    Option.filter(at(ctx.tokens, i), (token) => token.kind === "word"),
+    Option.filter(at(ctx.tokens, index), (token) => token.kind === "word"),
     {
-      onNone: () => Result.fail(`expected a field name, found ${describe(ctx.tokens, i)}`),
-      onSome: (token) => Result.map(toPath(ctx, token), (path) => [path, i + 1] as const),
+      onNone: () => Result.fail(`expected a field name, found ${describe(ctx.tokens, index)}`),
+      onSome: (token) => Result.map(toPath(ctx, token), (path) => [path, index + 1] as const),
     },
   );
 
 /** A literal: a quoted string, or a bare word (`null` is `None`). */
-const literal = (tokens: ReadonlyArray<Token>, i: number): Step<Option.Option<string>> =>
+const literal = (tokens: ReadonlyArray<Token>, index: number): Step<Option.Option<string>> =>
   Option.match(
-    Option.filter(at(tokens, i), (token) => token.kind !== "punct"),
+    Option.filter(at(tokens, index), (token) => token.kind !== "punct"),
     {
-      onNone: () => Result.fail(`expected a value, found ${describe(tokens, i)}`),
+      onNone: () => Result.fail(`expected a value, found ${describe(tokens, index)}`),
       onSome: (token) =>
         Result.succeed([
           token.kind === "string"
@@ -170,7 +171,7 @@ const literal = (tokens: ReadonlyArray<Token>, i: number): Step<Option.Option<st
             : token.text === "null"
               ? Option.none()
               : Option.some(token.text),
-          i + 1,
+          index + 1,
         ]),
     },
   );
@@ -178,52 +179,56 @@ const literal = (tokens: ReadonlyArray<Token>, i: number): Step<Option.Option<st
 const listRest = (
   tokens: ReadonlyArray<Token>,
   acc: ReadonlyArray<string>,
-  i: number,
+  index: number,
 ): Step<ReadonlyArray<string>> =>
-  Result.flatMap(literal(tokens, i), ([value, j]) =>
+  Result.flatMap(literal(tokens, index), ([value, innerIndex]) =>
     Option.match(value, {
-      onNone: () => Result.fail(`null is not allowed in a list, at ${describe(tokens, i)}`),
+      onNone: () => Result.fail(`null is not allowed in a list, at ${describe(tokens, index)}`),
       onSome: (text) =>
-        is(tokens, j, ",")
-          ? listRest(tokens, [...acc, text], j + 1)
-          : Result.map(expectToken(tokens, j, ")"), ([, k]) => [[...acc, text], k] as const),
+        is(tokens, innerIndex, ",")
+          ? listRest(tokens, [...acc, text], innerIndex + 1)
+          : Result.map(
+              expectToken(tokens, innerIndex, ")"),
+              ([, position]) => [[...acc, text], position] as const,
+            ),
     }),
   );
 
 /** `name(field, value)`, from its opening parenthesis, as the node `make` builds. */
-const call = (ctx: Ctx, i: number, name: string, make: MakeCall): Step<Query.Expr> =>
+const call = (ctx: Ctx, index: number, name: string, make: MakeCall): Step<Query.Expr> =>
   Result.gen(function* () {
     const { tokens } = ctx;
-    const [, a] = yield* expectToken(tokens, i, "(");
-    const [field, b] = yield* identifier(ctx, a);
-    const [, c] = yield* expectToken(tokens, b, ",");
-    const [value, d] = yield* literal(tokens, c);
-    const [, e] = yield* expectToken(tokens, d, ")");
+    const [, first] = yield* expectToken(tokens, index, "(");
+    const [field, second] = yield* identifier(ctx, first);
+    const [, third] = yield* expectToken(tokens, second, ",");
+    const [value, delta] = yield* literal(tokens, third);
+    const [, end] = yield* expectToken(tokens, delta, ")");
     const text = yield* Option.match(value, {
       onNone: () => Result.fail(`${name} needs a string, not null`),
       onSome: (string) => Result.succeed(string),
     });
-    return [make(field, text), e] as const;
+
+    return [make(field, text), end] as const;
   });
 
-const comparison: Parser<Query.Expr> = (ctx, i) =>
+const comparison: Parser<Query.Expr> = (ctx, index) =>
   Result.gen(function* () {
     const { tokens } = ctx;
-    const [field, a] = yield* identifier(ctx, i);
-    if (is(tokens, a, "in")) {
-      const [, b] = yield* expectToken(tokens, a + 1, "(");
-      const [values, c] = yield* listRest(tokens, [], b);
-      return [{ _tag: "In", field, values }, c] as const;
+    const [field, first] = yield* identifier(ctx, index);
+    if (is(tokens, first, "in")) {
+      const [, amount] = yield* expectToken(tokens, first + 1, "(");
+      const [values, third] = yield* listRest(tokens, [], amount);
+      return [{ _tag: "In", field, values }, third] as const;
     }
     const opWord = Option.getOrElse(
-      Option.map(at(tokens, a), (token) => token.text),
+      Option.map(at(tokens, first), (token) => token.text),
       () => "",
     );
-    const op = yield* Option.match(R.get<string, Query.CompareOp>(COMPARE, opWord), {
-      onNone: () => Result.fail(`expected an operator, found ${describe(tokens, a)}`),
+    const op = yield* Option.match(Record.get<string, Query.CompareOp>(COMPARE, opWord), {
+      onNone: () => Result.fail(`expected an operator, found ${describe(tokens, first)}`),
       onSome: (compareOp) => Result.succeed(compareOp),
     });
-    const [value, b] = yield* literal(tokens, a + 1);
+    const [value, second] = yield* literal(tokens, first + 1);
     const node = yield* Option.match(value, {
       onSome: (text): Result.Result<Query.Expr, string> =>
         Result.succeed({ _tag: "Compare", field, op, value: text }),
@@ -238,27 +243,28 @@ const comparison: Parser<Query.Expr> = (ctx, i) =>
           Match.orElse(() => Result.fail(`${opWord} cannot compare with null`)),
         ),
     });
-    return [node, b] as const;
+
+    return [node, second] as const;
   });
 
 /** The `x:` that opens a lambda's body, written `x:` or `x :`. */
-const lambdaVariable: Parser<string> = (ctx, i) => {
+const lambdaVariable: Parser<string> = (ctx, index) => {
   const { tokens } = ctx;
-  const word = Option.filter(at(tokens, i), (token) => token.kind === "word");
+  const word = Option.filter(at(tokens, index), (token) => token.kind === "word");
   const joined = Option.flatMap(word, (token) =>
     Option.fromNullOr(/^(.*):$/.exec(token.text)?.[1] ?? null),
   );
   const [variable, next] = Option.match(joined, {
-    onSome: (name) => [Option.some(name), i + 1] as const,
+    onSome: (name) => [Option.some(name), index + 1] as const,
     onNone: () =>
-      is(tokens, i + 1, ":")
-        ? ([Option.map(word, (token) => token.text), i + 2] as const)
-        : ([Option.none<string>(), i] as const),
+      is(tokens, index + 1, ":")
+        ? ([Option.map(word, (token) => token.text), index + 2] as const)
+        : ([Option.none<string>(), index] as const),
   });
   return Option.match(
     Option.filter(variable, (name) => VARIABLE.test(name)),
     {
-      onNone: () => Result.fail(`expected a lambda variable, found ${describe(tokens, i)}`),
+      onNone: () => Result.fail(`expected a lambda variable, found ${describe(tokens, index)}`),
       onSome: (name) => Result.succeed([name, next] as const),
     },
   );
@@ -267,19 +273,20 @@ const lambdaVariable: Parser<string> = (ctx, i) => {
 /** `rel/any()`, `rel/any(x: body)` or `rel/all(x: body)`, after the path token. */
 const lambda = (
   ctx: Ctx,
-  i: number,
+  index: number,
   relationship: string,
   quantifier: "any" | "all",
 ): Step<Query.Expr> =>
   Result.gen(function* () {
     const { tokens } = ctx;
-    const [, a] = yield* expectToken(tokens, i, "(");
-    if (quantifier === "any" && is(tokens, a, ")")) {
-      return [{ _tag: "Exists", relationship, filter: { _tag: "All" } }, a + 1] as const;
+    const [, first] = yield* expectToken(tokens, index, "(");
+    if (quantifier === "any" && is(tokens, first, ")")) {
+      return [{ _tag: "Exists", relationship, filter: { _tag: "All" } }, first + 1] as const;
     }
-    const [variable, b] = yield* lambdaVariable(ctx, a);
-    const [body, c] = yield* or({ tokens, variable: Option.some(variable) }, b);
-    const [, d] = yield* expectToken(tokens, c, ")");
+    const [variable, second] = yield* lambdaVariable(ctx, first);
+    const [body, third] = yield* or({ tokens, variable: Option.some(variable) }, second);
+    const [, delta] = yield* expectToken(tokens, third, ")");
+
     const node: Query.Expr =
       quantifier === "any"
         ? { _tag: "Exists", relationship, filter: body }
@@ -288,19 +295,19 @@ const lambda = (
             _tag: "Not",
             filter: { _tag: "Exists", relationship, filter: { _tag: "Not", filter: body } },
           };
-    return [node, d] as const;
+    return [node, delta] as const;
   });
 
-const primary: Parser<Query.Expr> = (ctx, i) => {
+const primary: Parser<Query.Expr> = (ctx, index) => {
   const { tokens } = ctx;
-  if (is(tokens, i, "(")) {
-    return Result.flatMap(or(ctx, i + 1), ([node, j]) =>
-      Result.map(expectToken(tokens, j, ")"), ([, k]) => [node, k] as const),
+  if (is(tokens, index, "(")) {
+    return Result.flatMap(or(ctx, index + 1), ([node, innerIndex]) =>
+      Result.map(expectToken(tokens, innerIndex, ")"), ([, position]) => [node, position] as const),
     );
   }
   const word = Option.filter(
-    at(tokens, i),
-    (token) => token.kind === "word" && is(tokens, i + 1, "("),
+    at(tokens, index),
+    (token) => token.kind === "word" && is(tokens, index + 1, "("),
   );
   const quantified = Option.flatMap(word, (token) =>
     Option.map(Option.fromNullOr(LAMBDA.exec(token.text)), (match) => ({
@@ -313,39 +320,47 @@ const primary: Parser<Query.Expr> = (ctx, i) => {
       Result.flatMap(toPath(ctx, token), (relationship) =>
         relationship.includes(".")
           ? Result.fail(`a lambda crosses one relationship, found ${quote(token.text)}`)
-          : lambda(ctx, i + 1, relationship, quantifier),
+          : lambda(ctx, index + 1, relationship, quantifier),
       ),
     onNone: () =>
       Option.match(
         Option.flatMap(word, (token) =>
-          Option.map(callNamed(token.text), (make) => call(ctx, i + 1, token.text, make)),
+          Option.map(callNamed(token.text), (make) => call(ctx, index + 1, token.text, make)),
         ),
         {
-          onNone: () => comparison(ctx, i),
+          onNone: () => comparison(ctx, index),
           onSome: (step) => step,
         },
       ),
   });
 };
 
-const unary: Parser<Query.Expr> = (ctx, i) =>
-  is(ctx.tokens, i, "not")
-    ? Result.map(unary(ctx, i + 1), ([filter, j]) => [{ _tag: "Not", filter }, j] as const)
-    : primary(ctx, i);
+const unary: Parser<Query.Expr> = (ctx, index) =>
+  is(ctx.tokens, index, "not")
+    ? Result.map(
+        unary(ctx, index + 1),
+        ([filter, innerIndex]) => [{ _tag: "Not", filter }, innerIndex] as const,
+      )
+    : primary(ctx, index);
 
 const chain =
   (keyword: "and" | "or", operand: Parser<Query.Expr>): Parser<Query.Expr> =>
-  (ctx, i) => {
-    const rest = (acc: Arr.NonEmptyReadonlyArray<Query.Expr>, j: number): Step<Query.Expr> =>
-      is(ctx.tokens, j, keyword)
-        ? Result.flatMap(operand(ctx, j + 1), ([node, k]) => rest(Arr.append(acc, node), k))
+  (ctx, index) => {
+    const rest = (
+      acc: Array.NonEmptyReadonlyArray<Query.Expr>,
+      innerIndex: number,
+    ): Step<Query.Expr> =>
+      is(ctx.tokens, innerIndex, keyword)
+        ? Result.flatMap(operand(ctx, innerIndex + 1), ([node, position]) =>
+            rest(Array.append(acc, node), position),
+          )
         : Result.succeed([
             acc.length === 1
-              ? Arr.headNonEmpty(acc)
+              ? Array.headNonEmpty(acc)
               : { _tag: keyword === "and" ? "And" : "Or", filters: acc },
-            j,
+            innerIndex,
           ]);
-    return Result.flatMap(operand(ctx, i), ([first, j]) => rest([first], j));
+    return Result.flatMap(operand(ctx, index), ([first, innerIndex]) => rest([first], innerIndex));
   };
 
 const and = chain("and", unary);
@@ -354,11 +369,11 @@ const or: Parser<Query.Expr> = chain("or", and);
 /** Parses `$filter` text into a filter tree whose values are still strings. */
 export const parseFilter = (input: string): Result.Result<Query.Expr, string> =>
   Result.flatMap(tokenize(input), (tokens) =>
-    Arr.isReadonlyArrayNonEmpty(tokens)
-      ? Result.flatMap(or({ tokens, variable: Option.none() }, 0), ([node, i]) =>
-          i === tokens.length
+    Array.isReadonlyArrayNonEmpty(tokens)
+      ? Result.flatMap(or({ tokens, variable: Option.none() }, 0), ([node, index]) =>
+          index === tokens.length
             ? Result.succeed(node)
-            : Result.fail(`unexpected ${describe(tokens, i)}`),
+            : Result.fail(`unexpected ${describe(tokens, index)}`),
         )
       : Result.succeed({ _tag: "All" }),
   );
@@ -387,7 +402,7 @@ const print = (scope: Scope, expr: Query.Expr): string =>
     Compare: (node) =>
       `${path(scope, node.field)} ${COMPARE_WIRE[node.op]} ${printLiteral(String(node.value))}`,
     In: (node) =>
-      `${path(scope, node.field)} in (${Arr.map(node.values, (value) => printLiteral(String(value))).join(", ")})`,
+      `${path(scope, node.field)} in (${Array.map(node.values, (value) => printLiteral(String(value))).join(", ")})`,
     Text: (node) =>
       `${TEXT_WIRE[node.op]}(${path(scope, node.field)}, ${printLiteral(node.value)})`,
     Relate: (node) =>
@@ -400,8 +415,8 @@ const print = (scope: Scope, expr: Query.Expr): string =>
       const inner = { prefix: `${variable}/`, depth: scope.depth + 1 };
       return `${target}(${variable}: ${print(inner, node.filter)})`;
     },
-    And: (node) => Arr.map(node.filters, (child) => grouped(scope, child)).join(" and "),
-    Or: (node) => Arr.map(node.filters, (child) => grouped(scope, child)).join(" or "),
+    And: (node) => Array.map(node.filters, (child) => grouped(scope, child)).join(" and "),
+    Or: (node) => Array.map(node.filters, (child) => grouped(scope, child)).join(" or "),
     Not: (node) =>
       Match.value(node.filter).pipe(
         Match.tag("Present", (inner) => `${path(scope, inner.field)} eq null`),

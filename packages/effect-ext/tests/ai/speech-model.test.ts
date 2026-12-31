@@ -37,6 +37,7 @@ const makeStub = (
         return Stream.fromArray([new Uint8Array([1, 2]), new Uint8Array([3, 4])]);
       },
     });
+
     return { model, calls };
   });
 
@@ -52,6 +53,7 @@ describe("SpeechModel", () => {
           }),
         );
         const result = yield* model.generate({ text: "hello", voice: "nova", format: "mp3" });
+
         return { response: result, calls: stubCalls };
       });
 

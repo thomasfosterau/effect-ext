@@ -12,17 +12,17 @@ const Ping = Schema.Struct({ n: Schema.Finite });
 describe("WorkerMessaging", () => {
   it.effect("raw round-trips over a channel", () =>
     Effect.gen(function* () {
-      const [a, b] = yield* WorkerMessaging.channel;
-      const inbox = yield* WorkerMessaging.raw(b).subscribe;
-      yield* WorkerMessaging.raw(a).send({ x: 1 });
+      const [firstMessagePort, secondMessagePort] = yield* WorkerMessaging.channel;
+      const inbox = yield* WorkerMessaging.raw(secondMessagePort).subscribe;
+      yield* WorkerMessaging.raw(firstMessagePort).send({ x: 1 });
       expect(yield* Stream.runHead(inbox)).toEqual(Option.some({ x: 1 }));
     }).pipe(Effect.scoped),
   );
 
   it.effect("a clone failure is DataClone", () =>
     Effect.gen(function* () {
-      const [a] = yield* WorkerMessaging.channel;
-      const error = yield* Effect.flip(WorkerMessaging.raw(a).send(() => 1));
+      const [messagePort] = yield* WorkerMessaging.channel;
+      const error = yield* Effect.flip(WorkerMessaging.raw(messagePort).send(() => 1));
       expect(error.reason).toBe("DataClone");
       expect(error.message).toBe("postMessage failed: DataClone");
     }).pipe(Effect.scoped),
@@ -42,10 +42,10 @@ describe("WorkerMessaging", () => {
 
   it.effect("sendTransfer moves the buffer", () =>
     Effect.gen(function* () {
-      const [a, b] = yield* WorkerMessaging.channel;
-      const inbox = yield* WorkerMessaging.raw(b).subscribe;
+      const [firstMessagePort, secondMessagePort] = yield* WorkerMessaging.channel;
+      const inbox = yield* WorkerMessaging.raw(secondMessagePort).subscribe;
       const buffer = new ArrayBuffer(8);
-      yield* WorkerMessaging.raw(a).sendTransfer(buffer, [buffer]);
+      yield* WorkerMessaging.raw(firstMessagePort).sendTransfer(buffer, [buffer]);
       expect(buffer.byteLength).toBe(0);
       const received = yield* Stream.runHead(inbox);
       expect(
@@ -56,10 +56,15 @@ describe("WorkerMessaging", () => {
 
   it.effect("endpoint decodes, and drops what does not decode", () =>
     Effect.gen(function* () {
-      const [a, b] = yield* WorkerMessaging.channel;
-      const inbox = yield* WorkerMessaging.endpoint(b, { send: Ping, receive: Ping }).subscribe;
-      yield* WorkerMessaging.raw(a).send({ n: "not a number" });
-      yield* WorkerMessaging.endpoint(a, { send: Ping, receive: Ping }).send({ n: 2 });
+      const [firstMessagePort, secondMessagePort] = yield* WorkerMessaging.channel;
+      const inbox = yield* WorkerMessaging.endpoint(secondMessagePort, {
+        send: Ping,
+        receive: Ping,
+      }).subscribe;
+      yield* WorkerMessaging.raw(firstMessagePort).send({ n: "not a number" });
+      yield* WorkerMessaging.endpoint(firstMessagePort, { send: Ping, receive: Ping }).send({
+        n: 2,
+      });
       expect(yield* Stream.runHead(inbox)).toEqual(Option.some({ n: 2 }));
     }).pipe(Effect.scoped),
   );
@@ -67,10 +72,15 @@ describe("WorkerMessaging", () => {
   it.effect("endpoint transfers what the schema collects", () =>
     Effect.gen(function* () {
       const Bytes = Schema.Struct({ bytes: Transferable.Uint8Array });
-      const [a, b] = yield* WorkerMessaging.channel;
-      const inbox = yield* WorkerMessaging.endpoint(b, { send: Bytes, receive: Bytes }).subscribe;
+      const [firstMessagePort, secondMessagePort] = yield* WorkerMessaging.channel;
+      const inbox = yield* WorkerMessaging.endpoint(secondMessagePort, {
+        send: Bytes,
+        receive: Bytes,
+      }).subscribe;
       const bytes = new Uint8Array([1, 2, 3]);
-      yield* WorkerMessaging.endpoint(a, { send: Bytes, receive: Bytes }).send({ bytes });
+      yield* WorkerMessaging.endpoint(firstMessagePort, { send: Bytes, receive: Bytes }).send({
+        bytes,
+      });
       expect(bytes.byteLength).toBe(0);
       const received = yield* Stream.runHead(inbox);
       expect(Option.map(received, (value) => Array.from(value.bytes))).toEqual(

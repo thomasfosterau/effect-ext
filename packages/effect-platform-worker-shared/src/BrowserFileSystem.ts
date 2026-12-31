@@ -16,7 +16,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -25,7 +25,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import { type PlatformError, badArgument, systemError } from "effect/PlatformError";
 import type { SystemErrorTag } from "effect/PlatformError";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
 import type * as Scope from "effect/Scope";
@@ -155,9 +155,10 @@ const REASONS: ReadonlyArray<readonly [string, SystemErrorTag]> = [
 ];
 
 const tagOf = (cause: unknown): SystemErrorTag => {
-  const name = P.hasProperty(cause, "name") && P.isString(cause.name) ? cause.name : "";
+  const name =
+    Predicate.hasProperty(cause, "name") && Predicate.isString(cause.name) ? cause.name : "";
   return Option.match(
-    Arr.findFirst(REASONS, ([known]) => known === name),
+    Array.findFirst(REASONS, ([known]) => known === name),
     { onNone: () => "Unknown", onSome: ([, tag]) => tag },
   );
 };
@@ -171,7 +172,9 @@ const failure =
       method,
       pathOrDescriptor: path,
       description:
-        P.hasProperty(cause, "message") && P.isString(cause.message) ? cause.message : "",
+        Predicate.hasProperty(cause, "message") && Predicate.isString(cause.message)
+          ? cause.message
+          : "",
       cause,
     });
 
@@ -209,9 +212,9 @@ const callSync = <A>(method: string, path: string, run: () => A) =>
  * @category utils
  */
 export const segments = (path: string): ReadonlyArray<string> =>
-  Arr.reduce(path.split("/"), Arr.empty<string>(), (parts, part) => {
+  Array.reduce(path.split("/"), Array.empty<string>(), (parts, part) => {
     if (part === "" || part === ".") return parts;
-    return part === ".." ? Arr.dropRight(parts, 1) : Arr.append(parts, part);
+    return part === ".." ? Array.dropRight(parts, 1) : Array.append(parts, part);
   });
 
 const join = (parts: ReadonlyArray<string>): string => `/${parts.join("/")}`;
@@ -233,7 +236,7 @@ const edit = (
 const tempName = (prefix: string | undefined, suffix: string | undefined) =>
   Effect.map(
     Random.nextIntBetween(0, 2 ** 31),
-    (n) => `${prefix ?? "tmp-"}${n.toString(36)}${suffix ?? ""}`,
+    (count) => `${prefix ?? "tmp-"}${count.toString(36)}${suffix ?? ""}`,
   );
 
 /**
@@ -268,18 +271,18 @@ export const make = (
 
   /** The parent directory and the last segment; the root has no name to split off. */
   const split = (method: string, path: string) =>
-    Option.match(Arr.last(segments(path)), {
+    Option.match(Array.last(segments(path)), {
       onNone: () =>
         Effect.fail(badArgument({ module: MODULE, method, description: `${path} names the root` })),
       onSome: (name) =>
-        Effect.map(directoryAt(method, Arr.dropRight(segments(path), 1)), (parent) => ({
+        Effect.map(directoryAt(method, Array.dropRight(segments(path), 1)), (parent) => ({
           parent,
           name,
         })),
     });
 
   const resolve = (method: string, path: string): Effect.Effect<Resolved, PlatformError> =>
-    Arr.isReadonlyArrayEmpty(segments(path))
+    Array.isReadonlyArrayEmpty(segments(path))
       ? Effect.succeed({ kind: "directory", handle: root })
       : Effect.flatMap(split(method, path), ({ parent, name }) =>
           call(method, path, () => parent.getFileHandle(name)).pipe(
@@ -297,7 +300,7 @@ export const make = (
 
   const listing = (method: string, path: string, directory: DirectoryHandleLike) =>
     Stream.runCollect(Stream.fromAsyncIterable(directory.entries(), failure(method, path))).pipe(
-      Effect.map((entries) => Arr.map(entries, ([, entry]) => entry)),
+      Effect.map((entries) => Array.map(entries, ([, entry]) => entry)),
     );
 
   const fileOf = (method: string, path: string) =>
@@ -422,7 +425,7 @@ export const make = (
                     : Effect.succeed([`${prefix}${entry.name}`]),
                 { concurrency: 1 },
               ),
-              Arr.flatten,
+              Array.flatten,
             ),
           ),
     );
@@ -435,6 +438,7 @@ export const make = (
       const parent = segments(options?.directory ?? "/tmp");
       const name = yield* tempName(options?.prefix, undefined);
       yield* directoryAt("makeTempDirectory", [...parent, name], true);
+
       return join([...parent, name]);
     });
 
@@ -448,6 +452,7 @@ export const make = (
       yield* directoryAt("makeTempFile", parent, true);
       const path = join([...parent, yield* tempName(options?.prefix, options?.suffix)]);
       yield* writeFile(path, new Uint8Array(), "wx");
+
       return path;
     });
 
@@ -494,7 +499,7 @@ export const make = (
         resolved.kind === "file"
           ? fail("readDirectoryEntries", path, "BadResource", `${path} is a file`)
           : Effect.map(listing("readDirectoryEntries", path, resolved.handle), (entries) =>
-              Arr.map(entries, (entry): FileSystem.DirectoryEntry => ({
+              Array.map(entries, (entry): FileSystem.DirectoryEntry => ({
                 name: entry.name,
                 type: entry.kind === "file" ? "File" : "Directory",
               })),
@@ -522,6 +527,7 @@ export const make = (
       }
       if (flag.startsWith("w")) yield* edit("open", path, handle, false, async () => {});
       const position = yield* Ref.make(0);
+
       const size = call("open", path, async () => (await handle.getFile()).size);
       const readAt = (buffer: Uint8Array, at: number) =>
         call("read", path, async () => {
@@ -533,7 +539,9 @@ export const make = (
       const readInto = (buffer: Uint8Array, options?: FileSystem.File.ReadOptions) =>
         options?.position === undefined
           ? Effect.flatMap(Ref.get(position), (at) =>
-              Effect.tap(readAt(buffer, at), (count) => Ref.update(position, (p) => p + count)),
+              Effect.tap(readAt(buffer, at), (count) =>
+                Ref.update(position, (value) => value + count),
+              ),
             )
           : readAt(buffer, Number(options.position));
       const write = (buffer: Uint8Array) =>
@@ -544,6 +552,7 @@ export const make = (
             await writable.write(Uint8Array.from(buffer));
           });
           yield* Ref.set(position, at + buffer.length);
+
           return buffer.length;
         });
       return {
@@ -559,8 +568,8 @@ export const make = (
         readAlloc: (count, options) =>
           Effect.suspend(() => {
             const buffer = new Uint8Array(count);
-            return Effect.map(readInto(buffer, options), (n) =>
-              n === 0 ? Option.none() : Option.some(buffer.subarray(0, n)),
+            return Effect.map(readInto(buffer, options), (total) =>
+              total === 0 ? Option.none() : Option.some(buffer.subarray(0, total)),
             );
           }),
         truncate: (length) =>
@@ -589,12 +598,15 @@ function openSync(
     );
     if (flag.startsWith("w")) yield* callSync("open", path, () => access.truncate(0));
     const position = yield* Ref.make(0);
+
     const readAt = (buffer: Uint8Array, at: number) =>
       callSync("read", path, () => access.read(buffer, { at }));
     const readInto = (buffer: Uint8Array, options?: FileSystem.File.ReadOptions) =>
       options?.position === undefined
         ? Effect.flatMap(Ref.get(position), (at) =>
-            Effect.tap(readAt(buffer, at), (count) => Ref.update(position, (p) => p + count)),
+            Effect.tap(readAt(buffer, at), (count) =>
+              Ref.update(position, (value) => value + count),
+            ),
           )
         : readAt(buffer, Number(options.position));
     const write = (buffer: Uint8Array) =>
@@ -604,6 +616,7 @@ function openSync(
           : yield* Ref.get(position);
         const written = yield* callSync("write", path, () => access.write(buffer, { at }));
         yield* Ref.set(position, at + written);
+
         return written;
       });
     return {
@@ -622,8 +635,8 @@ function openSync(
       readAlloc: (count, options) =>
         Effect.suspend(() => {
           const buffer = new Uint8Array(count);
-          return Effect.map(readInto(buffer, options), (n) =>
-            n === 0 ? Option.none() : Option.some(buffer.subarray(0, n)),
+          return Effect.map(readInto(buffer, options), (total) =>
+            total === 0 ? Option.none() : Option.some(buffer.subarray(0, total)),
           );
         }),
       truncate: (length) => callSync("truncate", path, () => access.truncate(length ?? 0)),
@@ -763,6 +776,7 @@ function layerOpfs(
       }
       const storage = scope.navigator?.storage;
       const root = yield* call("layer", "/", () => getDirectory.value.call(storage));
+
       return layerHandle(root, options);
     }),
   );

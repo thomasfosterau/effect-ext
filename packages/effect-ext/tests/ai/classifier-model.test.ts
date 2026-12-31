@@ -45,10 +45,12 @@ const makeStub = (
               reason: new AiError.UnknownError({ description: "stubbed failure" }),
             });
           }
+
           calls.push(options);
           return behaviour.respond(options);
         }),
     });
+
     return { model, calls };
   });
 
@@ -90,6 +92,7 @@ describe("ClassifierModel", () => {
           }),
         });
         yield* model.classify({ inputs: ["x"], labels: ["a", "b"] });
+
         return stubCalls;
       });
 
@@ -104,6 +107,7 @@ describe("ClassifierModel", () => {
           respond: () => ({ classifications: [], usage: { inputTokens: 1 } }),
         });
         const result = yield* model.classify({ inputs: [] });
+
         return { response: result, callCount: calls.length };
       });
 

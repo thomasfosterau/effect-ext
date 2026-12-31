@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import { installGlobals } from "../../effect-platform-worker-shared/tests/globals.ts";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -405,7 +405,7 @@ describe("Browser.layer over a page's globals", () => {
         recordedStream: recorded[0] === stream,
         recordedOptions: recorded[1],
         spoken: utterances,
-        played: Arr.map(playedUrls, (url) => url.startsWith("blob:")),
+        played: Array.map(playedUrls, (url) => url.startsWith("blob:")),
         heard: yield* SpeechRecognition.once(),
         passkey: yield* Effect.flip(
           Credentials.register(
@@ -420,14 +420,17 @@ describe("Browser.layer over a page's globals", () => {
         capabilities: yield* Credentials.capabilities,
         storedPassword: yield* Effect.map(
           Credentials.storePassword({ id: "ada", password: "pw" }),
-          () => Arr.map(stored, (credential) => ({ ...credential })),
+          () => Array.map(stored, (credential) => ({ ...credential })),
         ),
         signIns: yield* Effect.map(Credentials.Credentials, (credentials) => [
           credentials.passwordsSupported,
           credentials.identitySupported,
         ]),
         frame: yield* Frames.next,
-        tick: Arr.map(yield* Stream.runCollect(Stream.take(Frames.ticks, 1)), (tick) => tick.time),
+        tick: Array.map(
+          yield* Stream.runCollect(Stream.take(Frames.ticks, 1)),
+          (tick) => tick.time,
+        ),
         idle: Duration.toMillis((yield* Frames.idle({ timeout: "1 second" })).timeRemaining),
         abandonedIdle: yield* Effect.flatMap(Effect.forkChild(Frames.idle()), (fiber) =>
           Effect.andThen(Effect.yieldNow, Fiber.interrupt(fiber)),
@@ -482,7 +485,7 @@ describe("Browser.layer over a page's globals", () => {
       const [launch] = yield* Stream.runCollect(Stream.take(InstalledApp.launches, 1));
       expect({
         supported: app.supported,
-        related: Arr.map(yield* InstalledApp.relatedApps, (related) => related.id),
+        related: Array.map(yield* InstalledApp.relatedApps, (related) => related.id),
         launched: Option.map(launch.targetUrl, (url) => url.pathname),
         installable: yield* Stream.runCollect(Stream.take(InstalledApp.installable, 1)),
       }).toStrictEqual({
@@ -570,7 +573,7 @@ describe("Browser.layer over a page's globals", () => {
   it.effect("wires the input devices to the window and the navigator", () =>
     Effect.gen(function* () {
       expect({
-        pads: Arr.map(yield* Gamepads.connected, ({ id }) => id),
+        pads: Array.map(yield* Gamepads.connected, ({ id }) => id),
         layout: HashMap.toEntries(yield* Keyboard.layoutMap),
         motion: (yield* Motion.Motion).supported,
         permission: yield* Motion.requestPermission,

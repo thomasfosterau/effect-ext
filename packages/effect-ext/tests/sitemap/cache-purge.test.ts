@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
@@ -47,19 +47,20 @@ const runLogging = <A>(effect: Effect.Effect<A>) =>
       Effect.provide(Logger.layer([capture])),
       Effect.provideService(References.MinimumLogLevel, "All"),
     );
+
     return { value, lines };
   });
 
 describe("makePurgeTagsForResourceType", () => {
   it("tags a sitemap-eligible type with sitemap + feed", () => {
-    expect(Arr.map(["posts", "notes", "people", "projects"], purgeTagsForResourceType)).toEqual(
-      Arr.replicate([SITEMAP_CACHE_TAG, FEED_CACHE_TAG], 4),
+    expect(Array.map(["posts", "notes", "people", "projects"], purgeTagsForResourceType)).toEqual(
+      Array.replicate([SITEMAP_CACHE_TAG, FEED_CACHE_TAG], 4),
     );
   });
 
   it("returns no tags for a resource type outside both surfaces", () => {
     expect(
-      Arr.map(["comments", "session", "", "not-a-real-type"], purgeTagsForResourceType),
+      Array.map(["comments", "session", "", "not-a-real-type"], purgeTagsForResourceType),
     ).toEqual([[], [], [], []]);
   });
 

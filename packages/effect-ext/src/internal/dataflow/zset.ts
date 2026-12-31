@@ -1,8 +1,8 @@
 // Multisets with signed multiplicities (Z-sets) keyed by `Equal`, and the
 // sorted-run kernel behind a windowed query.
 
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import type * as Order from "effect/Order";
@@ -21,11 +21,11 @@ export const add = (zset: ZSet, record: unknown, diff: number): number => {
 };
 
 export const addAll = (zset: ZSet, updates: ReadonlyArray<Update>): void =>
-  Arr.forEach(updates, ([record, diff]) => {
+  Array.forEach(updates, ([record, diff]) => {
     add(zset, record, diff);
   });
 
-export const entries = (zset: ZSet): Array<Update> => Arr.fromIterable(zset);
+export const entries = (zset: ZSet): Array<Update> => Array.fromIterable(zset);
 
 /** Sums the diffs of equal records and drops the ones that cancel. */
 export const consolidate = (updates: ReadonlyArray<Update>): Array<Update> => {
@@ -35,7 +35,7 @@ export const consolidate = (updates: ReadonlyArray<Update>): Array<Update> => {
 };
 
 export const negate = (updates: ReadonlyArray<Update>): Array<Update> =>
-  Arr.map(updates, ([record, diff]) => [record, -diff] as const);
+  Array.map(updates, ([record, diff]) => [record, -diff] as const);
 
 // The first index in [lo, hi) whose element `stop` accepts, `hi` when none:
 // `stop` must be false up to some index and true from it on.
@@ -63,7 +63,7 @@ export const insertSorted = (
   count: number,
 ): void => {
   const at = partition(sorted, (element) => order(element, record) > 0, 0, sorted.length);
-  sorted.splice(at, 0, ...Arr.makeBy(count, () => record));
+  sorted.splice(at, 0, ...Array.makeBy(count, () => record));
 };
 
 /** Removes up to `count` copies of `record`, the earliest-arrived first. */
@@ -77,7 +77,7 @@ export const removeSorted = (
   const lo = partition(sorted, (element) => order(element, record) >= 0, 0, sorted.length);
   const hi = partition(sorted, (element) => order(element, record) > 0, lo, sorted.length);
   Option.match(
-    Arr.findFirstIndex(sorted.slice(lo, hi), (element) => Eq.equals(element, record)),
+    Array.findFirstIndex(sorted.slice(lo, hi), (element) => Equal.equals(element, record)),
     {
       onNone: () => undefined,
       onSome: (index) => {

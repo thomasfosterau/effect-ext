@@ -136,6 +136,7 @@ const logged = (reports: ReadonlyArray<Reporting.ReportLike>, options?: Reportin
       Effect.provideService(Reporting.Reporting, agent(reports).service),
       Effect.provide(Logger.layer([logger])),
     );
+
     return lines;
   });
 

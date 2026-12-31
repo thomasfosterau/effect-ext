@@ -8,12 +8,12 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import {
   type EntryLike,
   type EntryListLike,
@@ -136,15 +136,15 @@ export const make = (options?: Options): Fixture => {
 
   const add = (entries: ReadonlyArray<EntryLike>): void => {
     timeline.push(...entries);
-    Arr.forEach([...registrations], (registration) => {
-      const matching = Arr.filter(entries, (entry) => entry.entryType === registration.type);
-      if (Arr.isReadonlyArrayNonEmpty(matching)) registration.deliver(matching);
+    Array.forEach([...registrations], (registration) => {
+      const matching = Array.filter(entries, (entry) => entry.entryType === registration.type);
+      if (Array.isReadonlyArrayNonEmpty(matching)) registration.deliver(matching);
     });
   };
 
   const timestampOf = (endpoint: string | number): number => {
-    if (P.isNumber(endpoint)) return endpoint;
-    const found = Arr.findLast(
+    if (Predicate.isNumber(endpoint)) return endpoint;
+    const found = Array.findLast(
       timeline,
       (entry) => entry.entryType === "mark" && entry.name === endpoint,
     );
@@ -210,8 +210,8 @@ export const make = (options?: Options): Fixture => {
       const registration: Registration = { type: init.type, deliver };
       this.#registration = Option.some(registration);
       registrations.push(registration);
-      const buffered = Arr.filter(timeline, (entry) => entry.entryType === init.type);
-      if (init.buffered && Arr.isReadonlyArrayNonEmpty(buffered)) deliver(buffered);
+      const buffered = Array.filter(timeline, (entry) => entry.entryType === init.type);
+      if (init.buffered && Array.isReadonlyArrayNonEmpty(buffered)) deliver(buffered);
     }
     disconnect(): void {
       Option.map(this.#registration, (registration) => {
@@ -238,7 +238,7 @@ export const make = (options?: Options): Fixture => {
         }),
       record: (entries) => Effect.sync(() => add(entries)),
       entries: Effect.sync(() => [...timeline]),
-      observing: Effect.sync(() => Arr.map(registrations, (registration) => registration.type)),
+      observing: Effect.sync(() => Array.map(registrations, (registration) => registration.type)),
     }),
   };
 };

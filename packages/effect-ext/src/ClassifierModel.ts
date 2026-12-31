@@ -26,13 +26,13 @@
  */
 
 import * as Order from "effect/Order";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { AiError, Decision, DecisionModel, LanguageModel, Response } from "effect/ai";
 
@@ -256,11 +256,11 @@ const mapProviderResponse = (
       ),
     );
   }
-  const invalid = Arr.findFirst(response.classifications, (classification) =>
-    Arr.findFirst(classification.classes, (cls) =>
+  const invalid = Array.findFirst(response.classifications, (classification) =>
+    Array.findFirst(classification.classes, (cls) =>
       !Number.isFinite(cls.score)
         ? Option.some(`Provider returned a non-finite score ${cls.score} for label '${cls.label}'`)
-        : Option.exists(labels, (allowed) => !Arr.contains(allowed, cls.label))
+        : Option.exists(labels, (allowed) => !Array.contains(allowed, cls.label))
           ? Option.some(
               `Provider returned label '${cls.label}' which is not in the requested label set`,
             )
@@ -270,11 +270,11 @@ const mapProviderResponse = (
   if (Option.isSome(invalid)) {
     return Effect.fail(invalidProviderResponse(invalid.value));
   }
-  const classifications = Arr.map(
+  const classifications = Array.map(
     response.classifications,
     (classification) =>
       new Classification({
-        classes: Arr.sort(
+        classes: Array.sort(
           classification.classes.map(
             (cls) => new ClassScore({ label: cls.label, score: cls.score }),
           ),
@@ -318,7 +318,7 @@ export const make = (params: {
     ClassifierModel.of({
       [TypeId]: TypeId,
       classify: (options) =>
-        (Arr.isReadonlyArrayEmpty(options.inputs)
+        (Array.isReadonlyArrayEmpty(options.inputs)
           ? Effect.succeed(emptyResponse())
           : params
               .classify({ ...options, multiLabel: options.multiLabel ?? false })
@@ -368,10 +368,10 @@ const buildClassifyPrompt = (options: ProviderOptions): string => {
   } else {
     lines.push("Choose concise, descriptive labels.");
   }
-  if (options.examples !== undefined && Arr.isReadonlyArrayNonEmpty(options.examples)) {
+  if (options.examples !== undefined && Array.isReadonlyArrayNonEmpty(options.examples)) {
     lines.push(
       "Examples:",
-      ...Arr.map(
+      ...Array.map(
         options.examples,
         (example) => `- ${encodeJsonString(example.text)} => ${example.label}`,
       ),
@@ -433,14 +433,14 @@ export const fromLanguageModel: Effect.Effect<Service, never, LanguageModel.Lang
   );
 
 const decisionInstructions = (examples: ReadonlyArray<ClassifyExample> | undefined): string =>
-  Arr.join(
+  Array.join(
     [
       "Choose the label that best fits the input text.",
-      ...(examples === undefined || Arr.isReadonlyArrayEmpty(examples)
+      ...(examples === undefined || Array.isReadonlyArrayEmpty(examples)
         ? []
         : [
             "Examples:",
-            ...Arr.map(
+            ...Array.map(
               examples,
               (example) => `- ${encodeJsonString(example.text)} => ${example.label}`,
             ),
@@ -460,7 +460,7 @@ const decisionDefinition = (
         decisions: {
           label: Decision.classify({
             instructions: decisionInstructions(examples),
-            criteria: R.fromEntries(Arr.map(labels, (label) => [label, null] as const)),
+            criteria: Record.fromEntries(Array.map(labels, (label) => [label, null] as const)),
           }),
         },
       }),
@@ -549,13 +549,14 @@ export const fromDecisionModel = (
             (input) => decisions.decide(definition, { input }),
             { concurrency: 1 },
           );
-          const reported = Arr.getSomes(
-            Arr.map(responses, (response) => Option.fromUndefinedOr(response.usage.inputTokens)),
+
+          const reported = Array.getSomes(
+            Array.map(responses, (response) => Option.fromUndefinedOr(response.usage.inputTokens)),
           );
           return {
-            classifications: Arr.map(responses, (response) => ({
-              classes: Arr.map(
-                R.toEntries(response.answers.label.probabilities),
+            classifications: Array.map(responses, (response) => ({
+              classes: Array.map(
+                Record.toEntries(response.answers.label.probabilities),
                 ([label, score]) => ({
                   label,
                   score,
@@ -563,9 +564,9 @@ export const fromDecisionModel = (
               ),
             })),
             usage: {
-              inputTokens: Arr.isReadonlyArrayEmpty(reported)
+              inputTokens: Array.isReadonlyArrayEmpty(reported)
                 ? undefined
-                : Arr.reduce(reported, 0, (sum, tokens) => sum + tokens),
+                : Array.reduce(reported, 0, (sum, tokens) => sum + tokens),
             },
           };
         }),
@@ -574,7 +575,7 @@ export const fromDecisionModel = (
   );
 
 /**
- * Whether `u` is a `ClassifierModel` service built with {@link make}.
+ * Whether `input` is a `ClassifierModel` service built with {@link make}.
  *
  * @example
  * ```ts
@@ -588,7 +589,8 @@ export const fromDecisionModel = (
  *
  * @since 0.11.0
  */
-export const isClassifierModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+export const isClassifierModel = (input: unknown): input is Service =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Calls `classify` on the current `ClassifierModel` service.

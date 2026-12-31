@@ -6,12 +6,12 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import type * as Fiber from "effect/Fiber";
 import { constVoid } from "effect/Function";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Runtime from "effect/Runtime";
 import { toUncaught, Uncaught, type WorkerGlobalScopeLike } from "./WorkerScope.ts";
 
@@ -93,9 +93,9 @@ const attach =
   }) => {
     const target = self();
     // A host with no event target as its global (Node) has nothing to watch.
-    const listeners = !P.isFunction(target.addEventListener)
+    const listeners = !Predicate.isFunction(target.addEventListener)
       ? []
-      : Arr.map(UNCAUGHT_TYPES, (type) => {
+      : Array.map(UNCAUGHT_TYPES, (type) => {
           const listener = (event: unknown): void => {
             Option.map(toUncaught(type, event), (uncaught) =>
               Effect.runForkWith(fiber.context)(logUncaught(uncaught)),
@@ -105,7 +105,7 @@ const attach =
           return [type, listener] as const;
         });
     fiber.addObserver((exit) => {
-      Arr.forEach(listeners, ([type, listener]) => target.removeEventListener(type, listener));
+      Array.forEach(listeners, ([type, listener]) => target.removeEventListener(type, listener));
       // A worker has no exit code to report.
       teardown(exit, constVoid);
     });

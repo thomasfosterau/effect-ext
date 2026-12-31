@@ -9,14 +9,14 @@
  *
  * @since 0.2.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -251,7 +251,7 @@ interface ClosestLike {
 }
 
 const hasClosest = (target: unknown): target is ClosestLike =>
-  P.hasProperty(target, "closest") && P.isFunction(target.closest);
+  Predicate.hasProperty(target, "closest") && Predicate.isFunction(target.closest);
 
 const closestIn = (root: Node, target: unknown, selector: string): Option.Option<Element> =>
   hasClosest(target)
@@ -446,7 +446,7 @@ export const custom = <A, I>(
   const decode = Schema.decodeUnknownEffect(event.detail);
   return listen<Event>(target, event.type).pipe(
     Stream.mapEffect((raw) =>
-      Effect.result(decode(P.hasProperty(raw, "detail") ? raw.detail : undefined)),
+      Effect.result(decode(Predicate.hasProperty(raw, "detail") ? raw.detail : undefined)),
     ),
     Stream.tap((result) =>
       Result.isFailure(result)
@@ -577,12 +577,12 @@ export const drags = (
       };
       yield* Effect.acquireRelease(
         Effect.sync(() =>
-          Arr.forEach(POINTER_TYPES, (type) => element.addEventListener(type, onEvent)),
+          Array.forEach(POINTER_TYPES, (type) => element.addEventListener(type, onEvent)),
         ),
         () =>
           Effect.sync(() => {
-            Arr.forEach(POINTER_TYPES, (type) => element.removeEventListener(type, onEvent));
-            Arr.forEach(Arr.fromIterable(pressed), (id) => releaseCapture(element, id));
+            Array.forEach(POINTER_TYPES, (type) => element.removeEventListener(type, onEvent));
+            Array.forEach(Array.fromIterable(pressed), (id) => releaseCapture(element, id));
           }),
       );
       yield* Effect.forkScoped(Effect.forever(Effect.flatMap(Queue.take(pending), route)));

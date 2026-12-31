@@ -8,7 +8,7 @@
  */
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import { type CanvasLike, CreateImageBitmap, type TransferableCanvasLike } from "./Canvas.ts";
 
 /**
@@ -110,7 +110,7 @@ export const make = (size: { readonly width: number; readonly height: number }):
       {},
       {
         has: () => true,
-        get: (_, key) => (own.has(key) || P.isSymbol(key) ? own.get(key) : record(key)),
+        get: (_, key) => (own.has(key) || Predicate.isSymbol(key) ? own.get(key) : record(key)),
         set: (_, key, value) => {
           calls.push({ name: `${String(key)}=`, args: [value] });
           own.set(key, value);

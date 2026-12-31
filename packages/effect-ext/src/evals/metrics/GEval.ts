@@ -36,11 +36,11 @@
 
 import * as Match from "effect/Match";
 import * as Order from "effect/Order";
-import * as Str from "effect/String";
-import * as Arr from "effect/Array";
+import * as String from "effect/String";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { AiError, LanguageModel } from "effect/ai";
@@ -102,7 +102,7 @@ export type GEvalError = MissingEvaluationParamError | AiError.AiError;
  *
  * @since 0.1.0
  */
-export const isMissing = (value: unknown): boolean => P.isNullish(value);
+export const isMissing = (value: unknown): boolean => Predicate.isNullish(value);
 
 // ── Rubric ───────────────────────────────────────────────────────────
 
@@ -142,24 +142,24 @@ export interface Rubric {
  * @since 0.1.0
  */
 export const makeRubric = (bands: ReadonlyArray<RubricBand>): Rubric => {
-  if (!Arr.isReadonlyArrayNonEmpty(bands)) {
+  if (!Array.isReadonlyArrayNonEmpty(bands)) {
     throw new InvalidGEvalDefinitionError({
       message: "gEval rubric must have at least one band",
     });
   }
-  const sorted = Arr.sort(
+  const sorted = Array.sort(
     bands,
     Order.mapInput(Order.Number, (band: RubricBand) => band.min),
   );
-  const inverted = Arr.findFirst(sorted, (band) => band.min > band.max);
+  const inverted = Array.findFirst(sorted, (band) => band.min > band.max);
   if (Option.isSome(inverted)) {
     const band = inverted.value;
     throw new InvalidGEvalDefinitionError({
       message: `gEval rubric band has min (${band.min}) greater than max (${band.max})`,
     });
   }
-  const overlap = Arr.findFirst(
-    Arr.zip(sorted, Arr.drop(sorted, 1)),
+  const overlap = Array.findFirst(
+    Array.zip(sorted, Array.drop(sorted, 1)),
     ([previous, current]) => current.min <= previous.max,
   );
   if (Option.isSome(overlap)) {
@@ -169,8 +169,8 @@ export const makeRubric = (bands: ReadonlyArray<RubricBand>): Rubric => {
     });
   }
   return {
-    scaleMin: Arr.headNonEmpty(sorted).min,
-    scaleMax: Arr.lastNonEmpty(sorted).max,
+    scaleMin: Array.headNonEmpty(sorted).min,
+    scaleMax: Array.lastNonEmpty(sorted).max,
     bands: sorted,
   };
 };
@@ -345,10 +345,10 @@ const resolveCriteria = (
   rawCriteria?: string,
   rawEvaluationSteps?: ReadonlyArray<string>,
 ): ResolvedCriteria => {
-  const criteria = Option.filter(Option.fromUndefinedOr(rawCriteria), Str.isNonEmpty);
+  const criteria = Option.filter(Option.fromUndefinedOr(rawCriteria), String.isNonEmpty);
   const evaluationSteps = Option.filter(
     Option.fromUndefinedOr(rawEvaluationSteps),
-    Arr.isReadonlyArrayNonEmpty,
+    Array.isReadonlyArrayNonEmpty,
   );
   const resolved: Option.Option<ResolvedCriteria> = Option.match(criteria, {
     onSome: (given) =>
@@ -376,13 +376,15 @@ const encodeJson = Schema.encodeOption(Schema.fromJsonString(Schema.Unknown));
  * @since 0.1.0
  */
 export const renderValue = (value: unknown): string => {
-  if (P.isString(value)) return value;
-  if (Array.isArray(value)) {
+  if (Predicate.isString(value)) return value;
+  if (globalThis.Array.isArray(value)) {
     return value
-      .map((item) => (P.isString(item) ? item : Option.getOrElse(encodeJson(item), () => "")))
+      .map((item) =>
+        Predicate.isString(item) ? item : Option.getOrElse(encodeJson(item), () => ""),
+      )
       .join("\n");
   }
-  return Option.getOrElse(encodeJson(value), () => String(value));
+  return Option.getOrElse(encodeJson(value), () => globalThis.String(value));
 };
 
 type Field = { readonly label: string; readonly value: string };

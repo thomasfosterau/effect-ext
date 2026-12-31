@@ -8,7 +8,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { Keyboard, make as makeKeyboard } from "../Keyboard.ts";
 
 /**
@@ -95,7 +95,7 @@ export const make = (options?: Options): Fixture => {
             unlock: () => {
               state.locked = Option.none();
             },
-            getLayoutMap: () => answer(() => R.toEntries(layout)),
+            getLayoutMap: () => answer(() => Record.toEntries(layout)),
           }
         : undefined,
     ),

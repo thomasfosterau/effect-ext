@@ -13,7 +13,7 @@
  * @since 0.15.0
  */
 import type * as PlatformAdapter from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -114,24 +114,30 @@ type Listen = PageLifecycle["Service"]["listen"];
 
 const listenTo =
   ({ window, document }: PageLifecycleEnvironment): Listen =>
-  (f) =>
+  (transform) =>
     Effect.asVoid(
       Effect.acquireRelease(
         Effect.sync(() => {
           const listeners: ReadonlyArray<
             readonly [PlatformAdapter.EventTargetLike, string, (event: PageTransitionEvent) => void]
           > = [
-            [window, "pageshow", ({ persisted }) => f(LifecycleEvent.Shown({ persisted }))],
-            [window, "pagehide", ({ persisted }) => f(LifecycleEvent.Hidden({ persisted }))],
-            [document, "freeze", () => f(LifecycleEvent.Frozen())],
-            [document, "resume", () => f(LifecycleEvent.Resumed())],
+            [window, "pageshow", ({ persisted }) => transform(LifecycleEvent.Shown({ persisted }))],
+            [
+              window,
+              "pagehide",
+              ({ persisted }) => transform(LifecycleEvent.Hidden({ persisted })),
+            ],
+            [document, "freeze", () => transform(LifecycleEvent.Frozen())],
+            [document, "resume", () => transform(LifecycleEvent.Resumed())],
           ];
-          Arr.forEach(listeners, ([target, type, run]) => target.addEventListener(type, run));
+          Array.forEach(listeners, ([target, type, run]) => target.addEventListener(type, run));
           return listeners;
         }),
         (listeners) =>
           Effect.sync(() =>
-            Arr.forEach(listeners, ([target, type, run]) => target.removeEventListener(type, run)),
+            Array.forEach(listeners, ([target, type, run]) =>
+              target.removeEventListener(type, run),
+            ),
           ),
       ),
     );

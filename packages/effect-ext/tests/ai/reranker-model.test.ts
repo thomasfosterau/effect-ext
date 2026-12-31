@@ -55,6 +55,7 @@ describe("RerankerModel", () => {
           respond: () => ({ results: [{ index: 1, relevanceScore: 1 }], usage: noUsage }),
         });
         yield* model.rerank({ query: "needle", documents, topN: 1 });
+
         return stubCalls;
       });
 
@@ -71,6 +72,7 @@ describe("RerankerModel", () => {
             respond: () => ({ results: [], usage: { inputTokens: 1 } }),
           });
           const result = yield* model.rerank({ query: "anything", documents: [] });
+
           return { response: result, callCount: calls.length };
         });
 

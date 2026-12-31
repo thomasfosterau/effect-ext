@@ -12,13 +12,13 @@
  * @since 0.1.0
  */
 import type * as Duration from "effect/Duration";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { constVoid } from "effect/Function";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
@@ -233,6 +233,7 @@ const fetchAndCache = (
       const lifetime = yield* EventLifetime;
       yield* lifetime.extend(cache.put(request, copy));
     }
+
     return response;
   });
 
@@ -413,6 +414,7 @@ export const staleWhileRevalidate =
       const lifetime = yield* EventLifetime;
       // The page may consume the request's body; revalidate with a copy.
       yield* lifetime.extend(fetchAndCache(cache, request.clone(), options));
+
       return hit.value;
     });
 
@@ -604,6 +606,7 @@ export const precache = (
           if (response.status !== 200) {
             return yield* new PrecacheRejected({ url: request.url, status: response.status });
           }
+
           return [request, response] as const;
         }),
       { concurrency: "unbounded" },
@@ -760,14 +763,14 @@ export const onFetch = <const Routes extends ReadonlyArray<Route<unknown, any>>>
 
 /** A form as a record: the last value of each text field, and every file of each file field. */
 const formFields = (form: FormData): Readonly<Record<string, string | ReadonlyArray<File>>> =>
-  R.fromEntries(
-    Arr.map(Arr.fromIterable(form), ([name, value]) => [
+  Record.fromEntries(
+    Array.map(Array.fromIterable(form), ([name, value]) => [
       name,
-      P.isString(value) ? value : Arr.filter(form.getAll(name), isFile),
+      Predicate.isString(value) ? value : Array.filter(form.getAll(name), isFile),
     ]),
   );
 
-const isFile = (value: FormDataEntryValue): value is File => !P.isString(value);
+const isFile = (value: FormDataEntryValue): value is File => !Predicate.isString(value);
 
 /**
  * A route for what other apps share with this one (Chromium, for an installed

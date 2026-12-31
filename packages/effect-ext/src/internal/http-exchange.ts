@@ -3,17 +3,17 @@
  * captured from an `HttpClient` or around a server handler, and the
  * redaction and body readings both formats record.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Headers from "effect/http/Headers";
 import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
@@ -46,7 +46,7 @@ export interface Exchange {
  * Fetch `Response` constructor's spelling of "no body".
  */
 export const hasNullBody = (status: number): boolean =>
-  Arr.contains([101, 103, 204, 205, 304], status);
+  Array.contains([101, 103, 204, 205, 304], status);
 
 /** Written in place of a redacted header or query value, as `Har` and `Warc` document. */
 const REDACTED = "<redacted>";
@@ -54,7 +54,7 @@ const REDACTED = "<redacted>";
 const revealed = (
   pairs: Iterable<readonly [string, string | Redacted.Redacted]>,
 ): ReadonlyArray<readonly [string, string]> =>
-  Arr.map(Arr.fromIterable(pairs), ([name, value]) => [
+  Array.map(Array.fromIterable(pairs), ([name, value]) => [
     name,
     Redacted.isRedacted(value) ? REDACTED : value,
   ]);
@@ -64,7 +64,7 @@ export const redactedHeaders = (
   headers: Headers.Headers,
 ): Effect.Effect<ReadonlyArray<readonly [string, string]>> =>
   Effect.map(Effect.service(Headers.CurrentRedactedNames), (names) =>
-    revealed(R.toEntries(Headers.redact(headers, names))),
+    revealed(Record.toEntries(Headers.redact(headers, names))),
   );
 
 /** `params` with the names in `UrlParams.CurrentRedactedNames` written as {@link REDACTED}. */
@@ -73,21 +73,23 @@ export const redactedQuery = (
 ): Effect.Effect<ReadonlyArray<readonly [string, string]>> =>
   Effect.map(Effect.service(UrlParams.CurrentRedactedNames), (names) =>
     revealed(
-      Arr.map(params.params, ([name, value]) => [
+      Array.map(params.params, ([name, value]) => [
         name,
-        P.isString(value) && UrlParams.isRedactedName(name, names) ? Redacted.make(value) : value,
+        Predicate.isString(value) && UrlParams.isRedactedName(name, names)
+          ? Redacted.make(value)
+          : value,
       ]),
     ),
   );
 
 /** Whether bytes of `mimeType` are text, rather than binary. */
 export const isTextual = (mimeType: string): boolean => {
-  const essence = Str.toLowerCase(Str.trim(Arr.headNonEmpty(Str.split(mimeType, ";"))));
+  const essence = String.toLowerCase(String.trim(Array.headNonEmpty(String.split(mimeType, ";"))));
   return (
-    Str.startsWith("text/")(essence) ||
-    Str.endsWith("+json")(essence) ||
-    Str.endsWith("+xml")(essence) ||
-    Arr.contains(
+    String.startsWith("text/")(essence) ||
+    String.endsWith("+json")(essence) ||
+    String.endsWith("+xml")(essence) ||
+    Array.contains(
       [
         "application/json",
         "application/xml",
@@ -105,9 +107,9 @@ export const bodyBytes = (body: HttpBody.HttpBody): Option.Option<Uint8Array> =>
     Empty: () => Option.some(new Uint8Array()),
     Uint8Array: (bytes) => Option.some(bytes.body),
     Raw: (raw) =>
-      P.isString(raw.body)
+      Predicate.isString(raw.body)
         ? Option.some(new TextEncoder().encode(raw.body))
-        : P.isUint8Array(raw.body)
+        : Predicate.isUint8Array(raw.body)
           ? Option.some(raw.body)
           : Option.none(),
     FormData: () => Option.none(),
@@ -152,6 +154,7 @@ export const captureClient = <E, R>(
         responseHeaders: response.headers,
         responseBody: Option.some(bytes),
       });
+
       return HttpClientResponse.fromWeb(
         request,
         new globalThis.Response(hasNullBody(response.status) ? null : bytes, {
@@ -194,11 +197,12 @@ const captureServer = <E, R>(
       requestBody: HttpBody.empty,
       status: response.status,
       statusText: Option.fromUndefinedOr(response.statusText),
-      responseHeaders: Str.isEmpty(contentType)
+      responseHeaders: String.isEmpty(contentType)
         ? response.headers
         : Headers.set(response.headers, "content-type", contentType),
       responseBody: bodyBytes(response.body),
     });
+
     return response;
   });
 

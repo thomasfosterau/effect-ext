@@ -14,10 +14,10 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AiError, Response } from "effect/ai";
 import * as MediaType from "./mime/media-type.ts";
@@ -182,7 +182,7 @@ const mapProviderResponse = (
   response: ProviderResponse,
   count?: number,
 ): Effect.Effect<ImageResponse, AiError.AiError> => {
-  if (Arr.isReadonlyArrayEmpty(response.images)) {
+  if (Array.isReadonlyArrayEmpty(response.images)) {
     return Effect.fail(invalidProviderResponse("Provider returned no images"));
   }
   if (count !== undefined && response.images.length > count) {
@@ -240,7 +240,7 @@ export const make = (params: {
   );
 
 /**
- * Whether `u` is a `ImageModel` service built with {@link make}.
+ * Whether `input` is a `ImageModel` service built with {@link make}.
  *
  * @example
  * ```ts
@@ -254,7 +254,8 @@ export const make = (params: {
  *
  * @since 0.11.0
  */
-export const isImageModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+export const isImageModel = (input: unknown): input is Service =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Calls `generate` on the current `ImageModel` service.

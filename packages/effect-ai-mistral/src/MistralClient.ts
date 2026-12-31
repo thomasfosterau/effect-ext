@@ -24,7 +24,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Struct from "effect/Struct";
 import * as Schema from "effect/Schema";
@@ -151,13 +151,13 @@ export const make = Effect.fnUntraced(function* (
     HttpClient.mapRequest((request) =>
       request.pipe(
         HttpClientRequest.prependUrl(options.apiUrl ?? defaultApiUrl),
-        P.isNotUndefined(options.apiKey)
+        Predicate.isNotUndefined(options.apiKey)
           ? HttpClientRequest.bearerToken(Redacted.value(options.apiKey))
           : identity,
         HttpClientRequest.acceptJson,
       ),
     ),
-    P.isNotUndefined(options.transformClient) ? options.transformClient : identity,
+    Predicate.isNotUndefined(options.transformClient) ? options.transformClient : identity,
   );
 
   const httpClientOk = HttpClient.filterStatusOk(httpClient);

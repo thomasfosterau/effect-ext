@@ -16,13 +16,13 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { AiError } from "effect/ai";
@@ -117,7 +117,7 @@ export interface UrlConfigOptions extends Options {
 }
 
 /** The accepted media types, each with the extension a file without a name is given. */
-const EXTENSIONS: R.ReadonlyRecord<string, string> = {
+const EXTENSIONS: Record.ReadonlyRecord<string, string> = {
   "application/pdf": "pdf",
   "image/jpeg": "jpeg",
   "image/png": "png",
@@ -140,7 +140,7 @@ const EXTENSIONS: R.ReadonlyRecord<string, string> = {
 
 /** A name for a document without one, as `document.pdf`. */
 const defaultName = (mediaType: string): string =>
-  Arr.join(["document", ...Option.toArray(R.get(EXTENSIONS, mediaType))], ".");
+  Array.join(["document", ...Option.toArray(Record.get(EXTENSIONS, mediaType))], ".");
 
 const ConversionResult = Schema.Union([
   Schema.Struct({ format: Schema.tag("error"), error: Schema.String }),
@@ -163,14 +163,16 @@ const Errors = makeErrorMappers({ module: ORIGIN.module, provider: "Workers AI" 
 
 /** The document's bytes, which `make` has checked it has. */
 const bytesOf = ({ data }: DocumentParseModel.Document): Array<Uint8Array<ArrayBuffer>> =>
-  Option.toArray(Option.liftPredicate(data, P.isUint8Array)).map((bytes) => new Uint8Array(bytes));
+  Option.toArray(Option.liftPredicate(data, Predicate.isUint8Array)).map(
+    (bytes) => new Uint8Array(bytes),
+  );
 
 type Convert = (file: MarkdownFile) => Effect.Effect<ConversionResult, AiError.AiError>;
 
 const makeWith = (convert: Convert): Effect.Effect<DocumentParseModel.Service> =>
   DocumentParseModel.make({
     accepts: {
-      mediaTypes: R.keys(EXTENSIONS).map((type) => MediaType.MediaType.make(type)),
+      mediaTypes: Record.keys(EXTENSIONS).map((type) => MediaType.MediaType.make(type)),
       acceptsUrls: false,
       selectsPages: false,
       returnsImages: false,
@@ -185,9 +187,10 @@ const makeWith = (convert: Convert): Effect.Effect<DocumentParseModel.Service> =
           name: document.name ?? defaultName(document.mediaType),
           blob: new Blob(bytesOf(document), { type: document.mediaType }),
         });
-        if (P.hasProperty(result, "error")) {
+        if (Predicate.hasProperty(result, "error")) {
           return yield* failure(new AiError.InvalidRequestError({ description: result.error }));
         }
+
         return {
           pages: [{ index: 0, markdown: result.data, images: [] }],
           usage: { pages: undefined },
@@ -241,7 +244,7 @@ const viaUrl =
       HttpClientRequest.acceptJson,
       HttpClient.filterStatusOk(httpClient).execute,
       Effect.flatMap(HttpClientResponse.schemaBodyJson(Envelope)),
-      Effect.map(({ result }) => Arr.headNonEmpty(result)),
+      Effect.map(({ result }) => Array.headNonEmpty(result)),
       Effect.catchTags({
         HttpClientError: (error: HttpClientError.HttpClientError) =>
           Errors.mapHttpClientError(error, ORIGIN.method),
@@ -292,6 +295,7 @@ export const layerUrlConfig = (
         apiToken: apiToken ?? Config.Redacted("CF_API_TOKEN"),
         ...fields({ apiUrl }),
       });
+
       return layerUrl({ ...settings, ...fields({ conversion }) });
     }),
   );

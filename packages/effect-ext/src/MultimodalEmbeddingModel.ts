@@ -21,12 +21,12 @@
  * @since 0.15.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AiError, EmbeddingModel, Response } from "effect/ai";
 import { imagePixels } from "./internal/image-size.ts";
@@ -381,17 +381,21 @@ const checkMedia = (
         : yield* invalidInput(`${where}: a ${data.value.protocol} URL is not one to fetch`);
     }
     const bytes = data.value;
-    if (P.isNotUndefined(maxBytes) && bytes.byteLength > maxBytes) {
+    if (Predicate.isNotUndefined(maxBytes) && bytes.byteLength > maxBytes) {
       return yield* invalidInput(
         `${where}: the ${kind} is ${bytes.byteLength} bytes, over this model's ${maxBytes}`,
       );
     }
     const pixels = imagePixels(bytes);
-    if (P.isNotUndefined(maxPixels) && Option.exists(pixels, (count) => count > maxPixels)) {
+    if (
+      Predicate.isNotUndefined(maxPixels) &&
+      Option.exists(pixels, (count) => count > maxPixels)
+    ) {
       return yield* invalidInput(
         `${where}: the ${kind} has more than this model's ${maxPixels} pixels`,
       );
     }
+
     return { ...checked, data: bytes, pixels };
   });
 
@@ -400,7 +404,7 @@ const checkInput = (
   input: number,
   accepts: Accepts,
 ): Effect.Effect<ReadonlyArray<ProviderPart>, AiError.AiError> =>
-  Arr.isReadonlyArrayEmpty(parts)
+  Array.isReadonlyArrayEmpty(parts)
     ? Effect.fail(invalidInput(`Input ${input} has no parts`))
     : Effect.forEach(
         parts,
@@ -430,7 +434,7 @@ const mapProviderResponse = (
   response.results.length === inputCount
     ? Effect.succeed(
         new EmbedResponse({
-          embeddings: Arr.map(
+          embeddings: Array.map(
             response.results,
             (vector) => new EmbeddingModel.EmbedResponse({ vector }),
           ),
@@ -498,7 +502,7 @@ export const make = (params: {
     MultimodalEmbeddingModel.of({
       [TypeId]: TypeId,
       embed: (options) =>
-        (Arr.isReadonlyArrayEmpty(options.inputs)
+        (Array.isReadonlyArrayEmpty(options.inputs)
           ? Effect.succeed(
               new EmbedResponse({ embeddings: [], usage: new MultimodalEmbeddingUsage({}) }),
             )
@@ -520,7 +524,7 @@ export const make = (params: {
   );
 
 /**
- * Whether `u` is a `MultimodalEmbeddingModel` service built with {@link make}.
+ * Whether `input` is a `MultimodalEmbeddingModel` service built with {@link make}.
  *
  * @example
  * ```ts
@@ -534,7 +538,8 @@ export const make = (params: {
  *
  * @since 0.15.0
  */
-export const isMultimodalEmbeddingModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+export const isMultimodalEmbeddingModel = (input: unknown): input is Service =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Embeds inputs with the current `MultimodalEmbeddingModel` service.

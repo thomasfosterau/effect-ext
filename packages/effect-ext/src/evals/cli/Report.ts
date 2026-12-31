@@ -11,7 +11,7 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -102,12 +102,12 @@ export const writeJsonReport = (
 
 /** The files a report could not run or skipped, as the CI formats list them. */
 const fileOutcomes = (report: CliReport): ReadonlyArray<FileOutcome> => [
-  ...Arr.map(report.failed, ({ file, error }) => ({
+  ...Array.map(report.failed, ({ file, error }) => ({
     file,
     outcome: "error" as const,
     message: error,
   })),
-  ...Arr.map(report.skipped, ({ file, reason }) => ({
+  ...Array.map(report.skipped, ({ file, reason }) => ({
     file,
     outcome: "skipped" as const,
     message: reason,
@@ -116,7 +116,7 @@ const fileOutcomes = (report: CliReport): ReadonlyArray<FileOutcome> => [
 
 /** Every suite result in the report, in file order. */
 export const suiteResults = (report: CliReport): ReadonlyArray<Result.SuiteResult> =>
-  Arr.flatMap(report.ran, (file) => file.suites);
+  Array.flatMap(report.ran, (file) => file.suites);
 
 /** Writes `report` as JUnit XML to `path_`, on the same terms as {@link writeJsonReport}. */
 export const writeJunitReport = (

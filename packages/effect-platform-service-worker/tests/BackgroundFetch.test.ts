@@ -40,10 +40,12 @@ const contents = ({ id, failureReason, records }: Fetched) =>
             try: () => Promise.resolve(Option.getOrUndefined(found)?.text()),
             catch: String,
           });
+
           return [request.url, text] as const;
         }),
       { concurrency: 1 },
     );
+
     return { id, failureReason, texts };
   });
 

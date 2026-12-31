@@ -12,7 +12,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
 import { reasonOf } from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
@@ -115,16 +115,16 @@ const notificationError = (
   });
 
 const isRegistration = (value: unknown): value is ServiceWorkerRegistrationLike =>
-  P.hasProperty(value, "showNotification") &&
-  P.isFunction(value.showNotification) &&
-  P.hasProperty(value, "getNotifications") &&
-  P.isFunction(value.getNotifications);
+  Predicate.hasProperty(value, "showNotification") &&
+  Predicate.isFunction(value.showNotification) &&
+  Predicate.hasProperty(value, "getNotifications") &&
+  Predicate.isFunction(value.getNotifications);
 
 /** The worker's own `self.registration`; `None` in any other realm. */
 const ambientRegistration = (): Option.Option<ServiceWorkerRegistrationLike> => {
   const self: unknown = globalThis;
   return isInstanceOfGlobal(self, "ServiceWorkerGlobalScope") &&
-    P.hasProperty(self, "registration") &&
+    Predicate.hasProperty(self, "registration") &&
     isRegistration(self.registration)
     ? Option.some(self.registration)
     : Option.none();

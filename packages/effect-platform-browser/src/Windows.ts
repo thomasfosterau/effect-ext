@@ -10,15 +10,15 @@
  */
 import * as PlatformAdapter from "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter";
 import * as WorkerMessaging from "@thomasfosterau/effect-platform-worker-shared/WorkerMessaging";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
@@ -249,9 +249,9 @@ const isFrom = <Target extends string>(
   peer: PeerLike,
   { acceptOrigins }: Origins<Target>,
 ): ((event: MessageEvent) => boolean) => {
-  const accepts = P.isFunction(acceptOrigins)
+  const accepts = Predicate.isFunction(acceptOrigins)
     ? acceptOrigins
-    : (origin: string) => Arr.contains(Arr.map(acceptOrigins, originOf), origin);
+    : (origin: string) => Array.contains(Array.map(acceptOrigins, originOf), origin);
   return (event) => event.source === peer && accepts(event.origin);
 };
 
@@ -334,7 +334,7 @@ const STEP = "@thomasfosterau/effect-platform-browser/Windows/connect";
 const isStep =
   (step: Step, accepted: (event: MessageEvent) => boolean) =>
   (event: MessageEvent): boolean =>
-    accepted(event) && P.hasProperty(event.data, STEP) && event.data[STEP] === step;
+    accepted(event) && Predicate.hasProperty(event.data, STEP) && event.data[STEP] === step;
 
 /** One side of a handshake: its messages, and the steps it hears. */
 const handshake = <Target extends string>(
@@ -368,6 +368,7 @@ const connectFrom =
       const [port, handed] = yield* WorkerMessaging.channel;
       yield* Effect.all([hear("ready"), say("ping")], { concurrency: "unbounded" });
       yield* say("port", [handed]);
+
       return port;
     });
 
@@ -385,7 +386,7 @@ const acceptFrom =
     );
     return Effect.acquireRelease(
       Effect.flatMap(received, (event) =>
-        Effect.mapError(Effect.fromOption(Arr.head(event.ports)), () =>
+        Effect.mapError(Effect.fromOption(Array.head(event.ports)), () =>
           failure("accept")("DataClone"),
         ),
       ),
@@ -645,7 +646,7 @@ export const frame = (
         "frame",
         () => {
           const iframe = parent.ownerDocument.createElement("iframe");
-          R.toEntries({ ...attributes, src: String(src) }).forEach(([name, value]) =>
+          Record.toEntries({ ...attributes, src: String(src) }).forEach(([name, value]) =>
             iframe.setAttribute(name, value),
           );
           // Before it is added, since an empty page loads at once.
@@ -660,6 +661,7 @@ export const frame = (
       (iframe) => Effect.sync(() => iframe.remove()),
     );
     yield* Deferred.await(loaded);
+
     return element;
   });
 

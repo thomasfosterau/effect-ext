@@ -67,6 +67,7 @@ const failure = (far: Rtc.Peer, near: Rtc.Peer, lose: Effect.Effect<void>) =>
     const { pull } = yield* socket.reader;
     const pulling = yield* Effect.forkChild(Effect.flip(pull), { startImmediately: true });
     yield* lose;
+
     return (yield* Fiber.join(pulling)).reason._tag;
   });
 

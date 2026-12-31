@@ -21,6 +21,7 @@ describe("PermissionStatus", () => {
           yield* control.set("notifications", "granted");
           yield* control.set("camera", "denied");
           yield* control.set("notifications", "denied");
+
           return {
             seen: yield* Fiber.join(seen),
             camera: yield* PermissionStatus.state("camera"),
@@ -53,6 +54,7 @@ describe("PermissionStatus", () => {
           entries.push("denied");
           yield* control.set("microphone", "granted");
           yield* Fiber.join(fiber);
+
           return entries;
         }),
         TestPermissions.layer(),

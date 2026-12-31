@@ -352,7 +352,7 @@ describe("onConnect", () => {
       // The handler runs to completion without a connection state.
       expect(
         (yield* Effect.tryPromise({ try: () => Promise.allSettled(pending), catch: String })).map(
-          (o) => o.status,
+          (promiseSettledResult) => promiseSettledResult.status,
         ),
       ).toEqual(["fulfilled"]);
       yield* settle;

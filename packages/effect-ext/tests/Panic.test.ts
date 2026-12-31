@@ -50,8 +50,8 @@ describe("Panic", () => {
 
   it.effect("an Effect form dies with a panic whose fields can be read", () =>
     Effect.gen(function* () {
-      const v = yield* Vec.fromIterable(Layout.u8, [1, 2, 3]);
-      const defect = yield* defectOf(Vec.insert(v, 10, 0));
+      const iterable = yield* Vec.fromIterable(Layout.u8, [1, 2, 3]);
+      const defect = yield* defectOf(Vec.insert(iterable, 10, 0));
       expect(defect).toBeInstanceOf(Panic.IndexOutOfBoundsError);
       expect(defect).toMatchObject({ _tag: "IndexOutOfBoundsError", index: 10, length: 3 });
     }),
@@ -59,8 +59,8 @@ describe("Panic", () => {
 
   it.effect("a StringBuf off a character boundary dies with CharBoundaryError", () =>
     Effect.gen(function* () {
-      const s = yield* StringBuf.from("é");
-      const defect = yield* defectOf(StringBuf.splitOff(s, 1));
+      const stringBuf = yield* StringBuf.from("é");
+      const defect = yield* defectOf(StringBuf.splitOff(stringBuf, 1));
       expect(defect).toMatchObject({ _tag: "CharBoundaryError", type: "StringBuf", index: 1 });
     }),
   );

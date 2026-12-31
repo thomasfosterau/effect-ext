@@ -15,13 +15,13 @@
  *
  * @since 0.2.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { constTrue } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type * as P from "effect/Predicate";
+import type * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -268,7 +268,7 @@ export const make = (document?: globalThis.Document): DocumentService => {
     querySelector: (selector) =>
       tryDom("querySelector", () => Option.fromNullOr(document.querySelector(selector))),
     querySelectorAll: (selector) =>
-      tryDom("querySelectorAll", () => Arr.fromIterable(document.querySelectorAll(selector))),
+      tryDom("querySelectorAll", () => Array.fromIterable(document.querySelectorAll(selector))),
     getElementById: (id) => Effect.sync(() => Option.fromNullOr(document.getElementById(id))),
     events: (type, options) =>
       listen<DomEvents.EventOf<globalThis.Document, typeof type> & Event>(document, type, options),
@@ -463,11 +463,11 @@ export function querySelector(
 ): Effect.Effect<Option.Option<Element>, DomError, Document>;
 export function querySelector<A extends Element>(
   selector: string,
-  refinement: P.Refinement<Element, A>,
+  refinement: Predicate.Refinement<Element, A>,
 ): Effect.Effect<Option.Option<A>, DomError, Document>;
 export function querySelector(
   selector: string,
-  predicate: P.Predicate<Element> = constTrue,
+  predicate: Predicate.Predicate<Element> = constTrue,
 ): Effect.Effect<Option.Option<Element>, DomError, Document> {
   return Effect.flatMap(Document, (document) =>
     Effect.map(document.querySelector(selector), Option.filter(predicate)),
@@ -496,14 +496,14 @@ export function querySelectorAll(
 ): Effect.Effect<ReadonlyArray<Element>, DomError, Document>;
 export function querySelectorAll<A extends Element>(
   selector: string,
-  refinement: P.Refinement<Element, A>,
+  refinement: Predicate.Refinement<Element, A>,
 ): Effect.Effect<ReadonlyArray<A>, DomError, Document>;
 export function querySelectorAll(
   selector: string,
-  predicate: P.Predicate<Element> = constTrue,
+  predicate: Predicate.Predicate<Element> = constTrue,
 ): Effect.Effect<ReadonlyArray<Element>, DomError, Document> {
   return Effect.flatMap(Document, (document) =>
-    Effect.map(document.querySelectorAll(selector), Arr.filter(predicate)),
+    Effect.map(document.querySelectorAll(selector), Array.filter(predicate)),
   );
 }
 
@@ -527,11 +527,11 @@ export function querySelectorAll(
 export function getElementById(id: string): Effect.Effect<Option.Option<Element>, never, Document>;
 export function getElementById<A extends Element>(
   id: string,
-  refinement: P.Refinement<Element, A>,
+  refinement: Predicate.Refinement<Element, A>,
 ): Effect.Effect<Option.Option<A>, never, Document>;
 export function getElementById(
   id: string,
-  predicate: P.Predicate<Element> = constTrue,
+  predicate: Predicate.Predicate<Element> = constTrue,
 ): Effect.Effect<Option.Option<Element>, never, Document> {
   return Effect.flatMap(Document, (document) =>
     Effect.map(document.getElementById(id), Option.filter(predicate)),

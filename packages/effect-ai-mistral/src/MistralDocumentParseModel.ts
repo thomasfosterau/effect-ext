@@ -12,7 +12,7 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -148,10 +148,11 @@ export const make = (
               Effect.map(Effect.forEach(images, toImage, { concurrency: 1 }), (found) => ({
                 index,
                 markdown,
-                images: Arr.getSomes(found),
+                images: Array.getSomes(found),
               })),
             { concurrency: 1 },
           );
+
           return {
             pages: parsed,
             usage: { pages: response.usage_info?.pages_processed ?? undefined },

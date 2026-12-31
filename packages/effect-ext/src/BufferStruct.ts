@@ -34,8 +34,8 @@ import * as HashSet from "effect/HashSet";
 import { NodeInspectSymbol } from "effect/Inspectable";
 import * as Option from "effect/Option";
 import { pipeArguments, type Pipeable } from "effect/Pipeable";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import type * as Scope from "effect/Scope";
 import * as Allocator from "./Allocator.ts";
 import * as Layout from "./Layout.ts";
@@ -123,7 +123,7 @@ const prototypeFor = (layout: Layout.AnyStruct): object => {
   const cached = prototypes.get(layout);
   if (cached !== undefined) return cached;
   const proto: object = Object.create(BaseProto);
-  R.keys(layout.fields).forEach((key) => {
+  Record.keys(layout.fields).forEach((key) => {
     if (HashSet.has(reserved, key)) {
       throw new Panic.InvalidArgumentError({
         operation: "BufferStruct",
@@ -187,8 +187,8 @@ const viewAt = <F extends Layout.Fields>(
  * @since 0.1.0
  * @category guards
  */
-export const isBufferStruct = (u: unknown): u is BufferStruct<Layout.Fields> =>
-  P.hasProperty(u, TypeId);
+export const isBufferStruct = (input: unknown): input is BufferStruct<Layout.Fields> =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Creates a view over existing memory. No memory is allocated or copied, and
@@ -372,8 +372,12 @@ export const layout = <F extends Layout.Fields>(self: BufferStruct<F>): Layout.S
  * @category getters
  */
 export const bytes = <F extends Layout.Fields>(self: BufferStruct<F>): Uint8Array => {
-  const v = self[ViewKey];
-  return new Uint8Array(v.buffer, v.byteOffset + self[OffsetKey], self[LayoutKey].size);
+  const selfEntry = self[ViewKey];
+  return new Uint8Array(
+    selfEntry.buffer,
+    selfEntry.byteOffset + self[OffsetKey],
+    self[LayoutKey].size,
+  );
 };
 
 /**
@@ -404,8 +408,8 @@ export const get: {
     key: K,
   ): Layout.Type<F[K]>;
 } = dual(2, <F extends Layout.Fields>(self: BufferStruct<F>, key: keyof F & string) => {
-  const l = self[LayoutKey];
-  return l.fields[key].read(self[ViewKey], self[OffsetKey] + l.offsets[key]);
+  const selfEntry = self[LayoutKey];
+  return selfEntry.fields[key].read(self[ViewKey], self[OffsetKey] + selfEntry.offsets[key]);
 });
 
 /**
@@ -445,8 +449,8 @@ export const set: {
     key: K,
     value: Layout.Type<F[K]>,
   ) => {
-    const l = self[LayoutKey];
-    l.fields[key].write(self[ViewKey], self[OffsetKey] + l.offsets[key], value);
+    const selfEntry = self[LayoutKey];
+    selfEntry.fields[key].write(self[ViewKey], self[OffsetKey] + selfEntry.offsets[key], value);
     return self;
   },
 );

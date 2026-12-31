@@ -23,7 +23,7 @@ import * as CloudflareClient from "@effect/ai-cloudflare/CloudflareClient";
 import * as CloudflareDecisionModel from "@effect/ai-cloudflare/CloudflareDecisionModel";
 import * as OpenAiClient from "@effect/ai-openai-compat/OpenAiClient";
 import * as OpenAiLanguageModel from "@effect/ai-openai-compat/OpenAiLanguageModel";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -143,6 +143,7 @@ const resolveClientOptions = (
     const gateway = yield* options?.gateway ?? Url.gatewayUrlConfig;
     const apiToken = yield* options?.apiToken ?? Config.Redacted("CF_API_TOKEN");
     const apiUrl = options?.apiUrl === undefined ? undefined : yield* options.apiUrl;
+
     return {
       gateway,
       apiToken,
@@ -343,12 +344,13 @@ export const makeEmbeddingModel = ({
         const { data, usage } = yield* client.createEmbedding({ model, input: [...inputs] });
         const results = yield* Effect.fromOption(
           Option.all(
-            Arr.map(
-              Arr.sortWith(data, ({ index }) => index, Order.Number),
+            Array.map(
+              Array.sortWith(data, ({ index }) => index, Order.Number),
               ({ embedding }) => asVector(embedding),
             ),
           ),
         ).pipe(Effect.mapError(() => unreadableEmbeddings));
+
         return { results, usage: { inputTokens: usage?.prompt_tokens } };
       }),
     ),

@@ -6,7 +6,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -154,8 +154,8 @@ class FakeRecognition extends EventTarget implements RecognitionLike {
   }
   #hear(readings: ReadonlyArray<string>): void {
     const index = this.#results.length;
-    Arr.forEach(readings, (transcript, n) => {
-      const isFinal = n === readings.length - 1;
+    Array.forEach(readings, (transcript, count) => {
+      const isFinal = count === readings.length - 1;
       if (!isFinal && !this.interimResults) return;
       this.#results[index] = Object.assign([{ transcript, confidence: 0.9 }], { isFinal });
       this.#fire("result", { resultIndex: index, results: [...this.#results] });

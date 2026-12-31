@@ -7,7 +7,7 @@
  * @since 0.11.0
  */
 import { lookup } from "node:dns/promises";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { HostResolver, UnsafeUrl } from "./Net.ts";
@@ -47,6 +47,6 @@ export const layerResolver: Layer.Layer<HostResolver> = Layer.succeed(
             reason: "unresolved",
             message: `unresolved host '${hostname}'`,
           }),
-      }).pipe(Effect.map(Arr.map((answer) => answer.address))),
+      }).pipe(Effect.map(Array.map((answer) => answer.address))),
   }),
 );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Rational from "effect/Rational";
 import * as fc from "fast-check";
@@ -7,16 +7,16 @@ import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt";
 import { DomainError } from "@thomasfosterau/effect-ext/ArithmeticError";
 import { getSome } from "./helpers.ts";
 
-const q = (n: bigint, d: bigint = 1n) => Rational.makeUnsafe(n, d);
-const str = (r: Rational.Rational) =>
-  r.denominator === 1n ? `${r.numerator}` : Rational.format(r);
+const callback = (count: bigint, delta: bigint = 1n) => Rational.makeUnsafe(count, delta);
+const str = (rational: Rational.Rational) =>
+  rational.denominator === 1n ? `${rational.numerator}` : Rational.format(rational);
 
 const arbRational = fc
   .tuple(
     fc.bigInt({ min: -(10n ** 12n), max: 10n ** 12n }),
     fc.bigInt({ min: 1n, max: 10n ** 12n }),
   )
-  .map(([n, d]) => q(n, d));
+  .map(([count, delta]) => callback(count, delta));
 
 describe("RationalExt rounding", () => {
   it("floor, ceil, trunc and round (halves away from zero)", () => {
@@ -29,32 +29,35 @@ describe("RationalExt rounding", () => {
       [4n, 1n, 4n, 4n, 4n, 4n],
     ];
     expect(
-      Arr.map(cases, ([n, d]) => {
-        const r = q(n, d);
+      Array.map(cases, ([count, delta]) => {
+        const rational = callback(count, delta);
         return [
-          RationalExt.floor(r),
-          RationalExt.ceil(r),
-          RationalExt.trunc(r),
-          RationalExt.round(r),
+          RationalExt.floor(rational),
+          RationalExt.ceil(rational),
+          RationalExt.trunc(rational),
+          RationalExt.round(rational),
         ];
       }),
-    ).toEqual(Arr.map(cases, ([, , fl, ce, tr, ro]) => [fl, ce, tr, ro]));
+    ).toEqual(Array.map(cases, ([, , fl, ce, tr, ro]) => [fl, ce, tr, ro]));
   });
 
   it("fract keeps the sign; floor <= x <= ceil", () => {
-    expect(str(RationalExt.fract(q(-7n, 2n)))).toBe("-1/2");
+    expect(str(RationalExt.fract(callback(-7n, 2n)))).toBe("-1/2");
     fc.assert(
-      fc.property(arbRational, (r) => {
-        expect(Rational.isLessThanOrEqualTo(Rational.fromBigInt(RationalExt.floor(r)), r)).toBe(
-          true,
-        );
-        expect(Rational.isLessThanOrEqualTo(r, Rational.fromBigInt(RationalExt.ceil(r)))).toBe(
-          true,
-        );
+      fc.property(arbRational, (rational) => {
+        expect(
+          Rational.isLessThanOrEqualTo(Rational.fromBigInt(RationalExt.floor(rational)), rational),
+        ).toBe(true);
+        expect(
+          Rational.isLessThanOrEqualTo(rational, Rational.fromBigInt(RationalExt.ceil(rational))),
+        ).toBe(true);
         expect(
           Rational.equals(
-            Rational.sum(Rational.fromBigInt(RationalExt.trunc(r)), RationalExt.fract(r)),
-            r,
+            Rational.sum(
+              Rational.fromBigInt(RationalExt.trunc(rational)),
+              RationalExt.fract(rational),
+            ),
+            rational,
           ),
         ).toBe(true);
       }),
@@ -62,34 +65,38 @@ describe("RationalExt rounding", () => {
   });
 
   it("toFixed rounds half away from zero and rejects a bad digit count", () => {
-    expect(RationalExt.toFixed(q(2n, 3n), 4)).toBe("0.6667");
-    expect(RationalExt.toFixed(q(-1n, 8n), 2)).toBe("-0.13");
-    expect(RationalExt.toFixed(q(5n, 2n), 0)).toBe("3");
-    expect(RationalExt.toFixed(q(-5n, 2n), 0)).toBe("-3");
-    expect(RationalExt.toFixed(q(1n, 200n), 2)).toBe("0.01");
-    expect(RationalExt.toFixed(2)(q(1n, 3n))).toBe("0.33");
-    expect(() => RationalExt.toFixed(q(1n), -1)).toThrow(/digits must be >= 0/);
-    expect(() => RationalExt.toFixed(q(1n), 1.5)).toThrow(DomainError);
+    expect(RationalExt.toFixed(callback(2n, 3n), 4)).toBe("0.6667");
+    expect(RationalExt.toFixed(callback(-1n, 8n), 2)).toBe("-0.13");
+    expect(RationalExt.toFixed(callback(5n, 2n), 0)).toBe("3");
+    expect(RationalExt.toFixed(callback(-5n, 2n), 0)).toBe("-3");
+    expect(RationalExt.toFixed(callback(1n, 200n), 2)).toBe("0.01");
+    expect(RationalExt.toFixed(2)(callback(1n, 3n))).toBe("0.33");
+    expect(() => RationalExt.toFixed(callback(1n), -1)).toThrow(/digits must be >= 0/);
+    expect(() => RationalExt.toFixed(callback(1n), 1.5)).toThrow(DomainError);
   });
 });
 
 describe("RationalExt approximation", () => {
   it("limitDenominator finds the closest fraction (brute-force reference)", () => {
     fc.assert(
-      fc.property(arbRational, fc.bigInt({ min: 1n, max: 40n }), (r, max) => {
-        const best = RationalExt.limitDenominator(r, max);
+      fc.property(arbRational, fc.bigInt({ min: 1n, max: 40n }), (rational, max) => {
+        const best = RationalExt.limitDenominator(rational, max);
         expect(best.denominator <= max).toBe(true);
-        const dist = (c: Rational.Rational) => Rational.abs(Rational.subtract(c, r));
+        const dist = (current: Rational.Rational) =>
+          Rational.abs(Rational.subtract(current, rational));
         // Every p/d with d <= max is at least as far away; p is floor or ceil of r * d.
-        const candidates = Arr.flatMap(
-          Array.from({ length: Number(max) }, (_, i) => BigInt(i + 1)),
-          (d) => {
-            const scaled = Rational.multiply(r, q(d));
-            return [q(RationalExt.floor(scaled), d), q(RationalExt.ceil(scaled), d)];
+        const candidates = Array.flatMap(
+          globalThis.Array.from({ length: Number(max) }, (_, index) => BigInt(index + 1)),
+          (delta) => {
+            const scaled = Rational.multiply(rational, callback(delta));
+            return [
+              callback(RationalExt.floor(scaled), delta),
+              callback(RationalExt.ceil(scaled), delta),
+            ];
           },
         );
-        const closest = Arr.reduce(candidates, best, (acc, c) =>
-          Rational.Order(dist(c), dist(acc)) < 0 ? c : acc,
+        const closest = Array.reduce(candidates, best, (acc, candidate) =>
+          Rational.Order(dist(candidate), dist(acc)) < 0 ? candidate : acc,
         );
         expect(Rational.Order(dist(best), dist(closest))).toBe(0);
       }),
@@ -100,8 +107,8 @@ describe("RationalExt approximation", () => {
     expect(str(RationalExt.limitDenominator(pi, 10n))).toBe("22/7");
     expect(str(RationalExt.limitDenominator(100n)(pi))).toBe("311/99");
     // Python: Fraction(1, 3).limit_denominator(2) == Fraction(1, 2).
-    expect(str(RationalExt.limitDenominator(q(1n, 3n), 2n))).toBe("1/2");
-    const fits = q(3n, 7n);
+    expect(str(RationalExt.limitDenominator(callback(1n, 3n), 2n))).toBe("1/2");
+    const fits = callback(3n, 7n);
     expect(RationalExt.limitDenominator(fits, 7n)).toBe(fits);
     expect(() => RationalExt.limitDenominator(fits, 0n)).toThrow(/at least 1/);
   });
@@ -145,29 +152,29 @@ describe("RationalExt.parse", () => {
 
 describe("RationalExt arithmetic", () => {
   it("recip and mediant", () => {
-    expect(Option.map(RationalExt.recip(q(-2n, 3n)), str)).toEqual(Option.some("-3/2"));
-    expect(RationalExt.recip(q(0n))).toEqual(Option.none());
-    expect(str(RationalExt.mediant(q(1n, 2n), q(2n, 3n)))).toBe("3/5");
-    expect(str(RationalExt.mediant(q(2n, 3n))(q(1n, 2n)))).toBe("3/5");
+    expect(Option.map(RationalExt.recip(callback(-2n, 3n)), str)).toEqual(Option.some("-3/2"));
+    expect(RationalExt.recip(callback(0n))).toEqual(Option.none());
+    expect(str(RationalExt.mediant(callback(1n, 2n), callback(2n, 3n)))).toBe("3/5");
+    expect(str(RationalExt.mediant(callback(2n, 3n))(callback(1n, 2n)))).toBe("3/5");
   });
 
   it("the Field instance", () => {
-    const F = RationalExt.Field;
-    expect(F.isOne(q(2n, 2n))).toBe(true);
-    expect(F.isOne(q(1n, 2n))).toBe(false);
-    expect(F.isOne(q(2n))).toBe(false);
-    expect(F.isZero(F.zero)).toBe(true);
-    expect(str(F.add(q(1n, 2n), q(1n, 3n)))).toBe("5/6");
-    expect(str(F.sub(q(1n, 2n))(q(1n, 3n)))).toBe("-1/6");
-    expect(str(F.mul(q(2n, 3n), q(3n, 4n)))).toBe("1/2");
-    expect(str(F.div(q(1n, 2n), q(3n, 4n)))).toBe("2/3");
-    expect(str(F.recip(q(-2n, 3n)))).toBe("-3/2");
-    expect(() => F.recip(F.zero)).toThrow(/by zero/);
-    expect(() => F.div(F.one, F.zero)).toThrow(/by zero/);
-    expect(str(F.signum(q(-7n, 3n)))).toBe("-1");
-    expect(str(F.signum(F.zero))).toBe("0");
-    expect(str(F.signum(q(7n, 3n)))).toBe("1");
-    expect(str(F.negate(q(1n, 2n)))).toBe("-1/2");
-    expect(str(F.abs(q(-1n, 2n)))).toBe("1/2");
+    const field = RationalExt.Field;
+    expect(field.isOne(callback(2n, 2n))).toBe(true);
+    expect(field.isOne(callback(1n, 2n))).toBe(false);
+    expect(field.isOne(callback(2n))).toBe(false);
+    expect(field.isZero(field.zero)).toBe(true);
+    expect(str(field.add(callback(1n, 2n), callback(1n, 3n)))).toBe("5/6");
+    expect(str(field.sub(callback(1n, 2n))(callback(1n, 3n)))).toBe("-1/6");
+    expect(str(field.mul(callback(2n, 3n), callback(3n, 4n)))).toBe("1/2");
+    expect(str(field.div(callback(1n, 2n), callback(3n, 4n)))).toBe("2/3");
+    expect(str(field.recip(callback(-2n, 3n)))).toBe("-3/2");
+    expect(() => field.recip(field.zero)).toThrow(/by zero/);
+    expect(() => field.div(field.one, field.zero)).toThrow(/by zero/);
+    expect(str(field.signum(callback(-7n, 3n)))).toBe("-1");
+    expect(str(field.signum(field.zero))).toBe("0");
+    expect(str(field.signum(callback(7n, 3n)))).toBe("1");
+    expect(str(field.negate(callback(1n, 2n)))).toBe("-1/2");
+    expect(str(field.abs(callback(-1n, 2n)))).toBe("1/2");
   });
 });

@@ -8,19 +8,19 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { AiError, type TranscriptionModel } from "effect/ai";
 import * as Base64 from "effect/encoding/Base64";
 import * as Socket from "effect/socket/Socket";
@@ -62,7 +62,7 @@ const audioFormat = (format: TranscriptionModel.AudioFormat): Option.Option<stri
       ({ encoding, sampleRate, channels }) =>
         encoding === "pcm16" &&
         (channels === 1 || channels === 2) &&
-        Arr.contains(PCM_SAMPLE_RATES, sampleRate),
+        Array.contains(PCM_SAMPLE_RATES, sampleRate),
       ({ sampleRate }) => Option.some(`pcm_${sampleRate}`),
     ),
     Match.when({ encoding: "mulaw", sampleRate: 8000, channels: 1 }, () =>
@@ -87,7 +87,7 @@ const chunkAudio =
         (carried: Uint8Array, chunk: Uint8Array) => {
           const bytes = concatBytes([carried, chunk]);
           const ready = bytes.length < minBytes ? 0 : bytes.length - (bytes.length % frame);
-          const messages = Arr.unfold(0, (offset) =>
+          const messages = Array.unfold(0, (offset) =>
             offset < ready
               ? Option.some([
                   bytes.subarray(offset, Math.min(offset + maxBytes, ready)),
@@ -124,7 +124,8 @@ interface State {
 const initialState: State = { next: 0, open: false, untimed: [], answered: false };
 
 /** Whether every segment reported has had its final update. */
-const isSettled = (state: State): boolean => !state.open && Arr.isReadonlyArrayEmpty(state.untimed);
+const isSettled = (state: State): boolean =>
+  !state.open && Array.isReadonlyArrayEmpty(state.untimed);
 
 const segment = (
   id: string,
@@ -138,18 +139,18 @@ const boundOf = (
   offsets: ReadonlyArray<Wire.TranscriptWord["start"]>,
   pick: (self: number, that: number) => number,
 ): Option.Option<Duration.Duration> =>
-  Arr.match(Arr.filter(offsets, P.isNumber), {
+  Array.match(Array.filter(offsets, Predicate.isNumber), {
     onEmpty: () => Option.none(),
-    onNonEmpty: (present) => Option.some(Duration.seconds(Arr.reduce(present, present[0], pick))),
+    onNonEmpty: (present) => Option.some(Duration.seconds(Array.reduce(present, present[0], pick))),
   });
 
 /** When the first timed token starts and the last one ends. */
 const timesOf = (
   words: ReadonlyArray<Wire.TranscriptWord>,
 ): Pick<TranscriptionModel.SegmentUpdate, "start" | "end"> => {
-  const spoken = Arr.filter(words, (word) => word.type !== "spacing");
-  const starts = Arr.map(spoken, (word) => word.start);
-  const ends = Arr.map(spoken, (word) => word.end);
+  const spoken = Array.filter(words, (word) => word.type !== "spacing");
+  const starts = Array.map(spoken, (word) => word.start);
+  const ends = Array.map(spoken, (word) => word.end);
   return {
     ...optionalField("start", boundOf(starts, Order.min(Order.Number))),
     ...optionalField("end", boundOf(ends, Order.max(Order.Number))),
@@ -179,7 +180,7 @@ const onCommitted = (state: State, text: string, timestamps: boolean, closing: b
     {
       next: state.next + 1,
       open: false,
-      untimed: untimed ? Arr.append(state.untimed, id) : state.untimed,
+      untimed: untimed ? Array.append(state.untimed, id) : state.untimed,
       answered,
     },
     [segment(id, text, !untimed)],
@@ -196,11 +197,11 @@ const onTimestamps = (
   closing: boolean,
 ): Step => {
   const text = message.text ?? "";
-  if (Str.isEmpty(text)) {
+  if (String.isEmpty(text)) {
     return [state, []];
   }
   const finish = (id: string) => [segment(id, text, true, timesOf(message.words ?? []))];
-  return Arr.match(state.untimed, {
+  return Array.match(state.untimed, {
     onEmpty: () => [
       {
         ...state,
@@ -237,7 +238,7 @@ const step = (
 // ── Failures ──────────────────────────────────────────────────────────
 
 /** The failures that answer a closing commit which had no audio left to transcribe. */
-const isNothingToCommit = P.or(
+const isNothingToCommit = Predicate.or(
   (type: string) => type === "commit_throttled",
   (type: string) => type === "insufficient_audio_activity",
 );
@@ -299,14 +300,18 @@ const connectionError = (handshake: RealtimeHandshake, description: string): AiE
  * it is an event that holds the WebSocket, and so the API key.
  */
 const describeSocketError = ({ reason }: Socket.SocketError): string =>
-  "cause" in reason && P.hasProperty(reason.cause, "message") && P.isString(reason.cause.message)
+  "cause" in reason &&
+  Predicate.hasProperty(reason.cause, "message") &&
+  Predicate.isString(reason.cause.message)
     ? `${reason.message}: ${reason.cause.message}`
     : reason.message;
 
 // ── Session ───────────────────────────────────────────────────────────
 
 const bufferedAmount = (ws: Socket.WebSocketLike): number =>
-  P.hasProperty(ws, "bufferedAmount") && P.isNumber(ws.bufferedAmount) ? ws.bufferedAmount : 0;
+  Predicate.hasProperty(ws, "bufferedAmount") && Predicate.isNumber(ws.bufferedAmount)
+    ? ws.bufferedAmount
+    : 0;
 
 /** Waits for the WebSocket to drain, so that a slow connection slows the audio down. */
 const awaitDrained = (ws: Socket.WebSocketLike): Effect.Effect<void> =>
@@ -326,13 +331,13 @@ const openWebSocket = (
       // With no key there are no headers to send, so a constructor that can't
       // send any (a browser's) works against a proxy that adds the key.
       try: () =>
-        R.isEmptyReadonlyRecord(handshake.headers)
+        Record.isEmptyReadonlyRecord(handshake.headers)
           ? makeWebSocket(handshake.url)
           : makeWebSocket(handshake.url, { headers: { ...handshake.headers } }),
       catch: (cause) =>
         connectionError(
           handshake,
-          P.isError(cause) ? cause.message : "The WebSocket could not be created",
+          Predicate.isError(cause) ? cause.message : "The WebSocket could not be created",
         ),
     }),
     (ws) => Effect.sync(() => ws.close(1000)),
@@ -424,6 +429,7 @@ export const transcribeLiveWith =
           yield* send(new Uint8Array(0), true);
           yield* Effect.sleep(options.flushTimeout);
           const state = yield* Ref.get(transcript);
+
           return state.next > 0 && isSettled(state)
             ? yield* Queue.end(output)
             : yield* connectionError(
@@ -442,7 +448,7 @@ export const transcribeLiveWith =
 
         const receive = Effect.fnUntraced(function* (frame: Uint8Array | string) {
           const message = yield* Effect.mapError(
-            decodeMessage(P.isString(frame) ? frame : new TextDecoder().decode(frame)),
+            decodeMessage(Predicate.isString(frame) ? frame : new TextDecoder().decode(frame)),
             Errors.mapSchemaError("transcribeLive"),
           );
           const sessionId = Option.fromNullishOr(message.session_id);
@@ -462,6 +468,7 @@ export const transcribeLiveWith =
             });
             return yield* Queue.offerAll(output, updates);
           }
+
           return isClosing && isNothingToCommit(message.message_type)
             ? yield* Ref.update(transcript, (state) => ({ ...state, answered: true }))
             : yield* makeError(failure.value);
@@ -475,10 +482,11 @@ export const transcribeLiveWith =
           const frames = yield* state.answered && isSettled(state)
             ? pull.pipe(Effect.timeoutOption(QUIET_PERIOD), Effect.orElseSucceed(Option.none))
             : Effect.asSome(Effect.mapError(pull, failConnection));
-          yield* Effect.forEach(Option.getOrElse(frames, Arr.empty), receive, {
+          yield* Effect.forEach(Option.getOrElse(frames, Array.empty), receive, {
             concurrency: 1,
             discard: true,
           });
+
           return Option.isSome(frames);
         });
         yield* Effect.repeat(readNext, { while: (hasMore) => hasMore });

@@ -7,10 +7,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as Str from "effect/String";
+import * as Predicate from "effect/Predicate";
+import * as String from "effect/String";
 import * as Color from "./color.ts";
 import * as Length from "./length.ts";
 import type { Declaration } from "./syntax.ts";
@@ -48,7 +48,7 @@ const WIDE_KEYWORDS: ReadonlyArray<string> = [
 ];
 
 const ident = (value: ComponentValue): Option.Option<string> =>
-  P.isTagged(value, "Ident") ? Option.some(Str.toLowerCase(value.value)) : Option.none();
+  Predicate.isTagged(value, "Ident") ? Option.some(String.toLowerCase(value.value)) : Option.none();
 
 const isKeyword =
   (keywords: ReadonlyArray<string>) =>
@@ -73,7 +73,7 @@ const isColor = (value: ComponentValue): boolean => Option.isSome(Color.parse(va
 
 /** The significant (non-whitespace) component values of a declaration's value. */
 const significant = (declaration: Declaration): ReadonlyArray<ComponentValue> =>
-  declaration.value.filter((value) => !P.isTagged(value, "Whitespace"));
+  declaration.value.filter((value) => !Predicate.isTagged(value, "Whitespace"));
 
 /** A declaration for `name` with `value`, keeping the shorthand's `!important`. */
 const longhand = (
@@ -88,7 +88,7 @@ const longhand = (
  */
 const fourSides = <A>(values: ReadonlyArray<A>): Option.Option<readonly [A, A, A, A]> => {
   const [top, right = top, bottom = top, left = right, ...extra] = values;
-  return top === undefined || right === undefined || Arr.isReadonlyArrayNonEmpty(extra)
+  return top === undefined || right === undefined || Array.isReadonlyArrayNonEmpty(extra)
     ? Option.none()
     : Option.some([top, right, bottom ?? top, left ?? right]);
 };
@@ -122,8 +122,8 @@ const INITIAL: BorderParts = {
  * order, at least one.
  */
 const borderParts = (values: ReadonlyArray<ComponentValue>): Option.Option<BorderParts> => {
-  if (Arr.isReadonlyArrayEmpty(values) || values.length > 3) return Option.none();
-  return Arr.reduce(
+  if (Array.isReadonlyArrayEmpty(values) || values.length > 3) return Option.none();
+  return Array.reduce(
     values,
     Option.some<{ readonly parts: BorderParts; readonly seen: ReadonlyArray<string> }>({
       parts: INITIAL,
@@ -209,7 +209,7 @@ const SHORTHANDS: ReadonlyArray<Entry> = [
  * @category predicates
  */
 export const isShorthand = (name: string): boolean =>
-  SHORTHANDS.some((entry) => entry.name === Str.toLowerCase(name));
+  SHORTHANDS.some((entry) => entry.name === String.toLowerCase(name));
 
 /**
  * Expands a box shorthand declaration into its longhands, keeping
@@ -240,13 +240,17 @@ export const isShorthand = (name: string): boolean =>
  * @category expanding
  */
 export const expand = (declaration: Declaration): Option.Option<ReadonlyArray<Declaration>> => {
-  const name = Str.toLowerCase(declaration.name);
+  const name = String.toLowerCase(declaration.name);
   const values = significant(declaration);
-  if (values.some((value) => P.isTagged(value, "Func") && Str.toLowerCase(value.name) === "var")) {
+  if (
+    values.some(
+      (value) => Predicate.isTagged(value, "Func") && String.toLowerCase(value.name) === "var",
+    )
+  ) {
     return Option.none();
   }
   return Option.flatMap(
-    Arr.findFirst(SHORTHANDS, (entry) => entry.name === name),
+    Array.findFirst(SHORTHANDS, (entry) => entry.name === name),
     (entry) => {
       const [only] = values;
       if (values.length === 1 && only !== undefined && isKeyword(WIDE_KEYWORDS)(only)) {

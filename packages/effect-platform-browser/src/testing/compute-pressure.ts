@@ -5,7 +5,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -115,7 +115,7 @@ export const make = (options?: Options): Fixture => {
       });
     }
     disconnect(): void {
-      running.splice(0, running.length, ...Arr.filter(running, ({ self }) => self !== this));
+      running.splice(0, running.length, ...Array.filter(running, ({ self }) => self !== this));
     }
   }
   return {
@@ -124,13 +124,13 @@ export const make = (options?: Options): Fixture => {
       set: (reading) =>
         Effect.sync(() => {
           machine.reading = reading;
-          Arr.forEach([...running], ({ deliver }) => deliver([reading]));
+          Array.forEach([...running], ({ deliver }) => deliver([reading]));
         }),
       refuseNext: (name) =>
         Effect.sync(() => {
           refusals.push(name);
         }),
-      intervals: Effect.sync(() => Arr.map(running, ({ interval }) => interval)),
+      intervals: Effect.sync(() => Array.map(running, ({ interval }) => interval)),
     }),
   };
 };

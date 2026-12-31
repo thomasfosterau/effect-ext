@@ -8,21 +8,21 @@ const MUL_LO = 0x4c957f2d;
 export type Pcg32State = Uint32Array;
 
 /** `state = state * MUL + inc (mod 2^64)`. @internal */
-export const pcg32Step = (s: Pcg32State): void => {
-  const hi = s[0];
-  const lo = s[1];
+export const pcg32Step = (source: Pcg32State): void => {
+  const hi = source[0];
+  const lo = source[1];
   const pLo = Math.imul(lo, MUL_LO) >>> 0;
   const pHi = (mulhi32(lo, MUL_LO) + Math.imul(hi, MUL_LO) + Math.imul(lo, MUL_HI)) >>> 0;
-  const sumLo = pLo + s[3];
-  s[1] = sumLo >>> 0;
-  s[0] = (pHi + s[2] + (sumLo > 0xffffffff ? 1 : 0)) >>> 0;
+  const sumLo = pLo + source[3];
+  source[1] = sumLo >>> 0;
+  source[0] = (pHi + source[2] + (sumLo > 0xffffffff ? 1 : 0)) >>> 0;
 };
 
 /** The next output word: XSH RR on the current state, then one step. @internal */
-export const pcg32Next = (s: Pcg32State): number => {
-  const hi = s[0];
-  const lo = s[1];
-  pcg32Step(s);
+export const pcg32Next = (source: Pcg32State): number => {
+  const hi = source[0];
+  const lo = source[1];
+  pcg32Step(source);
   const xHi = (hi >>> 18) ^ hi;
   const xLo = ((lo >>> 18) | (hi << 14)) ^ lo;
   const xorshifted = ((xLo >>> 27) | (xHi << 5)) >>> 0;
@@ -37,18 +37,18 @@ export const pcg32Seed = (
   streamHi: number,
   streamLo: number,
 ): Pcg32State => {
-  const s = new Uint32Array(4);
-  s[2] = ((streamHi << 1) | (streamLo >>> 31)) >>> 0;
-  s[3] = ((streamLo << 1) | 1) >>> 0;
-  pcg32Step(s);
-  const lo = s[1] + (seedLo >>> 0);
-  s[1] = lo >>> 0;
-  s[0] = (s[0] + (seedHi >>> 0) + (lo > 0xffffffff ? 1 : 0)) >>> 0;
-  pcg32Step(s);
-  return s;
+  const source = new Uint32Array(4);
+  source[2] = ((streamHi << 1) | (streamLo >>> 31)) >>> 0;
+  source[3] = ((streamLo << 1) | 1) >>> 0;
+  pcg32Step(source);
+  const lo = source[1] + (seedLo >>> 0);
+  source[1] = lo >>> 0;
+  source[0] = (source[0] + (seedHi >>> 0) + (lo > 0xffffffff ? 1 : 0)) >>> 0;
+  pcg32Step(source);
+  return source;
 };
 
 /** Fills `out[from, to)` with output words. @internal */
-export const pcg32Fill = (s: Pcg32State, out: Uint32Array, from: number, to: number): void => {
-  for (let i = from; i < to; i++) out[i] = pcg32Next(s);
+export const pcg32Fill = (source: Pcg32State, out: Uint32Array, from: number, to: number): void => {
+  for (let index = from; index < to; index++) out[index] = pcg32Next(source);
 };

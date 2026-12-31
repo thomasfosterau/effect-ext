@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
@@ -23,13 +23,13 @@ const failure = (input: Uint8Array): string =>
     onFailure: (error) => error.message,
   });
 
-const u32 = (n: number): ReadonlyArray<number> => [
-  (n >>> 24) & 255,
-  (n >>> 16) & 255,
-  (n >>> 8) & 255,
-  n & 255,
+const u32 = (count: number): ReadonlyArray<number> => [
+  (count >>> 24) & 255,
+  (count >>> 16) & 255,
+  (count >>> 8) & 255,
+  count & 255,
 ];
-const i32 = (n: number): ReadonlyArray<number> => u32(n >>> 0);
+const i32 = (count: number): ReadonlyArray<number> => u32(count >>> 0);
 
 interface V1 {
   readonly version?: number;
@@ -57,7 +57,7 @@ const v1 = (spec: V1): Uint8Array => {
     0x69,
     0x66,
     spec.version ?? 0,
-    ...Array.from({ length: 15 }, () => 0),
+    ...globalThis.Array.from({ length: 15 }, () => 0),
     ...u32(ut.length),
     ...u32(std.length),
     ...u32(leaps.length),
@@ -67,7 +67,7 @@ const v1 = (spec: V1): Uint8Array => {
     ...times.flatMap(i32),
     ...(spec.types ?? times.map(() => 0)),
     ...infos.flatMap(([offset, dst, index]) => [i32(offset), [dst, index]].flat()),
-    ...Array.from(chars, (c) => c.charCodeAt(0)),
+    ...globalThis.Array.from(chars, (character) => character.charCodeAt(0)),
     ...leaps.flatMap(([occurrence, correction]) => [i32(occurrence), i32(correction)].flat()),
     ...std,
     ...ut,
@@ -88,7 +88,7 @@ describe("Tzif.parser on the tz database", () => {
   it("reads Asia/Tokyo", () => {
     const tokyo = parseSync(Zoneinfo.tokyo);
     expect(tokyo.version).toBe(2);
-    expect(tokyo.localTimeTypes.map((t) => t.designation)).toEqual(
+    expect(tokyo.localTimeTypes.map((localTimeType) => localTimeType.designation)).toEqual(
       expect.arrayContaining(["LMT", "JST", "JDT"]),
     );
     const last = tokyo.transitions[tokyo.transitions.length - 1];
@@ -102,8 +102,8 @@ describe("Tzif.parser on the tz database", () => {
   it("reads Australia/Sydney with 64-bit times in ascending order", () => {
     const sydney = parseSync(Zoneinfo.sydney);
     expect(sydney.transitions.length).toBeGreaterThan(100);
-    const times = sydney.transitions.map((t) => t.time);
-    expect(times).toEqual(Arr.sort(times, Order.Number));
+    const times = sydney.transitions.map((transition) => transition.time);
+    expect(times).toEqual(Array.sort(times, Order.Number));
     expect(sydney.localTimeTypes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ utcOffset: 36000, isDst: false, designation: "AEST" }),
@@ -160,7 +160,9 @@ describe("Tzif.parser on version 1 files", () => {
       ],
       chars: "XYZ\0",
     });
-    expect(parseSync(file).localTimeTypes.map((t) => t.designation)).toEqual(["XYZ", "YZ"]);
+    expect(
+      parseSync(file).localTimeTypes.map((localTimeType) => localTimeType.designation),
+    ).toEqual(["XYZ", "YZ"]);
   });
 });
 
@@ -226,9 +228,9 @@ describe("Tzif.parser checks", () => {
     expect(failure(huge)).toContain(
       "newline ending the footer (at most 255 printable ASCII bytes)",
     );
-    expect(failure(withFooter([...Array.from({ length: 256 }, () => 0x41), 0x0a]))).toContain(
-      "newline ending the footer",
-    );
+    expect(
+      failure(withFooter([...globalThis.Array.from({ length: 256 }, () => 0x41), 0x0a])),
+    ).toContain("newline ending the footer");
     expect(failure(withFooter([0x4a, 0x01, 0x0a]))).toContain("newline ending the footer");
     expect(failure(withFooter([0x4a, 0xc3, 0xa9, 0x0a]))).toContain("newline ending the footer");
   });

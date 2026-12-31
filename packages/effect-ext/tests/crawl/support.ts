@@ -19,6 +19,7 @@ export const scripted = (
       requests.push(request);
       const answer = respond(request, requests.length - 1);
       const response = Effect.isEffect(answer) ? yield* answer : answer;
+
       return HttpClientResponse.fromWeb(request, response);
     }),
   );

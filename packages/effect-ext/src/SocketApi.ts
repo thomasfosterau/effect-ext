@@ -15,12 +15,12 @@ import * as Channel from "effect/Channel";
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import { type Pipeable, pipeArguments } from "effect/Pipeable";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Socket from "effect/socket/Socket";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 const TypeId = "~@thomasfosterau/effect-ext/SocketApi";
 
@@ -127,7 +127,7 @@ const Proto = {
  * @since 0.5.0
  * @category guards
  */
-export const isSocketApi = (u: unknown): u is Any => P.hasProperty(u, TypeId);
+export const isSocketApi = (input: unknown): input is Any => Predicate.hasProperty(input, TypeId);
 
 /**
  * Builds a {@link SocketApi} from its name, its message schemas and its
@@ -243,7 +243,9 @@ const connect = <Out extends Schema.Top, In extends Schema.Top>(
     const frames = Stream.fromChannel(
       Channel.fromTransform((_, scope) => Scope.provide(Socket.readerString(socket), scope)),
     ).pipe(Stream.catchIf(isCleanClose, () => Stream.empty));
-    const texts = ndjson ? frames.pipe(Stream.splitLines, Stream.filter(Str.isNonEmpty)) : frames;
+    const texts = ndjson
+      ? frames.pipe(Stream.splitLines, Stream.filter(String.isNonEmpty))
+      : frames;
     return {
       send: (message) =>
         Effect.flatMap(encode(message), (text) => writer.write(ndjson ? `${text}\n` : text)),

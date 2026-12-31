@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Column from "@thomasfosterau/effect-ext/Column";
@@ -42,8 +42,8 @@ const expected = [
 /** `text` cut into chunks of `size` characters. */
 const chunks = (input: string, size: number) =>
   Stream.fromIterable(
-    Arr.map(Arr.range(0, Math.ceil(input.length / size) - 1), (k) =>
-      input.slice(k * size, (k + 1) * size),
+    Array.map(Array.range(0, Math.ceil(input.length / size) - 1), (position) =>
+      input.slice(position * size, (position + 1) * size),
     ),
   );
 
@@ -72,11 +72,11 @@ describe("DataFrameCsv", () => {
   it.effect("decodes the same however the input is chunked", () =>
     Effect.gen(function* () {
       const frames = yield* Effect.forEach(
-        Arr.range(1, text.length),
+        Array.range(1, text.length),
         (size) => DataFrameCsv.decode(chunks(text, size), fields),
         { concurrency: 1 },
       );
-      expect(Arr.map(frames, DataFrame.toRows)).toEqual(Arr.map(frames, () => expected));
+      expect(Array.map(frames, DataFrame.toRows)).toEqual(Array.map(frames, () => expected));
     }),
   );
 
@@ -91,7 +91,7 @@ describe("DataFrameCsv", () => {
         "c,4",
       ].join("\n");
       const error = yield* issuesOf(decode(bad));
-      expect(Arr.map(error.issues, ({ record, column }) => `${record}:${column}`)).toEqual([
+      expect(Array.map(error.issues, ({ record, column }) => `${record}:${column}`)).toEqual([
         "3:votes",
         "3:elected",
         "4:votes",
@@ -144,7 +144,7 @@ describe("DataFrameCsv", () => {
           party: DataFrameCsv.categorical({ categories: ["LIB", "ALP"] }),
         }),
       );
-      expect(Arr.map(error.issues, ({ record, column }) => `${record}:${column}`)).toEqual([
+      expect(Array.map(error.issues, ({ record, column }) => `${record}:${column}`)).toEqual([
         "2:n",
         "3:n",
         "3:party",
@@ -153,7 +153,7 @@ describe("DataFrameCsv", () => {
         party: DataFrameCsv.categorical({ categories: ["LIB", "ALP"] }),
       });
       const party = DataFrame.column(frame, "party");
-      expect(P.isTagged(party, "Categorical") && party.categories).toEqual(["LIB", "ALP"]);
+      expect(Predicate.isTagged(party, "Categorical") && party.categories).toEqual(["LIB", "ALP"]);
     }),
   );
 

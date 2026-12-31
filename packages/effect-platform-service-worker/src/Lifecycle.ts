@@ -9,7 +9,7 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { isInstanceOfGlobal } from "@thomasfosterau/effect-platform-worker-shared/WorkerScope";
 import { MIGRATIONS_CACHE, openCache } from "@thomasfosterau/effect-platform-worker-shared/Caches";
@@ -192,8 +192,8 @@ export class NotAServiceWorker extends Schema.TaggedError<
 
 const isLifecycleScope = (value: unknown): value is LifecycleScopeLike =>
   isInstanceOfGlobal(value, "ServiceWorkerGlobalScope") &&
-  P.hasProperty(value, "skipWaiting") &&
-  P.isFunction(value.skipWaiting);
+  Predicate.hasProperty(value, "skipWaiting") &&
+  Predicate.isFunction(value.skipWaiting);
 
 const ambient = (): Option.Option<LifecycleScopeLike> => {
   const self: unknown = globalThis;

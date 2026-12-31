@@ -1,19 +1,20 @@
 /** A stable merge sort of indices by a float key, for `argsort` and `sort`. @internal */
 
-/** Whether `x` sorts before `y`: NaN sorts last, as in NumPy. */
-const before = (x: number, y: number): boolean => x < y || (y !== y && x === x);
+/** Whether `left` sorts before `right`: NaN sorts last, as in NumPy. */
+const before = (left: number, right: number): boolean =>
+  left < right || (right !== right && left === left);
 
 /** Insertion-sorts `index[lo..hi]` by key. */
 const insertionSort = (keys: Float64Array, index: Uint32Array, lo: number, hi: number): void => {
-  for (let i = lo + 1; i < hi; i++) {
-    const v = index[i];
-    const key = keys[v];
-    let j = i - 1;
-    while (j >= lo && before(key, keys[index[j]])) {
-      index[j + 1] = index[j]!;
-      j--;
+  for (let sum = lo + 1; sum < hi; sum++) {
+    const indexEntry = index[sum];
+    const key = keys[indexEntry];
+    let difference = sum - 1;
+    while (difference >= lo && before(key, keys[index[difference]])) {
+      index[difference + 1] = index[difference]!;
+      difference--;
     }
-    index[j + 1] = v;
+    index[difference + 1] = indexEntry;
   }
 };
 
@@ -26,16 +27,17 @@ const merge = (
   mid: number,
   hi: number,
 ): void => {
-  let i = lo;
-  let j = mid;
-  let o = lo;
-  while (i < mid && j < hi) {
+  let firstCurrentLo = lo;
+  let currentMid = mid;
+  let secondCurrentLo = lo;
+  while (firstCurrentLo < mid && currentMid < hi) {
     // Take from the right only when strictly before: stability.
-    if (before(keys[from[j]], keys[from[i]])) to[o++] = from[j++]!;
-    else to[o++] = from[i++]!;
+    if (before(keys[from[currentMid]], keys[from[firstCurrentLo]]))
+      to[secondCurrentLo++] = from[currentMid++]!;
+    else to[secondCurrentLo++] = from[firstCurrentLo++]!;
   }
-  while (i < mid) to[o++] = from[i++]!;
-  while (j < hi) to[o++] = from[j++]!;
+  while (firstCurrentLo < mid) to[secondCurrentLo++] = from[firstCurrentLo++]!;
+  while (currentMid < hi) to[secondCurrentLo++] = from[currentMid++]!;
 };
 
 const RUN = 16;
@@ -48,18 +50,18 @@ const RUN = 16;
  * @internal
  */
 export const argsortInto = (keys: Float64Array, index: Uint32Array, scratch: Uint32Array): void => {
-  const n = index.length;
-  for (let i = 0; i < n; i++) index[i] = i;
-  for (let lo = 0; lo < n; lo += RUN) insertionSort(keys, index, lo, Math.min(lo + RUN, n));
+  const count = index.length;
+  for (let position = 0; position < count; position++) index[position] = position;
+  for (let lo = 0; lo < count; lo += RUN) insertionSort(keys, index, lo, Math.min(lo + RUN, count));
   let from = index;
   let to = scratch;
-  for (let width = RUN; width < n; width *= 2) {
-    for (let lo = 0; lo < n; lo += 2 * width) {
-      merge(keys, from, to, lo, Math.min(lo + width, n), Math.min(lo + 2 * width, n));
+  for (let width = RUN; width < count; width *= 2) {
+    for (let lo = 0; lo < count; lo += 2 * width) {
+      merge(keys, from, to, lo, Math.min(lo + width, count), Math.min(lo + 2 * width, count));
     }
-    const t = from;
+    const currentFrom = from;
     from = to;
-    to = t;
+    to = currentFrom;
   }
   if (from !== index) index.set(from);
 };

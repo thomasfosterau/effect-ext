@@ -5,7 +5,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -109,14 +109,14 @@ export const make = (options?: Options): Fixture => {
       return Promise.resolve(new Blob(data === undefined ? [] : [data.slice()]));
     },
   });
-  const fonts = Arr.map(options?.fonts ?? [], toFontData);
+  const fonts = Array.map(options?.fonts ?? [], toFontData);
   const queryLocalFonts = (query?: QueryOptions): Promise<ReadonlyArray<FontDataLike>> => {
     if (!state.allowed) {
       return Promise.reject(new DOMException("the user refused", "NotAllowedError"));
     }
     const names = query?.postscriptNames;
     return Promise.resolve(
-      Arr.filter(fonts, (font) => names === undefined || names.includes(font.postscriptName)),
+      Array.filter(fonts, (font) => names === undefined || names.includes(font.postscriptName)),
     );
   };
   return {

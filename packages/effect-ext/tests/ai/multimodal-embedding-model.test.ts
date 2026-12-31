@@ -6,11 +6,11 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as MultimodalEmbeddingModel from "@thomasfosterau/effect-ext/MultimodalEmbeddingModel";
 import { MediaType } from "@thomasfosterau/effect-ext/Mime";
 
@@ -42,7 +42,7 @@ const run = (
   options: MultimodalEmbeddingModel.EmbedOptions,
   accepts: MultimodalEmbeddingModel.Accepts = limits,
   results: (count: number) => ReadonlyArray<ReadonlyArray<number>> = (count) =>
-    Arr.makeBy(count, (index) => [index]),
+    Array.makeBy(count, (index) => [index]),
 ) => {
   const calls: Array<MultimodalEmbeddingModel.ProviderOptions> = [];
   return Effect.gen(function* () {
@@ -55,6 +55,7 @@ const run = (
         }),
     });
     const outcome = yield* Effect.result(model.embed(options));
+
     return { calls, outcome };
   });
 };
@@ -66,8 +67,8 @@ const pixelsOf = (data: Uint8Array, mediaType: MediaType.MediaType) =>
       { image: { mediaTypes: [mediaType], acceptsUrls: false } },
     ),
     ({ calls }) =>
-      Option.flatMap(Arr.head(calls[0]?.inputs[0] ?? []), (part) =>
-        P.isTagged(part, "Image") ? part.pixels : Option.none(),
+      Option.flatMap(Array.head(calls[0]?.inputs[0] ?? []), (part) =>
+        Predicate.isTagged(part, "Image") ? part.pixels : Option.none(),
       ),
   );
 

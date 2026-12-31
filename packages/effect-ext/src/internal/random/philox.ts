@@ -66,8 +66,8 @@ export const philoxFill = (
 ): readonly [number, number] => {
   let lo = startLo >>> 0;
   let hi = startHi >>> 0;
-  for (let i = from; i < to; i += 4) {
-    philoxBlock(k0, k1, lo, hi, s0, s1, out, i);
+  for (let index = from; index < to; index += 4) {
+    philoxBlock(k0, k1, lo, hi, s0, s1, out, index);
     lo = (lo + 1) >>> 0;
     hi = (hi + (lo === 0 ? 1 : 0)) >>> 0;
   }
@@ -78,12 +78,12 @@ export const philoxFill = (
 export const philoxKeyed = (
   k0: number,
   k1: number,
-  a: number,
-  b: number,
-  c: number,
+  first: number,
+  second: number,
+  third: number,
   stream: number,
   scratch: Uint32Array,
 ): number => {
-  philoxBlock(k0, k1, a, b, c, stream, scratch, 0);
+  philoxBlock(k0, k1, first, second, third, stream, scratch, 0);
   return scratch[0];
 };

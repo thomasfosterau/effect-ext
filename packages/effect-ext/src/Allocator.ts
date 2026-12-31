@@ -98,11 +98,11 @@ export const DEFAULT_ALIGN = 8;
 
 // Arithmetic, not bitwise: `&` / `~` truncate to 32 bits, which breaks at
 // 2^31 bytes and beyond. `log2` of a power of two is exact.
-const isPowerOfTwo = (n: number) =>
-  Number.isSafeInteger(n) && n > 0 && 2 ** Math.round(Math.log2(n)) === n;
+const isPowerOfTwo = (count: number) =>
+  Number.isSafeInteger(count) && count > 0 && 2 ** Math.round(Math.log2(count)) === count;
 
-/** `n` rounded up to a multiple of `align` (a power of two), exactly for any safe integer. */
-const alignOffset = (n: number, align: number) => Math.ceil(n / align) * align;
+/** `count` rounded up to a multiple of `align` (a power of two), exactly for any safe integer. */
+const alignOffset = (count: number, align: number) => Math.ceil(count / align) * align;
 
 const validateRequest = (size: number, align: number): Result.Result<void, AllocationError> => {
   if (!Number.isSafeInteger(size) || size < 0) {
@@ -145,8 +145,10 @@ const ownsWholeBuffer = (block: Block) =>
   block.byteOffset === 0 && block.byteLength === block.buffer.byteLength;
 
 const copyBlock = (from: Block, to: Block) => {
-  const n = Math.min(from.byteLength, to.byteLength);
-  new Uint8Array(to.buffer, to.byteOffset, n).set(new Uint8Array(from.buffer, from.byteOffset, n));
+  const smallest = Math.min(from.byteLength, to.byteLength);
+  new Uint8Array(to.buffer, to.byteOffset, smallest).set(
+    new Uint8Array(from.buffer, from.byteOffset, smallest),
+  );
 };
 
 /**

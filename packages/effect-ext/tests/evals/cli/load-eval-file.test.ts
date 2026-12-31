@@ -46,8 +46,8 @@ const FIXTURES = new URL("../fixtures/", import.meta.url);
 const fixture = (name: string): string => new URL(name, FIXTURES).pathname;
 
 describe("LoadEvalFile.loadEvalFile", () => {
-  layer(NodePath.layer)((t) => {
-    t.effect("loads a valid eval file's default export", () =>
+  layer(NodePath.layer)((test) => {
+    test.effect("loads a valid eval file's default export", () =>
       Effect.gen(function* () {
         const evalFile = yield* loadEvalFile(fixture("sample.eval.ts"));
 
@@ -57,7 +57,7 @@ describe("LoadEvalFile.loadEvalFile", () => {
       }),
     );
 
-    t.effect("fails with EvalFileImportError for a file that doesn't exist", () =>
+    test.effect("fails with EvalFileImportError for a file that doesn't exist", () =>
       Effect.gen(function* () {
         const error = yield* expectFailureInstanceOf(
           loadEvalFile(fixture("does-not-exist.eval.ts")),
@@ -68,8 +68,8 @@ describe("LoadEvalFile.loadEvalFile", () => {
     );
   });
 
-  layer(rejectingToFileUrl)((t) => {
-    t.effect("fails with EvalFileImportError when the path cannot become a file URL", () =>
+  layer(rejectingToFileUrl)((test) => {
+    test.effect("fails with EvalFileImportError when the path cannot become a file URL", () =>
       Effect.gen(function* () {
         const error = yield* expectFailureInstanceOf(
           loadEvalFile(fixture("sample.eval.ts")),
@@ -81,8 +81,8 @@ describe("LoadEvalFile.loadEvalFile", () => {
     );
   });
 
-  layer(NodePath.layer)((t) => {
-    t.effect(
+  layer(NodePath.layer)((test) => {
+    test.effect(
       "fails with InvalidEvalFileError when the default export doesn't satisfy the contract",
       () =>
         Effect.gen(function* () {

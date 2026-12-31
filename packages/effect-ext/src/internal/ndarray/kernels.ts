@@ -7,9 +7,9 @@
 /** One-dimensional strided array kernels, one copy per typed array class. @internal */
 
 /** Rounds half to even, as NumPy's `rint`. @internal */
-export const roundHalfEven = (x: number): number => {
-  const r = Math.round(x);
-  return r - x === 0.5 && r % 2 !== 0 ? r - 1 : r;
+export const roundHalfEven = (xValue: number): number => {
+  const rounded = Math.round(xValue);
+  return rounded - xValue === 0.5 && rounded % 2 !== 0 ? rounded - 1 : rounded;
 };
 
 /** The typed array classes the kernels are written for. @internal */
@@ -127,58 +127,58 @@ export type ReduceTable = { readonly [K in Kind]: Reduce<Arrays[K]> };
 /** @internal */
 export const divide: FloatBinaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x / y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue / yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x / y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue / yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x / y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue / yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x / y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue / yValue;
       ao += as;
       bo += bs;
       oo += os;
@@ -189,232 +189,232 @@ export const divide: FloatBinaryTable = {
 /** @internal */
 export const add: BinaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x + y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue + yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x + y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue + yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x + y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue + yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x + y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue + yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x + y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue + yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x + y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue + yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x + y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue + yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x + y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue + yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x + y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue + yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x + y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue + yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x + y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue + yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x + y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue + yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x + y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue + yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x + y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue + yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x + y;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue + yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x + y;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue + yValue;
       ao += as;
       bo += bs;
       oo += os;
@@ -425,232 +425,232 @@ export const add: BinaryTable = {
 /** @internal */
 export const subtract: BinaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x - y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue - yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x - y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue - yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x - y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue - yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x - y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue - yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x - y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue - yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x - y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue - yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x - y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue - yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x - y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue - yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x - y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue - yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x - y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue - yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x - y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue - yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x - y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue - yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x - y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue - yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x - y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue - yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x - y;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue - yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x - y;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue - yValue;
       ao += as;
       bo += bs;
       oo += os;
@@ -661,232 +661,232 @@ export const subtract: BinaryTable = {
 /** @internal */
 export const multiply: BinaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x * y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue * yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x * y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue * yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x * y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue * yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x * y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue * yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = Math.imul(x, y);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = Math.imul(xValue, yValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = Math.imul(x, y);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = Math.imul(xValue, yValue);
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = Math.imul(x, y);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = Math.imul(xValue, yValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = Math.imul(x, y);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = Math.imul(xValue, yValue);
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x * y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue * yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x * y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue * yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x * y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue * yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x * y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue * yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x * y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue * yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x * y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue * yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x * y;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue * yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x * y;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue * yValue;
       ao += as;
       bo += bs;
       oo += os;
@@ -897,232 +897,232 @@ export const multiply: BinaryTable = {
 /** @internal */
 export const power: BinaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x ** y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue ** yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x ** y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue ** yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x ** y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue ** yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x ** y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue ** yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x ** y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue ** yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x ** y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue ** yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x ** y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue ** yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x ** y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue ** yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x ** y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue ** yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x ** y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue ** yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x ** y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue ** yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x ** y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue ** yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x ** y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue ** yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x ** y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue ** yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x ** y;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue ** yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x ** y;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue ** yValue;
       ao += as;
       bo += bs;
       oo += os;
@@ -1133,232 +1133,232 @@ export const power: BinaryTable = {
 /** @internal */
 export const minimum: BinaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y || x !== x ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue < yValue || xValue !== xValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y || x !== x ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue < yValue || xValue !== xValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y || x !== x ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue < yValue || xValue !== xValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y || x !== x ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue < yValue || xValue !== xValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue < yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue < yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue < yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue < yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue < yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue < yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue < yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue < yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue < yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue < yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue < yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue < yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
@@ -1369,232 +1369,232 @@ export const minimum: BinaryTable = {
 /** @internal */
 export const maximum: BinaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y || x !== x ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue > yValue || xValue !== xValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y || x !== x ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue > yValue || xValue !== xValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y || x !== x ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue > yValue || xValue !== xValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y || x !== x ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue > yValue || xValue !== xValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue > yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue > yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue > yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue > yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue > yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue > yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue > yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue > yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        output[oo + index] = xValue > yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      output[oo] = xValue > yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? x : y;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue > yValue ? xValue : yValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? x : y;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue > yValue ? xValue : yValue;
       ao += as;
       bo += bs;
       oo += os;
@@ -1605,232 +1605,232 @@ export const maximum: BinaryTable = {
 /** @internal */
 export const equal: CompareTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x === y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue === yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x === y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue === yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x === y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue === yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x === y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue === yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x === y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue === yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x === y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue === yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x === y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue === yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x === y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue === yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x === y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue === yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x === y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue === yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x === y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue === yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x === y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue === yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x === y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue === yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x === y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue === yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x === y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue === yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x === y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue === yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
@@ -1841,232 +1841,232 @@ export const equal: CompareTable = {
 /** @internal */
 export const notEqual: CompareTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x !== y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue !== yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x !== y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue !== yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x !== y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue !== yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x !== y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue !== yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x !== y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue !== yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x !== y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue !== yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x !== y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue !== yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x !== y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue !== yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x !== y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue !== yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x !== y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue !== yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x !== y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue !== yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x !== y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue !== yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x !== y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue !== yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x !== y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue !== yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x !== y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue !== yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x !== y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue !== yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
@@ -2077,232 +2077,232 @@ export const notEqual: CompareTable = {
 /** @internal */
 export const less: CompareTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue < yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue < yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue < yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue < yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue < yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue < yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue < yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue < yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue < yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue < yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue < yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue < yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue < yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue < yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x < y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue < yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x < y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue < yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
@@ -2313,232 +2313,232 @@ export const less: CompareTable = {
 /** @internal */
 export const lessEqual: CompareTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x <= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue <= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x <= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue <= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x <= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue <= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x <= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue <= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x <= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue <= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x <= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue <= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x <= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue <= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x <= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue <= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x <= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue <= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x <= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue <= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x <= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue <= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x <= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue <= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x <= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue <= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x <= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue <= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x <= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue <= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x <= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue <= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
@@ -2549,232 +2549,232 @@ export const lessEqual: CompareTable = {
 /** @internal */
 export const greater: CompareTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue > yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue > yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue > yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue > yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue > yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue > yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue > yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue > yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue > yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue > yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue > yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue > yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue > yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue > yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x > y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue > yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x > y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue > yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
@@ -2785,232 +2785,232 @@ export const greater: CompareTable = {
 /** @internal */
 export const greaterEqual: CompareTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x >= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue >= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x >= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue >= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x >= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue >= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x >= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue >= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x >= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue >= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x >= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue >= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x >= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue >= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x >= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue >= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x >= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue >= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x >= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue >= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x >= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue >= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x >= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue >= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    bytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x >= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        const yValue = right[bo + index];
+        bytes[oo + index] = xValue >= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x >= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      const yValue = right[bo];
+      bytes[oo] = xValue >= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    secondBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    thirdBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && bs === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        const y = b[bo + i];
-        o[oo + i] = x >= y ? 1 : 0;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        const yValue = secondBytes[bo + index];
+        thirdBytes[oo + index] = xValue >= yValue ? 1 : 0;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      const y = b[bo];
-      o[oo] = x >= y ? 1 : 0;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      const yValue = secondBytes[bo];
+      thirdBytes[oo] = xValue >= yValue ? 1 : 0;
       ao += as;
       bo += bs;
       oo += os;
@@ -3021,185 +3021,185 @@ export const greaterEqual: CompareTable = {
 /** @internal */
 export const negative: UnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = -x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = -xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = -x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = -xValue;
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = -x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = -xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = -x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = -xValue;
       ao += as;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = -x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = -xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = -x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = -xValue;
       ao += as;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = -x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = -xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = -x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = -xValue;
       ao += as;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = -x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = -xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = -x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = -xValue;
       ao += as;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = -x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = -xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = -x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = -xValue;
       ao += as;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = -x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = -xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = -x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = -xValue;
       ao += as;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    o: Uint8Array,
+    secondBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = -x;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        secondBytes[oo + index] = -xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = -x;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      secondBytes[oo] = -xValue;
       ao += as;
       oo += os;
     }
@@ -3209,185 +3209,185 @@ export const negative: UnaryTable = {
 /** @internal */
 export const absolute: UnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < 0 ? -x : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < 0 ? -xValue : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < 0 ? -x : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < 0 ? -xValue : xValue;
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < 0 ? -x : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < 0 ? -xValue : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < 0 ? -x : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < 0 ? -xValue : xValue;
       ao += as;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < 0 ? -x : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < 0 ? -xValue : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < 0 ? -x : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < 0 ? -xValue : xValue;
       ao += as;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue;
       ao += as;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < 0 ? -x : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < 0 ? -xValue : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < 0 ? -x : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < 0 ? -xValue : xValue;
       ao += as;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue;
       ao += as;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < 0 ? -x : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < 0 ? -xValue : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < 0 ? -x : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < 0 ? -xValue : xValue;
       ao += as;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    o: Uint8Array,
+    secondBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        secondBytes[oo + index] = xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      secondBytes[oo] = xValue;
       ao += as;
       oo += os;
     }
@@ -3397,185 +3397,185 @@ export const absolute: UnaryTable = {
 /** @internal */
 export const square: UnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x * x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue * xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x * x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue * xValue;
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x * x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue * xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x * x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue * xValue;
       ao += as;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.imul(x, x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.imul(xValue, xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.imul(x, x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.imul(xValue, xValue);
       ao += as;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.imul(x, x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.imul(xValue, xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.imul(x, x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.imul(xValue, xValue);
       ao += as;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x * x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue * xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x * x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue * xValue;
       ao += as;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x * x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue * xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x * x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue * xValue;
       ao += as;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x * x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue * xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x * x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue * xValue;
       ao += as;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    o: Uint8Array,
+    secondBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x * x;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        secondBytes[oo + index] = xValue * xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x * x;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      secondBytes[oo] = xValue * xValue;
       ao += as;
       oo += os;
     }
@@ -3585,47 +3585,47 @@ export const square: UnaryTable = {
 /** @internal */
 export const exp: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.exp(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.exp(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.exp(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.exp(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.exp(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.exp(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.exp(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.exp(xValue);
       ao += as;
       oo += os;
     }
@@ -3635,47 +3635,47 @@ export const exp: FloatUnaryTable = {
 /** @internal */
 export const expm1: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.expm1(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.expm1(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.expm1(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.expm1(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.expm1(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.expm1(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.expm1(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.expm1(xValue);
       ao += as;
       oo += os;
     }
@@ -3685,47 +3685,47 @@ export const expm1: FloatUnaryTable = {
 /** @internal */
 export const log: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.log(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.log(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.log(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.log(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.log(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.log(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.log(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.log(xValue);
       ao += as;
       oo += os;
     }
@@ -3735,47 +3735,47 @@ export const log: FloatUnaryTable = {
 /** @internal */
 export const log1p: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.log1p(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.log1p(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.log1p(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.log1p(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.log1p(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.log1p(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.log1p(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.log1p(xValue);
       ao += as;
       oo += os;
     }
@@ -3785,47 +3785,47 @@ export const log1p: FloatUnaryTable = {
 /** @internal */
 export const log2: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.log2(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.log2(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.log2(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.log2(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.log2(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.log2(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.log2(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.log2(xValue);
       ao += as;
       oo += os;
     }
@@ -3835,47 +3835,47 @@ export const log2: FloatUnaryTable = {
 /** @internal */
 export const log10: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.log10(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.log10(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.log10(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.log10(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.log10(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.log10(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.log10(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.log10(xValue);
       ao += as;
       oo += os;
     }
@@ -3885,47 +3885,47 @@ export const log10: FloatUnaryTable = {
 /** @internal */
 export const sqrt: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.sqrt(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.sqrt(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.sqrt(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.sqrt(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.sqrt(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.sqrt(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.sqrt(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.sqrt(xValue);
       ao += as;
       oo += os;
     }
@@ -3935,47 +3935,47 @@ export const sqrt: FloatUnaryTable = {
 /** @internal */
 export const sin: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.sin(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.sin(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.sin(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.sin(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.sin(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.sin(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.sin(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.sin(xValue);
       ao += as;
       oo += os;
     }
@@ -3985,47 +3985,47 @@ export const sin: FloatUnaryTable = {
 /** @internal */
 export const cos: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.cos(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.cos(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.cos(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.cos(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.cos(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.cos(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.cos(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.cos(xValue);
       ao += as;
       oo += os;
     }
@@ -4035,47 +4035,47 @@ export const cos: FloatUnaryTable = {
 /** @internal */
 export const tan: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.tan(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.tan(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.tan(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.tan(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.tan(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.tan(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.tan(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.tan(xValue);
       ao += as;
       oo += os;
     }
@@ -4085,47 +4085,47 @@ export const tan: FloatUnaryTable = {
 /** @internal */
 export const tanh: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.tanh(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.tanh(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.tanh(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.tanh(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.tanh(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.tanh(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.tanh(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.tanh(xValue);
       ao += as;
       oo += os;
     }
@@ -4135,47 +4135,47 @@ export const tanh: FloatUnaryTable = {
 /** @internal */
 export const floor: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.floor(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.floor(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.floor(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.floor(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.floor(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.floor(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.floor(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.floor(xValue);
       ao += as;
       oo += os;
     }
@@ -4185,47 +4185,47 @@ export const floor: FloatUnaryTable = {
 /** @internal */
 export const ceil: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.ceil(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.ceil(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.ceil(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.ceil(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = Math.ceil(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = Math.ceil(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = Math.ceil(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = Math.ceil(xValue);
       ao += as;
       oo += os;
     }
@@ -4235,47 +4235,47 @@ export const ceil: FloatUnaryTable = {
 /** @internal */
 export const rint: FloatUnaryTable = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = roundHalfEven(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = roundHalfEven(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = roundHalfEven(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = roundHalfEven(xValue);
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = roundHalfEven(x);
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = roundHalfEven(xValue);
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = roundHalfEven(x);
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = roundHalfEven(xValue);
       ao += as;
       oo += os;
     }
@@ -4285,201 +4285,201 @@ export const rint: FloatUnaryTable = {
 /** @internal */
 export const clip: { readonly [K in Kind]: Clip<Arrays[K]> } = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
     lo: number,
     hi: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < lo ? lo : x > hi ? hi : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < lo ? lo : x > hi ? hi : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
     lo: number,
     hi: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < lo ? lo : x > hi ? hi : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < lo ? lo : x > hi ? hi : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       ao += as;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
     lo: number,
     hi: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < lo ? lo : x > hi ? hi : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < lo ? lo : x > hi ? hi : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       ao += as;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
     lo: number,
     hi: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < lo ? lo : x > hi ? hi : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < lo ? lo : x > hi ? hi : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       ao += as;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
     lo: number,
     hi: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < lo ? lo : x > hi ? hi : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < lo ? lo : x > hi ? hi : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       ao += as;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
     lo: number,
     hi: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < lo ? lo : x > hi ? hi : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < lo ? lo : x > hi ? hi : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       ao += as;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
     lo: number,
     hi: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < lo ? lo : x > hi ? hi : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = left[ao + index];
+        output[oo + index] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < lo ? lo : x > hi ? hi : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = left[ao];
+      output[oo] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       ao += as;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     ao: number,
     as: number,
-    o: Uint8Array,
+    secondBytes: Uint8Array,
     oo: number,
     os: number,
     lo: number,
     hi: number,
   ): void => {
     if (as === 1 && os === 1) {
-      for (let i = 0; i < n; i++) {
-        const x = a[ao + i];
-        o[oo + i] = x < lo ? lo : x > hi ? hi : x;
+      for (let index = 0; index < count; index++) {
+        const xValue = firstBytes[ao + index];
+        secondBytes[oo + index] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       }
       return;
     }
-    for (let i = 0; i < n; i++) {
-      const x = a[ao];
-      o[oo] = x < lo ? lo : x > hi ? hi : x;
+    for (let index = 0; index < count; index++) {
+      const xValue = firstBytes[ao];
+      secondBytes[oo] = xValue < lo ? lo : xValue > hi ? hi : xValue;
       ao += as;
       oo += os;
     }
@@ -4489,22 +4489,22 @@ export const clip: { readonly [K in Kind]: Clip<Arrays[K]> } = {
 /** @internal */
 export const where: { readonly [K in Kind]: Where<Arrays[K]> } = {
   f64: (
-    n: number,
-    c: Uint8Array,
+    count: number,
+    bytes: Uint8Array,
     co: number,
     cs: number,
-    a: Float64Array,
+    left: Float64Array,
     ao: number,
     as: number,
-    b: Float64Array,
+    right: Float64Array,
     bo: number,
     bs: number,
-    o: Float64Array,
+    output: Float64Array,
     oo: number,
     os: number,
   ): void => {
-    for (let i = 0; i < n; i++) {
-      o[oo] = c[co] !== 0 ? a[ao] : b[bo];
+    for (let index = 0; index < count; index++) {
+      output[oo] = bytes[co] !== 0 ? left[ao] : right[bo];
       co += cs;
       ao += as;
       bo += bs;
@@ -4512,22 +4512,22 @@ export const where: { readonly [K in Kind]: Where<Arrays[K]> } = {
     }
   },
   f32: (
-    n: number,
-    c: Uint8Array,
+    count: number,
+    bytes: Uint8Array,
     co: number,
     cs: number,
-    a: Float32Array,
+    left: Float32Array,
     ao: number,
     as: number,
-    b: Float32Array,
+    right: Float32Array,
     bo: number,
     bs: number,
-    o: Float32Array,
+    output: Float32Array,
     oo: number,
     os: number,
   ): void => {
-    for (let i = 0; i < n; i++) {
-      o[oo] = c[co] !== 0 ? a[ao] : b[bo];
+    for (let index = 0; index < count; index++) {
+      output[oo] = bytes[co] !== 0 ? left[ao] : right[bo];
       co += cs;
       ao += as;
       bo += bs;
@@ -4535,22 +4535,22 @@ export const where: { readonly [K in Kind]: Where<Arrays[K]> } = {
     }
   },
   i32: (
-    n: number,
-    c: Uint8Array,
+    count: number,
+    bytes: Uint8Array,
     co: number,
     cs: number,
-    a: Int32Array,
+    left: Int32Array,
     ao: number,
     as: number,
-    b: Int32Array,
+    right: Int32Array,
     bo: number,
     bs: number,
-    o: Int32Array,
+    output: Int32Array,
     oo: number,
     os: number,
   ): void => {
-    for (let i = 0; i < n; i++) {
-      o[oo] = c[co] !== 0 ? a[ao] : b[bo];
+    for (let index = 0; index < count; index++) {
+      output[oo] = bytes[co] !== 0 ? left[ao] : right[bo];
       co += cs;
       ao += as;
       bo += bs;
@@ -4558,22 +4558,22 @@ export const where: { readonly [K in Kind]: Where<Arrays[K]> } = {
     }
   },
   u32: (
-    n: number,
-    c: Uint8Array,
+    count: number,
+    bytes: Uint8Array,
     co: number,
     cs: number,
-    a: Uint32Array,
+    left: Uint32Array,
     ao: number,
     as: number,
-    b: Uint32Array,
+    right: Uint32Array,
     bo: number,
     bs: number,
-    o: Uint32Array,
+    output: Uint32Array,
     oo: number,
     os: number,
   ): void => {
-    for (let i = 0; i < n; i++) {
-      o[oo] = c[co] !== 0 ? a[ao] : b[bo];
+    for (let index = 0; index < count; index++) {
+      output[oo] = bytes[co] !== 0 ? left[ao] : right[bo];
       co += cs;
       ao += as;
       bo += bs;
@@ -4581,22 +4581,22 @@ export const where: { readonly [K in Kind]: Where<Arrays[K]> } = {
     }
   },
   i16: (
-    n: number,
-    c: Uint8Array,
+    count: number,
+    bytes: Uint8Array,
     co: number,
     cs: number,
-    a: Int16Array,
+    left: Int16Array,
     ao: number,
     as: number,
-    b: Int16Array,
+    right: Int16Array,
     bo: number,
     bs: number,
-    o: Int16Array,
+    output: Int16Array,
     oo: number,
     os: number,
   ): void => {
-    for (let i = 0; i < n; i++) {
-      o[oo] = c[co] !== 0 ? a[ao] : b[bo];
+    for (let index = 0; index < count; index++) {
+      output[oo] = bytes[co] !== 0 ? left[ao] : right[bo];
       co += cs;
       ao += as;
       bo += bs;
@@ -4604,22 +4604,22 @@ export const where: { readonly [K in Kind]: Where<Arrays[K]> } = {
     }
   },
   u16: (
-    n: number,
-    c: Uint8Array,
+    count: number,
+    bytes: Uint8Array,
     co: number,
     cs: number,
-    a: Uint16Array,
+    left: Uint16Array,
     ao: number,
     as: number,
-    b: Uint16Array,
+    right: Uint16Array,
     bo: number,
     bs: number,
-    o: Uint16Array,
+    output: Uint16Array,
     oo: number,
     os: number,
   ): void => {
-    for (let i = 0; i < n; i++) {
-      o[oo] = c[co] !== 0 ? a[ao] : b[bo];
+    for (let index = 0; index < count; index++) {
+      output[oo] = bytes[co] !== 0 ? left[ao] : right[bo];
       co += cs;
       ao += as;
       bo += bs;
@@ -4627,22 +4627,22 @@ export const where: { readonly [K in Kind]: Where<Arrays[K]> } = {
     }
   },
   i8: (
-    n: number,
-    c: Uint8Array,
+    count: number,
+    bytes: Uint8Array,
     co: number,
     cs: number,
-    a: Int8Array,
+    left: Int8Array,
     ao: number,
     as: number,
-    b: Int8Array,
+    right: Int8Array,
     bo: number,
     bs: number,
-    o: Int8Array,
+    output: Int8Array,
     oo: number,
     os: number,
   ): void => {
-    for (let i = 0; i < n; i++) {
-      o[oo] = c[co] !== 0 ? a[ao] : b[bo];
+    for (let index = 0; index < count; index++) {
+      output[oo] = bytes[co] !== 0 ? left[ao] : right[bo];
       co += cs;
       ao += as;
       bo += bs;
@@ -4650,22 +4650,22 @@ export const where: { readonly [K in Kind]: Where<Arrays[K]> } = {
     }
   },
   u8: (
-    n: number,
-    c: Uint8Array,
+    count: number,
+    firstBytes: Uint8Array,
     co: number,
     cs: number,
-    a: Uint8Array,
+    secondBytes: Uint8Array,
     ao: number,
     as: number,
-    b: Uint8Array,
+    thirdBytes: Uint8Array,
     bo: number,
     bs: number,
-    o: Uint8Array,
+    fourthBytes: Uint8Array,
     oo: number,
     os: number,
   ): void => {
-    for (let i = 0; i < n; i++) {
-      o[oo] = c[co] !== 0 ? a[ao] : b[bo];
+    for (let index = 0; index < count; index++) {
+      fourthBytes[oo] = firstBytes[co] !== 0 ? secondBytes[ao] : thirdBytes[bo];
       co += cs;
       ao += as;
       bo += bs;
@@ -4674,292 +4674,292 @@ export const where: { readonly [K in Kind]: Where<Arrays[K]> } = {
   },
 };
 
-const sum_f64 = (n: number, a: Float64Array, ao: number, as: number): number => {
-  if (n < 8) {
-    let r = 0;
-    for (let i = 0; i < n; i++) r += a[ao + i * as];
-    return r;
+const sum_f64 = (count: number, left: Float64Array, ao: number, as: number): number => {
+  if (count < 8) {
+    let radius = 0;
+    for (let index = 0; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  if (n <= 128) {
-    let r0 = a[ao],
-      r1 = a[ao + as],
-      r2 = a[ao + 2 * as],
-      r3 = a[ao + 3 * as];
-    let r4 = a[ao + 4 * as],
-      r5 = a[ao + 5 * as],
-      r6 = a[ao + 6 * as],
-      r7 = a[ao + 7 * as];
-    let i = 8;
-    for (; i < n - (n % 8); i += 8) {
-      const p = ao + i * as;
-      r0 += a[p];
-      r1 += a[p + as];
-      r2 += a[p + 2 * as];
-      r3 += a[p + 3 * as];
-      r4 += a[p + 4 * as];
-      r5 += a[p + 5 * as];
-      r6 += a[p + 6 * as];
-      r7 += a[p + 7 * as];
+  if (count <= 128) {
+    let r0 = left[ao],
+      r1 = left[ao + as],
+      r2 = left[ao + 2 * as],
+      r3 = left[ao + 3 * as];
+    let r4 = left[ao + 4 * as],
+      r5 = left[ao + 5 * as],
+      r6 = left[ao + 6 * as],
+      r7 = left[ao + 7 * as];
+    let index = 8;
+    for (; index < count - (count % 8); index += 8) {
+      const point = ao + index * as;
+      r0 += left[point];
+      r1 += left[point + as];
+      r2 += left[point + 2 * as];
+      r3 += left[point + 3 * as];
+      r4 += left[point + 4 * as];
+      r5 += left[point + 5 * as];
+      r6 += left[point + 6 * as];
+      r7 += left[point + 7 * as];
     }
-    let r = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
-    for (; i < n; i++) r += a[ao + i * as];
-    return r;
+    let radius = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
+    for (; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  let half = Math.floor(n / 2);
+  let half = Math.floor(count / 2);
   half -= half % 8;
-  return sum_f64(half, a, ao, as) + sum_f64(n - half, a, ao + half * as, as);
+  return sum_f64(half, left, ao, as) + sum_f64(count - half, left, ao + half * as, as);
 };
 
-const sum_f32 = (n: number, a: Float32Array, ao: number, as: number): number => {
-  if (n < 8) {
-    let r = 0;
-    for (let i = 0; i < n; i++) r += a[ao + i * as];
-    return r;
+const sum_f32 = (count: number, left: Float32Array, ao: number, as: number): number => {
+  if (count < 8) {
+    let radius = 0;
+    for (let index = 0; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  if (n <= 128) {
-    let r0 = a[ao],
-      r1 = a[ao + as],
-      r2 = a[ao + 2 * as],
-      r3 = a[ao + 3 * as];
-    let r4 = a[ao + 4 * as],
-      r5 = a[ao + 5 * as],
-      r6 = a[ao + 6 * as],
-      r7 = a[ao + 7 * as];
-    let i = 8;
-    for (; i < n - (n % 8); i += 8) {
-      const p = ao + i * as;
-      r0 += a[p];
-      r1 += a[p + as];
-      r2 += a[p + 2 * as];
-      r3 += a[p + 3 * as];
-      r4 += a[p + 4 * as];
-      r5 += a[p + 5 * as];
-      r6 += a[p + 6 * as];
-      r7 += a[p + 7 * as];
+  if (count <= 128) {
+    let r0 = left[ao],
+      r1 = left[ao + as],
+      r2 = left[ao + 2 * as],
+      r3 = left[ao + 3 * as];
+    let r4 = left[ao + 4 * as],
+      r5 = left[ao + 5 * as],
+      r6 = left[ao + 6 * as],
+      r7 = left[ao + 7 * as];
+    let index = 8;
+    for (; index < count - (count % 8); index += 8) {
+      const point = ao + index * as;
+      r0 += left[point];
+      r1 += left[point + as];
+      r2 += left[point + 2 * as];
+      r3 += left[point + 3 * as];
+      r4 += left[point + 4 * as];
+      r5 += left[point + 5 * as];
+      r6 += left[point + 6 * as];
+      r7 += left[point + 7 * as];
     }
-    let r = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
-    for (; i < n; i++) r += a[ao + i * as];
-    return r;
+    let radius = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
+    for (; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  let half = Math.floor(n / 2);
+  let half = Math.floor(count / 2);
   half -= half % 8;
-  return sum_f32(half, a, ao, as) + sum_f32(n - half, a, ao + half * as, as);
+  return sum_f32(half, left, ao, as) + sum_f32(count - half, left, ao + half * as, as);
 };
 
-const sum_i32 = (n: number, a: Int32Array, ao: number, as: number): number => {
-  if (n < 8) {
-    let r = 0;
-    for (let i = 0; i < n; i++) r += a[ao + i * as];
-    return r;
+const sum_i32 = (count: number, left: Int32Array, ao: number, as: number): number => {
+  if (count < 8) {
+    let radius = 0;
+    for (let index = 0; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  if (n <= 128) {
-    let r0 = a[ao],
-      r1 = a[ao + as],
-      r2 = a[ao + 2 * as],
-      r3 = a[ao + 3 * as];
-    let r4 = a[ao + 4 * as],
-      r5 = a[ao + 5 * as],
-      r6 = a[ao + 6 * as],
-      r7 = a[ao + 7 * as];
-    let i = 8;
-    for (; i < n - (n % 8); i += 8) {
-      const p = ao + i * as;
-      r0 += a[p];
-      r1 += a[p + as];
-      r2 += a[p + 2 * as];
-      r3 += a[p + 3 * as];
-      r4 += a[p + 4 * as];
-      r5 += a[p + 5 * as];
-      r6 += a[p + 6 * as];
-      r7 += a[p + 7 * as];
+  if (count <= 128) {
+    let r0 = left[ao],
+      r1 = left[ao + as],
+      r2 = left[ao + 2 * as],
+      r3 = left[ao + 3 * as];
+    let r4 = left[ao + 4 * as],
+      r5 = left[ao + 5 * as],
+      r6 = left[ao + 6 * as],
+      r7 = left[ao + 7 * as];
+    let index = 8;
+    for (; index < count - (count % 8); index += 8) {
+      const point = ao + index * as;
+      r0 += left[point];
+      r1 += left[point + as];
+      r2 += left[point + 2 * as];
+      r3 += left[point + 3 * as];
+      r4 += left[point + 4 * as];
+      r5 += left[point + 5 * as];
+      r6 += left[point + 6 * as];
+      r7 += left[point + 7 * as];
     }
-    let r = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
-    for (; i < n; i++) r += a[ao + i * as];
-    return r;
+    let radius = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
+    for (; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  let half = Math.floor(n / 2);
+  let half = Math.floor(count / 2);
   half -= half % 8;
-  return sum_i32(half, a, ao, as) + sum_i32(n - half, a, ao + half * as, as);
+  return sum_i32(half, left, ao, as) + sum_i32(count - half, left, ao + half * as, as);
 };
 
-const sum_u32 = (n: number, a: Uint32Array, ao: number, as: number): number => {
-  if (n < 8) {
-    let r = 0;
-    for (let i = 0; i < n; i++) r += a[ao + i * as];
-    return r;
+const sum_u32 = (count: number, left: Uint32Array, ao: number, as: number): number => {
+  if (count < 8) {
+    let radius = 0;
+    for (let index = 0; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  if (n <= 128) {
-    let r0 = a[ao],
-      r1 = a[ao + as],
-      r2 = a[ao + 2 * as],
-      r3 = a[ao + 3 * as];
-    let r4 = a[ao + 4 * as],
-      r5 = a[ao + 5 * as],
-      r6 = a[ao + 6 * as],
-      r7 = a[ao + 7 * as];
-    let i = 8;
-    for (; i < n - (n % 8); i += 8) {
-      const p = ao + i * as;
-      r0 += a[p];
-      r1 += a[p + as];
-      r2 += a[p + 2 * as];
-      r3 += a[p + 3 * as];
-      r4 += a[p + 4 * as];
-      r5 += a[p + 5 * as];
-      r6 += a[p + 6 * as];
-      r7 += a[p + 7 * as];
+  if (count <= 128) {
+    let r0 = left[ao],
+      r1 = left[ao + as],
+      r2 = left[ao + 2 * as],
+      r3 = left[ao + 3 * as];
+    let r4 = left[ao + 4 * as],
+      r5 = left[ao + 5 * as],
+      r6 = left[ao + 6 * as],
+      r7 = left[ao + 7 * as];
+    let index = 8;
+    for (; index < count - (count % 8); index += 8) {
+      const point = ao + index * as;
+      r0 += left[point];
+      r1 += left[point + as];
+      r2 += left[point + 2 * as];
+      r3 += left[point + 3 * as];
+      r4 += left[point + 4 * as];
+      r5 += left[point + 5 * as];
+      r6 += left[point + 6 * as];
+      r7 += left[point + 7 * as];
     }
-    let r = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
-    for (; i < n; i++) r += a[ao + i * as];
-    return r;
+    let radius = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
+    for (; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  let half = Math.floor(n / 2);
+  let half = Math.floor(count / 2);
   half -= half % 8;
-  return sum_u32(half, a, ao, as) + sum_u32(n - half, a, ao + half * as, as);
+  return sum_u32(half, left, ao, as) + sum_u32(count - half, left, ao + half * as, as);
 };
 
-const sum_i16 = (n: number, a: Int16Array, ao: number, as: number): number => {
-  if (n < 8) {
-    let r = 0;
-    for (let i = 0; i < n; i++) r += a[ao + i * as];
-    return r;
+const sum_i16 = (count: number, left: Int16Array, ao: number, as: number): number => {
+  if (count < 8) {
+    let radius = 0;
+    for (let index = 0; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  if (n <= 128) {
-    let r0 = a[ao],
-      r1 = a[ao + as],
-      r2 = a[ao + 2 * as],
-      r3 = a[ao + 3 * as];
-    let r4 = a[ao + 4 * as],
-      r5 = a[ao + 5 * as],
-      r6 = a[ao + 6 * as],
-      r7 = a[ao + 7 * as];
-    let i = 8;
-    for (; i < n - (n % 8); i += 8) {
-      const p = ao + i * as;
-      r0 += a[p];
-      r1 += a[p + as];
-      r2 += a[p + 2 * as];
-      r3 += a[p + 3 * as];
-      r4 += a[p + 4 * as];
-      r5 += a[p + 5 * as];
-      r6 += a[p + 6 * as];
-      r7 += a[p + 7 * as];
+  if (count <= 128) {
+    let r0 = left[ao],
+      r1 = left[ao + as],
+      r2 = left[ao + 2 * as],
+      r3 = left[ao + 3 * as];
+    let r4 = left[ao + 4 * as],
+      r5 = left[ao + 5 * as],
+      r6 = left[ao + 6 * as],
+      r7 = left[ao + 7 * as];
+    let index = 8;
+    for (; index < count - (count % 8); index += 8) {
+      const point = ao + index * as;
+      r0 += left[point];
+      r1 += left[point + as];
+      r2 += left[point + 2 * as];
+      r3 += left[point + 3 * as];
+      r4 += left[point + 4 * as];
+      r5 += left[point + 5 * as];
+      r6 += left[point + 6 * as];
+      r7 += left[point + 7 * as];
     }
-    let r = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
-    for (; i < n; i++) r += a[ao + i * as];
-    return r;
+    let radius = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
+    for (; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  let half = Math.floor(n / 2);
+  let half = Math.floor(count / 2);
   half -= half % 8;
-  return sum_i16(half, a, ao, as) + sum_i16(n - half, a, ao + half * as, as);
+  return sum_i16(half, left, ao, as) + sum_i16(count - half, left, ao + half * as, as);
 };
 
-const sum_u16 = (n: number, a: Uint16Array, ao: number, as: number): number => {
-  if (n < 8) {
-    let r = 0;
-    for (let i = 0; i < n; i++) r += a[ao + i * as];
-    return r;
+const sum_u16 = (count: number, left: Uint16Array, ao: number, as: number): number => {
+  if (count < 8) {
+    let radius = 0;
+    for (let index = 0; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  if (n <= 128) {
-    let r0 = a[ao],
-      r1 = a[ao + as],
-      r2 = a[ao + 2 * as],
-      r3 = a[ao + 3 * as];
-    let r4 = a[ao + 4 * as],
-      r5 = a[ao + 5 * as],
-      r6 = a[ao + 6 * as],
-      r7 = a[ao + 7 * as];
-    let i = 8;
-    for (; i < n - (n % 8); i += 8) {
-      const p = ao + i * as;
-      r0 += a[p];
-      r1 += a[p + as];
-      r2 += a[p + 2 * as];
-      r3 += a[p + 3 * as];
-      r4 += a[p + 4 * as];
-      r5 += a[p + 5 * as];
-      r6 += a[p + 6 * as];
-      r7 += a[p + 7 * as];
+  if (count <= 128) {
+    let r0 = left[ao],
+      r1 = left[ao + as],
+      r2 = left[ao + 2 * as],
+      r3 = left[ao + 3 * as];
+    let r4 = left[ao + 4 * as],
+      r5 = left[ao + 5 * as],
+      r6 = left[ao + 6 * as],
+      r7 = left[ao + 7 * as];
+    let index = 8;
+    for (; index < count - (count % 8); index += 8) {
+      const point = ao + index * as;
+      r0 += left[point];
+      r1 += left[point + as];
+      r2 += left[point + 2 * as];
+      r3 += left[point + 3 * as];
+      r4 += left[point + 4 * as];
+      r5 += left[point + 5 * as];
+      r6 += left[point + 6 * as];
+      r7 += left[point + 7 * as];
     }
-    let r = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
-    for (; i < n; i++) r += a[ao + i * as];
-    return r;
+    let radius = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
+    for (; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  let half = Math.floor(n / 2);
+  let half = Math.floor(count / 2);
   half -= half % 8;
-  return sum_u16(half, a, ao, as) + sum_u16(n - half, a, ao + half * as, as);
+  return sum_u16(half, left, ao, as) + sum_u16(count - half, left, ao + half * as, as);
 };
 
-const sum_i8 = (n: number, a: Int8Array, ao: number, as: number): number => {
-  if (n < 8) {
-    let r = 0;
-    for (let i = 0; i < n; i++) r += a[ao + i * as];
-    return r;
+const sum_i8 = (count: number, left: Int8Array, ao: number, as: number): number => {
+  if (count < 8) {
+    let radius = 0;
+    for (let index = 0; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  if (n <= 128) {
-    let r0 = a[ao],
-      r1 = a[ao + as],
-      r2 = a[ao + 2 * as],
-      r3 = a[ao + 3 * as];
-    let r4 = a[ao + 4 * as],
-      r5 = a[ao + 5 * as],
-      r6 = a[ao + 6 * as],
-      r7 = a[ao + 7 * as];
-    let i = 8;
-    for (; i < n - (n % 8); i += 8) {
-      const p = ao + i * as;
-      r0 += a[p];
-      r1 += a[p + as];
-      r2 += a[p + 2 * as];
-      r3 += a[p + 3 * as];
-      r4 += a[p + 4 * as];
-      r5 += a[p + 5 * as];
-      r6 += a[p + 6 * as];
-      r7 += a[p + 7 * as];
+  if (count <= 128) {
+    let r0 = left[ao],
+      r1 = left[ao + as],
+      r2 = left[ao + 2 * as],
+      r3 = left[ao + 3 * as];
+    let r4 = left[ao + 4 * as],
+      r5 = left[ao + 5 * as],
+      r6 = left[ao + 6 * as],
+      r7 = left[ao + 7 * as];
+    let index = 8;
+    for (; index < count - (count % 8); index += 8) {
+      const point = ao + index * as;
+      r0 += left[point];
+      r1 += left[point + as];
+      r2 += left[point + 2 * as];
+      r3 += left[point + 3 * as];
+      r4 += left[point + 4 * as];
+      r5 += left[point + 5 * as];
+      r6 += left[point + 6 * as];
+      r7 += left[point + 7 * as];
     }
-    let r = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
-    for (; i < n; i++) r += a[ao + i * as];
-    return r;
+    let radius = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
+    for (; index < count; index++) radius += left[ao + index * as];
+    return radius;
   }
-  let half = Math.floor(n / 2);
+  let half = Math.floor(count / 2);
   half -= half % 8;
-  return sum_i8(half, a, ao, as) + sum_i8(n - half, a, ao + half * as, as);
+  return sum_i8(half, left, ao, as) + sum_i8(count - half, left, ao + half * as, as);
 };
 
-const sum_u8 = (n: number, a: Uint8Array, ao: number, as: number): number => {
-  if (n < 8) {
-    let r = 0;
-    for (let i = 0; i < n; i++) r += a[ao + i * as];
-    return r;
+const sum_u8 = (count: number, bytes: Uint8Array, ao: number, as: number): number => {
+  if (count < 8) {
+    let radius = 0;
+    for (let index = 0; index < count; index++) radius += bytes[ao + index * as];
+    return radius;
   }
-  if (n <= 128) {
-    let r0 = a[ao],
-      r1 = a[ao + as],
-      r2 = a[ao + 2 * as],
-      r3 = a[ao + 3 * as];
-    let r4 = a[ao + 4 * as],
-      r5 = a[ao + 5 * as],
-      r6 = a[ao + 6 * as],
-      r7 = a[ao + 7 * as];
-    let i = 8;
-    for (; i < n - (n % 8); i += 8) {
-      const p = ao + i * as;
-      r0 += a[p];
-      r1 += a[p + as];
-      r2 += a[p + 2 * as];
-      r3 += a[p + 3 * as];
-      r4 += a[p + 4 * as];
-      r5 += a[p + 5 * as];
-      r6 += a[p + 6 * as];
-      r7 += a[p + 7 * as];
+  if (count <= 128) {
+    let r0 = bytes[ao],
+      r1 = bytes[ao + as],
+      r2 = bytes[ao + 2 * as],
+      r3 = bytes[ao + 3 * as];
+    let r4 = bytes[ao + 4 * as],
+      r5 = bytes[ao + 5 * as],
+      r6 = bytes[ao + 6 * as],
+      r7 = bytes[ao + 7 * as];
+    let index = 8;
+    for (; index < count - (count % 8); index += 8) {
+      const point = ao + index * as;
+      r0 += bytes[point];
+      r1 += bytes[point + as];
+      r2 += bytes[point + 2 * as];
+      r3 += bytes[point + 3 * as];
+      r4 += bytes[point + 4 * as];
+      r5 += bytes[point + 5 * as];
+      r6 += bytes[point + 6 * as];
+      r7 += bytes[point + 7 * as];
     }
-    let r = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
-    for (; i < n; i++) r += a[ao + i * as];
-    return r;
+    let radius = r0 + r1 + (r2 + r3) + (r4 + r5 + (r6 + r7));
+    for (; index < count; index++) radius += bytes[ao + index * as];
+    return radius;
   }
-  let half = Math.floor(n / 2);
+  let half = Math.floor(count / 2);
   half -= half % 8;
-  return sum_u8(half, a, ao, as) + sum_u8(n - half, a, ao + half * as, as);
+  return sum_u8(half, bytes, ao, as) + sum_u8(count - half, bytes, ao + half * as, as);
 };
 
 /** @internal */
@@ -4976,138 +4976,138 @@ export const sum: ReduceTable = {
 
 /** @internal */
 export const prod: ReduceTable = {
-  f64: (n: number, a: Float64Array, ao: number, as: number): number => {
-    let r = 1;
-    for (let i = 0; i < n; i++, ao += as) r *= a[ao];
-    return r;
+  f64: (count: number, left: Float64Array, ao: number, as: number): number => {
+    let radius = 1;
+    for (let index = 0; index < count; index++, ao += as) radius *= left[ao];
+    return radius;
   },
-  f32: (n: number, a: Float32Array, ao: number, as: number): number => {
-    let r = 1;
-    for (let i = 0; i < n; i++, ao += as) r *= a[ao];
-    return r;
+  f32: (count: number, left: Float32Array, ao: number, as: number): number => {
+    let radius = 1;
+    for (let index = 0; index < count; index++, ao += as) radius *= left[ao];
+    return radius;
   },
-  i32: (n: number, a: Int32Array, ao: number, as: number): number => {
-    let r = 1;
-    for (let i = 0; i < n; i++, ao += as) r *= a[ao];
-    return r;
+  i32: (count: number, left: Int32Array, ao: number, as: number): number => {
+    let radius = 1;
+    for (let index = 0; index < count; index++, ao += as) radius *= left[ao];
+    return radius;
   },
-  u32: (n: number, a: Uint32Array, ao: number, as: number): number => {
-    let r = 1;
-    for (let i = 0; i < n; i++, ao += as) r *= a[ao];
-    return r;
+  u32: (count: number, left: Uint32Array, ao: number, as: number): number => {
+    let radius = 1;
+    for (let index = 0; index < count; index++, ao += as) radius *= left[ao];
+    return radius;
   },
-  i16: (n: number, a: Int16Array, ao: number, as: number): number => {
-    let r = 1;
-    for (let i = 0; i < n; i++, ao += as) r *= a[ao];
-    return r;
+  i16: (count: number, left: Int16Array, ao: number, as: number): number => {
+    let radius = 1;
+    for (let index = 0; index < count; index++, ao += as) radius *= left[ao];
+    return radius;
   },
-  u16: (n: number, a: Uint16Array, ao: number, as: number): number => {
-    let r = 1;
-    for (let i = 0; i < n; i++, ao += as) r *= a[ao];
-    return r;
+  u16: (count: number, left: Uint16Array, ao: number, as: number): number => {
+    let radius = 1;
+    for (let index = 0; index < count; index++, ao += as) radius *= left[ao];
+    return radius;
   },
-  i8: (n: number, a: Int8Array, ao: number, as: number): number => {
-    let r = 1;
-    for (let i = 0; i < n; i++, ao += as) r *= a[ao];
-    return r;
+  i8: (count: number, left: Int8Array, ao: number, as: number): number => {
+    let radius = 1;
+    for (let index = 0; index < count; index++, ao += as) radius *= left[ao];
+    return radius;
   },
-  u8: (n: number, a: Uint8Array, ao: number, as: number): number => {
-    let r = 1;
-    for (let i = 0; i < n; i++, ao += as) r *= a[ao];
-    return r;
+  u8: (count: number, bytes: Uint8Array, ao: number, as: number): number => {
+    let radius = 1;
+    for (let index = 0; index < count; index++, ao += as) radius *= bytes[ao];
+    return radius;
   },
 };
 
 /** @internal */
 export const min: ReduceTable = {
-  f64: (n: number, a: Float64Array, ao: number, as: number): number => {
-    let best = a[ao];
+  f64: (count: number, left: Float64Array, ao: number, as: number): number => {
+    let best = left[ao];
     if (best !== best) return best;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x !== x) return x;
-      if (x < best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue !== xValue) return xValue;
+      if (xValue < best) {
+        best = xValue;
       }
     }
     return best;
   },
-  f32: (n: number, a: Float32Array, ao: number, as: number): number => {
-    let best = a[ao];
+  f32: (count: number, left: Float32Array, ao: number, as: number): number => {
+    let best = left[ao];
     if (best !== best) return best;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x !== x) return x;
-      if (x < best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue !== xValue) return xValue;
+      if (xValue < best) {
+        best = xValue;
       }
     }
     return best;
   },
-  i32: (n: number, a: Int32Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  i32: (count: number, left: Int32Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
       }
     }
     return best;
   },
-  u32: (n: number, a: Uint32Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  u32: (count: number, left: Uint32Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
       }
     }
     return best;
   },
-  i16: (n: number, a: Int16Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  i16: (count: number, left: Int16Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
       }
     }
     return best;
   },
-  u16: (n: number, a: Uint16Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  u16: (count: number, left: Uint16Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
       }
     }
     return best;
   },
-  i8: (n: number, a: Int8Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  i8: (count: number, left: Int8Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
       }
     }
     return best;
   },
-  u8: (n: number, a: Uint8Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  u8: (count: number, bytes: Uint8Array, ao: number, as: number): number => {
+    let best = bytes[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
+      const xValue = bytes[ao];
+      if (xValue < best) {
+        best = xValue;
       }
     }
     return best;
@@ -5116,94 +5116,94 @@ export const min: ReduceTable = {
 
 /** @internal */
 export const max: ReduceTable = {
-  f64: (n: number, a: Float64Array, ao: number, as: number): number => {
-    let best = a[ao];
+  f64: (count: number, left: Float64Array, ao: number, as: number): number => {
+    let best = left[ao];
     if (best !== best) return best;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x !== x) return x;
-      if (x > best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue !== xValue) return xValue;
+      if (xValue > best) {
+        best = xValue;
       }
     }
     return best;
   },
-  f32: (n: number, a: Float32Array, ao: number, as: number): number => {
-    let best = a[ao];
+  f32: (count: number, left: Float32Array, ao: number, as: number): number => {
+    let best = left[ao];
     if (best !== best) return best;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x !== x) return x;
-      if (x > best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue !== xValue) return xValue;
+      if (xValue > best) {
+        best = xValue;
       }
     }
     return best;
   },
-  i32: (n: number, a: Int32Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  i32: (count: number, left: Int32Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
       }
     }
     return best;
   },
-  u32: (n: number, a: Uint32Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  u32: (count: number, left: Uint32Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
       }
     }
     return best;
   },
-  i16: (n: number, a: Int16Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  i16: (count: number, left: Int16Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
       }
     }
     return best;
   },
-  u16: (n: number, a: Uint16Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  u16: (count: number, left: Uint16Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
       }
     }
     return best;
   },
-  i8: (n: number, a: Int8Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  i8: (count: number, left: Int8Array, ao: number, as: number): number => {
+    let best = left[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
       }
     }
     return best;
   },
-  u8: (n: number, a: Uint8Array, ao: number, as: number): number => {
-    let best = a[ao];
-    for (let i = 1; i < n; i++) {
+  u8: (count: number, bytes: Uint8Array, ao: number, as: number): number => {
+    let best = bytes[ao];
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
+      const xValue = bytes[ao];
+      if (xValue > best) {
+        best = xValue;
       }
     }
     return best;
@@ -5212,110 +5212,110 @@ export const max: ReduceTable = {
 
 /** @internal */
 export const argmin: ReduceTable = {
-  f64: (n: number, a: Float64Array, ao: number, as: number): number => {
-    let best = a[ao];
+  f64: (count: number, left: Float64Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
     if (best !== best) return 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x !== x) return i;
-      if (x < best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue !== xValue) return index;
+      if (xValue < best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  f32: (n: number, a: Float32Array, ao: number, as: number): number => {
-    let best = a[ao];
+  f32: (count: number, left: Float32Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
     if (best !== best) return 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x !== x) return i;
-      if (x < best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue !== xValue) return index;
+      if (xValue < best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  i32: (n: number, a: Int32Array, ao: number, as: number): number => {
-    let best = a[ao];
+  i32: (count: number, left: Int32Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  u32: (n: number, a: Uint32Array, ao: number, as: number): number => {
-    let best = a[ao];
+  u32: (count: number, left: Uint32Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  i16: (n: number, a: Int16Array, ao: number, as: number): number => {
-    let best = a[ao];
+  i16: (count: number, left: Int16Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  u16: (n: number, a: Uint16Array, ao: number, as: number): number => {
-    let best = a[ao];
+  u16: (count: number, left: Uint16Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  i8: (n: number, a: Int8Array, ao: number, as: number): number => {
-    let best = a[ao];
+  i8: (count: number, left: Int8Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue < best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  u8: (n: number, a: Uint8Array, ao: number, as: number): number => {
-    let best = a[ao];
+  u8: (count: number, bytes: Uint8Array, ao: number, as: number): number => {
+    let best = bytes[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x < best) {
-        best = x;
-        at = i;
+      const xValue = bytes[ao];
+      if (xValue < best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
@@ -5324,110 +5324,110 @@ export const argmin: ReduceTable = {
 
 /** @internal */
 export const argmax: ReduceTable = {
-  f64: (n: number, a: Float64Array, ao: number, as: number): number => {
-    let best = a[ao];
+  f64: (count: number, left: Float64Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
     if (best !== best) return 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x !== x) return i;
-      if (x > best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue !== xValue) return index;
+      if (xValue > best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  f32: (n: number, a: Float32Array, ao: number, as: number): number => {
-    let best = a[ao];
+  f32: (count: number, left: Float32Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
     if (best !== best) return 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x !== x) return i;
-      if (x > best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue !== xValue) return index;
+      if (xValue > best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  i32: (n: number, a: Int32Array, ao: number, as: number): number => {
-    let best = a[ao];
+  i32: (count: number, left: Int32Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  u32: (n: number, a: Uint32Array, ao: number, as: number): number => {
-    let best = a[ao];
+  u32: (count: number, left: Uint32Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  i16: (n: number, a: Int16Array, ao: number, as: number): number => {
-    let best = a[ao];
+  i16: (count: number, left: Int16Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  u16: (n: number, a: Uint16Array, ao: number, as: number): number => {
-    let best = a[ao];
+  u16: (count: number, left: Uint16Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  i8: (n: number, a: Int8Array, ao: number, as: number): number => {
-    let best = a[ao];
+  i8: (count: number, left: Int8Array, ao: number, as: number): number => {
+    let best = left[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
-        at = i;
+      const xValue = left[ao];
+      if (xValue > best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
   },
-  u8: (n: number, a: Uint8Array, ao: number, as: number): number => {
-    let best = a[ao];
+  u8: (count: number, bytes: Uint8Array, ao: number, as: number): number => {
+    let best = bytes[ao];
     let at = 0;
-    for (let i = 1; i < n; i++) {
+    for (let index = 1; index < count; index++) {
       ao += as;
-      const x = a[ao];
-      if (x > best) {
-        best = x;
-        at = i;
+      const xValue = bytes[ao];
+      if (xValue > best) {
+        best = xValue;
+        at = index;
       }
     }
     return at;
@@ -5437,137 +5437,137 @@ export const argmax: ReduceTable = {
 /** @internal */
 export const cumsum: { readonly [K in Kind]: Scan<Arrays[K]> } = {
   f64: (
-    n: number,
-    a: Float64Array,
+    count: number,
+    left: Float64Array,
     ao: number,
     as: number,
-    o: Float64Array | Float32Array,
+    output: Float64Array | Float32Array,
     oo: number,
     os: number,
   ): void => {
-    let r = 0;
-    for (let i = 0; i < n; i++) {
-      r += a[ao];
-      o[oo] = r;
+    let radius = 0;
+    for (let index = 0; index < count; index++) {
+      radius += left[ao];
+      output[oo] = radius;
       ao += as;
       oo += os;
     }
   },
   f32: (
-    n: number,
-    a: Float32Array,
+    count: number,
+    left: Float32Array,
     ao: number,
     as: number,
-    o: Float64Array | Float32Array,
+    output: Float64Array | Float32Array,
     oo: number,
     os: number,
   ): void => {
-    let r = 0;
-    for (let i = 0; i < n; i++) {
-      r += a[ao];
-      o[oo] = r;
+    let radius = 0;
+    for (let index = 0; index < count; index++) {
+      radius += left[ao];
+      output[oo] = radius;
       ao += as;
       oo += os;
     }
   },
   i32: (
-    n: number,
-    a: Int32Array,
+    count: number,
+    left: Int32Array,
     ao: number,
     as: number,
-    o: Float64Array | Float32Array,
+    output: Float64Array | Float32Array,
     oo: number,
     os: number,
   ): void => {
-    let r = 0;
-    for (let i = 0; i < n; i++) {
-      r += a[ao];
-      o[oo] = r;
+    let radius = 0;
+    for (let index = 0; index < count; index++) {
+      radius += left[ao];
+      output[oo] = radius;
       ao += as;
       oo += os;
     }
   },
   u32: (
-    n: number,
-    a: Uint32Array,
+    count: number,
+    left: Uint32Array,
     ao: number,
     as: number,
-    o: Float64Array | Float32Array,
+    output: Float64Array | Float32Array,
     oo: number,
     os: number,
   ): void => {
-    let r = 0;
-    for (let i = 0; i < n; i++) {
-      r += a[ao];
-      o[oo] = r;
+    let radius = 0;
+    for (let index = 0; index < count; index++) {
+      radius += left[ao];
+      output[oo] = radius;
       ao += as;
       oo += os;
     }
   },
   i16: (
-    n: number,
-    a: Int16Array,
+    count: number,
+    left: Int16Array,
     ao: number,
     as: number,
-    o: Float64Array | Float32Array,
+    output: Float64Array | Float32Array,
     oo: number,
     os: number,
   ): void => {
-    let r = 0;
-    for (let i = 0; i < n; i++) {
-      r += a[ao];
-      o[oo] = r;
+    let radius = 0;
+    for (let index = 0; index < count; index++) {
+      radius += left[ao];
+      output[oo] = radius;
       ao += as;
       oo += os;
     }
   },
   u16: (
-    n: number,
-    a: Uint16Array,
+    count: number,
+    left: Uint16Array,
     ao: number,
     as: number,
-    o: Float64Array | Float32Array,
+    output: Float64Array | Float32Array,
     oo: number,
     os: number,
   ): void => {
-    let r = 0;
-    for (let i = 0; i < n; i++) {
-      r += a[ao];
-      o[oo] = r;
+    let radius = 0;
+    for (let index = 0; index < count; index++) {
+      radius += left[ao];
+      output[oo] = radius;
       ao += as;
       oo += os;
     }
   },
   i8: (
-    n: number,
-    a: Int8Array,
+    count: number,
+    left: Int8Array,
     ao: number,
     as: number,
-    o: Float64Array | Float32Array,
+    output: Float64Array | Float32Array,
     oo: number,
     os: number,
   ): void => {
-    let r = 0;
-    for (let i = 0; i < n; i++) {
-      r += a[ao];
-      o[oo] = r;
+    let radius = 0;
+    for (let index = 0; index < count; index++) {
+      radius += left[ao];
+      output[oo] = radius;
       ao += as;
       oo += os;
     }
   },
   u8: (
-    n: number,
-    a: Uint8Array,
+    count: number,
+    bytes: Uint8Array,
     ao: number,
     as: number,
-    o: Float64Array | Float32Array,
+    output: Float64Array | Float32Array,
     oo: number,
     os: number,
   ): void => {
-    let r = 0;
-    for (let i = 0; i < n; i++) {
-      r += a[ao];
-      o[oo] = r;
+    let radius = 0;
+    for (let index = 0; index < count; index++) {
+      radius += bytes[ao];
+      output[oo] = radius;
       ao += as;
       oo += os;
     }
@@ -5578,145 +5578,145 @@ export const cumsum: { readonly [K in Kind]: Scan<Arrays[K]> } = {
 export const cast: { readonly [K in Kind]: { readonly [T in Kind | "bool"]: Cast<Arrays[K]> } } = {
   f64: {
     f64: (
-      n: number,
-      a: Float64Array,
+      count: number,
+      left: Float64Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float64Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float64Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     f32: (
-      n: number,
-      a: Float64Array,
+      count: number,
+      left: Float64Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i32: (
-      n: number,
-      a: Float64Array,
+      count: number,
+      left: Float64Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u32: (
-      n: number,
-      a: Float64Array,
+      count: number,
+      left: Float64Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i16: (
-      n: number,
-      a: Float64Array,
+      count: number,
+      left: Float64Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u16: (
-      n: number,
-      a: Float64Array,
+      count: number,
+      left: Float64Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i8: (
-      n: number,
-      a: Float64Array,
+      count: number,
+      left: Float64Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u8: (
-      n: number,
-      a: Float64Array,
+      count: number,
+      left: Float64Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     bool: (
-      n: number,
-      a: Float64Array,
+      count: number,
+      left: Float64Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao] !== 0 ? 1 : 0;
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao] !== 0 ? 1 : 0;
         ao += as;
         oo += os;
       }
@@ -5724,145 +5724,145 @@ export const cast: { readonly [K in Kind]: { readonly [T in Kind | "bool"]: Cast
   },
   f32: {
     f64: (
-      n: number,
-      a: Float32Array,
+      count: number,
+      left: Float32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float64Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float64Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     f32: (
-      n: number,
-      a: Float32Array,
+      count: number,
+      left: Float32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i32: (
-      n: number,
-      a: Float32Array,
+      count: number,
+      left: Float32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u32: (
-      n: number,
-      a: Float32Array,
+      count: number,
+      left: Float32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i16: (
-      n: number,
-      a: Float32Array,
+      count: number,
+      left: Float32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u16: (
-      n: number,
-      a: Float32Array,
+      count: number,
+      left: Float32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i8: (
-      n: number,
-      a: Float32Array,
+      count: number,
+      left: Float32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u8: (
-      n: number,
-      a: Float32Array,
+      count: number,
+      left: Float32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     bool: (
-      n: number,
-      a: Float32Array,
+      count: number,
+      left: Float32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao] !== 0 ? 1 : 0;
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao] !== 0 ? 1 : 0;
         ao += as;
         oo += os;
       }
@@ -5870,145 +5870,145 @@ export const cast: { readonly [K in Kind]: { readonly [T in Kind | "bool"]: Cast
   },
   i32: {
     f64: (
-      n: number,
-      a: Int32Array,
+      count: number,
+      left: Int32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float64Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float64Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     f32: (
-      n: number,
-      a: Int32Array,
+      count: number,
+      left: Int32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i32: (
-      n: number,
-      a: Int32Array,
+      count: number,
+      left: Int32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u32: (
-      n: number,
-      a: Int32Array,
+      count: number,
+      left: Int32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i16: (
-      n: number,
-      a: Int32Array,
+      count: number,
+      left: Int32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u16: (
-      n: number,
-      a: Int32Array,
+      count: number,
+      left: Int32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i8: (
-      n: number,
-      a: Int32Array,
+      count: number,
+      left: Int32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u8: (
-      n: number,
-      a: Int32Array,
+      count: number,
+      left: Int32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     bool: (
-      n: number,
-      a: Int32Array,
+      count: number,
+      left: Int32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao] !== 0 ? 1 : 0;
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao] !== 0 ? 1 : 0;
         ao += as;
         oo += os;
       }
@@ -6016,145 +6016,145 @@ export const cast: { readonly [K in Kind]: { readonly [T in Kind | "bool"]: Cast
   },
   u32: {
     f64: (
-      n: number,
-      a: Uint32Array,
+      count: number,
+      left: Uint32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float64Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float64Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     f32: (
-      n: number,
-      a: Uint32Array,
+      count: number,
+      left: Uint32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i32: (
-      n: number,
-      a: Uint32Array,
+      count: number,
+      left: Uint32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u32: (
-      n: number,
-      a: Uint32Array,
+      count: number,
+      left: Uint32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i16: (
-      n: number,
-      a: Uint32Array,
+      count: number,
+      left: Uint32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u16: (
-      n: number,
-      a: Uint32Array,
+      count: number,
+      left: Uint32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i8: (
-      n: number,
-      a: Uint32Array,
+      count: number,
+      left: Uint32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u8: (
-      n: number,
-      a: Uint32Array,
+      count: number,
+      left: Uint32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     bool: (
-      n: number,
-      a: Uint32Array,
+      count: number,
+      left: Uint32Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao] !== 0 ? 1 : 0;
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao] !== 0 ? 1 : 0;
         ao += as;
         oo += os;
       }
@@ -6162,145 +6162,145 @@ export const cast: { readonly [K in Kind]: { readonly [T in Kind | "bool"]: Cast
   },
   i16: {
     f64: (
-      n: number,
-      a: Int16Array,
+      count: number,
+      left: Int16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float64Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float64Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     f32: (
-      n: number,
-      a: Int16Array,
+      count: number,
+      left: Int16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i32: (
-      n: number,
-      a: Int16Array,
+      count: number,
+      left: Int16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u32: (
-      n: number,
-      a: Int16Array,
+      count: number,
+      left: Int16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i16: (
-      n: number,
-      a: Int16Array,
+      count: number,
+      left: Int16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u16: (
-      n: number,
-      a: Int16Array,
+      count: number,
+      left: Int16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i8: (
-      n: number,
-      a: Int16Array,
+      count: number,
+      left: Int16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u8: (
-      n: number,
-      a: Int16Array,
+      count: number,
+      left: Int16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     bool: (
-      n: number,
-      a: Int16Array,
+      count: number,
+      left: Int16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao] !== 0 ? 1 : 0;
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao] !== 0 ? 1 : 0;
         ao += as;
         oo += os;
       }
@@ -6308,145 +6308,145 @@ export const cast: { readonly [K in Kind]: { readonly [T in Kind | "bool"]: Cast
   },
   u16: {
     f64: (
-      n: number,
-      a: Uint16Array,
+      count: number,
+      left: Uint16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float64Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float64Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     f32: (
-      n: number,
-      a: Uint16Array,
+      count: number,
+      left: Uint16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i32: (
-      n: number,
-      a: Uint16Array,
+      count: number,
+      left: Uint16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u32: (
-      n: number,
-      a: Uint16Array,
+      count: number,
+      left: Uint16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i16: (
-      n: number,
-      a: Uint16Array,
+      count: number,
+      left: Uint16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u16: (
-      n: number,
-      a: Uint16Array,
+      count: number,
+      left: Uint16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i8: (
-      n: number,
-      a: Uint16Array,
+      count: number,
+      left: Uint16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u8: (
-      n: number,
-      a: Uint16Array,
+      count: number,
+      left: Uint16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     bool: (
-      n: number,
-      a: Uint16Array,
+      count: number,
+      left: Uint16Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao] !== 0 ? 1 : 0;
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao] !== 0 ? 1 : 0;
         ao += as;
         oo += os;
       }
@@ -6454,145 +6454,145 @@ export const cast: { readonly [K in Kind]: { readonly [T in Kind | "bool"]: Cast
   },
   i8: {
     f64: (
-      n: number,
-      a: Int8Array,
+      count: number,
+      left: Int8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float64Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float64Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     f32: (
-      n: number,
-      a: Int8Array,
+      count: number,
+      left: Int8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i32: (
-      n: number,
-      a: Int8Array,
+      count: number,
+      left: Int8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u32: (
-      n: number,
-      a: Int8Array,
+      count: number,
+      left: Int8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i16: (
-      n: number,
-      a: Int8Array,
+      count: number,
+      left: Int8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u16: (
-      n: number,
-      a: Int8Array,
+      count: number,
+      left: Int8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     i8: (
-      n: number,
-      a: Int8Array,
+      count: number,
+      left: Int8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     u8: (
-      n: number,
-      a: Int8Array,
+      count: number,
+      left: Int8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao];
         ao += as;
         oo += os;
       }
     },
     bool: (
-      n: number,
-      a: Int8Array,
+      count: number,
+      left: Int8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao] !== 0 ? 1 : 0;
+      const bytes = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        bytes[oo] = left[ao] !== 0 ? 1 : 0;
         ao += as;
         oo += os;
       }
@@ -6600,145 +6600,145 @@ export const cast: { readonly [K in Kind]: { readonly [T in Kind | "bool"]: Cast
   },
   u8: {
     f64: (
-      n: number,
-      a: Uint8Array,
+      count: number,
+      bytes: Uint8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float64Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float64Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = bytes[ao];
         ao += as;
         oo += os;
       }
     },
     f32: (
-      n: number,
-      a: Uint8Array,
+      count: number,
+      bytes: Uint8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Float32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Float32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = bytes[ao];
         ao += as;
         oo += os;
       }
     },
     i32: (
-      n: number,
-      a: Uint8Array,
+      count: number,
+      bytes: Uint8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = bytes[ao];
         ao += as;
         oo += os;
       }
     },
     u32: (
-      n: number,
-      a: Uint8Array,
+      count: number,
+      bytes: Uint8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint32Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint32Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = bytes[ao];
         ao += as;
         oo += os;
       }
     },
     i16: (
-      n: number,
-      a: Uint8Array,
+      count: number,
+      bytes: Uint8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = bytes[ao];
         ao += as;
         oo += os;
       }
     },
     u16: (
-      n: number,
-      a: Uint8Array,
+      count: number,
+      bytes: Uint8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint16Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint16Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = bytes[ao];
         ao += as;
         oo += os;
       }
     },
     i8: (
-      n: number,
-      a: Uint8Array,
+      count: number,
+      bytes: Uint8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Int8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Int8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = bytes[ao];
         ao += as;
         oo += os;
       }
     },
     u8: (
-      n: number,
-      a: Uint8Array,
+      count: number,
+      bytes: Uint8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao];
+      const target = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = bytes[ao];
         ao += as;
         oo += os;
       }
     },
     bool: (
-      n: number,
-      a: Uint8Array,
+      count: number,
+      bytes: Uint8Array,
       ao: number,
       as: number,
-      o: AnyArray,
+      output: AnyArray,
       oo: number,
       os: number,
     ): void => {
-      const t = o as Uint8Array;
-      for (let i = 0; i < n; i++) {
-        t[oo] = a[ao] !== 0 ? 1 : 0;
+      const target = output as Uint8Array;
+      for (let index = 0; index < count; index++) {
+        target[oo] = bytes[ao] !== 0 ? 1 : 0;
         ao += as;
         oo += os;
       }
@@ -6748,28 +6748,84 @@ export const cast: { readonly [K in Kind]: { readonly [T in Kind | "bool"]: Cast
 
 /** @internal */
 export const arange: { readonly [K in Kind]: Fill<Arrays[K]> } = {
-  f64: (n: number, o: Float64Array, oo: number, os: number, start: number, step: number): void => {
-    for (let i = 0; i < n; i++, oo += os) o[oo] = start + i * step;
+  f64: (
+    count: number,
+    output: Float64Array,
+    oo: number,
+    os: number,
+    start: number,
+    step: number,
+  ): void => {
+    for (let index = 0; index < count; index++, oo += os) output[oo] = start + index * step;
   },
-  f32: (n: number, o: Float32Array, oo: number, os: number, start: number, step: number): void => {
-    for (let i = 0; i < n; i++, oo += os) o[oo] = start + i * step;
+  f32: (
+    count: number,
+    output: Float32Array,
+    oo: number,
+    os: number,
+    start: number,
+    step: number,
+  ): void => {
+    for (let index = 0; index < count; index++, oo += os) output[oo] = start + index * step;
   },
-  i32: (n: number, o: Int32Array, oo: number, os: number, start: number, step: number): void => {
-    for (let i = 0; i < n; i++, oo += os) o[oo] = start + i * step;
+  i32: (
+    count: number,
+    output: Int32Array,
+    oo: number,
+    os: number,
+    start: number,
+    step: number,
+  ): void => {
+    for (let index = 0; index < count; index++, oo += os) output[oo] = start + index * step;
   },
-  u32: (n: number, o: Uint32Array, oo: number, os: number, start: number, step: number): void => {
-    for (let i = 0; i < n; i++, oo += os) o[oo] = start + i * step;
+  u32: (
+    count: number,
+    output: Uint32Array,
+    oo: number,
+    os: number,
+    start: number,
+    step: number,
+  ): void => {
+    for (let index = 0; index < count; index++, oo += os) output[oo] = start + index * step;
   },
-  i16: (n: number, o: Int16Array, oo: number, os: number, start: number, step: number): void => {
-    for (let i = 0; i < n; i++, oo += os) o[oo] = start + i * step;
+  i16: (
+    count: number,
+    output: Int16Array,
+    oo: number,
+    os: number,
+    start: number,
+    step: number,
+  ): void => {
+    for (let index = 0; index < count; index++, oo += os) output[oo] = start + index * step;
   },
-  u16: (n: number, o: Uint16Array, oo: number, os: number, start: number, step: number): void => {
-    for (let i = 0; i < n; i++, oo += os) o[oo] = start + i * step;
+  u16: (
+    count: number,
+    output: Uint16Array,
+    oo: number,
+    os: number,
+    start: number,
+    step: number,
+  ): void => {
+    for (let index = 0; index < count; index++, oo += os) output[oo] = start + index * step;
   },
-  i8: (n: number, o: Int8Array, oo: number, os: number, start: number, step: number): void => {
-    for (let i = 0; i < n; i++, oo += os) o[oo] = start + i * step;
+  i8: (
+    count: number,
+    output: Int8Array,
+    oo: number,
+    os: number,
+    start: number,
+    step: number,
+  ): void => {
+    for (let index = 0; index < count; index++, oo += os) output[oo] = start + index * step;
   },
-  u8: (n: number, o: Uint8Array, oo: number, os: number, start: number, step: number): void => {
-    for (let i = 0; i < n; i++, oo += os) o[oo] = start + i * step;
+  u8: (
+    count: number,
+    bytes: Uint8Array,
+    oo: number,
+    os: number,
+    start: number,
+    step: number,
+  ): void => {
+    for (let index = 0; index < count; index++, oo += os) bytes[oo] = start + index * step;
   },
 };

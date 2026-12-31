@@ -8,15 +8,15 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Codegen from "effect/Codegen";
 import * as Effect from "effect/Effect";
 import * as JsonPointer from "effect/JsonPointer";
 import type * as JsonSchema from "effect/JsonSchema";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import {
   type ChannelModel,
   DocumentError,
@@ -95,8 +95,8 @@ export class AsyncApiGeneratorError extends Schema.TaggedError<
 
 /** A PascalCase identifier from a channel, message or schema key. */
 const pascal = (key: string): string => {
-  const name = Arr.map(
-    Arr.filter(key.split(/[^\p{L}\p{N}]+/u), Str.isNonEmpty),
+  const name = Array.map(
+    Array.filter(key.split(/[^\p{L}\p{N}]+/u), String.isNonEmpty),
     (part) => part.charAt(0).toUpperCase() + part.slice(1),
   ).join("");
   return name === "" ? "Anonymous" : /^\p{N}/u.test(name) ? `_${name}` : name;
@@ -105,7 +105,7 @@ const pascal = (key: string): string => {
 /** The first of `name`, `name2`, `name3`, … that `taken` does not hold. */
 const freeName = (taken: ReadonlyArray<string>, preferred: string, suffix = 1): string => {
   const name = suffix === 1 ? preferred : `${preferred}${suffix}`;
-  return Arr.contains(taken, name) ? freeName(taken, preferred, suffix + 1) : name;
+  return Array.contains(taken, name) ? freeName(taken, preferred, suffix + 1) : name;
 };
 
 /** Allocates names unique among one module's schema roots. */
@@ -143,8 +143,8 @@ const generateSync = (spec: unknown, options: GenerateOptions): Generated => {
   const name = nameAllocator();
 
   // Every component schema is a root of its own, so each gets a declaration.
-  const roots: Array<readonly [string, JsonSchema.JsonSchema]> = Arr.map(
-    R.keys(model.schemas),
+  const roots: Array<readonly [string, JsonSchema.JsonSchema]> = Array.map(
+    Record.keys(model.schemas),
     (key) => [name(pascal(key)), componentRef(key)] as const,
   );
   const root = (preferred: string, schema: JsonSchema.JsonSchema): string => {
@@ -155,14 +155,14 @@ const generateSync = (spec: unknown, options: GenerateOptions): Generated => {
   const messageNames: ReadonlyArray<readonly [MessageModel, string]> =
     format === "rpc"
       ? []
-      : Arr.map(model.messages, (message) => [message, root(message.name, message.payload)]);
-  const rpcNames = Arr.map(model.rpcs, (rpc) => ({
+      : Array.map(model.messages, (message) => [message, root(message.name, message.payload)]);
+  const rpcNames = Array.map(model.rpcs, (rpc) => ({
     rpc,
     payload: Option.map(rpc.payload, (schema) => root(`${rpc.tag}Payload`, schema)),
     success: Option.map(rpc.success, (schema) => root(`${rpc.tag}Success`, schema)),
     error: Option.map(rpc.error, (schema) => root(`${rpc.tag}Error`, schema)),
   }));
-  if (format === "rpc" && Arr.isReadonlyArrayEmpty(rpcNames)) {
+  if (format === "rpc" && Array.isReadonlyArrayEmpty(rpcNames)) {
     throw new DocumentError({
       message:
         "the document has no operation with `x-effect-rpc`; generate with --format socketapi instead",
@@ -184,7 +184,7 @@ const generateSync = (spec: unknown, options: GenerateOptions): Generated => {
   };
 
   if (format === "socketapi") {
-    Arr.forEach(model.channels, (channel) =>
+    Array.forEach(model.channels, (channel) =>
       declareSocketApi(module, channel, messageNames, binding, warnings),
     );
   }
@@ -192,12 +192,12 @@ const generateSync = (spec: unknown, options: GenerateOptions): Generated => {
     const group = module.declare(options.name ?? "Rpcs");
     const used: Array<Codegen.Binding> = [];
     const use = (declared: Option.Option<string>) =>
-      Option.map(declared, (n) => {
-        const b = binding(n);
-        used.push(b);
-        return b;
+      Option.map(declared, (text) => {
+        const declarationBinding = binding(text);
+        used.push(declarationBinding);
+        return declarationBinding;
       });
-    const rpcs = Arr.map(rpcNames, (entry) =>
+    const rpcs = Array.map(rpcNames, (entry) =>
       rpcFragment(entry.rpc, use(entry.payload), use(entry.success), use(entry.error)),
     );
     module.define(
@@ -221,7 +221,7 @@ const declareSocketApi = (
   binding: (declared: string) => Codegen.DeclarationBinding,
   warnings: Array<string>,
 ): void => {
-  if (Arr.isReadonlyArrayEmpty(channel.received) && Arr.isReadonlyArrayEmpty(channel.sent)) {
+  if (Array.isReadonlyArrayEmpty(channel.received) && Array.isReadonlyArrayEmpty(channel.sent)) {
     warnings.push(
       `channel ${channel.id}: no operation sends or receives on it, so it has no SocketApi`,
     );
@@ -229,19 +229,19 @@ const declareSocketApi = (
   }
   const used: Array<Codegen.Binding> = [];
   const side = (messages: ReadonlyArray<MessageModel>): Codegen.Fragment => {
-    const members = Arr.getSomes(
-      Arr.map(messages, (message) =>
+    const members = Array.getSomes(
+      Array.map(messages, (message) =>
         Option.map(
-          Arr.findFirst(messageNames, ([named]) => named === message),
+          Array.findFirst(messageNames, ([named]) => named === message),
           ([, declared]) => {
-            const b = binding(declared);
-            used.push(b);
-            return b;
+            const declarationBinding = binding(declared);
+            used.push(declarationBinding);
+            return declarationBinding;
           },
         ),
       ),
     );
-    return Arr.match(members, {
+    return Array.match(members, {
       onEmpty: () => Codegen.code`${SchemaNs}.Never`,
       onNonEmpty: (nonEmpty) =>
         nonEmpty.length === 1
@@ -280,12 +280,12 @@ const rpcFragment = (
   error: Option.Option<Codegen.Binding>,
 ): Codegen.Fragment => {
   const fields = [
-    ...Option.toArray(Option.map(payload, (b) => Codegen.code`payload: ${b}`)),
-    ...Option.toArray(Option.map(success, (b) => Codegen.code`success: ${b}`)),
-    ...Option.toArray(Option.map(error, (b) => Codegen.code`error: ${b}`)),
+    ...Option.toArray(Option.map(payload, (binding) => Codegen.code`payload: ${binding}`)),
+    ...Option.toArray(Option.map(success, (binding) => Codegen.code`success: ${binding}`)),
+    ...Option.toArray(Option.map(error, (binding) => Codegen.code`error: ${binding}`)),
     ...(rpc.stream ? [Codegen.code`stream: true`] : []),
   ];
-  return Arr.match(fields, {
+  return Array.match(fields, {
     onEmpty: () => Codegen.code`${RpcNs}.make(${Codegen.literal(rpc.tag)})`,
     onNonEmpty: (nonEmpty) =>
       Codegen.code`${RpcNs}.make(${Codegen.literal(rpc.tag)}, { ${Codegen.join(nonEmpty, ", ")} })`,

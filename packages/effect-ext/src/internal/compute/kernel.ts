@@ -54,9 +54,10 @@ export const comparisonOps = [
 export const binaryOps = [...arithmeticOps, "divide", ...comparisonOps] as const;
 
 const includes = <A extends string>(list: ReadonlyArray<A>, value: string): value is A =>
-  list.some((x) => x === value);
+  list.some((item) => item === value);
 
-const arithmeticType = (t: DType.DType): DType.DType => (t.name === "bool" ? DType.u8 : t);
+const arithmeticType = (dType: DType.DType): DType.DType =>
+  dType.name === "bool" ? DType.u8 : dType;
 
 /** @internal */
 export const arity = (kernel: Kernel): number =>
@@ -81,16 +82,20 @@ const reduceTypes: { readonly [K in ReduceOp]: (dtype: DType.DType) => DType.DTy
 const unaryType = (op: UnaryOp, dtype: DType.DType): DType.DType =>
   includes(sameTypeUnaryOps, op) ? arithmeticType(dtype) : DType.toFloat(dtype);
 
-const binaryType = (op: BinaryOp, a: DType.DType, b: DType.DType): DType.DType => {
+const binaryType = (
+  op: BinaryOp,
+  firstDType: DType.DType,
+  secondDType: DType.DType,
+): DType.DType => {
   if (includes(comparisonOps, op)) return DType.bool;
-  const common = DType.promote(a, b);
+  const common = DType.promote(firstDType, secondDType);
   return op === "divide" ? DType.toFloat(common) : arithmeticType(common);
 };
 
 /** The input's shape without `axis`, checking `axis` is in range. */
 const withoutAxis = (operation: string, dims: ReadonlyArray<number>, axis: number) => {
   const at = normaliseAxis(operation, axis, dims.length);
-  return dims.filter((_, i) => i !== at);
+  return dims.filter((_, index) => index !== at);
 };
 
 /** @internal */
@@ -103,22 +108,28 @@ export const output = (kernel: Kernel, inputs: ReadonlyArray<Signature>): Signat
       reason: `expected ${expected} inputs, got ${inputs.length}`,
     });
   }
-  const [a, b] = inputs;
+  const [firstSignature, secondSignature] = inputs;
   return Match.valueTags(kernel, {
-    Unary: ({ op }) => ({ dtype: unaryType(op, a.dtype), shape: a.shape }),
+    Unary: ({ op }) => ({
+      dtype: unaryType(op, firstSignature.dtype),
+      shape: firstSignature.shape,
+    }),
     Binary: ({ op }) => ({
-      dtype: binaryType(op, a.dtype, b.dtype),
-      shape: broadcastShapes(operation, [a.shape, b.shape]),
+      dtype: binaryType(op, firstSignature.dtype, secondSignature.dtype),
+      shape: broadcastShapes(operation, [firstSignature.shape, secondSignature.shape]),
     }),
     Reduce: ({ op, axis }) => ({
-      dtype: reduceTypes[op](a.dtype),
-      shape: axis === undefined ? [] : withoutAxis(operation, a.shape, axis),
+      dtype: reduceTypes[op](firstSignature.dtype),
+      shape: axis === undefined ? [] : withoutAxis(operation, firstSignature.shape, axis),
     }),
     Scan: ({ axis }) => {
-      if (axis !== undefined) withoutAxis(operation, a.shape, axis);
+      if (axis !== undefined) withoutAxis(operation, firstSignature.shape, axis);
       return {
-        dtype: DType.toFloat(a.dtype),
-        shape: axis === undefined ? [a.shape.reduce((n, m) => n * m, 1)] : a.shape,
+        dtype: DType.toFloat(firstSignature.dtype),
+        shape:
+          axis === undefined
+            ? [firstSignature.shape.reduce((total, shapeEntry) => total * shapeEntry, 1)]
+            : firstSignature.shape,
       };
     },
     Histogram: ({ bins, min, max }) => {

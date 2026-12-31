@@ -5,11 +5,11 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as Str from "effect/String";
+import * as Predicate from "effect/Predicate";
+import * as String from "effect/String";
 import * as Length from "./length.ts";
 import { keyword, significant, single, type Values, valuesOf } from "../internal/css/values.ts";
 import type { ComponentValue } from "./token.ts";
@@ -154,18 +154,20 @@ const SYSTEM_FONTS: HashSet.HashSet<string> = HashSet.make(
 
 /** The comma-separated groups of `values`, each without whitespace. */
 const commaGroups = (values: Values): ReadonlyArray<Values> => {
-  const commas = values.flatMap((value, index) => (P.isTagged(value, "Comma") ? [index] : []));
+  const commas = values.flatMap((value, index) =>
+    Predicate.isTagged(value, "Comma") ? [index] : [],
+  );
   return [-1, ...commas].map((start, group) =>
     significant(values.slice(start + 1, commas[group] ?? values.length)),
   );
 };
 
 const identValue = (value: ComponentValue): Option.Option<string> =>
-  P.isTagged(value, "Ident") ? Option.some(value.value) : Option.none();
+  Predicate.isTagged(value, "Ident") ? Option.some(value.value) : Option.none();
 
 /** A family name from identifiers: a lone generic keyword, or names not starting with a reserved keyword. */
-const identFamily = (idents: Arr.NonEmptyReadonlyArray<string>): Option.Option<FamilyName> => {
-  const head = Str.toLowerCase(Arr.headNonEmpty(idents));
+const identFamily = (idents: Array.NonEmptyReadonlyArray<string>): Option.Option<FamilyName> => {
+  const head = String.toLowerCase(Array.headNonEmpty(idents));
   if (idents.length === 1 && GENERIC_FAMILIES.includes(head)) {
     return Option.some({ _tag: "Generic", name: head });
   }
@@ -177,11 +179,11 @@ const identFamily = (idents: Arr.NonEmptyReadonlyArray<string>): Option.Option<F
 /** One `font-family` entry (CSS Fonts 4 §2.1). */
 const familyName = (group: Values): Option.Option<FamilyName> => {
   const [first, ...rest] = group;
-  if (P.isTagged(first, "String") && Arr.isReadonlyArrayEmpty(rest)) {
+  if (Predicate.isTagged(first, "String") && Array.isReadonlyArrayEmpty(rest)) {
     return Option.some({ _tag: "Family", name: first.value });
   }
   return Option.flatMap(Option.all(group.map(identValue)), (idents) =>
-    Arr.isReadonlyArrayNonEmpty(idents) ? identFamily(idents) : Option.none(),
+    Array.isReadonlyArrayNonEmpty(idents) ? identFamily(idents) : Option.none(),
   );
 };
 
@@ -207,7 +209,7 @@ export const parseFamily = (input: string | Values): Option.Option<ReadonlyArray
 
 /** A `font-weight` from one component value. */
 const weightOf = (value: ComponentValue): Option.Option<FontWeight> => {
-  if (P.isTagged(value, "Number")) {
+  if (Predicate.isTagged(value, "Number")) {
     return value.value >= 1 && value.value <= 1000 ? Option.some(value.value) : Option.none();
   }
   return Option.flatMap(keyword(value), (name) => {
@@ -245,9 +247,9 @@ const degreesPer = (unit: string): Option.Option<number> => {
 
 /** An oblique angle, in degrees, from -90 to 90. */
 const obliqueAngle = (value: ComponentValue): Option.Option<number> =>
-  P.isTagged(value, "Dimension")
+  Predicate.isTagged(value, "Dimension")
     ? Option.filter(
-        Option.map(degreesPer(Str.toLowerCase(value.unit)), (factor) => value.value * factor),
+        Option.map(degreesPer(String.toLowerCase(value.unit)), (factor) => value.value * factor),
         (degrees) => degrees >= -90 && degrees <= 90,
       )
     : Option.none();
@@ -268,7 +270,7 @@ const obliqueAngle = (value: ComponentValue): Option.Option<number> =>
  */
 export const parseStyle = (input: string | Values): Option.Option<FontStyle> => {
   const [first, second, ...rest] = significant(valuesOf(input));
-  if (first === undefined || !Arr.isReadonlyArrayEmpty(rest)) return Option.none();
+  if (first === undefined || !Array.isReadonlyArrayEmpty(rest)) return Option.none();
   return Option.flatMap(keyword(first), (name): Option.Option<FontStyle> => {
     if (name === "oblique") {
       return second === undefined
@@ -318,7 +320,7 @@ export const parseSize = (input: string | Values): Option.Option<FontSize> =>
   Option.flatMap(single(input), sizeOf);
 
 const lineHeightOf = (value: ComponentValue): Option.Option<LineHeight> => {
-  if (P.isTagged(value, "Number")) {
+  if (Predicate.isTagged(value, "Number")) {
     return value.value >= 0 ? Option.some({ _tag: "Number", value: value.value }) : Option.none();
   }
   if (Option.exists(keyword(value), (name) => name === "normal")) {
@@ -419,7 +421,7 @@ const sizeAndLineHeight = (
   const [sizeValue, slash, lineHeightValue, ...rest] = values;
   if (sizeValue === undefined) return Option.none();
   return Option.flatMap(sizeOf(sizeValue), (size) =>
-    P.isTagged(slash, "Delim") && slash.value === "/"
+    Predicate.isTagged(slash, "Delim") && slash.value === "/"
       ? Option.map(
           Option.flatMap(Option.fromUndefinedOr(lineHeightValue), lineHeightOf),
           (lineHeight) => ({ size, lineHeight, rest }),
@@ -466,7 +468,7 @@ export const parse = (input: string | Values): Option.Option<Font> => {
   );
   if (sizeAt < 0 || sizeAt > 5) return Option.none();
   const leading = Option.flatMap(
-    Arr.reduce(parts.slice(0, sizeAt), Option.some(NO_LEADING), (state, value) =>
+    Array.reduce(parts.slice(0, sizeAt), Option.some(NO_LEADING), (state, value) =>
       Option.flatMap(state, (current) => addLeading(current, value)),
     ),
     finishLeading,
@@ -474,7 +476,7 @@ export const parse = (input: string | Values): Option.Option<Font> => {
   return Option.flatMap(leading, (lead) =>
     Option.flatMap(sizeAndLineHeight(parts.slice(sizeAt)), ({ size, lineHeight, rest }) =>
       Option.flatMap(
-        Option.filter(parseFamily(rest), Arr.isReadonlyArrayNonEmpty),
+        Option.filter(parseFamily(rest), Array.isReadonlyArrayNonEmpty),
         (family): Option.Option<Font> =>
           Option.some({
             _tag: "Font",

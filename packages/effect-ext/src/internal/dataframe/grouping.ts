@@ -1,6 +1,6 @@
 /** Sort comparators and group ids shared by `DataFrame` and its window functions. */
-import * as Arr from "effect/Array";
-import * as P from "effect/Predicate";
+import * as Array from "effect/Array";
+import * as Predicate from "effect/Predicate";
 import type * as Column from "../../Column.ts";
 import * as Bitmap from "./bitmap.ts";
 import * as Kernels from "./kernels.ts";
@@ -9,24 +9,34 @@ import * as Kernels from "./kernels.ts";
 export type Compare = (i: number, j: number) => number;
 
 /** A column's row order: nulls first or last, NaN after numbers, categories in category order. */
-export const comparator = (c: Column.Column, descending: boolean, nullsFirst: boolean): Compare => {
+export const comparator = (
+  column: Column.Column,
+  descending: boolean,
+  nullsFirst: boolean,
+): Compare => {
   const sign = descending ? -1 : 1;
-  const { bits, all } = Bitmap.read(c.validity);
-  const values = P.isTagged(c, "Categorical") ? c.codes : c.values;
-  return (i, j) => Kernels.compareAt(values, bits, all, sign, nullsFirst, i, j);
+  const { bits, all } = Bitmap.read(column.validity);
+  const values = Predicate.isTagged(column, "Categorical") ? column.codes : column.values;
+  return (index, right) => Kernels.compareAt(values, bits, all, sign, nullsFirst, index, right);
 };
 
 /** Dense codes for a column's values, `-1` for a null. */
 export const codesOf = (
-  c: Column.Column,
+  column: Column.Column,
 ): { readonly codes: Int32Array; readonly cardinality: number } => {
-  const { bits, all } = Bitmap.read(c.validity);
-  return P.isTagged(c, "Categorical")
+  const { bits, all } = Bitmap.read(column.validity);
+  return Predicate.isTagged(column, "Categorical")
     ? {
-        codes: Kernels.categoricalCodes(c.codes, bits, all, c.length),
-        cardinality: c.categories.length,
+        codes: Kernels.categoricalCodes(column.codes, bits, all, column.length),
+        cardinality: column.categories.length,
       }
-    : Kernels.factorizeValues(c.values, bits, all, c.length, c.dtype.kind !== "float");
+    : Kernels.factorizeValues(
+        column.values,
+        bits,
+        all,
+        column.length,
+        column.dtype.kind !== "float",
+      );
 };
 
 /** Each row's group, numbered in key order, `-1` for a dropped null key. */
@@ -45,16 +55,16 @@ export const groups = (
 ): Groups => {
   const {
     groups: ids,
-    count: n,
+    count,
     first: firstOf,
-  } = Kernels.combine(Arr.map(columns, codesOf), length, dropNulls);
+  } = Kernels.combine(Array.map(columns, codesOf), length, dropNulls);
   const sorted = Kernels.order(
-    Arr.map(columns, (c) => comparator(c, false, false)),
+    Array.map(columns, (column) => comparator(column, false, false)),
     firstOf,
   );
-  const rank = new Int32Array(n);
-  sorted.forEach((row, k) => {
-    rank[ids[row] ?? 0] = k;
+  const rank = new Int32Array(count);
+  sorted.forEach((row, index) => {
+    rank[ids[row] ?? 0] = index;
   });
-  return { groups: Kernels.relabel(ids, rank), count: n, firstRows: sorted };
+  return { groups: Kernels.relabel(ids, rank), count, firstRows: sorted };
 };

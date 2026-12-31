@@ -11,7 +11,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import type {
   DirectoryHandleLike,
@@ -178,7 +178,7 @@ class MemoryDirectoryHandle implements DirectoryHandleLike {
   }
   #find(name: string): Option.Option<Node> {
     return Option.map(
-      Arr.findFirst(this.#children, (child) => child.name === name),
+      Array.findFirst(this.#children, (child) => child.name === name),
       (child) => child.node,
     );
   }
@@ -203,7 +203,7 @@ class MemoryDirectoryHandle implements DirectoryHandleLike {
     });
   }
   removeEntry(name: string, options?: { readonly recursive?: boolean }): Promise<void> {
-    const index = Arr.findFirstIndex(this.#children, (child) => child.name === name);
+    const index = Array.findFirstIndex(this.#children, (child) => child.name === name);
     if (Option.isNone(index)) {
       return Promise.reject(domError("NotFoundError", `${name} does not exist`));
     }
@@ -215,13 +215,13 @@ class MemoryDirectoryHandle implements DirectoryHandleLike {
     return Promise.resolve();
   }
   async *entries(): AsyncIterableIterator<readonly [string, HandleEntryLike]> {
-    yield* Arr.map([...this.#children], (child): readonly [string, HandleEntryLike] => [
+    yield* Array.map([...this.#children], (child): readonly [string, HandleEntryLike] => [
       child.name,
       { kind: child.node.kind, name: child.name },
     ]);
   }
   isEmpty(): boolean {
-    return Arr.isReadonlyArrayEmpty(this.#children);
+    return Array.isReadonlyArrayEmpty(this.#children);
   }
   #get(name: string, kind: Node["kind"], create: boolean): Promise<Node> {
     const invalid = this.#checkName(name);

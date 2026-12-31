@@ -12,6 +12,7 @@ const reasons = Effect.gen(function* () {
   const color = yield* Effect.flip(EyeDropper.pick);
   const fonts = yield* Effect.flip(LocalFonts.query());
   const screens = yield* Effect.flip(Stream.runDrain(Screens.details));
+
   return [color.reason, fonts.reason, screens.reason];
 }).pipe(Effect.provide([EyeDropper.layer, LocalFonts.layer, Screens.layer]));
 

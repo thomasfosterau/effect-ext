@@ -135,12 +135,13 @@ export const toSpace = (color: Working, target: Space): Working => {
 };
 
 /** Both values with a missing one taken from the other; `None` when both are missing. */
-const filled = (a: MixChannel, b: MixChannel): Option.Option<readonly [number, number]> =>
-  a === "none" && b === "none"
+const filled = (left: MixChannel, right: MixChannel): Option.Option<readonly [number, number]> =>
+  left === "none" && right === "none"
     ? Option.none()
-    : Option.some([a === "none" ? zero(b) : a, b === "none" ? zero(a) : b]);
+    : Option.some([left === "none" ? zero(right) : left, right === "none" ? zero(left) : right]);
 
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const lerp = (first: number, second: number, time: number): number =>
+  first + (second - first) * time;
 
 /**
  * Which hue each method moves up a turn, given the difference `d` from
@@ -148,16 +149,20 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
  * second, `0` neither.
  */
 const HUE_FIXUPS = {
-  shorter: (d: number) => (d > 180 ? 1 : d < -180 ? 2 : 0),
-  longer: (d: number) => (d > 0 && d < 180 ? 1 : d > -180 && d <= 0 ? 2 : 0),
-  increasing: (d: number) => (d < 0 ? 2 : 0),
-  decreasing: (d: number) => (d > 0 ? 1 : 0),
+  shorter: (delta: number) => (delta > 180 ? 1 : delta < -180 ? 2 : 0),
+  longer: (delta: number) => (delta > 0 && delta < 180 ? 1 : delta > -180 && delta <= 0 ? 2 : 0),
+  increasing: (delta: number) => (delta < 0 ? 2 : 0),
+  decreasing: (delta: number) => (delta > 0 ? 1 : 0),
 } satisfies { readonly [M in HueInterpolation]: (d: number) => 0 | 1 | 2 };
 
 /** Hues adjusted for the method, each in [0, 360) first. */
-const fixHues = (a: number, b: number, method: HueInterpolation): readonly [number, number] => {
-  const h1 = ((a % 360) + 360) % 360;
-  const h2 = ((b % 360) + 360) % 360;
+const fixHues = (
+  first: number,
+  second: number,
+  method: HueInterpolation,
+): readonly [number, number] => {
+  const h1 = ((first % 360) + 360) % 360;
+  const h2 = ((second % 360) + 360) % 360;
   const fixup = HUE_FIXUPS[method](h2 - h1);
   return [fixup === 1 ? h1 + 360 : h1, fixup === 2 ? h2 + 360 : h2];
 };
@@ -167,47 +172,52 @@ const mixChannel = (
   values: Option.Option<readonly [number, number]>,
   alphas: readonly [number, number],
   isHue: boolean,
-  t: number,
+  time: number,
   method: HueInterpolation,
 ): MixChannel =>
   Option.match(values, {
     onNone: (): MixChannel => "none",
-    onSome: (pair) => mixValues(pair, alphas, isHue, t, method),
+    onSome: (pair) => mixValues(pair, alphas, isHue, time, method),
   });
 
 const mixValues = (
   values: readonly [number, number],
   alphas: readonly [number, number],
   isHue: boolean,
-  t: number,
+  time: number,
   method: HueInterpolation,
 ): number => {
   if (isHue) {
     const [h1, h2] = fixHues(values[0], values[1], method);
-    return ((lerp(h1, h2, t) % 360) + 360) % 360;
+    return ((lerp(h1, h2, time) % 360) + 360) % 360;
   }
-  const premultiplied = lerp(values[0] * alphas[0], values[1] * alphas[1], t);
-  const alpha = lerp(alphas[0], alphas[1], t);
+  const premultiplied = lerp(values[0] * alphas[0], values[1] * alphas[1], time);
+  const alpha = lerp(alphas[0], alphas[1], time);
   return alpha === 0 ? premultiplied : premultiplied / alpha;
 };
 
 /** Two colours in the same space, `t` of the way from `a` to `b`. */
-const mixPair = (a: Working, b: Working, t: number, method: HueInterpolation): Working => {
-  const alphas = filled(a.alpha, b.alpha);
+const mixPair = (
+  firstWorking: Working,
+  secondWorking: Working,
+  time: number,
+  method: HueInterpolation,
+): Working => {
+  const alphas = filled(firstWorking.alpha, secondWorking.alpha);
   const [alphaA, alphaB] = Option.getOrElse(alphas, (): readonly [number, number] => [1, 1]);
-  const hue = hueIndex(a.space);
+  const hue = hueIndex(firstWorking.space);
   const channel = (index: 0 | 1 | 2): MixChannel =>
     mixChannel(
-      filled(a.channels[index], b.channels[index]),
+      filled(firstWorking.channels[index], secondWorking.channels[index]),
       [alphaA, alphaB],
       index === hue,
-      t,
+      time,
       method,
     );
   return {
-    space: a.space,
+    space: firstWorking.space,
     channels: [channel(0), channel(1), channel(2)],
-    alpha: Option.isNone(alphas) ? "none" : lerp(alphaA, alphaB, t),
+    alpha: Option.isNone(alphas) ? "none" : lerp(alphaA, alphaB, time),
   };
 };
 
@@ -230,8 +240,8 @@ export const mix = (
   const { color, total } = rest.reduce(
     (state, part) => {
       const sum = state.total + part.percentage;
-      const t = sum === 0 ? 0.5 : part.percentage / sum;
-      return { color: mixPair(state.color, part.color, t, method), total: sum };
+      const quotient = sum === 0 ? 0.5 : part.percentage / sum;
+      return { color: mixPair(state.color, part.color, quotient, method), total: sum };
     },
     { color: first.color, total: first.percentage },
   );

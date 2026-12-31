@@ -6,7 +6,7 @@
  */
 
 import * as Layer from "effect/Layer";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient } from "effect/http";
@@ -35,7 +35,7 @@ export const stubHttp = (respond: (index: number) => Response) => {
     const request = new Request(input, init);
     sent.push({
       url: request.url,
-      headers: R.fromEntries(request.headers),
+      headers: Record.fromEntries(request.headers),
       body: decodeJson(await request.json()),
     });
     return respond(sent.length - 1);

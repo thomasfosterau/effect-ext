@@ -4,7 +4,7 @@
  * `tests/browser/CanvasElement.browser.ts`.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
@@ -37,6 +37,7 @@ const watch = (canvas: CanvasElement.SizedElementLike) =>
       Stream.runForEach((size) => Queue.offer(sizes, size)),
       Effect.forkScoped({ startImmediately: true }),
     );
+
     return sizes;
   });
 
@@ -143,7 +144,7 @@ describe("CanvasElement.transferToWorker", () => {
       const canvas = { transferControlToOffscreen: () => offscreen };
       yield* CanvasElement.transferToWorker(canvas, port);
       yield* CanvasElement.transferToWorker(canvas, port, { message: (sent) => ({ sent }) });
-      const seen = Arr.map(posted, ([message, transfer]) => [message, transfer]);
+      const seen = Array.map(posted, ([message, transfer]) => [message, transfer]);
       expect(seen[0]?.[0]).toBe(offscreen);
       expect(seen).toStrictEqual([
         [offscreen, [offscreen]],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -99,7 +99,7 @@ describe("onCookieChange", () => {
       worker.dispatch("cookiechange", { changed: [{}] });
       worker.dispatch("cookiechange");
       const outcomes = yield* worker.settled;
-      expect(Arr.map(outcomes, (outcome) => outcome.status)).toEqual([
+      expect(Array.map(outcomes, (outcome) => outcome.status)).toEqual([
         "fulfilled",
         "fulfilled",
         "fulfilled",

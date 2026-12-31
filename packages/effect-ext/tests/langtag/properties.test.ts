@@ -8,9 +8,11 @@ const alnum = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".s
 const subtag = fc.string({ unit: fc.constantFrom(...alnum), minLength: 1, maxLength: 8 });
 const tagLike = fc.array(subtag, { minLength: 1, maxLength: 6 }).map((parts) => parts.join("-"));
 
-const flipCase = (s: string, mask: ReadonlyArray<boolean>) =>
-  Array.from(s, (c, i) =>
-    (mask[i % Math.max(mask.length, 1)] ?? false) ? c.toUpperCase() : c.toLowerCase(),
+const flipCase = (text: string, mask: ReadonlyArray<boolean>) =>
+  Array.from(text, (character, index) =>
+    (mask[index % Math.max(mask.length, 1)] ?? false)
+      ? character.toUpperCase()
+      : character.toLowerCase(),
   ).join("");
 
 describe("LanguageTag properties", () => {

@@ -4,10 +4,10 @@
  * them) but not through arrays, records or suspended schemas.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 
@@ -21,7 +21,7 @@ export const valueAst = (field: Schema.Constraint): SchemaAST.AST => {
   // An `Option` schema is the one-parameter declaration that accepts `None`.
   const inner =
     SchemaAST.isDeclaration(ast) && Schema.is(type)(Option.none())
-      ? Arr.head(ast.typeParameters)
+      ? Array.head(ast.typeParameters)
       : Option.none();
   return Option.getOrElse(inner, () => ast);
 };
@@ -30,9 +30,9 @@ const nested = (field: Schema.Constraint): Option.Option<Schema.Struct.Fields> =
   const ast = valueAst(field);
   return SchemaAST.isObjects(ast)
     ? Option.some(
-        R.fromEntries(
-          Arr.flatMap(ast.propertySignatures, (property) =>
-            P.isString(property.name)
+        Record.fromEntries(
+          Array.flatMap(ast.propertySignatures, (property) =>
+            Predicate.isString(property.name)
               ? [[property.name, Schema.make<Schema.Top>(property.type)] as const]
               : [],
           ),
@@ -50,15 +50,15 @@ export const fieldAt = (
     current: Schema.Struct.Fields,
     segments: ReadonlyArray<string>,
   ): Option.Option<Schema.Constraint> =>
-    Arr.match(segments, {
+    Array.match(segments, {
       onEmpty: () => Option.none(),
       onNonEmpty: (nonEmpty) => {
-        const head = Arr.headNonEmpty(nonEmpty);
-        const tail = Arr.tailNonEmpty(nonEmpty);
+        const head = Array.headNonEmpty(nonEmpty);
+        const tail = Array.tailNonEmpty(nonEmpty);
         return Option.flatMap(
-          Object.hasOwn(current, head) ? R.get(current, head) : Option.none(),
+          Object.hasOwn(current, head) ? Record.get(current, head) : Option.none(),
           (field) =>
-            Arr.isReadonlyArrayNonEmpty(tail)
+            Array.isReadonlyArrayNonEmpty(tail)
               ? Option.flatMap(nested(field), (inner) => step(inner, tail))
               : Option.some(field),
         );
@@ -71,11 +71,14 @@ export const fieldAt = (
 export const leafPaths = (
   fields: Schema.Struct.Fields,
 ): ReadonlyArray<readonly [string, Schema.Constraint]> =>
-  Arr.flatMap(R.toEntries(fields), ([name, field]) => [
+  Array.flatMap(Record.toEntries(fields), ([name, field]) => [
     [name, field] as const,
     ...Option.match(nested(field), {
       onNone: () => [],
       onSome: (inner) =>
-        Arr.map(leafPaths(inner), ([path, leaf]) => [`${name}${SEPARATOR}${path}`, leaf] as const),
+        Array.map(
+          leafPaths(inner),
+          ([path, leaf]) => [`${name}${SEPARATOR}${path}`, leaf] as const,
+        ),
     }),
   ]);

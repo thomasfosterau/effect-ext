@@ -18,7 +18,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 
 const subtagsOf = (value: string): ReadonlyArray<string> => value.toLowerCase().split("-");
@@ -117,7 +117,7 @@ export const matchesExtended = (range: string, tag: string): boolean => {
   const have = subtagsOf(tag);
   const [first, ...rest] = wanted;
   if (first !== "*" && first !== have[0]) return false;
-  const end = Arr.reduce(rest, Option.some(1), (position, subtag) =>
+  const end = Array.reduce(rest, Option.some(1), (position, subtag) =>
     Option.flatMap(position, (from) =>
       subtag === "*" ? Option.some(from) : skipTo(have, from, subtag),
     ),
@@ -128,7 +128,9 @@ export const matchesExtended = (range: string, tag: string): boolean => {
 const filterWith =
   (matches: (range: string, tag: string) => boolean) =>
   <A extends string>(ranges: ReadonlyArray<string>, tags: ReadonlyArray<A>): ReadonlyArray<A> =>
-    Arr.dedupe(Arr.flatMap(ranges, (range) => Arr.filter(tags, (tag) => matches(range, tag))));
+    Array.dedupe(
+      Array.flatMap(ranges, (range) => Array.filter(tags, (tag) => matches(range, tag))),
+    );
 
 /**
  * Basic filtering (RFC 4647 §3.3.1): every tag some range in the priority
@@ -189,10 +191,10 @@ export const filterExtended: <A extends string>(
  */
 export const fallbacks = (range: string): ReadonlyArray<string> => {
   const subtags = range.split("-");
-  return Arr.map(
+  return Array.map(
     // A prefix ending in a singleton is not tried: the singleton goes too.
-    Arr.filter(
-      Arr.makeBy(subtags.length, (index) => subtags.length - index),
+    Array.filter(
+      Array.makeBy(subtags.length, (index) => subtags.length - index),
       (end) => subtags[end - 1]?.length !== 1,
     ),
     (end) => subtags.slice(0, end).join("-"),
@@ -221,10 +223,10 @@ export const lookup = <A extends string>(
   ranges: ReadonlyArray<string>,
   tags: ReadonlyArray<A>,
 ): Option.Option<A> =>
-  Arr.findFirst(
-    Arr.flatMap(
-      Arr.filter(ranges, (range) => range !== "*"),
+  Array.findFirst(
+    Array.flatMap(
+      Array.filter(ranges, (range) => range !== "*"),
       fallbacks,
     ),
-    (candidate) => Arr.findFirst(tags, (tag) => tag.toLowerCase() === candidate.toLowerCase()),
+    (candidate) => Array.findFirst(tags, (tag) => tag.toLowerCase() === candidate.toLowerCase()),
   );

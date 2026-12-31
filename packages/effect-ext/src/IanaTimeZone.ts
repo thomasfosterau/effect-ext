@@ -18,14 +18,14 @@ import * as DateTime from "effect/DateTime";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-const isNameChar = (c: string): boolean =>
-  (c >= "a" && c <= "z") ||
-  (c >= "A" && c <= "Z") ||
-  (c >= "0" && c <= "9") ||
-  c === "." ||
-  c === "_" ||
-  c === "-" ||
-  c === "+";
+const isNameChar = (character: string): boolean =>
+  (character >= "a" && character <= "z") ||
+  (character >= "A" && character <= "Z") ||
+  (character >= "0" && character <= "9") ||
+  character === "." ||
+  character === "_" ||
+  character === "-" ||
+  character === "+";
 
 // tz database theory: a component is 1-14 characters, not "." or "..", and
 // does not start with "-".

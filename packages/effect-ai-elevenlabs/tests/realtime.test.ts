@@ -1,12 +1,12 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import type * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -148,7 +148,7 @@ describe("ElevenLabsTranscriptionModel.layerRealtime", () => {
       expect(`${parsed.origin}${parsed.pathname}`).toBe(
         "wss://api.elevenlabs.io/v1/speech-to-text/realtime",
       );
-      expect(R.fromEntries(parsed.searchParams)).toStrictEqual({
+      expect(Record.fromEntries(parsed.searchParams)).toStrictEqual({
         model_id: "scribe_v3_live",
         audio_format: "pcm_16000",
         commit_strategy: "vad",
@@ -190,9 +190,9 @@ describe("ElevenLabsTranscriptionModel.layerRealtime", () => {
       expect(sent.map((chunk) => chunk.sample_rate)).toStrictEqual([16000, 16000, 16000, 16000]);
       const bytes = sent
         .map((chunk) => Base64.decode(chunk.audio_base_64))
-        .map((result) => Array.from(Result.getOrElse(result, () => Uint8Array.of())));
+        .map((result) => globalThis.Array.from(Result.getOrElse(result, () => Uint8Array.of())));
       expect(bytes.map((chunk) => chunk.length)).toStrictEqual([32000, 32000, 9920, 0]);
-      expect(bytes.flat()).toStrictEqual(Array.from(audio.subarray(0, 32 * 2310)));
+      expect(bytes.flat()).toStrictEqual(globalThis.Array.from(audio.subarray(0, 32 * 2310)));
     }),
   );
 
@@ -254,7 +254,7 @@ describe("ElevenLabsTranscriptionModel.layerRealtime", () => {
         (format) => failure(transcribe(server, { format })),
         { concurrency: 1 },
       );
-      expect(Arr.dedupe(reasons.map((reason) => reason._tag))).toStrictEqual([
+      expect(Array.dedupe(reasons.map((reason) => reason._tag))).toStrictEqual([
         "InvalidUserInputError",
       ]);
       expect(server.sockets).toHaveLength(0);
@@ -426,6 +426,7 @@ describe("ElevenLabsTranscriptionModel.layerRealtime", () => {
             const reason = yield* failure(
               transcribe(server, { audio: Stream.concat(Stream.make(silence(200)), Stream.never) }),
             );
+
             expect(reason).toMatchObject({
               metadata: {
                 elevenlabs: { errorMessage: "what went wrong", errorType: type, sessionId: "s1" },

@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -610,14 +610,14 @@ describe("makeRobotsChecker", () => {
           matchQuery: false,
         });
         const site = siteFrom({ "/robots.txt": body });
-        const a = yield* withQuery("https://feed.test/search?q=x").pipe(
+        const firstRobotsDecision = yield* withQuery("https://feed.test/search?q=x").pipe(
           Effect.provideService(HttpClient.HttpClient, site.client),
         );
-        const b = yield* pathOnly("https://feed.test/search?q=x").pipe(
+        const secondRobotsDecision = yield* pathOnly("https://feed.test/search?q=x").pipe(
           Effect.provideService(HttpClient.HttpClient, site.client),
         );
-        expect(a.allowed).toBe(false);
-        expect(b.allowed).toBe(true);
+        expect(firstRobotsDecision.allowed).toBe(false);
+        expect(secondRobotsDecision.allowed).toBe(true);
       }),
   );
 
@@ -652,7 +652,7 @@ describe("makeRobotsChecker", () => {
       );
       const check = checker(memoryRobotsCache());
       const decisions = yield* Effect.forEach(
-        Arr.makeBy(16, (i) => `https://feed.test/${i % 2 === 0 ? "x" : "y"}/${i}`),
+        Array.makeBy(16, (index) => `https://feed.test/${index % 2 === 0 ? "x" : "y"}/${index}`),
         check,
         { concurrency: "unbounded" },
       ).pipe(Effect.provideService(HttpClient.HttpClient, slow));
@@ -691,7 +691,7 @@ describe("makeRobotsChecker", () => {
       const site = siteFrom({ "/robots.txt": text("User-agent: *\nDisallow: /nope") });
       const check = makeRobotsChecker({ userAgent: "bot", userAgentToken: UA });
       const decisions = yield* Effect.forEach(
-        Arr.range(1, 2),
+        Array.range(1, 2),
         () =>
           check("https://feed.test/27966/").pipe(
             Effect.provideService(HttpClient.HttpClient, site.client),

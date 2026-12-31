@@ -19,7 +19,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -315,7 +315,7 @@ export class Navigator extends Context.Service<
 >()("@thomasfosterau/effect-platform-browser/Navigator") {}
 
 const readLanguages = (navigator?: NavigatorLike): ReadonlyArray<string> =>
-  Arr.match(navigator?.languages ?? [], {
+  Array.match(navigator?.languages ?? [], {
     onNonEmpty: (languages) => [...languages],
     onEmpty: () => {
       const language = navigator?.language;

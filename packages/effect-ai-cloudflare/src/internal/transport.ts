@@ -31,7 +31,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { AiError } from "effect/ai";
@@ -214,7 +214,7 @@ export const requestViaBinding = <S extends Schema.Top>(
         ),
       ),
       Effect.flatMap((headers) =>
-        gatewayRun(binding, data, R.isEmptyRecord(headers) ? undefined : headers).pipe(
+        gatewayRun(binding, data, Record.isEmptyRecord(headers) ? undefined : headers).pipe(
           Effect.mapError((cause) => bindingTransportFailure(origin, binding, data, cause)),
         ),
       ),

@@ -8,7 +8,7 @@
  *
  * @since 0.5.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -537,7 +537,7 @@ export const make = (options: {
 };
 
 const nameValues = (pairs: ReadonlyArray<readonly [string, string]>): ReadonlyArray<NameValue> =>
-  Arr.map(pairs, ([name, value]) => ({ name, value }));
+  Array.map(pairs, ([name, value]) => ({ name, value }));
 
 const decoder = () => new TextDecoder();
 const encodeBase64 = Schema.encodeSync(Schema.Uint8ArrayFromBase64);
@@ -647,7 +647,7 @@ export const makeRecorder: Effect.Effect<Recorder["Service"]> = Effect.map(
   Ref.make<ReadonlyArray<Entry>>([]),
   (ref) =>
     Recorder.of({
-      add: (entry) => Ref.update(ref, Arr.append(entry)),
+      add: (entry) => Ref.update(ref, Array.append(entry)),
       entries: Ref.get(ref),
       clear: Ref.set(ref, []),
       har: (creator) => Effect.map(Ref.get(ref), (entries) => make({ creator, entries })),
@@ -810,7 +810,7 @@ const responseBody = (content: Content): Option.Option<Uint8Array<ArrayBuffer> |
 export const replayClient = (har: Har): HttpClient.HttpClient =>
   HttpClient.make((request, url) =>
     Option.match(
-      Arr.findFirst(har.log.entries, (entry) => answers(entry, request.method, url.href)),
+      Array.findFirst(har.log.entries, (entry) => answers(entry, request.method, url.href)),
       {
         onNone: () =>
           Effect.fail(
@@ -832,7 +832,7 @@ export const replayClient = (har: Har): HttpClient.HttpClient =>
                 {
                   status: response.status,
                   statusText: response.statusText,
-                  headers: Arr.map(response.headers, ({ name, value }) => [name, value] as const),
+                  headers: Array.map(response.headers, ({ name, value }) => [name, value] as const),
                 },
               ),
             ),

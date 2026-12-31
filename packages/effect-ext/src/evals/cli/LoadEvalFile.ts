@@ -15,7 +15,7 @@
  */
 
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
@@ -40,11 +40,11 @@ export class InvalidEvalFileError extends Schema.TaggedError<
 }) {}
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  P.isObjectOrArray(value);
+  Predicate.isObjectOrArray(value);
 
 const isAnySuite = (value: unknown): value is EvalFile.AnySuite =>
   isPlainObject(value) &&
-  P.isString(value.name) &&
+  Predicate.isString(value.name) &&
   isPlainObject(value.dataset) &&
   isPlainObject(value.task) &&
   Array.isArray(value.metrics);
@@ -89,5 +89,6 @@ export const loadEvalFile = (
     if (!validateEvalFile(candidate)) {
       return yield* new InvalidEvalFileError({ file, reason: describeInvalid(candidate) });
     }
+
     return candidate;
   });

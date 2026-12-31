@@ -140,6 +140,7 @@ describe("Navigator change streams", () => {
           log.push("still offline");
           yield* control.setOnLine(true);
           yield* Fiber.join(fiber);
+
           return log;
         }),
         TestNavigator.layer({ onLine: false }),
@@ -174,6 +175,7 @@ describe("Navigator change streams", () => {
           const fiber = yield* observe(navigator.connectionChanges, 2);
           yield* control.setConnection({ effectiveType: "4g", downlink: 10, rtt: 50 });
           yield* control.setConnection({ effectiveType: "2g", saveData: true });
+
           return { now, changes: yield* Fiber.join(fiber) };
         }),
         TestNavigator.layer({ connection: { effectiveType: "4g", downlink: 10, rtt: 50 } }),
@@ -242,6 +244,7 @@ describe("Navigator calls", () => {
           yield* Navigator.sendBeacon(new URL("https://example.com/b"), "payload");
           yield* Navigator.sendBeacon("https://example.com/empty");
           const vibrated = yield* navigator.vibrate([100, 50, 100]);
+
           return {
             canShare,
             vibrated,
@@ -323,6 +326,7 @@ describe("Navigator calls", () => {
           const { storage } = yield* Navigator.Navigator;
           const before = yield* storage.persisted;
           const granted = yield* storage.persist;
+
           return {
             estimate: yield* storage.estimate,
             before,

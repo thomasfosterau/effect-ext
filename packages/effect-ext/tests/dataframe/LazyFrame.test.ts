@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Column from "@thomasfosterau/effect-ext/Column";
 import * as DataFrame from "@thomasfosterau/effect-ext/DataFrame";
@@ -57,7 +57,7 @@ describe("LazyFrame", () => {
         LazyFrame.multiply(LazyFrame.subtract(col("informal"), 0), 2),
       ),
     );
-    expect(Arr.getSomes(Column.toArray(share))).toEqual([0.5, 0.5, 0.5, 0.5, 0.5]);
+    expect(Array.getSomes(Column.toArray(share))).toEqual([0.5, 0.5, 0.5, 0.5, 0.5]);
   });
 
   it("uses Kleene logic for and / or, and propagates nulls through not", () => {
@@ -98,7 +98,7 @@ describe("LazyFrame", () => {
 
   it("compares categories with strings and with each other", () => {
     const values = (expr: LazyFrame.Expr) =>
-      Arr.getSomes(Column.toArray(LazyFrame.evaluate(booths, expr)));
+      Array.getSomes(Column.toArray(LazyFrame.evaluate(booths, expr)));
     expect(values(LazyFrame.eq(col("division"), "Kooyong"))).toEqual([
       true,
       false,
@@ -133,7 +133,7 @@ describe("LazyFrame", () => {
       Column.categorical(["Kooyong", "A", "B", "Goldstein", "C"]),
     );
     expect(
-      Arr.getSomes(
+      Array.getSomes(
         Column.toArray(LazyFrame.evaluate(other, LazyFrame.eq(col("seat"), col("division")))),
       ),
     ).toEqual([true, false, false, true, false]);
@@ -153,11 +153,11 @@ describe("LazyFrame", () => {
 
   it("broadcasts a literal into a column", () => {
     expect(Column.toArray(LazyFrame.evaluate(booths, LazyFrame.lit("x")))).toHaveLength(5);
-    expect(Arr.getSomes(Column.toArray(LazyFrame.evaluate(booths, LazyFrame.lit(true))))).toEqual(
-      Arr.replicate(true, 5),
+    expect(Array.getSomes(Column.toArray(LazyFrame.evaluate(booths, LazyFrame.lit(true))))).toEqual(
+      Array.replicate(true, 5),
     );
-    expect(Arr.getSomes(Column.toArray(LazyFrame.evaluate(booths, LazyFrame.gt(2, 1))))).toEqual(
-      Arr.replicate(true, 5),
+    expect(Array.getSomes(Column.toArray(LazyFrame.evaluate(booths, LazyFrame.gt(2, 1))))).toEqual(
+      Array.replicate(true, 5),
     );
   });
 
@@ -184,7 +184,7 @@ describe("LazyFrame", () => {
         '      SCAN [state, formal, informal] WHERE ((col("informal") > 25) and (col("state") == "VIC"))',
       ].join("\n"),
     );
-    expect(Arr.getSomes(Column.toArray(DataFrame.column(expectSame(lf), "total")))).toEqual([
+    expect(Array.getSomes(Column.toArray(DataFrame.column(expectSame(lf), "total")))).toEqual([
       860, 1240,
     ]);
   });
@@ -217,7 +217,7 @@ describe("LazyFrame", () => {
         '    SCAN [division, state, formal] WHERE (col("state") == "VIC")',
       ].join("\n"),
     );
-    expect(Arr.getSomes(Column.toArray(DataFrame.column(expectSame(lf), "division")))).toEqual([
+    expect(Array.getSomes(Column.toArray(DataFrame.column(expectSame(lf), "division")))).toEqual([
       "Higgins",
       "Kooyong",
     ]);

@@ -63,14 +63,14 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Base64 from "effect/encoding/Base64";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { AiError, type Prompt } from "effect/ai";
@@ -147,11 +147,11 @@ type WireResult = (typeof OmniModerationResponse.Type)["results"][number];
  * rather than coercing them to a score.
  */
 const definedScores = (scores: WireResult["category_scores"]): Record<string, number> =>
-  scores === undefined ? {} : R.filter(scores, P.isNotNull);
+  scores === undefined ? {} : Record.filter(scores, Predicate.isNotNull);
 
 /** The provider's per-category verdicts, `null` ("not assessed") dropped. */
 const definedFlags = (flags: WireResult["categories"]): Record<string, boolean> | undefined =>
-  flags === undefined ? undefined : R.filter(flags, P.isNotNull);
+  flags === undefined ? undefined : Record.filter(flags, Predicate.isNotNull);
 
 /** One part of a multimodal moderations input, as OpenAI's wire carries it. */
 type WireContentPart =
@@ -188,7 +188,7 @@ const dataUrl = (data: FileData, mediaType: string): string => {
   if (data instanceof URL) {
     return data.href;
   }
-  if (P.isString(data)) {
+  if (Predicate.isString(data)) {
     return data.startsWith("data:") || data.startsWith("http")
       ? data
       : `data:${mediaType};base64,${data}`;
@@ -198,7 +198,7 @@ const dataUrl = (data: FileData, mediaType: string): string => {
   }
   // The tagged JSON forms an encoded prompt carries for a byte array or a URL
   // (effect 4.0.6 and later).
-  return P.isTagged(data, "URL") ? data.href : `data:${mediaType};base64,${data.base64}`;
+  return Predicate.isTagged(data, "URL") ? data.href : `data:${mediaType};base64,${data.base64}`;
 };
 
 /** An image file part's `data` as a URL OpenAI fetches or decodes itself. */
@@ -228,12 +228,12 @@ const toWirePart = (
 const wireInputs = (
   inputs: ReadonlyArray<ModerationModel.ModerationInput>,
 ): Effect.Effect<ReadonlyArray<WireInput>, AiError.AiError> =>
-  Arr.every(inputs, P.isString)
+  Array.every(inputs, Predicate.isString)
     ? Effect.succeed([inputs])
     : Effect.forEach(
         inputs,
         (input) =>
-          P.isString(input)
+          Predicate.isString(input)
             ? Effect.succeed<WireInput>([input])
             : Effect.forEach(input, toWirePart, { concurrency: 1 }),
         { concurrency: 1 },
@@ -261,8 +261,8 @@ const moderationHeaders = (options: Options) =>
 const mapModerationResponse = (
   responses: ReadonlyArray<typeof OmniModerationResponse.Type>,
 ): ModerationModel.ProviderResponse => ({
-  results: Arr.flatMap(responses, (response) =>
-    Arr.map(response.results, (result) => ({
+  results: Array.flatMap(responses, (response) =>
+    Array.map(response.results, (result) => ({
       isFlagged: result.isFlagged,
       categories: definedScores(result.category_scores),
       flags: definedFlags(result.categories),
@@ -270,7 +270,7 @@ const mapModerationResponse = (
   ),
   usage: { inputTokens: undefined },
   modelId: Option.getOrUndefined(
-    Arr.findFirst(responses, (response) => Option.fromUndefinedOr(response.model)),
+    Array.findFirst(responses, (response) => Option.fromUndefinedOr(response.model)),
   ),
 });
 

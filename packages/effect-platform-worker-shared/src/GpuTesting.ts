@@ -116,10 +116,11 @@ export const make = (options: FakeOptions = {}): FakeGpu => {
       const obj: FakeObject = { kind, label: label ?? "", destroyed: false };
       created.push(obj);
       if (pending !== null) {
-        const p = pending;
+        const currentPending = pending;
         pending = null;
-        const scope = scopes.findLast((s) => s.filter === p.filter);
-        if (scope !== undefined && scope.error === null) scope.error = { message: p.message };
+        const scope = scopes.findLast((state) => state.filter === currentPending.filter);
+        if (scope !== undefined && scope.error === null)
+          scope.error = { message: currentPending.message };
       }
       return Object.assign(obj, { destroy: () => void (obj.destroyed = true) }, extra);
     };
@@ -134,15 +135,19 @@ export const make = (options: FakeOptions = {}): FakeGpu => {
         setIndexBuffer: noop,
         draw: noop,
         drawIndexed: noop,
-        dispatchWorkgroups: (x: number, y = 1, z = 1) =>
-          passLog.push(`${kind}:dispatch ${x},${y},${z}`),
+        dispatchWorkgroups: (xValue: number, yValue = 1, zValue = 1) =>
+          passLog.push(`${kind}:dispatch ${xValue},${yValue},${zValue}`),
       };
     };
     const pipeline = (kind: string, label: string) => {
       if (pipelineRejection !== null) {
-        const r = pipelineRejection;
+        const currentPipelineRejection = pipelineRejection;
         pipelineRejection = null;
-        return Promise.reject(Object.assign(new Error(r.message), { reason: r.reason }));
+        return Promise.reject(
+          Object.assign(new Error(currentPipelineRejection.message), {
+            reason: currentPipelineRejection.reason,
+          }),
+        );
       }
       return Promise.resolve(record(kind, label, {}));
     };
@@ -158,17 +163,17 @@ export const make = (options: FakeOptions = {}): FakeGpu => {
       },
       pushErrorScope: (filter: GPUErrorFilter) => void scopes.push({ filter, error: null }),
       popErrorScope: () => {
-        const s = scopes.pop();
-        return s === undefined
+        const scope = scopes.pop();
+        return scope === undefined
           ? Promise.reject(new Error("OperationError: no error scope to pop"))
-          : Promise.resolve(s.error);
+          : Promise.resolve(scope.error);
       },
-      createBuffer: (d: GPUBufferDescriptor) => {
-        const bytes = new Uint8Array(d.size);
-        const buffer = record("buffer", d.label, {
+      createBuffer: (data: GPUBufferDescriptor) => {
+        const bytes = new Uint8Array(data.size);
+        const buffer = record("buffer", data.label, {
           bytes,
-          size: d.size,
-          usage: d.usage,
+          size: data.size,
+          usage: data.usage,
           // The whole buffer, live, whatever range was asked for.
           getMappedRange: () => bytes.buffer,
           mapAsync: () => {
@@ -182,17 +187,17 @@ export const make = (options: FakeOptions = {}): FakeGpu => {
         buffers.push(buffer);
         return buffer;
       },
-      createTexture: (d: GPUTextureDescriptor) =>
-        record("texture", d.label, { createView: () => ({}) }),
-      createQuerySet: (d: GPUQuerySetDescriptor) => record("querySet", d.label, {}),
-      createSampler: (d: GPUSamplerDescriptor) => record("sampler", d.label, {}),
-      createBindGroupLayout: (d: GPUBindGroupLayoutDescriptor) =>
-        record("bindGroupLayout", d.label, {}),
-      createPipelineLayout: (d: GPUPipelineLayoutDescriptor) =>
-        record("pipelineLayout", d.label, {}),
-      createBindGroup: (d: GPUBindGroupDescriptor) => record("bindGroup", d.label, {}),
-      createShaderModule: (d: GPUShaderModuleDescriptor) => {
-        const marker = [...shaderErrors.keys()].find((k) => d.code.includes(k));
+      createTexture: (data: GPUTextureDescriptor) =>
+        record("texture", data.label, { createView: () => ({}) }),
+      createQuerySet: (data: GPUQuerySetDescriptor) => record("querySet", data.label, {}),
+      createSampler: (data: GPUSamplerDescriptor) => record("sampler", data.label, {}),
+      createBindGroupLayout: (data: GPUBindGroupLayoutDescriptor) =>
+        record("bindGroupLayout", data.label, {}),
+      createPipelineLayout: (data: GPUPipelineLayoutDescriptor) =>
+        record("pipelineLayout", data.label, {}),
+      createBindGroup: (data: GPUBindGroupDescriptor) => record("bindGroup", data.label, {}),
+      createShaderModule: (data: GPUShaderModuleDescriptor) => {
+        const marker = [...shaderErrors.keys()].find((key) => data.code.includes(key));
         const messages =
           marker === undefined
             ? [{ type: "warning", lineNum: 1, linePos: 1, message: "unused variable" }]
@@ -201,22 +206,22 @@ export const make = (options: FakeOptions = {}): FakeGpu => {
         if (marker !== undefined) {
           pending = { filter: "validation", message: "Error while parsing WGSL" };
         }
-        return record("shaderModule", d.label, {
+        return record("shaderModule", data.label, {
           getCompilationInfo: () => Promise.resolve({ messages }),
         });
       },
-      createRenderPipelineAsync: (d: GPURenderPipelineDescriptor) => {
+      createRenderPipelineAsync: (data: GPURenderPipelineDescriptor) => {
         // As in the browser, a bad enum in the descriptor rejects the call.
-        const formats = (d.vertex.buffers ?? []).flatMap((b) =>
-          (b?.attributes ?? []).map((a) => a.format),
+        const formats = (data.vertex.buffers ?? []).flatMap((other) =>
+          (other?.attributes ?? []).map((value) => value.format),
         );
         const bad = formats.find((format) => !VERTEX_FORMATS.test(format));
         return bad === undefined
-          ? pipeline("renderPipeline", `${d.label}`)
+          ? pipeline("renderPipeline", `${data.label}`)
           : Promise.reject(new TypeError(`The provided value '${bad}' is not a valid enum value`));
       },
-      createComputePipelineAsync: (d: GPUComputePipelineDescriptor) =>
-        pipeline("computePipeline", `${d.label}`),
+      createComputePipelineAsync: (data: GPUComputePipelineDescriptor) =>
+        pipeline("computePipeline", `${data.label}`),
       createCommandEncoder: () => ({
         beginRenderPass: () => pass("render"),
         beginComputePass: () => pass("compute"),
@@ -277,8 +282,8 @@ export const make = (options: FakeOptions = {}): FakeGpu => {
     submitted: () => submitted,
     contents: (label) =>
       Option.map(
-        Option.fromUndefinedOr(buffers.findLast((b) => b.label === label)),
-        (b) => b.bytes,
+        Option.fromUndefinedOr(buffers.findLast((buffer) => buffer.label === label)),
+        (fakeBuffer) => fakeBuffer.bytes,
       ),
     layer: Layer.provide(gpuLayer(), Layer.succeed(Navigator, Option.some(gpu))),
   };

@@ -298,6 +298,7 @@ const openDevice = (device: HidDeviceLike): Effect.Effect<Handle, HidError, Scop
           Effect.ignore(attempt("open", () => device.close())),
         ),
     );
+
     const call = <A>(operation: Operation, run: () => Promise<A>): Effect.Effect<A, HidError> =>
       Effect.suspend(() =>
         state.closed

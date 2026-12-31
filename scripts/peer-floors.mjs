@@ -85,9 +85,10 @@ const parseVersion = (version) => {
   return match.slice(1).map(Number);
 };
 
-const compareVersions = (a, b) => {
-  const [x, y] = [parseVersion(a), parseVersion(b)];
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+const compareVersions = (left, right) => {
+  const [xValue, yValue] = [parseVersion(left), parseVersion(right)];
+  for (let index = 0; index < 3; index++)
+    if (xValue[index] !== yValue[index]) return xValue[index] - yValue[index];
   return 0;
 };
 
@@ -104,7 +105,9 @@ const lowest = (range) =>
       if (!match) throw new Error(`peer-floors: unsupported range: ${range}`);
       return match[2].replace(/^v/, "");
     })
-    .reduce((a, b) => (compareVersions(a, b) <= 0 ? a : b));
+    .reduce((accumulated, second) =>
+      compareVersions(accumulated, second) <= 0 ? accumulated : second,
+    );
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
@@ -212,7 +215,9 @@ for (const [group, { packages, floors, unions }] of groups) {
           })),
         );
   for (const variant of variants) {
-    const entries = [...variant.floors].toSorted(([a], [b]) => a.localeCompare(b));
+    const entries = [...variant.floors].toSorted(([first], [second]) =>
+      first.localeCompare(second),
+    );
     if (entries.every(([name, floor]) => defaultFloor(name) === floor)) continue;
     const key = JSON.stringify(entries);
     const existing = runs.get(key);

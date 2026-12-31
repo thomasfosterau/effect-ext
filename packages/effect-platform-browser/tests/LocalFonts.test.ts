@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { LocalFonts } from "@thomasfosterau/effect-platform-browser";
 import { TestLocalFonts } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
@@ -22,10 +22,10 @@ it.effect("lists the fonts asked for, and reads a file only when its blob runs",
     const before = yield* control.read;
     const sizes = yield* Effect.forEach(all, (font) => font.blob, { concurrency: 1 });
     expect({
-      all: Arr.map(all, ({ blob: _blob, ...names }) => names),
-      some: Arr.map(some, (font) => font.postscriptName),
+      all: Array.map(all, ({ blob: _blob, ...names }) => names),
+      some: Array.map(some, (font) => font.postscriptName),
       before,
-      sizes: Arr.map(sizes, (blob) => blob.size),
+      sizes: Array.map(sizes, (blob) => blob.size),
       after: yield* control.read,
     }).toStrictEqual({
       all: [

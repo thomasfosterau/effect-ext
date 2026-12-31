@@ -72,6 +72,7 @@ export const make = (
             document: { type: "image_url", image_url: fileToImageUrl(document) },
             output_format: "markdown",
           });
+
           return {
             pages: response.pages.map(({ index, markdown }) => ({
               index,

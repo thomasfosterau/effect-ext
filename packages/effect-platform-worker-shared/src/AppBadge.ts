@@ -12,7 +12,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { tryPlatform } from "./PlatformAdapter.ts";
 
@@ -137,7 +137,9 @@ const ambient = (): AppBadgeService => {
     Option.getOrUndefined(
       Option.filter(Option.fromUndefinedOr(scope.navigator), (navigator) => {
         const badging: Partial<BadgeNavigatorLike> = navigator;
-        return P.isFunction(badging.setAppBadge) && P.isFunction(badging.clearAppBadge);
+        return (
+          Predicate.isFunction(badging.setAppBadge) && Predicate.isFunction(badging.clearAppBadge)
+        );
       }),
     ),
   );

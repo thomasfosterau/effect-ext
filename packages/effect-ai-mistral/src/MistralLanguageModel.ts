@@ -29,8 +29,8 @@
  */
 
 import * as Match from "effect/Match";
-import * as Str from "effect/String";
-import * as Arr from "effect/Array";
+import * as String from "effect/String";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -39,7 +39,7 @@ import * as HashSet from "effect/HashSet";
 import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 import type * as AiError from "effect/ai/AiError";
 import * as AiErrorNs from "effect/ai/AiError";
@@ -148,6 +148,7 @@ export const make = Effect.fnUntraced(function* ({
   const makeConfig: Effect.Effect<ConfigService & { readonly model: string }> = Effect.gen(
     function* () {
       const services = yield* Effect.context();
+
       return { model: modelName, ...providerConfig, ...services.mapUnsafe.get(Config.key) };
     },
   );
@@ -161,6 +162,7 @@ export const make = Effect.fnUntraced(function* ({
       const messages = yield* prepareMessages(options.prompt);
       const { tools, toolChoice } = yield* prepareTools(options);
       const responseFormat = yield* prepareResponseFormat(options);
+
       // An unset field is `undefined`, which the JSON body leaves out.
       return {
         model: config.model,
@@ -207,6 +209,7 @@ export const make = Effect.fnUntraced(function* ({
             timestamp,
             response: yield* buildResponseDetails(response),
           };
+
           const state: StreamState = {
             metadataEmitted: false,
             reasoningId: Option.none(),
@@ -297,7 +300,7 @@ const convertUserMessage = (
   Effect.forEach(message.content, (part) => convertUserPart(part), { concurrency: 1 }).pipe(
     Effect.map((parts): Wire.UserMessageRequest => ({
       role: "user",
-      content: Arr.some(parts, (part) => part.type !== "text")
+      content: Array.some(parts, (part) => part.type !== "text")
         ? parts
         : parts.map((part) => (part.type === "text" ? part.text : "")).join(""),
     })),
@@ -312,10 +315,10 @@ const convertUserMessage = (
 const convertAssistantMessage = (
   message: Prompt.AssistantMessage,
 ): Wire.AssistantMessageRequest => {
-  const text = Arr.flatMap(message.content, (part) =>
+  const text = Array.flatMap(message.content, (part) =>
     part.type === "text" ? [part.text] : [],
   ).join("");
-  const toolCalls = Arr.flatMap(message.content, (part): Array<Wire.RequestToolCall> =>
+  const toolCalls = Array.flatMap(message.content, (part): Array<Wire.RequestToolCall> =>
     part.type === "tool-call" && !part.providerExecuted
       ? [
           {
@@ -331,14 +334,14 @@ const convertAssistantMessage = (
   );
   return {
     role: "assistant",
-    content: Str.isNonEmpty(text) ? text : null,
-    ...(Arr.isReadonlyArrayNonEmpty(toolCalls) ? { tool_calls: toolCalls } : undefined),
+    content: String.isNonEmpty(text) ? text : null,
+    ...(Array.isReadonlyArrayNonEmpty(toolCalls) ? { tool_calls: toolCalls } : undefined),
   };
 };
 
 /** Converts a `tool` message into one Mistral `tool` message per result. */
 const convertToolMessage = (message: Prompt.ToolMessage): Array<Wire.ToolMessageRequest> =>
-  Arr.flatMap(message.content, (part): Array<Wire.ToolMessageRequest> =>
+  Array.flatMap(message.content, (part): Array<Wire.ToolMessageRequest> =>
     part.type === "tool-result"
       ? [
           {
@@ -347,7 +350,9 @@ const convertToolMessage = (message: Prompt.ToolMessage): Array<Wire.ToolMessage
             name: part.name,
             ...optionalField(
               "content",
-              P.isString(part.result) ? Option.some(part.result) : Wire.stringifyJson(part.result),
+              Predicate.isString(part.result)
+                ? Option.some(part.result)
+                : Wire.stringifyJson(part.result),
             ),
           },
         ]
@@ -383,7 +388,7 @@ const prepareMessages = (
   prompt: Prompt.Prompt,
 ): Effect.Effect<ReadonlyArray<Wire.MessageRequest>, AiError.AiError> =>
   Effect.forEach(prompt.content, (message) => convertMessage(message), { concurrency: 1 }).pipe(
-    Effect.map(Arr.flatten),
+    Effect.map(Array.flatten),
   );
 
 // =============================================================================
@@ -400,7 +405,7 @@ const tryToolJsonSchema = (
       failure(
         method,
         new AiErrorNs.UnsupportedSchemaError({
-          description: P.isError(error) ? error.message : String(error),
+          description: Predicate.isError(error) ? error.message : globalThis.String(error),
         }),
       ),
   });
@@ -418,13 +423,14 @@ const buildToolRequest = (tool: Tool.Any): Effect.Effect<Wire.ToolRequest, AiErr
       );
     }
     const parameters = yield* tryToolJsonSchema(tool, "prepareTools");
+
     const description = Tool.getDescription(tool);
     return {
       type: "function",
       function: {
         name,
         parameters,
-        ...(P.isNotUndefined(description) ? { description } : undefined),
+        ...(Predicate.isNotUndefined(description) ? { description } : undefined),
       },
     };
   });
@@ -474,12 +480,13 @@ const prepareTools = (
   AiError.AiError
 > =>
   Effect.gen(function* () {
-    if (Arr.isReadonlyArrayEmpty(options.tools)) {
+    if (Array.isReadonlyArrayEmpty(options.tools)) {
       return {};
     }
     const tools = yield* Effect.forEach(options.tools, (tool) => buildToolRequest(tool), {
       concurrency: 1,
     });
+
     return resolveToolChoice(options.toolChoice, tools);
   });
 
@@ -501,10 +508,11 @@ const prepareResponseFormat = (
         failure(
           "prepareResponseFormat",
           new AiErrorNs.UnsupportedSchemaError({
-            description: P.isError(error) ? error.message : String(error),
+            description: Predicate.isError(error) ? error.message : globalThis.String(error),
           }),
         ),
     });
+
     return Option.some({
       type: "json_schema",
       json_schema: { name: responseFormat.objectName, schema, strict: true },
@@ -522,7 +530,9 @@ const mapFinishReason = (reason: Option.Option<string>): Response.FinishReason =
     Match.when("tool_calls", (): Response.FinishReason => "tool-calls"),
     Match.when("content_filter", (): Response.FinishReason => "content-filter"),
     Match.when("error", (): Response.FinishReason => "error"),
-    Match.orElse((other): Response.FinishReason => (P.isNullish(other) ? "unknown" : "other")),
+    Match.orElse((other): Response.FinishReason =>
+      Predicate.isNullish(other) ? "unknown" : "other",
+    ),
   );
 
 /** Writes the OpenTelemetry GenAI request attributes onto the call's span. */
@@ -536,7 +546,7 @@ const annotateRequest = (span: Tracer.Span, request: Wire.ChatCompletionRequest)
       topP: request.top_p,
       maxTokens: request.max_tokens,
       seed: request.random_seed,
-      stopSequences: P.isString(request.stop) ? [request.stop] : request.stop,
+      stopSequences: Predicate.isString(request.stop) ? [request.stop] : request.stop,
       frequencyPenalty: request.frequency_penalty,
       presencePenalty: request.presence_penalty,
     },
@@ -554,14 +564,14 @@ const annotateResponse = (
     >;
   },
 ): void => {
-  const finishReasons = Arr.getSomes(
-    Arr.map(body.choices, (choice) => Option.fromNullishOr(choice.finish_reason)),
+  const finishReasons = Array.getSomes(
+    Array.map(body.choices, (choice) => Option.fromNullishOr(choice.finish_reason)),
   );
   Telemetry.addGenAIAnnotations(span, {
     response: {
       id: body.id,
       model: body.model,
-      finishReasons: Arr.isReadonlyArrayNonEmpty(finishReasons) ? finishReasons : undefined,
+      finishReasons: Array.isReadonlyArrayNonEmpty(finishReasons) ? finishReasons : undefined,
     },
     usage: { inputTokens: body.usage?.prompt_tokens, outputTokens: body.usage?.completion_tokens },
   });
@@ -610,22 +620,22 @@ const makeResponse = (
     });
 
     const choice = body.choices[0];
-    if (P.isNotUndefined(choice)) {
+    if (Predicate.isNotUndefined(choice)) {
       parts.push(
-        ...Arr.map(
-          Arr.filter(Wire.contentParts(choice.message.content), (part) =>
-            Str.isNonEmpty(part.text),
+        ...Array.map(
+          Array.filter(Wire.contentParts(choice.message.content), (part) =>
+            String.isNonEmpty(part.text),
           ),
           (part): Response.PartEncoded => ({ type: part.type, text: part.text }),
         ),
       );
       const toolCalls = choice.message.tool_calls;
-      if (P.isNotNullish(toolCalls)) {
+      if (Predicate.isNotNullish(toolCalls)) {
         const toolCallParts = yield* Effect.forEach(
           toolCalls,
           (toolCall) =>
             Effect.map(
-              P.isNotNullish(toolCall.id) ? Effect.succeed(toolCall.id) : generateId(),
+              Predicate.isNotNullish(toolCall.id) ? Effect.succeed(toolCall.id) : generateId(),
               (id): Response.PartEncoded => ({
                 type: "tool-call",
                 id,
@@ -729,7 +739,7 @@ const handleReasoningDelta = (
   context: StreamContext,
   out: Array<Response.StreamPartEncoded>,
 ): void => {
-  if (Str.isNonEmpty(part.text)) {
+  if (String.isNonEmpty(part.text)) {
     const id = Option.getOrElse(state.reasoningId, () => {
       const nextId = `${context.textId}-reasoning-${state.reasoningIndex}`;
       state.reasoningIndex += 1;
@@ -750,7 +760,7 @@ const handleTextDelta = (
   context: StreamContext,
   out: Array<Response.StreamPartEncoded>,
 ): void => {
-  if (Option.isNone(content) || Str.isEmpty(content.value)) {
+  if (Option.isNone(content) || String.isEmpty(content.value)) {
     return;
   }
   if (!state.textStarted) {
@@ -773,7 +783,7 @@ const getOrCreateToolAccumulator = (
 ): ToolAccumulator => {
   const existing = MutableHashMap.get(state.tools, index);
   if (Option.isSome(existing)) {
-    if (Str.isEmpty(existing.value.name) && P.isNotUndefined(toolCall.function?.name)) {
+    if (String.isEmpty(existing.value.name) && Predicate.isNotUndefined(toolCall.function?.name)) {
       existing.value.name = toolCall.function.name;
     }
     return existing.value;
@@ -804,7 +814,7 @@ const handleToolCallDelta = (
   }
 
   const argsFragment = toolCall.function?.arguments;
-  if (P.isNotUndefined(argsFragment) && Str.isNonEmpty(argsFragment)) {
+  if (Predicate.isNotUndefined(argsFragment) && String.isNonEmpty(argsFragment)) {
     accumulator.args += argsFragment;
     out.push({ type: "tool-params-delta", id: accumulator.id, delta: argsFragment });
   }
@@ -819,29 +829,29 @@ const handleChunk = (
   emitResponseMetadata(chunk, state, context, out);
 
   const choice = chunk.choices[0];
-  if (P.isUndefined(choice)) {
-    if (!state.finished && P.isNotNullish(chunk.usage)) {
+  if (Predicate.isUndefined(choice)) {
+    if (!state.finished && Predicate.isNotNullish(chunk.usage)) {
       finalize(state, context, out, chunk, "stop");
     }
     return out;
   }
 
-  Arr.forEach(Wire.contentParts(choice.delta.content), (part) => {
+  Array.forEach(Wire.contentParts(choice.delta.content), (part) => {
     if (part.type === "reasoning") {
       handleReasoningDelta(part, state, context, out);
-    } else if (Str.isNonEmpty(part.text)) {
+    } else if (String.isNonEmpty(part.text)) {
       endReasoning(state, out);
       handleTextDelta(Option.some(part.text), state, context, out);
     }
   });
 
   const toolCalls = choice.delta.tool_calls;
-  if (P.isNotNullish(toolCalls) && Arr.isReadonlyArrayNonEmpty(toolCalls)) {
+  if (Predicate.isNotNullish(toolCalls) && Array.isReadonlyArrayNonEmpty(toolCalls)) {
     endReasoning(state, out);
-    Arr.forEach(toolCalls, (toolCall) => handleToolCallDelta(toolCall, state, context, out));
+    Array.forEach(toolCalls, (toolCall) => handleToolCallDelta(toolCall, state, context, out));
   }
 
-  if (P.isNotNullish(choice.finish_reason)) {
+  if (Predicate.isNotNullish(choice.finish_reason)) {
     finalize(state, context, out, chunk, choice.finish_reason);
   }
 
@@ -868,7 +878,7 @@ const finalize = (
   }
 
   out.push(
-    ...Arr.flatMap(state.toolOrder, (index) =>
+    ...Array.flatMap(state.toolOrder, (index) =>
       Option.match(MutableHashMap.get(state.tools, index), {
         onNone: (): Array<Response.StreamPartEncoded> => [],
         onSome: (accumulator): Array<Response.StreamPartEncoded> => [
@@ -878,7 +888,7 @@ const finalize = (
             id: accumulator.id,
             name: accumulator.name,
             params: Wire.parseJsonLenient(
-              Str.isNonEmpty(accumulator.args) ? accumulator.args : "{}",
+              String.isNonEmpty(accumulator.args) ? accumulator.args : "{}",
             ),
             providerExecuted: false,
           },

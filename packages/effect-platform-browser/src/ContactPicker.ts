@@ -7,7 +7,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -209,22 +209,23 @@ export const make = (contacts?: ContactsManagerLike): ContactPicker["Service"] =
   if (contacts === undefined) return unsupported();
   const properties = Effect.map(
     Effect.tryPromise({ try: () => contacts.getProperties(), catch: rejected }),
-    Arr.filter(isContactProperty),
+    Array.filter(isContactProperty),
   );
   const select = <P extends ContactProperty>(
     wanted: ReadonlyArray<P>,
     options?: SelectOptions,
   ): Effect.Effect<ReadonlyArray<ContactOf<P>>, ContactPickerError> =>
     Effect.gen(function* () {
-      const missing = Arr.difference<ContactProperty>(wanted, yield* properties);
-      if (Arr.isReadonlyArrayEmpty(wanted) || Arr.isReadonlyArrayNonEmpty(missing)) {
+      const missing = Array.difference<ContactProperty>(wanted, yield* properties);
+      if (Array.isReadonlyArrayEmpty(wanted) || Array.isReadonlyArrayNonEmpty(missing)) {
         return yield* contactPickerError("InvalidRequest", missing);
       }
       const picked = yield* Effect.tryPromise({
         try: () => contacts.select(wanted, { multiple: options?.multiple ?? false }),
         catch: rejected,
       });
-      return Arr.map(picked, (contact) => Struct.pick({ ...NO_CONTACT, ...contact }, wanted));
+
+      return Array.map(picked, (contact) => Struct.pick({ ...NO_CONTACT, ...contact }, wanted));
     });
   return ContactPicker.of({ supported: true, properties, select });
 };

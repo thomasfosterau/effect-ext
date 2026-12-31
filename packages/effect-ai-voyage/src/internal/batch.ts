@@ -7,7 +7,7 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import type * as Wire from "./wire";
@@ -25,9 +25,9 @@ export const estimateTokens = (input: string): number => Math.ceil(input.length 
 
 /** The sum of the counts that were reported, or `None` when none was. */
 export const totalOf = (counts: ReadonlyArray<Option.Option<number>>): Option.Option<number> => {
-  const reported = Arr.getSomes(counts);
-  return Arr.isReadonlyArrayNonEmpty(reported)
-    ? Option.some(Arr.reduce(reported, 0, (sum, n) => sum + n))
+  const reported = Array.getSomes(counts);
+  return Array.isReadonlyArrayNonEmpty(reported)
+    ? Option.some(Array.reduce(reported, 0, (sum, count) => sum + count))
     : Option.none();
 };
 
@@ -36,8 +36,8 @@ export const sortByIndex = <A>(
   entries: ReadonlyArray<A>,
   index: (entry: A) => Option.Option<number>,
 ): Array<A> =>
-  Arr.map(
-    Arr.sort(
+  Array.map(
+    Array.sort(
       entries.map((entry, arrivalOrder) => ({
         entry,
         order: Option.getOrElse(index(entry), () => arrivalOrder),

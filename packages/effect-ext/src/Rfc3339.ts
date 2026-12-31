@@ -26,7 +26,7 @@ const digits = (count: number): Parser.Parser<number> =>
 
 const bounded = (count: number, min: number, max: number, name: string): Parser.Parser<number> =>
   digits(count).pipe(
-    Parser.filter((n) => n >= min && n <= max),
+    Parser.filter((total) => total >= min && total <= max),
     Parser.expected(name),
   );
 
@@ -37,6 +37,7 @@ const fullDate = Parser.gen(function* () {
   yield* Token.literal("-");
   const last = daysInMonth(year, month);
   const day = yield* bounded(2, 1, last, `day of month (01-${last})`);
+
   return { year, month, day };
 });
 
@@ -107,6 +108,7 @@ export const parser: Parser.Parser<DateTime.DateTime> = Parser.gen(function* () 
   yield* Token.oneOf("Tt ").pipe(Parser.expected('"T"'));
   const time = yield* partialTime;
   const offset = yield* timeOffset;
+
   const local = DateTime.makeUnsafe({
     ...date,
     ...time,

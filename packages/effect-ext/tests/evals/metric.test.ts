@@ -76,6 +76,7 @@ describe("Scorer + Metric — judge-backed scorer", () => {
       Effect.gen(function* () {
         const judge = yield* Judge;
         const score = yield* judge.rate(evalCase.output, evalCase.golden.expected ?? "");
+
         return { score };
       }),
   });
@@ -130,6 +131,7 @@ const ratingScorer: Scorer.Scorer<RatingCase, JudgeError, Judge> = Scorer.makeSc
     Effect.gen(function* () {
       const judge = yield* Judge;
       const score = yield* judge.rate(ratingCase.text, ratingCase.reference);
+
       return { score };
     }),
 });

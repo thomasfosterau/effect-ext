@@ -5,7 +5,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -100,7 +100,7 @@ export const make = (options?: Options): Fixture => {
     metadata: null,
     playbackState: "none",
     setActionHandler: (action, handler) => {
-      if (Arr.contains(unavailable, action)) throw new TypeError(`"${action}" is not an action`);
+      if (Array.contains(unavailable, action)) throw new TypeError(`"${action}" is not an action`);
       if (handler === null) MutableHashMap.remove(handlers, action);
       else MutableHashMap.set(handlers, action, handler);
     },
@@ -125,10 +125,10 @@ export const make = (options?: Options): Fixture => {
             },
           }),
         ),
-      controls: Effect.sync(() => Arr.fromIterable(MutableHashMap.keys(handlers))),
+      controls: Effect.sync(() => Array.fromIterable(MutableHashMap.keys(handlers))),
       metadata: Effect.sync(() => Option.fromNullishOr(session.metadata)),
       playbackState: Effect.sync(() => session.playbackState),
-      position: Effect.sync(() => Option.getOrElse(Arr.last(positions), () => ({}))),
+      position: Effect.sync(() => Option.getOrElse(Array.last(positions), () => ({}))),
     }),
   };
 };

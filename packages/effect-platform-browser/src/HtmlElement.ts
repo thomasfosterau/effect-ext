@@ -13,7 +13,7 @@
  */
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import type { DomError } from "./Document.ts";
 import { decorate, type MakeOptions } from "./Element.ts";
 import { HtmlDocument } from "./HtmlDocument.ts";
@@ -131,7 +131,7 @@ export const focus: {
 } = dual(
   // An element, never a `FocusOptions`, has a `tagName`; read structurally,
   // as an element from another frame fails `instanceof`.
-  (args) => P.hasProperty(args[0], "tagName"),
+  (args) => Predicate.hasProperty(args[0], "tagName"),
   (element: HtmlElement, options?: FocusOptions) => Effect.sync(() => element.focus(options)),
 );
 

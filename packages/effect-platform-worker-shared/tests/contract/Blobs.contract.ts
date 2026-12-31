@@ -1,6 +1,6 @@
 /** What `Blobs` promises over the platform's `Blob` and `URL`: under Node, and in each browser. */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -23,6 +23,7 @@ export const blobsContract = (label: string): void => {
           Effect.gen(function* () {
             const open = yield* Blobs.objectUrl(new Blob(["hello"]));
             expect(yield* fetchText(open)).toBe("hello");
+
             return open;
           }),
         );
@@ -34,7 +35,7 @@ export const blobsContract = (label: string): void => {
       Effect.gen(function* () {
         const blob = new Blob(["héllo"]);
         const sizes = yield* Stream.runCollect(Blobs.stream(blob, { chunkSize: 4 }));
-        expect(Arr.map(sizes, (chunk) => chunk.length)).toStrictEqual([4, 2]);
+        expect(Array.map(sizes, (chunk) => chunk.length)).toStrictEqual([4, 2]);
         expect(yield* Blobs.stream(blob).pipe(Stream.decodeText(), Stream.mkString)).toBe("héllo");
         expect(yield* Stream.runCollect(Blobs.stream(new Blob([]), { chunkSize: 4 }))).toHaveLength(
           0,

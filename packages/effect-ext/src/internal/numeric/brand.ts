@@ -8,10 +8,10 @@ import * as Schema from "effect/Schema";
  * here, and its doc comment states the invariant its call sites uphold. A
  * brand carries no runtime data, so this is the identity. @internal
  */
-export const unsafeBrand = <A extends R, R>(r: R): A =>
+export const unsafeBrand = <A extends R, R>(result: R): A =>
   // SAFETY: the caller has established that `r` is a value of `A` (the
   // invariant is stated at each caller); a brand adds no runtime data.
-  r as A;
+  result as A;
 
 /**
  * Views a plain number as the unbranded representation of a numeric brand
@@ -19,10 +19,10 @@ export const unsafeBrand = <A extends R, R>(r: R): A =>
  * TypeScript cannot reduce `Unbranded<A>` for a generic `A`. @internal
  */
 export const unbranded = <A extends number & Brand.Brand<any>>(
-  n: number,
+  count: number,
 ): Brand.Brand.Unbranded<A> =>
   // SAFETY: `Unbranded<number & Brand<K>>` is `number` for every `K`.
-  n as Brand.Brand.Unbranded<A>;
+  count as Brand.Brand.Unbranded<A>;
 
 /**
  * Retypes a validated representation schema as the caller's branded type

@@ -109,9 +109,10 @@ type Table = { readonly [N in Name]: DType<N> };
 /** `promote`'s lookup: the table's entry is the type `Promote` computes. @internal */
 export const promoteIn = <A extends Name, B extends Name>(
   all: Table,
-  a: DType<A>,
-  b: DType<B>,
-): DType<Promote<A, B>> => all[promotionTable[a.name][b.name]] as DType<Promote<A, B>>;
+  firstDType: DType<A>,
+  secondDType: DType<B>,
+): DType<Promote<A, B>> =>
+  all[promotionTable[firstDType.name][secondDType.name]] as DType<Promote<A, B>>;
 
 /** `toFloat`'s lookup. @internal */
 export const toFloatIn = <N extends Name>(all: Table, dtype: DType<N>): DType<ToFloat<N>> =>

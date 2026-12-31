@@ -8,7 +8,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -138,7 +138,7 @@ export class TestHidDevice implements HidDeviceLike {
   receiveFeatureReport(reportId: number): Promise<DataView> {
     return this.#ready(() =>
       Option.match(
-        Arr.findFirst(this.#features, (feature) => feature.reportId === reportId),
+        Array.findFirst(this.#features, (feature) => feature.reportId === reportId),
         {
           onNone: () => rejection("NotAllowedError", `no feature report ${reportId}`),
           onSome: (feature) => Promise.resolve(new DataView(feature.data.slice().buffer)),
@@ -153,7 +153,7 @@ export class TestHidDevice implements HidDeviceLike {
 
   removeEventListener(_type: "inputreport", listener: InputListener): void {
     Option.map(
-      Arr.findFirstIndex(this.#listeners, (entry) => entry === listener),
+      Array.findFirstIndex(this.#listeners, (entry) => entry === listener),
       (index) => this.#listeners.splice(index, 1),
     );
   }
@@ -162,7 +162,7 @@ export class TestHidDevice implements HidDeviceLike {
   input(reportId: number, data: Uint8Array): void {
     if (!this.#opened) return;
     const view = new DataView(data.slice().buffer);
-    Arr.forEach([...this.#listeners], (listener) => listener({ reportId, data: view }));
+    Array.forEach([...this.#listeners], (listener) => listener({ reportId, data: view }));
   }
 
   /** What `receiveFeatureReport(reportId)` answers from now on. */
@@ -252,7 +252,7 @@ export const make = (options?: Options): Fixture => {
   const requests: Array<RequestOptions> = [];
   const listeners: Array<{ readonly type: string; readonly listener: Listener }> = [];
   const dispatch = (type: string, device: TestHidDevice): void =>
-    Arr.forEach(
+    Array.forEach(
       listeners.filter((entry) => entry.type === type),
       (entry) => entry.listener({ target: device }),
     );
@@ -267,7 +267,7 @@ export const make = (options?: Options): Fixture => {
     },
     removeEventListener: (type, listener) => {
       Option.map(
-        Arr.findFirstIndex(
+        Array.findFirstIndex(
           listeners,
           (entry) => entry.type === type && entry.listener === listener,
         ),
@@ -280,7 +280,7 @@ export const make = (options?: Options): Fixture => {
     requestDevice: (request) => {
       requests.push(request);
       const chosen = picks.shift() ?? [];
-      Arr.forEach(chosen, grant);
+      Array.forEach(chosen, grant);
       return Promise.resolve(chosen);
     },
   };

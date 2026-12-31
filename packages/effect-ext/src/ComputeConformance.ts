@@ -6,7 +6,7 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as ComputeBackend from "./ComputeBackend.ts";
@@ -45,10 +45,10 @@ export interface Mismatch {
 
 /** `n` doubles in `[lo, hi)` from a seeded stream, as `f32`. */
 const uniform = (seed: string, shape: ReadonlyArray<number>, lo: number, hi: number) => {
-  const n = Arr.reduce(shape, 1, (a, b) => a * b);
-  const draws = Random.fillDouble(Random.philox(seed), new Float64Array(n));
+  const count = Array.reduce(shape, 1, (total, second) => total * second);
+  const draws = Random.fillDouble(Random.philox(seed), new Float64Array(count));
   return NdArray.fromTypedArray(
-    Float32Array.from(draws, (x) => lo + x * (hi - lo)),
+    Float32Array.from(draws, (index) => lo + index * (hi - lo)),
     { shape },
   );
 };
@@ -71,25 +71,28 @@ const TRANSCENDENTAL = { rtol: 1e-4, atol: 1e-3 };
 const EXACT = { rtol: 0, atol: 0 };
 
 const unaryCases = (): ReadonlyArray<Case> => [
-  ...Arr.map(["negative", "absolute", "square", "floor", "ceil", "rint"] as const, (op) => ({
+  ...Array.map(["negative", "absolute", "square", "floor", "ceil", "rint"] as const, (op) => ({
     name: `unary ${op} f32`,
     kernel: Kernel.unary(op),
     inputs: () => [uniform("unary", [1000], -4, 4)],
     ...F32,
   })),
-  ...Arr.map(["negative", "absolute", "square"] as const, (op) => ({
+  ...Array.map(["negative", "absolute", "square"] as const, (op) => ({
     name: `unary ${op} i32`,
     kernel: Kernel.unary(op),
     inputs: () => [integers("unary i32", [1000], -1000, 1000)],
     ...EXACT,
   })),
-  ...Arr.map(["exp", "expm1", "log", "log1p", "log2", "log10", "sqrt", "tanh"] as const, (op) => ({
-    name: `unary ${op} f32`,
-    kernel: Kernel.unary(op),
-    inputs: () => [uniform("positive", [1000], 0.01, 4)],
-    ...TRANSCENDENTAL,
-  })),
-  ...Arr.map(["sin", "cos", "tan"] as const, (op) => ({
+  ...Array.map(
+    ["exp", "expm1", "log", "log1p", "log2", "log10", "sqrt", "tanh"] as const,
+    (op) => ({
+      name: `unary ${op} f32`,
+      kernel: Kernel.unary(op),
+      inputs: () => [uniform("positive", [1000], 0.01, 4)],
+      ...TRANSCENDENTAL,
+    }),
+  ),
+  ...Array.map(["sin", "cos", "tan"] as const, (op) => ({
     name: `unary ${op} f32`,
     kernel: Kernel.unary(op),
     inputs: () => [uniform("angles", [1000], -1.4, 1.4)],
@@ -98,7 +101,7 @@ const unaryCases = (): ReadonlyArray<Case> => [
 ];
 
 const binaryCases = (): ReadonlyArray<Case> => [
-  ...Arr.map(["add", "subtract", "multiply", "minimum", "maximum", "divide"] as const, (op) => ({
+  ...Array.map(["add", "subtract", "multiply", "minimum", "maximum", "divide"] as const, (op) => ({
     name: `binary ${op} f32, broadcast [64, 1] by [33]`,
     kernel: Kernel.binary(op),
     inputs: () => [uniform("left", [64, 1], -4, 4), uniform("right", [33], 0.5, 4)],
@@ -110,7 +113,7 @@ const binaryCases = (): ReadonlyArray<Case> => [
     inputs: () => [uniform("base", [500], 0.1, 3), uniform("exponent", [500], -2, 2)],
     ...TRANSCENDENTAL,
   },
-  ...Arr.map(
+  ...Array.map(
     ["equal", "notEqual", "less", "lessEqual", "greater", "greaterEqual"] as const,
     (op) => ({
       name: `binary ${op} f32`,
@@ -119,7 +122,7 @@ const binaryCases = (): ReadonlyArray<Case> => [
       ...EXACT,
     }),
   ),
-  ...Arr.map(["add", "subtract", "multiply", "minimum", "maximum"] as const, (op) => ({
+  ...Array.map(["add", "subtract", "multiply", "minimum", "maximum"] as const, (op) => ({
     name: `binary ${op} i32`,
     kernel: Kernel.binary(op),
     inputs: () => [
@@ -131,7 +134,7 @@ const binaryCases = (): ReadonlyArray<Case> => [
 ];
 
 const reduceCases = (): ReadonlyArray<Case> => [
-  ...Arr.map(["sum", "min", "max", "argmin", "argmax"] as const, (op) => ({
+  ...Array.map(["sum", "min", "max", "argmin", "argmax"] as const, (op) => ({
     name: `reduce ${op} f32 over 4097 elements`,
     kernel: Kernel.reduce(op),
     inputs: () => [uniform("reduce", [4097], -1, 1)],
@@ -143,8 +146,8 @@ const reduceCases = (): ReadonlyArray<Case> => [
     inputs: () => [uniform("prod", [200], 0.99, 1.01)],
     ...F32,
   },
-  ...Arr.flatMap([0, 1, -1] as const, (axis) =>
-    Arr.map(["sum", "max", "argmin"] as const, (op) => ({
+  ...Array.flatMap([0, 1, -1] as const, (axis) =>
+    Array.map(["sum", "max", "argmin"] as const, (op) => ({
       name: `reduce ${op} f32 along axis ${axis} of [37, 129]`,
       kernel: Kernel.reduce(op, { axis }),
       inputs: () => [uniform("axis", [37, 129], -1, 1)],
@@ -218,7 +221,8 @@ export const cases = (): ReadonlyArray<Case> => [
   ...otherCases(),
 ];
 
-const describe = (a: NdArray.NdArray) => `${a.dtype.name} [${a.shape.join(", ")}]`;
+const describe = (ndArray: NdArray.NdArray) =>
+  `${ndArray.dtype.name} [${ndArray.shape.join(", ")}]`;
 
 /** The first difference beyond the tolerance, if any. */
 const difference = (
@@ -231,21 +235,27 @@ const difference = (
     return Option.some(`expected ${describe(expected)}, got ${describe(actual)}`);
   }
   // No case produces NaN, so a NaN on either side is a difference.
-  const pairs = Arr.zip(
-    Arr.map(NdArray.toFlatArray(expected), Number),
-    Arr.map(NdArray.toFlatArray(actual), Number),
+  const pairs = Array.zip(
+    Array.map(NdArray.toFlatArray(expected), Number),
+    Array.map(NdArray.toFlatArray(actual), Number),
   );
   return Option.map(
-    Arr.findFirstIndex(pairs, ([x, y]) => !(Math.abs(y - x) <= atol + rtol * Math.abs(x))),
-    (i) => `element ${i}: expected ${pairs[i]?.[0]}, got ${pairs[i]?.[1]}`,
+    Array.findFirstIndex(
+      pairs,
+      ([xValue, yValue]) => !(Math.abs(yValue - xValue) <= atol + rtol * Math.abs(xValue)),
+    ),
+    (index) => `element ${index}: expected ${pairs[index]?.[0]}, got ${pairs[index]?.[1]}`,
   );
 };
 
 /** Whether every input and the output of `c` has one of `dtypes`. */
-const holds = (c: Case, dtypes: ReadonlyArray<DType.Name>): boolean => {
-  const inputs = Arr.map(c.inputs(), (a) => ({ dtype: a.dtype, shape: a.shape }));
-  const signatures = [...inputs, Kernel.output(c.kernel, inputs)];
-  return Arr.every(signatures, (s) => Arr.contains(dtypes, s.dtype.name));
+const holds = (current: Case, dtypes: ReadonlyArray<DType.Name>): boolean => {
+  const inputs = Array.map(current.inputs(), (input) => ({
+    dtype: input.dtype,
+    shape: input.shape,
+  }));
+  const signatures = [...inputs, Kernel.output(current.kernel, inputs)];
+  return Array.every(signatures, (signature) => Array.contains(dtypes, signature.dtype.name));
 };
 
 /**
@@ -273,27 +283,28 @@ export const verify = (options?: {
 }): Effect.Effect<ReadonlyArray<Mismatch>, ComputeBackend.ComputeError> =>
   Effect.map(
     Effect.forEach(
-      Arr.filter(
+      Array.filter(
         cases(),
-        (c) =>
-          (options?.filter?.(c.name) ?? true) &&
-          (options?.dtypes === undefined || holds(c, options.dtypes)),
+        (current) =>
+          (options?.filter?.(current.name) ?? true) &&
+          (options?.dtypes === undefined || holds(current, options.dtypes)),
       ),
-      (c) =>
+      (current) =>
         Effect.gen(function* () {
-          const inputs = c.inputs();
+          const inputs = current.inputs();
           const expected = yield* Effect.provideService(
-            ComputeBackend.compute(c.kernel, inputs),
+            ComputeBackend.compute(current.kernel, inputs),
             ComputeBackend.ComputeBackend,
             ComputeBackend.cpu,
           );
-          const actual = yield* ComputeBackend.compute(c.kernel, inputs);
-          return Option.map(difference(expected, actual, c.rtol, c.atol), (reason) => ({
-            name: c.name,
+          const actual = yield* ComputeBackend.compute(current.kernel, inputs);
+
+          return Option.map(difference(expected, actual, current.rtol, current.atol), (reason) => ({
+            name: current.name,
             reason,
           }));
         }),
       { concurrency: 1 },
     ),
-    Arr.getSomes,
+    Array.getSomes,
   );

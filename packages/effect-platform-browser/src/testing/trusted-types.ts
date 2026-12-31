@@ -4,7 +4,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -86,7 +86,7 @@ export const make = (options?: Options): Fixture => {
       supported
         ? {
             createPolicy: (name, rules) => {
-              if (allowed !== undefined && !Arr.contains(allowed, name)) {
+              if (allowed !== undefined && !Array.contains(allowed, name)) {
                 throw new TypeError(`policy "${name}" disallowed`);
               }
               names.push(name);

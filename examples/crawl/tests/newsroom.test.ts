@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -36,7 +36,7 @@ describe("crawlNewsroom", () => {
         "https://example.com/newsroom/2026/sponsored",
         "https://example.com/newsroom/drafts/secret",
       ];
-      expect(Arr.intersection(fetched(newsroom), outOfBounds)).toEqual([]);
+      expect(Array.intersection(fetched(newsroom), outOfBounds)).toEqual([]);
     }),
   );
 

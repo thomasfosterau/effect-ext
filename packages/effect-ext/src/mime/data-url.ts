@@ -5,7 +5,7 @@
  * @since 0.1.0
  */
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { parseUrl } from "../internal/url.ts";
 import { parse as parseMimeType, type MimeType } from "./mime-type.ts";
 
@@ -39,7 +39,7 @@ const percentDecode = (input: string): Uint8Array => {
   // oxlint-disable-next-line effect/imperative-loops -- a byte cursor that skips the two hex digits of each escape.
   while (index < bytes.length) {
     const byte = bytes[index] ?? 0;
-    const hex = String.fromCharCode(bytes[index + 1] ?? 0, bytes[index + 2] ?? 0);
+    const hex = globalThis.String.fromCharCode(bytes[index + 1] ?? 0, bytes[index + 2] ?? 0);
     if (byte === 0x25 && HEX.test(hex)) {
       output.push(Number.parseInt(hex, 16));
       index += 3;
@@ -118,13 +118,13 @@ export const process = (input: string | URL): Option.Option<DataUrl> => {
   let body = percentDecode(rest.slice(comma + 1));
   if (BASE64_SUFFIX.test(mimeType)) {
     const decoded = forgivingBase64Decode(
-      Array.from(body, (byte) => String.fromCharCode(byte)).join(""),
+      Array.from(body, (byte) => globalThis.String.fromCharCode(byte)).join(""),
     );
     if (Option.isNone(decoded)) return Option.none();
     body = decoded.value;
     mimeType = mimeType.slice(0, -"base64".length).replace(/ +$/, "").slice(0, -1);
   }
-  if (Str.startsWith(";")(mimeType)) mimeType = `text/plain${mimeType}`;
+  if (String.startsWith(";")(mimeType)) mimeType = `text/plain${mimeType}`;
   return Option.some({
     mimeType: Option.getOrElse(parseMimeType(mimeType), () => DEFAULT_MIME_TYPE),
     body,

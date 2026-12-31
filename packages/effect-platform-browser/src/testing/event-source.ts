@@ -7,7 +7,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -160,13 +160,13 @@ export const make = (options?: Options): Fixture => {
       queueMicrotask(() => this.#notify());
     }
     #notify(): void {
-      const ready = Arr.filter(waiters, (waiter) => waiter.url === this.url);
+      const ready = Array.filter(waiters, (waiter) => waiter.url === this.url);
       waiters.splice(
         0,
         waiters.length,
-        ...Arr.filter(waiters, (waiter) => waiter.url !== this.url),
+        ...Array.filter(waiters, (waiter) => waiter.url !== this.url),
       );
-      Arr.forEach(ready, (waiter) => waiter.resume());
+      Array.forEach(ready, (waiter) => waiter.resume());
     }
     close(): void {
       this.readyState = 2;
@@ -194,7 +194,7 @@ export const make = (options?: Options): Fixture => {
 
   const live = (url: string): ReadonlyArray<FakeEventSource> => {
     const href = resolve(url);
-    return Arr.filter(sources, (source) => source.url === href && source.readyState !== 2);
+    return Array.filter(sources, (source) => source.url === href && source.readyState !== 2);
   };
 
   return {
@@ -202,17 +202,19 @@ export const make = (options?: Options): Fixture => {
     control: Control.of({
       connected: (url) =>
         Effect.callback<void>((resume) => {
-          if (Arr.isReadonlyArrayNonEmpty(live(url))) resume(Effect.void);
+          if (Array.isReadonlyArrayNonEmpty(live(url))) resume(Effect.void);
           else waiters.push({ url: resolve(url), resume: () => resume(Effect.void) });
         }),
       send: (url, events) =>
         Effect.sync(() =>
-          Arr.forEach(live(url), (source) => Arr.forEach(events, (event) => source.deliver(event))),
+          Array.forEach(live(url), (source) =>
+            Array.forEach(events, (event) => source.deliver(event)),
+          ),
         ),
-      drop: (url) => Effect.sync(() => Arr.forEach(live(url), (source) => source.fail(0))),
-      refuse: (url) => Effect.sync(() => Arr.forEach(live(url), (source) => source.fail(2))),
+      drop: (url) => Effect.sync(() => Array.forEach(live(url), (source) => source.fail(0))),
+      refuse: (url) => Effect.sync(() => Array.forEach(live(url), (source) => source.fail(2))),
       connections: Effect.sync(() =>
-        Arr.map(sources, (source) => ({
+        Array.map(sources, (source) => ({
           url: source.url,
           withCredentials: source.withCredentials,
           state: STATES[source.readyState],

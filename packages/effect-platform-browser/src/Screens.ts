@@ -8,10 +8,10 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -166,9 +166,9 @@ const geometry = (screen: ScreenDetailedLike): ScreenDetailedLike => ({
 const toScreenInfo = (source: ScreenDetailedLike): ScreenInfo => ({ ...geometry(source), source });
 
 const sameScreen = (self: ScreenInfo, that: ScreenInfo): boolean =>
-  self.source === that.source && Eq.equals(geometry(self), geometry(that));
+  self.source === that.source && Equal.equals(geometry(self), geometry(that));
 
-const sameScreens = Arr.makeEquivalence(sameScreen);
+const sameScreens = Array.makeEquivalence(sameScreen);
 
 const sameState = (self: ScreensState, that: ScreensState): boolean =>
   sameScreen(self.current, that.current) && sameScreens(self.screens, that.screens);
@@ -212,7 +212,7 @@ export const make = (environment?: ScreensEnvironment): Screens["Service"] => {
             details,
             ["screenschange", "currentscreenchange"],
             (): ScreensState => ({
-              screens: Arr.map(details.screens, toScreenInfo),
+              screens: Array.map(details.screens, toScreenInfo),
               current: toScreenInfo(details.currentScreen),
             }),
             sameState,
@@ -270,7 +270,7 @@ export const isExtended: Effect.Effect<boolean, never, Screens> = Effect.flatMap
  *
  * @example
  * ```ts
- * import * as Arr from "effect/Array"
+ * import * as Array from "effect/Array"
  * import * as Effect from "effect/Effect"
  * import * as Option from "effect/Option"
  * import * as Stream from "effect/Stream"
@@ -281,7 +281,7 @@ export const isExtended: Effect.Effect<boolean, never, Screens> = Effect.flatMap
  *   Effect.gen(function* () {
  *     const now = yield* Stream.runHead(Screens.details)
  *     const other = Option.flatMap(now, ({ screens, current }) =>
- *       Arr.findFirst(screens, (screen) => screen.source !== current.source),
+ *       Array.findFirst(screens, (screen) => screen.source !== current.source),
  *     )
  *     yield* Effect.never.pipe(
  *       Fullscreen.withFullscreen(slides, Option.match(other, {

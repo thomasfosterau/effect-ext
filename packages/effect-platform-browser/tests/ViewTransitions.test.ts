@@ -3,11 +3,11 @@
  * browsers' own is in `tests/browser/ViewTransitions.browser.ts`.
  */
 import { describe, expect, it, vi } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { Navigation, ViewTransitions } from "@thomasfosterau/effect-platform-browser";
@@ -21,12 +21,12 @@ type Start = Required<
 const fake = (options: { readonly takesTypes?: boolean; readonly hidden?: boolean } = {}) => {
   const log: Array<string> = [];
   const startViewTransition: Start = (argument) => {
-    if (!P.isFunction(argument) && options.takesTypes === false) {
+    if (!Predicate.isFunction(argument) && options.takesTypes === false) {
       throw new TypeError("parameter 1 is not of type 'Function'");
     }
-    const update = P.isFunction(argument) ? argument : argument.update;
-    const types = P.isFunction(argument) ? [] : argument.types;
-    log.push(`start ${Arr.join(types, ",")}`);
+    const update = Predicate.isFunction(argument) ? argument : argument.update;
+    const types = Predicate.isFunction(argument) ? [] : argument.types;
+    log.push(`start ${Array.join(types, ",")}`);
     const state = { skipped: false };
     const updateCallbackDone = Promise.resolve().then(update);
     const ready = updateCallbackDone.then(() => {
@@ -126,7 +126,7 @@ describe("ViewTransitions.transition", () => {
         yield* Effect.flip(transitions.transition(counted())),
         yield* Effect.flip(transitions.transition(counted(), { types: ["a"] })),
       ];
-      expect(Arr.map(errors, (error) => error.message)).toStrictEqual([
+      expect(Array.map(errors, (error) => error.message)).toStrictEqual([
         "view transition: InvalidState",
         "view transition: InvalidState",
       ]);
@@ -199,10 +199,10 @@ describe("ViewTransitions across documents", () => {
         }),
         Object.assign(new Event("pageswap"), { viewTransition: {} }),
       ];
-      Arr.forEach(events, (event) => window.dispatchEvent(event));
+      Array.forEach(events, (event) => window.dispatchEvent(event));
       expect(yield* Fiber.join(reveals)).toStrictEqual([{ types: ["forward"] }]);
       expect(
-        Arr.map(yield* Fiber.join(swaps), ({ to }) => Option.map(to, (url) => url.pathname)),
+        Array.map(yield* Fiber.join(swaps), ({ to }) => Option.map(to, (url) => url.pathname)),
       ).toStrictEqual([Option.some("/next"), Option.none(), Option.none()]);
     }),
   );
@@ -235,7 +235,7 @@ describe("Navigation.intercept with viewTransition", () => {
       yield* Navigation.back;
       yield* Navigation.forward;
       yield* transitions.finished;
-      expect(Arr.filter(log, (line) => line !== "finished")).toStrictEqual([
+      expect(Array.filter(log, (line) => line !== "finished")).toStrictEqual([
         "start forward",
         "render /a",
         "start none",

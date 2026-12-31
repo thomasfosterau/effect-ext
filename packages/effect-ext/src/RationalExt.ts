@@ -17,7 +17,7 @@
  */
 import * as Option from "effect/Option";
 import * as Rational from "effect/Rational";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { DivisionByZeroError, DomainError } from "./ArithmeticError.ts";
 import * as big from "./internal/numeric/bigint.ts";
 import { type Fractional, type Operator, type OrderedNum, operator, type Signed } from "./Num.ts";
@@ -25,12 +25,13 @@ import { type Fractional, type Operator, type OrderedNum, operator, type Signed 
 const ZERO = /* @__PURE__ */ Rational.fromBigInt(0n);
 const ONE = /* @__PURE__ */ Rational.fromBigInt(1n);
 
-const floorDiv = (n: bigint, d: bigint): bigint => {
-  const q = n / d;
-  return n % d !== 0n && n < 0n !== d < 0n ? q - 1n : q;
+const floorDiv = (count: bigint, delta: bigint): bigint => {
+  const quotient = count / delta;
+  return count % delta !== 0n && count < 0n !== delta < 0n ? quotient - 1n : quotient;
 };
 
-const ratio = (n: bigint, d: bigint): Rational.Rational => Rational.makeUnsafe(n, d);
+const ratio = (count: bigint, delta: bigint): Rational.Rational =>
+  Rational.makeUnsafe(count, delta);
 
 /**
  * The largest integer at most `self`.
@@ -97,8 +98,8 @@ export const trunc = (self: Rational.Rational): bigint => self.numerator / self.
  * @since 0.5.0
  */
 export const round = (self: Rational.Rational): bigint => {
-  const r = (2n * big.abs(self.numerator) + self.denominator) / (2n * self.denominator);
-  return self.numerator < 0n ? -r : r;
+  const quotient = (2n * big.abs(self.numerator) + self.denominator) / (2n * self.denominator);
+  return self.numerator < 0n ? -quotient : quotient;
 };
 
 /**
@@ -136,7 +137,7 @@ export const recip = (self: Rational.Rational): Option.Option<Rational.Rational>
   Rational.make(self.denominator, self.numerator);
 
 /**
- * The mediant `(a.n + b.n) / (a.d + b.d)`, which lies between `a` and `b`
+ * The mediant `(a.n + b.n) / (a.d + b.d)`, which lies between `left` and `right`
  * (the step of a Stern–Brocot search).
  *
  * @example
@@ -151,8 +152,8 @@ export const recip = (self: Rational.Rational): Option.Option<Rational.Rational>
  * @since 0.5.0
  */
 export const mediant: Operator<Rational.Rational> = operator(
-  (a: Rational.Rational, b: Rational.Rational) =>
-    ratio(a.numerator + b.numerator, a.denominator + b.denominator),
+  (left: Rational.Rational, right: Rational.Rational) =>
+    ratio(left.numerator + right.numerator, left.denominator + right.denominator),
 );
 
 /**
@@ -187,16 +188,17 @@ export const limitDenominator: Operator<Rational.Rational, bigint, Rational.Rati
       maxDenominator,
       floorDiv,
     );
-    const k = (maxDenominator - q0) / q1;
-    const bound1 = ratio(p0 + k * p1, q0 + k * q1);
+    const quotient = (maxDenominator - q0) / q1;
+    const bound1 = ratio(p0 + quotient * p1, q0 + quotient * q1);
     const bound2 = ratio(p1, q1);
-    const distance = (q: Rational.Rational) => Rational.abs(Rational.subtract(q, self));
+    const distance = (rational: Rational.Rational) =>
+      Rational.abs(Rational.subtract(rational, self));
     return Rational.Order(distance(bound2), distance(bound1)) <= 0 ? bound2 : bound1;
   },
 );
 
 /**
- * The closest rational to the finite number `x` with a denominator of at most
+ * The closest rational to the finite number `xValue` with a denominator of at most
  * `maxDenominator` (default one million); `None` for `NaN` and the infinities.
  *
  * @example
@@ -211,10 +213,10 @@ export const limitDenominator: Operator<Rational.Rational, bigint, Rational.Rati
  * @since 0.5.0
  */
 export const approximate = (
-  x: number,
+  xValue: number,
   maxDenominator: bigint = 1_000_000n,
 ): Option.Option<Rational.Rational> =>
-  Option.map(Rational.fromNumber(x), (r) => limitDenominator(r, maxDenominator));
+  Option.map(Rational.fromNumber(xValue), (rational) => limitDenominator(rational, maxDenominator));
 
 /** The largest exponent, either way, that {@link parse} reads: past IEEE 754 decimal128's 6144. */
 const MAX_EXPONENT = 10_000;
@@ -239,21 +241,21 @@ const DECIMAL = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/u;
  * @since 0.5.0
  */
 export const parse = (input: string): Option.Option<Rational.Rational> => {
-  const s = input.trim();
-  const slash = s.indexOf("/");
+  const trimText = input.trim();
+  const slash = trimText.indexOf("/");
   if (slash >= 0) {
     return Option.flatMap(
       Option.all([
-        big.parse(s.slice(0, slash).trim(), 10),
-        big.parse(s.slice(slash + 1).trim(), 10),
+        big.parse(trimText.slice(0, slash).trim(), 10),
+        big.parse(trimText.slice(slash + 1).trim(), 10),
       ]),
-      ([n, d]) => Rational.make(n, d),
+      ([count, delta]) => Rational.make(count, delta),
     );
   }
-  const m = DECIMAL.exec(s);
-  if (m === null) return Option.none();
-  const [, sign, intPart = "", fracPart = "", expPart] = m;
-  if (Str.isEmpty(intPart) && Str.isEmpty(fracPart)) return Option.none();
+  const match = DECIMAL.exec(trimText);
+  if (match === null) return Option.none();
+  const [, sign, intPart = "", fracPart = "", expPart] = match;
+  if (String.isEmpty(intPart) && String.isEmpty(fracPart)) return Option.none();
   const digits = BigInt(`${intPart}${fracPart}` || "0") * (sign === "-" ? -1n : 1n);
   const exponent = expPart === undefined ? 0 : Number(expPart);
   if (Math.abs(exponent) > MAX_EXPONENT) return Option.none();
@@ -291,18 +293,21 @@ export const toFixed: Operator<Rational.Rational, number, string> = operator(
       });
     }
     const scaled = round(ratio(self.numerator * 10n ** BigInt(digits), self.denominator));
-    const s = big
+    const padStartText = big
       .abs(scaled)
       .toString()
       .padStart(digits + 1, "0");
-    const out = digits === 0 ? s : `${s.slice(0, -digits)}.${s.slice(-digits)}`;
+    const out =
+      digits === 0
+        ? padStartText
+        : `${padStartText.slice(0, -digits)}.${padStartText.slice(-digits)}`;
     return scaled < 0n ? `-${out}` : out;
   },
 );
 
-const divideTotal = (a: Rational.Rational, b: Rational.Rational): Rational.Rational =>
+const divideTotal = (left: Rational.Rational, right: Rational.Rational): Rational.Rational =>
   Option.getOrThrowWith(
-    Rational.divide(a, b),
+    Rational.divide(left, right),
     () => new DivisionByZeroError({ operation: "divide", type: "Rational" }),
   );
 
@@ -332,9 +337,13 @@ export const Field: OrderedNum<Rational.Rational> &
   isOne: (self) => self.numerator === 1n && self.denominator === 1n,
   Equivalence: Rational.Equivalence,
   Order: Rational.Order,
-  add: operator((a: Rational.Rational, b: Rational.Rational) => Rational.sum(a, b)),
-  sub: operator((a: Rational.Rational, b: Rational.Rational) => Rational.subtract(a, b)),
-  mul: operator((a: Rational.Rational, b: Rational.Rational) => Rational.multiply(a, b)),
+  add: operator((left: Rational.Rational, right: Rational.Rational) => Rational.sum(left, right)),
+  sub: operator((left: Rational.Rational, right: Rational.Rational) =>
+    Rational.subtract(left, right),
+  ),
+  mul: operator((left: Rational.Rational, right: Rational.Rational) =>
+    Rational.multiply(left, right),
+  ),
   div: operator(divideTotal),
   recip: (self) => divideTotal(ONE, self),
   negate: Rational.negate,

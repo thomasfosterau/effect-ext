@@ -10,15 +10,15 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Stream from "effect/Stream";
 import * as Digest from "effect/crypto/Digest";
 import * as Zip from "effect/encoding/Zip";
@@ -224,7 +224,7 @@ const encodeText = (text: string): Uint8Array => new TextEncoder().encode(text);
 const decodeText = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 const linesOf = (bytes: Uint8Array): ReadonlyArray<string> =>
-  Arr.filter(Arr.map(Str.split(decodeText(bytes), "\n"), Str.trim), Str.isNonEmpty);
+  Array.filter(Array.map(String.split(decodeText(bytes), "\n"), String.trim), String.isNonEmpty);
 
 // ---------------------------------------------------------------------------
 // Hashes
@@ -252,7 +252,8 @@ const checkHash = (
     }
     const digest = yield* Digest.Digest;
     const hex = yield* digest.digestHex(ALGORITHMS[algorithm], bytes);
-    return `${algorithm}:${hex}` === Str.toLowerCase(expected)
+
+    return `${algorithm}:${hex}` === String.toLowerCase(expected)
       ? undefined
       : yield* fail("HashMismatch", path, `The hash is ${algorithm}:${hex}, not ${expected}`);
   });
@@ -284,7 +285,7 @@ const readPages = (
 ): Effect.Effect<ReadonlyArray<Page>, WaczError> =>
   Effect.forEach(linesOf(bytes), (line) => decodePageLine(line), { concurrency: 1 }).pipe(
     Effect.mapError(malformed(path)),
-    Effect.map(Arr.filter((line): line is Page => "url" in line)),
+    Effect.map(Array.filter((line): line is Page => "url" in line)),
   );
 
 /** A whole number, which `cdxj-indexer` writes as a string. */
@@ -314,6 +315,7 @@ const readIndexLine = (path: string, line: string): Effect.Effect<IndexEntry, Wa
       Option.fromNullOr(/^(\S+) (\d+) (\{.*\})$/.exec(line)),
     ).pipe(Effect.mapError(() => malformed(path)({ message: `Not an index line: ${line}` })));
     const fields = yield* Effect.mapError(decodeIndexFields(json), malformed(path));
+
     return {
       key,
       timestamp,
@@ -322,7 +324,7 @@ const readIndexLine = (path: string, line: string): Effect.Effect<IndexEntry, Wa
       offset: fields.offset,
       length: fields.length,
       mime: Option.fromUndefinedOr(fields.mime),
-      status: Option.filter(Option.fromUndefinedOr(fields.status), P.isNumber),
+      status: Option.filter(Option.fromUndefinedOr(fields.status), Predicate.isNumber),
       digest: Option.fromUndefinedOr(fields.digest),
     };
   });
@@ -413,8 +415,8 @@ export const read = (
       Effect.fromResult(readZip(bytes)),
       (failure) => new WaczError(failure),
     );
-    const paths = Arr.map(files, ({ path }) => path);
-    const repeated = Arr.findFirst(paths, (path, index) => paths.indexOf(path) !== index);
+    const paths = Array.map(files, ({ path }) => path);
+    const repeated = Array.findFirst(paths, (path, index) => paths.indexOf(path) !== index);
     if (Option.isSome(repeated)) {
       return yield* fail(
         "MalformedFile",
@@ -440,7 +442,7 @@ export const read = (
       );
     };
     const file = (path: string): Effect.Effect<Uint8Array, WaczError> =>
-      Effect.fromOption(Arr.findFirst(files, (candidate) => candidate.path === path)).pipe(
+      Effect.fromOption(Array.findFirst(files, (candidate) => candidate.path === path)).pipe(
         Effect.mapError(
           () => new WaczError({ reason: "MissingFile", path, message: "Not in the archive" }),
         ),
@@ -450,7 +452,7 @@ export const read = (
       Effect.mapError(decompress(compressed, "gzip", limit), inFile(path));
 
     const manifest = yield* file(DATA_PACKAGE);
-    if (Arr.contains(paths, DATA_PACKAGE_DIGEST)) {
+    if (Array.contains(paths, DATA_PACKAGE_DIGEST)) {
       const { hash } = yield* Effect.mapError(
         decodePackageDigest(decodeText(yield* file(DATA_PACKAGE_DIGEST))),
         malformed(DATA_PACKAGE_DIGEST),
@@ -462,7 +464,7 @@ export const read = (
       malformed(DATA_PACKAGE),
     );
     const dataPackage: DataPackage = {
-      ...(P.isNotUndefined(mainPageURL) && { mainPageUrl: mainPageURL }),
+      ...(Predicate.isNotUndefined(mainPageURL) && { mainPageUrl: mainPageURL }),
       ...written,
     };
     yield* Effect.forEach(
@@ -491,28 +493,28 @@ export const read = (
           { concurrency: 1 },
         );
         // The `!meta` line names the file for the blocks that do not.
-        const named = Arr.findFirst(blocks, ({ filename }) => Option.fromUndefinedOr(filename));
+        const named = Array.findFirst(blocks, ({ filename }) => Option.fromUndefinedOr(filename));
         const target = `indexes/${Option.getOrElse(named, () => "index.cdx.gz")}`;
         const compressed = yield* file(target);
         return yield* Effect.forEach(
           blocks,
           ({ length, offset }) =>
-            P.isNumber(length) && P.isNumber(offset)
+            Predicate.isNumber(length) && Predicate.isNumber(offset)
               ? slice(target, compressed, offset, length).pipe(
                   Effect.flatMap((block) => gunzip(target, block)),
                   Effect.flatMap((block) => readIndexLines(target, block)),
                 )
               : Effect.succeed([]),
           { concurrency: 1 },
-        ).pipe(Effect.map(Arr.flatten));
+        ).pipe(Effect.map(Array.flatten));
       });
-    const hasBlocks = Arr.some(paths, Str.endsWith(".idx"));
+    const hasBlocks = Array.some(paths, String.endsWith(".idx"));
     const readIndex = (path: string): Effect.Effect<ReadonlyArray<IndexEntry>, WaczError> =>
       Match.value(path).pipe(
-        Match.when(P.or(Str.endsWith(".cdx"), Str.endsWith(".cdxj")), () =>
+        Match.when(Predicate.or(String.endsWith(".cdx"), String.endsWith(".cdxj")), () =>
           Effect.flatMap(file(path), (content) => readIndexLines(path, content)),
         ),
-        Match.when(Str.endsWith(".idx"), () => readBlocks(path)),
+        Match.when(String.endsWith(".idx"), () => readBlocks(path)),
         Match.when(
           (name) => /\.cdxj?\.gz$/.test(name) && !hasBlocks,
           () =>
@@ -524,17 +526,21 @@ export const read = (
         Match.orElse(() => Effect.succeed([])),
       );
 
-    const pages = Arr.contains(paths, PAGES)
+    const pages = Array.contains(paths, PAGES)
       ? yield* Effect.flatMap(file(PAGES), (content) => readPages(PAGES, content))
       : [];
     const extraPages = yield* Effect.forEach(
-      Arr.filter(paths, (path) => /^pages\/.+\.jsonl$/.test(path) && path !== PAGES),
+      Array.filter(paths, (path) => /^pages\/.+\.jsonl$/.test(path) && path !== PAGES),
       (path) => Effect.flatMap(file(path), (content) => readPages(path, content)),
       { concurrency: 1 },
     );
-    const index = yield* Effect.forEach(Arr.filter(paths, Str.startsWith("indexes/")), readIndex, {
-      concurrency: 1,
-    });
+    const index = yield* Effect.forEach(
+      Array.filter(paths, String.startsWith("indexes/")),
+      readIndex,
+      {
+        concurrency: 1,
+      },
+    );
 
     const record = (entry: IndexEntry): Effect.Effect<Warc.WarcRecord, WaczError> =>
       Effect.gen(function* () {
@@ -542,7 +548,7 @@ export const read = (
         const stored = yield* slice(path, yield* file(path), entry.offset, entry.length);
         const content = path.endsWith(".gz") ? yield* gunzip(path, stored) : stored;
         const records = yield* Effect.mapError(Warc.parse(content), malformed(path));
-        return yield* Effect.fromOption(Arr.head(records)).pipe(
+        return yield* Effect.fromOption(Array.head(records)).pipe(
           Effect.mapError(() => malformed(path)({ message: `No record at byte ${entry.offset}` })),
         );
       });
@@ -550,8 +556,8 @@ export const read = (
     return {
       dataPackage,
       pages,
-      extraPages: Arr.flatten(extraPages),
-      index: Arr.flatten(index),
+      extraPages: Array.flatten(extraPages),
+      index: Array.flatten(index),
       paths,
       file,
       record,
@@ -578,8 +584,8 @@ export const read = (
  * @category reading
  */
 export const lookup = (wacz: Pick<Wacz, "index">, url: string): ReadonlyArray<IndexEntry> =>
-  Arr.sort(
-    Arr.filter(wacz.index, (entry) => entry.url === url),
+  Array.sort(
+    Array.filter(wacz.index, (entry) => entry.url === url),
     Order.mapInput(Order.String, (entry: IndexEntry) => entry.timestamp),
   );
 
@@ -598,9 +604,11 @@ const surt = (url: string): Option.Option<string> =>
       ({ protocol }) => protocol === "http:" || protocol === "https:",
     ),
     ({ hostname, pathname, port, search }) => {
-      const labels = hostname.startsWith("[") ? [hostname] : Arr.reverse(Str.split(hostname, "."));
-      return Str.toLowerCase(
-        `${Arr.join(labels, ",")}${port === "" ? "" : `:${port}`})${pathname}${search}`,
+      const labels = hostname.startsWith("[")
+        ? [hostname]
+        : Array.reverse(String.split(hostname, "."));
+      return String.toLowerCase(
+        `${Array.join(labels, ",")}${port === "" ? "" : `:${port}`})${pathname}${search}`,
       );
     },
   );
@@ -614,7 +622,7 @@ interface Payload {
 const mediaTypeOf = (contentType: Option.Option<string>): string =>
   Option.match(contentType, {
     onNone: () => "application/octet-stream",
-    onSome: (value) => Str.trim(value.split(";", 1)[0] ?? ""),
+    onSome: (value) => String.trim(value.split(";", 1)[0] ?? ""),
   });
 
 /** What a record answers its URL with, for the records that do. */
@@ -693,6 +701,7 @@ const indexLine = (
             status: payload.status,
             filename: WARC_FILE,
           });
+
           return Option.some(`${key} ${date.replaceAll(/\D/g, "").slice(0, 14)} ${json}\n`);
         }).pipe(Effect.mapError(malformed("indexes/index.cdx"))),
     }),
@@ -768,19 +777,19 @@ export const write = (
 ): Effect.Effect<Uint8Array<ArrayBuffer>, WaczError, Digest.Digest> =>
   Effect.gen(function* () {
     const created = DateTime.toUtc(options.created ?? (yield* DateTime.now));
-    const records = Arr.fromIterable(options.records);
+    const records = Array.fromIterable(options.records);
     const members = yield* Effect.forEach(records, (record) => gzip(Warc.encode(record)), {
       concurrency: 4,
     }).pipe(Effect.mapError(inFile(`archive/${WARC_FILE}`)));
-    const offsets = Arr.scan(members, 0, (at, member) => at + member.byteLength);
+    const offsets = Array.scan(members, 0, (at, member) => at + member.byteLength);
     const lines = yield* Effect.forEach(
-      Arr.zip(Arr.zip(records, members), offsets),
+      Array.zip(Array.zip(records, members), offsets),
       ([[record, member], offset]) => indexLine(record, offset, member.byteLength),
       { concurrency: 4 },
     );
     const header = encodeHeader({ format: "json-pages-1.0", id: "pages", title: "Pages" });
     const pages = yield* Effect.all(
-      [header, ...Arr.map(Arr.fromIterable(options.pages), (page) => encodePage(page))],
+      [header, ...Array.map(Array.fromIterable(options.pages), (page) => encodePage(page))],
       { concurrency: 1 },
     ).pipe(Effect.mapError(malformed(PAGES)));
 
@@ -789,14 +798,14 @@ export const write = (
       {
         path: "indexes/index.cdx",
         method: "Deflate" as const,
-        bytes: encodeText(Arr.join(Arr.sort(Arr.getSomes(lines), Order.String), "")),
+        bytes: encodeText(Array.join(Array.sort(Array.getSomes(lines), Order.String), "")),
       },
       {
         path: PAGES,
         method: "Deflate" as const,
         bytes: encodeText(
-          Arr.join(
-            Arr.map(pages, (line) => `${line}\n`),
+          Array.join(
+            Array.map(pages, (line) => `${line}\n`),
             "",
           ),
         ),
@@ -820,11 +829,11 @@ export const write = (
         wacz_version: WACZ_VERSION,
         resources,
         created: DateTime.formatIso(created),
-        ...(P.isNotUndefined(title) && { title }),
-        ...(P.isNotUndefined(description) && { description }),
-        ...(P.isNotUndefined(software) && { software }),
-        ...(P.isNotUndefined(mainPageUrl) && { mainPageUrl }),
-        ...(P.isNotUndefined(mainPageDate) && {
+        ...(Predicate.isNotUndefined(title) && { title }),
+        ...(Predicate.isNotUndefined(description) && { description }),
+        ...(Predicate.isNotUndefined(software) && { software }),
+        ...(Predicate.isNotUndefined(mainPageUrl) && { mainPageUrl }),
+        ...(Predicate.isNotUndefined(mainPageDate) && {
           mainPageDate: DateTime.formatIso(DateTime.toUtc(mainPageDate)),
         }),
       }).pipe(Effect.mapError(malformed(DATA_PACKAGE))),
@@ -836,7 +845,7 @@ export const write = (
 
     const mtime = DateTime.toDateUtc(created);
     return yield* Stream.fromIterable([
-      ...Arr.map(contents, ({ bytes, method, path }) => Zip.file(path, bytes, { method, mtime })),
+      ...Array.map(contents, ({ bytes, method, path }) => Zip.file(path, bytes, { method, mtime })),
       Zip.file(DATA_PACKAGE, manifest, { mtime }),
       Zip.file(DATA_PACKAGE_DIGEST, digest, { mtime }),
     ]).pipe(

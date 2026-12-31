@@ -9,11 +9,11 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 /**
@@ -221,7 +221,7 @@ export const MIGRATIONS_CACHE = "@thomasfosterau/effect-platform-service-worker/
 export const deleteCachesExcept = (
   keep: ReadonlyArray<string> | ((name: string) => boolean),
 ): Effect.Effect<ReadonlyArray<string>, CacheError> => {
-  const kept = P.isFunction(keep) ? keep : (name: string) => keep.includes(name);
+  const kept = Predicate.isFunction(keep) ? keep : (name: string) => keep.includes(name);
   return Effect.flatMap(cacheNames, (names) =>
     Effect.filter(
       names.filter((name) => name !== MIGRATIONS_CACHE && !kept(name)),
@@ -254,13 +254,16 @@ const upsert = <A>(
   name: string,
   value: A,
 ): ReadonlyArray<readonly [string, A]> =>
-  Arr.some(entries, ([key]) => key === name)
-    ? Arr.map(entries, (entry) => (entry[0] === name ? ([name, value] as const) : entry))
-    : Arr.append(entries, [name, value] as const);
+  Array.some(entries, ([key]) => key === name)
+    ? Array.map(entries, (entry) => (entry[0] === name ? ([name, value] as const) : entry))
+    : Array.append(entries, [name, value] as const);
 
-/** Runs `f` over `items` one after another, as an awaited `for … of` would. */
-const sequentially = <A>(items: ReadonlyArray<A>, f: (item: A) => Promise<void>): Promise<void> =>
-  Arr.reduce(items, Promise.resolve(), (previous, item) => previous.then(() => f(item)));
+/** Runs `transform` over `items` one after another, as an awaited `for … of` would. */
+const sequentially = <A>(
+  items: ReadonlyArray<A>,
+  transform: (item: A) => Promise<void>,
+): Promise<void> =>
+  Array.reduce(items, Promise.resolve(), (previous, item) => previous.then(() => transform(item)));
 
 const memoryCache = (fetchImpl: typeof globalThis.fetch): Cache => {
   // Keyed by request URL, in insertion order.
@@ -290,7 +293,7 @@ const memoryCache = (fetchImpl: typeof globalThis.fetch): Cache => {
   };
   const addAll = async (requests: Iterable<RequestInfo | URL>): Promise<void> => {
     const fetched = await Promise.all(
-      Arr.map(Arr.fromIterable(requests), async (request) => {
+      Array.map(Array.fromIterable(requests), async (request) => {
         const response = await fetchImpl(request);
         if (!response.ok) throw new TypeError(`Cache.addAll: status ${response.status}`);
         return [request, response] as const;
@@ -309,8 +312,8 @@ const memoryCache = (fetchImpl: typeof globalThis.fetch): Cache => {
     addAll,
     delete: async (request, options) => {
       const found = find(request, options);
-      entries = entries.filter((entry) => !Arr.contains(found, entry));
-      return Arr.isReadonlyArrayNonEmpty(found);
+      entries = entries.filter((entry) => !Array.contains(found, entry));
+      return Array.isReadonlyArrayNonEmpty(found);
     },
     keys: async (request, options) =>
       request === undefined
@@ -357,7 +360,7 @@ export const memoryCacheStorage = (options: MemoryCacheStorageOptions = {}): Cac
   let caches: ReadonlyArray<readonly [string, Cache]> = [];
   const lookup = (name: string): Option.Option<Cache> =>
     Option.map(
-      Arr.findFirst(caches, ([key]) => key === name),
+      Array.findFirst(caches, ([key]) => key === name),
       ([, cache]) => cache,
     );
   const open = async (name: string): Promise<Cache> =>
@@ -379,7 +382,7 @@ export const memoryCacheStorage = (options: MemoryCacheStorageOptions = {}): Cac
     // The first cache (in creation order) holding a match wins; later caches
     // are not consulted once one answers.
     match: (request, query) =>
-      Arr.reduce(
+      Array.reduce(
         query?.cacheName === undefined ? caches.map(([name]) => name) : [query.cacheName],
         miss,
         (previous, name) =>

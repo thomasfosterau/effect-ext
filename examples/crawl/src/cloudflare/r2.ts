@@ -3,7 +3,7 @@
  * isolate. Each cached response is one object (its metadata, then its body),
  * so a reader never sees a body from one write and headers from another.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -29,8 +29,8 @@ const keyOf = (prefix: string, value: string) =>
       }),
     ),
     (digest) =>
-      `${prefix}/${Arr.join(
-        Arr.map(Arr.fromIterable(new Uint8Array(digest)), (byte) =>
+      `${prefix}/${Array.join(
+        Array.map(Array.fromIterable(new Uint8Array(digest)), (byte) =>
           byte.toString(16).padStart(2, "0"),
         ),
         "",
@@ -131,6 +131,7 @@ export const robotsCache = (bucket: R2BucketLike): RobotsCache => ({
       const key = yield* keyOf("robots", origin);
       const now = yield* Clock.currentTimeMillis;
       const object = yield* read(bucket, key, `get robots.txt of ${origin}`);
+
       return Option.map(
         Option.filter(object, ({ metadata }) => Number(metadata["expires"] ?? 0) > now),
         ({ bytes }) => new TextDecoder().decode(bytes),

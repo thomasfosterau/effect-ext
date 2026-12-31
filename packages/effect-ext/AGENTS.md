@@ -28,7 +28,7 @@ Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` p
 - **Fallible operations return `Result` / `Option`**, synchronously; there is no service or layer. **Type-class instances are total**: where an operation is undefined (integer division by zero) they throw a `DivisionByZeroError`, mirroring a Rust panic, and the concrete modules offer the `Result` / `Option` form. An argument no operation accepts (a zero step, a fractional exponent, an invalid width) throws a `DomainError`, never a bare `RangeError`.
 - **Binary operations are dual**, built with `Num.operator` (`Function.dual(2, f)`); a new one is an `Operator<Self, That, Out>`.
 - **Values are branded** (`number & Brand.Brand<"U8">`). Brand casts go only through `src/internal/numeric/brand.ts` (its lint allowances are scoped to that file). Value objects (`Complex`) extend `internal/numeric/value.ts`'s `Value` and implement `Equal` / `Hash`. Exact rationals are Effect's `Rational`; `RationalExt` only adds functions and the `Field` instance over it, never a second rational type.
-- **Loops live only in `src/internal/numeric/`** (and the binary-data record kernel): the scalar kernels (Euclid, Newton, square-and-multiply, Miller–Rabin, continued fractions, the lazy range generators), where `effect/imperative-loops` is off. Collection code elsewhere uses `Arr` combinators.
+- **Loops live only in `src/internal/numeric/`** (and the binary-data record kernel): the scalar kernels (Euclid, Newton, square-and-multiply, Miller–Rabin, continued fractions, the lazy range generators), where `effect/imperative-loops` is off. Collection code elsewhere uses `Array` combinators.
 - **Arithmetic laws are fast-check properties** against a `bigint` reference.
 
 ## Array invariants

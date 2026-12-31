@@ -5,7 +5,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { constant } from "effect/Function";
@@ -188,7 +188,7 @@ export const make = (options?: Options): Fixture => {
     });
 
   const makeRequest: MakePaymentRequest = (methods, details): PaymentRequestLike => {
-    const payable = Arr.findFirst(
+    const payable = Array.findFirst(
       methods,
       ({ supportedMethods }) => options?.methods?.includes(supportedMethods) ?? true,
     );

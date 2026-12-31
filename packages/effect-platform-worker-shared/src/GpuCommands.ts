@@ -38,6 +38,7 @@ export const submit = <A, E, R>(
     const { device, queue } = yield* GpuDevice;
     const encoder = device.createCommandEncoder(descriptor);
     const result = yield* Effect.provideService(body, Encoder, encoder);
+
     queue.submit([encoder.finish()]);
     return result;
   });

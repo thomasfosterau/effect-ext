@@ -16,7 +16,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
@@ -127,7 +127,7 @@ export const makeLockManager = (options?: { readonly clientId?: string }): TestL
   const compatible = (request: Request): boolean => {
     const current = heldFor(request.name);
     return request.mode === "exclusive"
-      ? Arr.isReadonlyArrayEmpty(current)
+      ? Array.isReadonlyArrayEmpty(current)
       : current.every((other) => other.mode === "shared");
   };
 
@@ -160,14 +160,14 @@ export const makeLockManager = (options?: { readonly clientId?: string }): TestL
     const queue = queueOf(name);
     // FIFO: grant from the front until the first request that must wait, so
     // a queued exclusive request is never starved by later shared ones.
-    const next = Arr.head(queue);
+    const next = Array.head(queue);
     if (Option.isSome(next) && compatible(next.value)) {
       queue.shift();
       grant(next.value);
       processQueue(name);
       return;
     }
-    if (Arr.isReadonlyArrayEmpty(queue)) MutableHashMap.remove(queues, name);
+    if (Array.isReadonlyArrayEmpty(queue)) MutableHashMap.remove(queues, name);
   }
 
   const view = (clientId: string): TestLockManager => ({
@@ -210,7 +210,7 @@ export const makeLockManager = (options?: { readonly clientId?: string }): TestL
 
         if (
           requestOptions.ifAvailable === true &&
-          !(Arr.isReadonlyArrayEmpty(queueOf(name)) && compatible(request))
+          !(Array.isReadonlyArrayEmpty(queueOf(name)) && compatible(request))
         ) {
           Promise.resolve()
             .then(() => callback(null))
@@ -236,7 +236,7 @@ export const makeLockManager = (options?: { readonly clientId?: string }): TestL
     query: () =>
       Promise.resolve({
         held: held.map(info),
-        pending: Arr.flatten(Arr.fromIterable(MutableHashMap.values(queues))).map(info),
+        pending: Array.flatten(Array.fromIterable(MutableHashMap.values(queues))).map(info),
       }),
   });
 

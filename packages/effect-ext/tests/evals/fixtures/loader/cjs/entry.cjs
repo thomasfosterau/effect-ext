@@ -7,4 +7,6 @@ const { createRequire } = require("node:module");
 const viaRequire = require("./b").which;
 const viaCreateRequire = createRequire(__filename)("./b").which;
 
-void import("./b").then((m) => console.log(`${viaRequire} ${viaCreateRequire} ${m.which}`));
+void import("./b").then((loaded) =>
+  console.log(`${viaRequire} ${viaCreateRequire} ${loaded.which}`),
+);

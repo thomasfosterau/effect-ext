@@ -9,11 +9,11 @@
  *
  * @since 0.2.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import type * as Scope from "effect/Scope";
 import { Document, type DomError, tryDom } from "./Document.ts";
 
@@ -53,13 +53,14 @@ export const decorate = <E extends Element>(
 ): Effect.Effect<E, DomError> =>
   Effect.gen(function* () {
     yield* Effect.forEach(
-      R.toEntries(options.attributes ?? {}),
+      Record.toEntries(options.attributes ?? {}),
       ([name, value]) => setAttribute(element, name, value),
       // In order: a later attribute may depend on an earlier one (`type`
       // before `value` on an input).
       { concurrency: 1, discard: true },
     );
     yield* append(element, options.children ?? []);
+
     return element;
   });
 
@@ -227,7 +228,7 @@ export const append: {
   (children: ReadonlyArray<Node | string>): (parent: Element) => Effect.Effect<void, DomError>;
   (parent: Element, children: ReadonlyArray<Node | string>): Effect.Effect<void, DomError>;
 } = dual(2, (parent: Element, children: ReadonlyArray<Node | string>) =>
-  Arr.isReadonlyArrayNonEmpty(children)
+  Array.isReadonlyArrayNonEmpty(children)
     ? tryDom("append", () => parent.append(...children))
     : Effect.void,
 );

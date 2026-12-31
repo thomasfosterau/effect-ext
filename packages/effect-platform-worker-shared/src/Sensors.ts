@@ -163,11 +163,16 @@ const REASONS = {
 
 const toError = (cause: unknown): SensorError => failure(reasonOf(cause, REASONS, "Failed"), cause);
 
-const axes = ({ x, y, z, timestamp }: SensorLike): Option.Option<AxesReading> =>
+const axes = ({
+  x: xValue,
+  y: yValue,
+  z: zValue,
+  timestamp,
+}: SensorLike): Option.Option<AxesReading> =>
   Option.all({
-    x: Option.fromNullishOr(x),
-    y: Option.fromNullishOr(y),
-    z: Option.fromNullishOr(z),
+    x: Option.fromNullishOr(xValue),
+    y: Option.fromNullishOr(yValue),
+    z: Option.fromNullishOr(zValue),
     timestamp: Option.fromNullOr(timestamp),
   });
 

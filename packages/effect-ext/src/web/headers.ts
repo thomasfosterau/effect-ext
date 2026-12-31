@@ -8,9 +8,9 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Headers from "effect/http/Headers";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
@@ -63,7 +63,7 @@ export const SECURITY_HEADER_DEFAULTS = {
  * @category policies
  */
 export const securityHeaders = (headers: Headers.Headers): Headers.Headers =>
-  R.toEntries(SECURITY_HEADER_DEFAULTS).reduce(
+  Record.toEntries(SECURITY_HEADER_DEFAULTS).reduce(
     (acc, [name, value]) => setIfAbsent(acc, name, value),
     headers,
   );
@@ -129,14 +129,14 @@ export const appendVary = (
         .map((entry) => entry.trim().toLowerCase())
         .filter((entry) => entry !== ""),
   });
-  const additions = names.filter((name) => !Arr.contains(present, name.toLowerCase()));
-  if (Arr.isReadonlyArrayEmpty(additions)) return headers;
+  const additions = names.filter((name) => !Array.contains(present, name.toLowerCase()));
+  if (Array.isReadonlyArrayEmpty(additions)) return headers;
   return Headers.set(
     headers,
     "Vary",
     // An empty or whitespace-only `Vary` has no member to join onto.
     Option.match(
-      Option.filter(existing, () => Arr.isReadonlyArrayNonEmpty(present)),
+      Option.filter(existing, () => Array.isReadonlyArrayNonEmpty(present)),
       {
         onNone: () => additions.join(", "),
         onSome: (value) => `${value}, ${additions.join(", ")}`,

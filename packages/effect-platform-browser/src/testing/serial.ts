@@ -7,7 +7,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -244,7 +244,7 @@ export const make = (options?: Options): Fixture => {
   const requests: Array<Option.Option<RequestOptions>> = [];
   const listeners: Array<{ readonly type: string; readonly listener: Listener }> = [];
   const dispatch = (type: string, port: TestSerialPort): void =>
-    Arr.forEach(
+    Array.forEach(
       listeners.filter((entry) => entry.type === type),
       (entry) => entry.listener({ target: port }),
     );
@@ -259,7 +259,7 @@ export const make = (options?: Options): Fixture => {
     },
     removeEventListener: (type, listener) => {
       Option.map(
-        Arr.findFirstIndex(
+        Array.findFirstIndex(
           listeners,
           (entry) => entry.type === type && entry.listener === listener,
         ),

@@ -8,13 +8,13 @@
  * encodes to the same bytes and applies like the untyped one.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { MergePatch } from "@thomasfosterau/effect-ext";
 
@@ -45,8 +45,8 @@ describe("apply", () => {
     [{}, { a: { bb: { ccc: null } } }, { a: { bb: {} } }],
   ];
 
-  rfcExamples.forEach(([document, patch, expected], i) => {
-    it(`RFC 7396 Appendix A example ${i + 1}`, () => {
+  rfcExamples.forEach(([document, patch, expected], index) => {
+    it(`RFC 7396 Appendix A example ${index + 1}`, () => {
       expect(MergePatch.apply(document, patch)).toEqual(expected);
     });
   });
@@ -102,11 +102,11 @@ describe("property", () => {
 
   const isJson = Schema.is(Schema.Json);
   const hasNullMember = (value: Schema.Json): boolean => {
-    if (Arr.isArray(value)) {
+    if (Array.isArray(value)) {
       return value.some((element) => isJson(element) && hasNullMember(element));
     }
-    if (P.isObject(value)) {
-      return R.values(value).some(
+    if (Predicate.isObject(value)) {
+      return Record.values(value).some(
         (member) => member === null || (isJson(member) && hasNullMember(member)),
       );
     }
@@ -120,7 +120,7 @@ describe("property", () => {
       const patch = MergePatch.diff(from, to);
       return Option.isNone(patch)
         ? hasNullMember(to)
-        : Eq.equals(MergePatch.apply(from, patch.value), to);
+        : Equal.equals(MergePatch.apply(from, patch.value), to);
     },
   );
 });
@@ -154,9 +154,9 @@ describe("fromStruct", () => {
   });
 
   it("reads null as a removal for every member, whatever its schema accepts", () => {
-    const patch = R.map(Person.fields, () => null);
+    const patch = Record.map(Person.fields, () => null);
     const decoded = decode(patch);
-    expect(decoded).toStrictEqual(R.map(Person.fields, () => Option.none()));
+    expect(decoded).toStrictEqual(Record.map(Person.fields, () => Option.none()));
     expect(encode(decoded)).toStrictEqual(patch);
   });
 
@@ -194,8 +194,8 @@ describe("fromStruct", () => {
 
   it("with rejectNull, refuses null only for members the document requires", () => {
     const strict = Schema.decodeUnknownOption(MergePatch.fromStruct(Person, { rejectNull: true }));
-    const refused = R.keys(
-      R.filter(Person.fields, (_, key) => Option.isNone(strict(R.singleton(key, null)))),
+    const refused = Record.keys(
+      Record.filter(Person.fields, (_, key) => Option.isNone(strict(Record.singleton(key, null)))),
     );
     expect(refused).toStrictEqual(["name", "home", "tags"]);
     expect(Option.isNone(strict({ work: { desk: null } }))).toBe(true);

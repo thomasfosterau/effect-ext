@@ -50,14 +50,16 @@ export class FakeSocket implements Socket.WebSocketLike {
   }
 
   removeEventListener(type: string, listener: (event: Socket.WebSocketEvent) => void): void {
-    const index = this.listeners.findIndex(([t, l]) => t === type && l === listener);
+    const index = this.listeners.findIndex(
+      ([text, callback]) => text === type && callback === listener,
+    );
     if (index >= 0) {
       this.listeners.splice(index, 1);
     }
   }
 
   private emit(type: string, event: Socket.WebSocketEvent): void {
-    this.listeners.filter(([t]) => t === type).forEach(([, listener]) => listener(event));
+    this.listeners.filter(([text]) => text === type).forEach(([, listener]) => listener(event));
   }
 
   send(data: string | Uint8Array<ArrayBuffer>): void {

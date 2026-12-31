@@ -18,7 +18,7 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { Decision, DecisionModel } from "effect/ai";
@@ -53,7 +53,7 @@ const stubFetch = () => {
     const request = new Request(input, init);
     calls.push({
       url: request.url,
-      headers: R.fromEntries(request.headers),
+      headers: Record.fromEntries(request.headers),
       body: await request.json(),
     });
     return Response.json(clefResponse);
@@ -111,28 +111,30 @@ describe("WorkersAi", () => {
       apiToken: Config.Redacted("WORKERS_AI_API_TOKEN"),
       apiUrl: Config.String("WORKERS_AI_API_URL"),
     }).pipe(Layer.provide(stubConfig(customConfig)), Layer.provide(middlewareHttpClient)),
-  )((t) => {
-    t.effect("decisionModelLayerConfig uses the caller's configs and HttpClient middleware", () =>
-      Effect.gen(function* () {
-        const { calls, fetch } = stubFetch();
-        const response = yield* decideUrgent.pipe(
-          Effect.provideService(FetchHttpClient.Fetch, fetch),
-        );
+  )((test) => {
+    test.effect(
+      "decisionModelLayerConfig uses the caller's configs and HttpClient middleware",
+      () =>
+        Effect.gen(function* () {
+          const { calls, fetch } = stubFetch();
+          const response = yield* decideUrgent.pipe(
+            Effect.provideService(FetchHttpClient.Fetch, fetch),
+          );
 
-        expect(response.answers.urgent.probability).toBe(0.75);
-        expect(response.usage.inputTokens).toBe(12);
-        expect(calls).toHaveLength(1);
-        expect(calls[0]).toMatchObject({
-          url: "https://api.cloudflare.com/client/v4/accounts/acct/ai/run/@cf/cloudflare/clef-flash",
-          headers: {
-            authorization: "Bearer api-token",
-            "cf-aig-gateway-id": "my-gateway",
-            "cf-aig-authorization": "Bearer gateway-token",
-            "x-middleware": "applied",
-          },
-        });
-        expect(calls[0]?.body).toMatchObject({ model: "clef-flash" });
-      }),
+          expect(response.answers.urgent.probability).toBe(0.75);
+          expect(response.usage.inputTokens).toBe(12);
+          expect(calls).toHaveLength(1);
+          expect(calls[0]).toMatchObject({
+            url: "https://api.cloudflare.com/client/v4/accounts/acct/ai/run/@cf/cloudflare/clef-flash",
+            headers: {
+              authorization: "Bearer api-token",
+              "cf-aig-gateway-id": "my-gateway",
+              "cf-aig-authorization": "Bearer gateway-token",
+              "x-middleware": "applied",
+            },
+          });
+          expect(calls[0]?.body).toMatchObject({ model: "clef-flash" });
+        }),
     );
   });
 
@@ -195,8 +197,8 @@ describe("WorkersAi", () => {
       Layer.provide(clientLayer),
       Layer.provide(FetchHttpClient.layer),
     ),
-  )((t) => {
-    t.effect(
+  )((test) => {
+    test.effect(
       "cloudflareClientLayer honours apiUrl and applies transformClient after the gateway headers",
       () =>
         Effect.gen(function* () {

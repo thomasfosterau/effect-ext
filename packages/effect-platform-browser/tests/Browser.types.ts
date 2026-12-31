@@ -235,7 +235,7 @@ declare class Clock extends Context.Service<Clock, { readonly now: Effect.Effect
   "types/Clock",
 ) {}
 export const clock = CustomElements.define("x-clock", {
-  connected: () => Effect.flatMap(Clock, (c) => c.now),
+  connected: () => Effect.flatMap(Clock, (current) => current.now),
 });
 export type ClockNeedsClock = Assert<
   Equals<

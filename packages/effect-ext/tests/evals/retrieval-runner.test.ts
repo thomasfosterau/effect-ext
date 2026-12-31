@@ -15,9 +15,9 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import { describeLayerPerTest } from "./helpers/layerPerTest.ts";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Order from "effect/Order";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import * as Option from "effect/Option";
@@ -64,8 +64,8 @@ const run = (
     { bypassCache: true, ...options },
   );
 
-describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
-  t.effect("scores a perfect run 1 on every metric it computes", () =>
+describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (test) => {
+  test.effect("scores a perfect run 1 on every metric it computes", () =>
     Effect.gen(function* () {
       const result = yield* run();
       expect(result.passed).toBe(true);
@@ -81,7 +81,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
     }),
   );
 
-  t.effect(
+  test.effect(
     "records one result per case, in the dataset's declared order, with the golden as-is",
     () =>
       Effect.gen(function* () {
@@ -94,21 +94,21 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
       }),
   );
 
-  t.effect("names every metric by its cutoff and scores only the metrics it was given", () =>
+  test.effect("names every metric by its cutoff and scores only the metrics it was given", () =>
     Effect.gen(function* () {
       const result = yield* run({ k: 10, metrics: { metrics: ["recall", "ndcg"] } });
       expect(result.cases[0]?.metrics.map((metric) => metric.metric)).toEqual([
         "recall@10",
         "ndcg@10",
       ]);
-      expect(Arr.sort(R.keys(result.aggregate.metrics), Order.String)).toEqual([
+      expect(Array.sort(Record.keys(result.aggregate.metrics), Order.String)).toEqual([
         "ndcg@10",
         "recall@10",
       ]);
     }),
   );
 
-  t.effect("passes the page size to the port and truncates a port that over-returns", () =>
+  test.effect("passes the page size to the port and truncates a port that over-returns", () =>
     Effect.gen(function* () {
       const limits: number[] = [];
       const overReturning: Runner.RetrievalPort<string> = {
@@ -127,14 +127,16 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
       // The second case's page holds only "taxon:monstera" — recall 0.5.
       expect(
         Option.flatMap(
-          Option.fromUndefinedOr(result.cases[1]?.metrics.find((m) => m.metric === "recall@1")),
+          Option.fromUndefinedOr(
+            result.cases[1]?.metrics.find((metric) => metric.metric === "recall@1"),
+          ),
           (metric) => Option.map(metric.summary, (spread) => spread.mean),
         ),
       ).toStrictEqual(Option.some(0.5));
     }),
   );
 
-  t.effect("hands the port the whole golden, so per-case narrowing reaches it", () =>
+  test.effect("hands the port the whole golden, so per-case narrowing reaches it", () =>
     Effect.gen(function* () {
       interface NarrowedGolden extends Runner.RetrievalGolden {
         readonly locale?: string;
@@ -177,7 +179,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
     }),
   );
 
-  t.effect("keeps each case's ranked page, truncated to k, and its retrieval duration", () =>
+  test.effect("keeps each case's ranked page, truncated to k, and its retrieval duration", () =>
     Effect.gen(function* () {
       const result = yield* run({
         port: stubPort({
@@ -207,7 +209,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
     }),
   );
 
-  t.effect("marks a page served from the cache as cached, with no duration", () =>
+  test.effect("marks a page served from the cache as cached, with no duration", () =>
     Effect.gen(function* () {
       const result = yield* Effect.gen(function* () {
         const suite = { name: "fixture", dataset, port: ideal, k: 3 };
@@ -220,7 +222,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
     }),
   );
 
-  t.effect("keeps no page for a failed query", () =>
+  test.effect("keeps no page for a failed query", () =>
     Effect.gen(function* () {
       const result = yield* run({ port: stubPort({ monstera: ["taxon:monstera"] }) });
       expect(result.cases[0]?.taskOutputs).toEqual([]);
@@ -228,7 +230,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
     }),
   );
 
-  t.effect("records a failed query, keeps going, and excludes it from the means", () =>
+  test.effect("records a failed query, keeps going, and excludes it from the means", () =>
     Effect.gen(function* () {
       // Only the second case is stubbed, so the first fails.
       const result = yield* run({
@@ -249,7 +251,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
     }),
   );
 
-  t.effect(
+  test.effect(
     "has an empty aggregate and fails when every query failed, rather than a page of zeros",
     () =>
       Effect.gen(function* () {
@@ -264,7 +266,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
       }),
   );
 
-  t.effect("applies per-metric thresholds when given, and never fails a case otherwise", () =>
+  test.effect("applies per-metric thresholds when given, and never fails a case otherwise", () =>
     Effect.gen(function* () {
       const swapped = stubPort({
         "monstera deliciosa": ["taxon:monstera-deliciosa"],
@@ -279,12 +281,16 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
         metrics: { thresholds: { ndcg: Threshold.minScore(0.99) } },
       });
       expect(gated.passed).toBe(false);
-      expect(gated.cases[1]?.metrics.find((m) => m.metric === "ndcg@3")?.passed).toBe(false);
-      expect(gated.cases[1]?.metrics.find((m) => m.metric === "recall@3")?.passed).toBe(true);
+      expect(gated.cases[1]?.metrics.find((metric) => metric.metric === "ndcg@3")?.passed).toBe(
+        false,
+      );
+      expect(gated.cases[1]?.metrics.find((metric) => metric.metric === "recall@3")?.passed).toBe(
+        true,
+      );
     }),
   );
 
-  t.effect("runs cases sequentially by default and lets the caller raise concurrency", () =>
+  test.effect("runs cases sequentially by default and lets the caller raise concurrency", () =>
     Effect.gen(function* () {
       let inFlight = 0;
       let maxInFlight = 0;
@@ -309,7 +315,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
     }),
   );
 
-  t.effect(
+  test.effect(
     "keys the result cache on the port id and cutoff, so a repeat run makes no retrieval calls",
     () =>
       Effect.gen(function* () {
@@ -327,6 +333,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
           const secondRun = yield* Runner.runRetrievalSuite(suite);
           // A different cutoff is a different measurement — its own cache key.
           const otherRun = yield* Runner.runRetrievalSuite({ ...suite, k: 5 });
+
           return [firstRun, secondRun, otherRun] as const;
         });
         expect(calls).toBe(4);
@@ -336,7 +343,7 @@ describeLayerPerTest(Cache.layerMemory)("Runner.runRetrievalSuite", (t) => {
       }),
   );
 
-  t.effect("is deterministic: the same dataset and port produce the same scores", () =>
+  test.effect("is deterministic: the same dataset and port produce the same scores", () =>
     Effect.gen(function* () {
       const first = yield* run();
       const second = yield* run();

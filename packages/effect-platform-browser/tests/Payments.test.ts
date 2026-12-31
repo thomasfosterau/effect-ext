@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -272,7 +272,7 @@ it.effect("says why there is no sheet", () =>
 it.effect("fails Unsupported without PaymentRequest", () =>
   Effect.gen(function* () {
     expect((yield* Payments.Payments).supported).toBe(false);
-    const reasons = Arr.make(
+    const reasons = Array.make(
       yield* reasonOf(Payments.canMakePayment([card], details)),
       yield* reasonOf(Payments.request([card], details, {}, success)),
     );

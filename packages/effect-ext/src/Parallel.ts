@@ -46,13 +46,13 @@
  *
  * @since 0.6.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -413,6 +413,7 @@ export const handle = <T extends AnyTask, Env>(
           ),
         ),
       );
+
       return {
         value: yield* Effect.mapError(
           encode(definition.success)(value),
@@ -429,9 +430,10 @@ const checkArrays = <T extends AnyTask>(
 ): Effect.Effect<Arrays<T>> =>
   Effect.suspend(() => {
     const spec: Readonly<Record<string, Constructor>> = definition.arrays;
-    const wrong = Arr.findFirst(
-      R.toEntries(spec),
-      ([key, ctor]) => !R.get(given, key).pipe(Option.exists((array) => array instanceof ctor)),
+    const wrong = Array.findFirst(
+      Record.toEntries(spec),
+      ([key, ctor]) =>
+        !Record.get(given, key).pipe(Option.exists((array) => array instanceof ctor)),
     );
     return Option.match(wrong, {
       onNone: () => Effect.succeed(arrays.asArrays(definition.arrays, given)),
@@ -446,12 +448,12 @@ const checkArrays = <T extends AnyTask>(
   });
 
 const written = (definition: AnyTask, request: Request) =>
-  R.fromIterableWith(
-    Arr.filter(definition.writes, (key) => !SharedMemory.isShared(request.arrays[key])),
+  Record.fromIterableWith(
+    Array.filter(definition.writes, (key) => !SharedMemory.isShared(request.arrays[key])),
     (key) => {
       const array = request.arrays[key];
-      const k = perIndex(array, request.size);
-      return [key, arrays.copyRange(array, request.start * k, request.end * k)];
+      const position = perIndex(array, request.size);
+      return [key, arrays.copyRange(array, request.start * position, request.end * position)];
     },
   );
 
@@ -459,7 +461,7 @@ const serve =
   <Env>(handlers: ReadonlyArray<Handler<Env>>) =>
   (request: Request): Effect.Effect<Response, Failure | ParallelError, Env> =>
     Option.match(
-      Arr.findFirst(handlers, (handler) => handler.name === request.task),
+      Array.findFirst(handlers, (handler) => handler.name === request.task),
       {
         onNone: () =>
           Effect.fail(
@@ -472,18 +474,18 @@ const serve =
       },
     );
 
-const isTypedArray = (u: unknown): u is TypedArray =>
-  ArrayBuffer.isView(u) && !(u instanceof DataView);
+const isTypedArray = (input: unknown): input is TypedArray =>
+  ArrayBuffer.isView(input) && !(input instanceof DataView);
 
 const ArraysSchema = Transferable.schema(
   Schema.declare(
-    (u): u is Readonly<Record<string, TypedArray>> =>
-      P.isObject(u) && Arr.every(R.values(u), isTypedArray),
+    (input): input is Readonly<Record<string, TypedArray>> =>
+      Predicate.isObject(input) && Array.every(Record.values(input), isTypedArray),
     { expected: "a record of typed arrays" },
   ),
   (encoded) =>
-    Arr.map(
-      Arr.filter(R.values(encoded), (array) => !SharedMemory.isShared(array)),
+    Array.map(
+      Array.filter(Record.values(encoded), (array) => !SharedMemory.isShared(array)),
       (array) => array.buffer,
     ),
 );
@@ -607,9 +609,9 @@ const invalid = (definition: AnyTask, reason: string) =>
 const ranges = (size: number, count: number): ReadonlyArray<readonly [number, number]> =>
   count === 0
     ? []
-    : Arr.makeBy(count, (i) => [
-        Math.floor((i * size) / count),
-        Math.floor(((i + 1) * size) / count),
+    : Array.makeBy(count, (index) => [
+        Math.floor((index * size) / count),
+        Math.floor(((index + 1) * size) / count),
       ]);
 
 /**
@@ -638,9 +640,11 @@ export const forRange = <T extends AnyTask>(
       return yield* invalid(definition, `size ${size} must be a non-negative integer`);
     }
     const given: Readonly<Record<string, TypedArray>> = input.arrays;
-    const unsized = Arr.findFirst(
+    const unsized = Array.findFirst(
       definition.writes,
-      (key) => size > 0 && R.get(given, key).pipe(Option.exists((a) => a.length % size !== 0)),
+      (key) =>
+        size > 0 &&
+        Record.get(given, key).pipe(Option.exists((lower) => lower.length % size !== 0)),
     );
     if (Option.isSome(unsized)) {
       return yield* invalid(
@@ -681,7 +685,7 @@ const runChunk = <T extends AnyTask>(
         end: chunk.end,
         size: chunk.size,
         args: chunk.args,
-        arrays: R.map(chunk.given, (array) =>
+        arrays: Record.map(chunk.given, (array) =>
           copied && !SharedMemory.isShared(array) ? arrays.copy(array) : array,
         ),
         copied,
@@ -693,7 +697,7 @@ const runChunk = <T extends AnyTask>(
         ),
       );
     yield* Effect.forEach(
-      R.toEntries(response.arrays),
+      Record.toEntries(response.arrays),
       ([key, slice]) =>
         Effect.sync(() => {
           const target = chunk.given[key];

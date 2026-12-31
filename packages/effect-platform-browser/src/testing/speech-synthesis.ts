@@ -7,7 +7,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -118,7 +118,7 @@ class FakeUtterance extends EventTarget implements UtteranceLike {
 
 /** Each word of `text` with its UTF-16 offset. */
 const words = (text: string): ReadonlyArray<{ readonly index: number; readonly word: string }> =>
-  Arr.map(Array.from(text.matchAll(/\S+/gu)), (match) => ({
+  Array.map(globalThis.Array.from(text.matchAll(/\S+/gu)), (match) => ({
     index: match.index,
     word: match[0],
   }));
@@ -159,7 +159,7 @@ class FakeSynthesis extends EventTarget implements SpeechSynthesisLike {
     }
     this.current = Option.some(utterance);
     utterance.fire("start");
-    Arr.forEach(words(utterance.text), ({ index, word }) =>
+    Array.forEach(words(utterance.text), ({ index, word }) =>
       utterance.fire("boundary", {
         name: "word",
         charIndex: index,

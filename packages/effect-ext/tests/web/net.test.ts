@@ -7,10 +7,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import {
   assertAllowedUrl,
@@ -24,7 +24,7 @@ import {
 
 /** The URL a stubbed `fetch` was called with, whatever form it took. */
 const urlOf = (input: Parameters<typeof fetch>[0]): string =>
-  P.isString(input) ? input : input instanceof URL ? input.href : input.url;
+  Predicate.isString(input) ? input : input instanceof URL ? input.href : input.url;
 
 // `toStrictEqual` against a bare `Error` checks the prototype as well as the
 // message, so a rethrown `UnsafeUrl` / `RedirectRejected` (an `Error` subclass
@@ -56,7 +56,7 @@ const expectPlainErrorCausedBy = async (
 
 describe("isBlockedHost", () => {
   it("blocks loopback, private, link-local, CGNAT, and internal hosts", () => {
-    Arr.forEach(
+    Array.forEach(
       [
         "localhost",
         "foo.localhost",
@@ -80,7 +80,7 @@ describe("isBlockedHost", () => {
   });
 
   it("blocks IPv4-mapped and NAT64 IPv6 literals carrying private IPv4 addresses", () => {
-    Arr.forEach(
+    Array.forEach(
       [
         // Hex-group form — what `new URL("http://[::ffff:127.0.0.1]/")`
         // canonicalises `hostname` to.
@@ -107,7 +107,7 @@ describe("isBlockedHost", () => {
    * suffix-match arm.
    */
   it("blocks the trailing-root-dot spelling of a blocked host", () => {
-    Arr.forEach(
+    Array.forEach(
       [
         "localhost.",
         "foo.localhost.",
@@ -130,7 +130,7 @@ describe("isBlockedHost", () => {
     // `999.1.1.1` matches the dotted-quad shape but is not a valid address.
     // The guard fails safe: an unparseable quad is blocked, never allowed
     // through on the grounds that it did not match a known-private range.
-    Arr.forEach(["999.1.1.1", "256.1.1.1", "1.2.3.999"], (host) => {
+    Array.forEach(["999.1.1.1", "256.1.1.1", "1.2.3.999"], (host) => {
       expect(isBlockedHost(host)).toBe(true);
     });
   });
@@ -145,7 +145,7 @@ describe("isBlockedHost", () => {
   });
 
   it("blocks multicast, broadcast and the other special-purpose ranges", () => {
-    Arr.forEach(
+    Array.forEach(
       [
         // IPv4 multicast 224.0.0.0/4, both ends.
         "224.0.0.1",
@@ -202,7 +202,7 @@ describe("isBlockedHost", () => {
   });
 
   it("blocks 6to4 relay anycast and the reserved IPv6 documentation and benchmarking ranges", () => {
-    Arr.forEach(
+    Array.forEach(
       [
         "192.88.99.0",
         "192.88.99.255",
@@ -218,7 +218,7 @@ describe("isBlockedHost", () => {
   });
 
   it("reads the host as the URL parser does, so no spelling of an address escapes", () => {
-    Arr.forEach(
+    Array.forEach(
       [
         "0x7f.1",
         "2130706433",
@@ -235,13 +235,13 @@ describe("isBlockedHost", () => {
       },
     );
     // A host the URL parser refuses cannot be requested: blocked.
-    Arr.forEach(["exa mple.com", "1.2.3.4.5", ""], (host) => {
+    Array.forEach(["exa mple.com", "1.2.3.4.5", ""], (host) => {
       expect(isBlockedHost(host), host).toBe(true);
     });
   });
 
   it("allows the public addresses just outside each blocked range", () => {
-    Arr.forEach(
+    Array.forEach(
       [
         "223.255.255.255",
         "100.63.255.255",
@@ -267,7 +267,7 @@ describe("isBlockedHost", () => {
   });
 
   it("allows public hostnames and addresses", () => {
-    Arr.forEach(
+    Array.forEach(
       [
         "example.com",
         "sub.example.org",
@@ -540,9 +540,9 @@ describe("fetchFollowingRedirects (SEC-SSRF-003)", () => {
   });
 
   it("rejects after exceeding the hop limit", async () => {
-    let n = 0;
+    let count = 0;
     await withMockFetch(
-      () => redirectTo(`https://example.com/${n++}`),
+      () => redirectTo(`https://example.com/${count++}`),
       async () => {
         await expect(fetchFollowingRedirects("https://example.com/start", {}, 2)).rejects.toThrow(
           "too many redirects",
@@ -715,7 +715,9 @@ describe("followRedirects (the Effect form)", () => {
         ),
       );
       expect(looping._tag).toBe("RedirectRejected");
-      expect(P.isTagged(looping, "RedirectRejected") && looping.reason).toBe("too-many-hops");
+      expect(Predicate.isTagged(looping, "RedirectRejected") && looping.reason).toBe(
+        "too-many-hops",
+      );
     }),
   );
 
@@ -740,7 +742,7 @@ describe("followRedirects (the Effect form)", () => {
         followRedirects("https://example.com/", {}, { fetch: () => Promise.reject(cause) }),
       );
       expect(failed._tag).toBe("FetchFailed");
-      expect(P.isTagged(failed, "FetchFailed") && failed.cause).toBe(cause);
+      expect(Predicate.isTagged(failed, "FetchFailed") && failed.cause).toBe(cause);
     }),
   );
 
@@ -769,7 +771,7 @@ describe("followRedirects (the Effect form)", () => {
       expect(finalUrl).toBe("https://example.com/final");
       expect(seen).toHaveLength(2);
       // Closing the scope aborted the signal, so each hop that carried it reads aborted.
-      Arr.forEach(seen, (init) => {
+      Array.forEach(seen, (init) => {
         expect(Option.map(init, (value) => value.redirect)).toEqual(Option.some("manual"));
         expect(Option.map(init, (value) => new Headers(value.headers).get("user-agent"))).toEqual(
           Option.some("test"),
@@ -785,7 +787,7 @@ describe("followRedirects (the Effect form)", () => {
     Effect.gen(function* () {
       const signals: Array<AbortSignal> = [];
       const hanging: typeof fetch = (_input, init) => {
-        if (P.isNotNullish(init?.signal)) signals.push(init.signal);
+        if (Predicate.isNotNullish(init?.signal)) signals.push(init.signal);
         return new Promise<Response>(() => {});
       };
       const outcome = yield* followRedirects("https://example.com/", {}, { fetch: hanging }).pipe(
@@ -823,7 +825,7 @@ describe("followRedirects — what each hop carries", () => {
         url: urlOf(input),
         method: hopInit?.method ?? "GET",
         headers: new Headers(hopInit?.headers),
-        body: P.isNotNullish(hopInit?.body),
+        body: Predicate.isNotNullish(hopInit?.body),
       });
       return Promise.resolve(redirects[index] ?? new Response("ok"));
     };
@@ -914,7 +916,7 @@ describe("followRedirects — what each hop carries", () => {
         (status) => follow(post, [redirectTo("https://other.example/done", status)]),
         { concurrency: 1 },
       );
-      Arr.forEach(outcomes, ({ sent, result }) => {
+      Array.forEach(outcomes, ({ sent, result }) => {
         expect(Result.isSuccess(result)).toBe(true);
         expect(sent[1]).toMatchObject({ method: "GET", body: false });
         expect(sent[1]?.headers.has("content-type")).toBe(false);

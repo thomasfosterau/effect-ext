@@ -13,7 +13,7 @@ import type {
   DirectoryHandleLike,
   FileHandleLike,
 } from "@thomasfosterau/effect-platform-worker-shared/BrowserFileSystem";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -140,23 +140,23 @@ const onDragOver = (event: DragEventLike): void => event.preventDefault();
  */
 export const drops = (
   target: DropTargetLike,
-): Stream.Stream<Arr.NonEmptyReadonlyArray<DroppedItem>> =>
-  Stream.callback<Arr.NonEmptyReadonlyArray<DroppedItem>>((queue) =>
+): Stream.Stream<Array.NonEmptyReadonlyArray<DroppedItem>> =>
+  Stream.callback<Array.NonEmptyReadonlyArray<DroppedItem>>((queue) =>
     Effect.acquireRelease(
       Effect.sync(() => {
         let previous: Promise<void> = Promise.resolve();
         const onDrop = (event: DragEventLike) => {
           event.preventDefault();
-          const files = Arr.filter(
-            Arr.fromIterable(event.dataTransfer?.items ?? []),
+          const files = Array.filter(
+            Array.fromIterable(event.dataTransfer?.items ?? []),
             (item) => item.kind === "file",
           );
-          const read = Promise.all(Arr.map(files, readItem));
+          const read = Promise.all(Array.map(files, readItem));
           previous = previous
             .then(() => read)
             .then((settled) => {
-              const dropped = Arr.getSomes(settled);
-              return Arr.isReadonlyArrayNonEmpty(dropped)
+              const dropped = Array.getSomes(settled);
+              return Array.isReadonlyArrayNonEmpty(dropped)
                 ? void Queue.offerUnsafe(queue, dropped)
                 : undefined;
             });

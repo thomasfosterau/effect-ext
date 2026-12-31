@@ -22,18 +22,18 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Data from "effect/Data";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -172,7 +172,7 @@ const line: Parser.Parser<Line> = Parser.terminated(
 /** Prints a line back to text; `None` is a blank line. */
 const printLine: (line: Line) => string = Option.match({
   onNone: () => "",
-  onSome: ({ field, value }) => (Str.isEmpty(value) ? `${field}:` : `${field}: ${value}`),
+  onSome: ({ field, value }) => (String.isEmpty(value) ? `${field}:` : `${field}: ${value}`),
 });
 
 /**
@@ -186,7 +186,7 @@ const lineEnd = Parser.alt(Token.literal("\r\n"), Token.literal("\r"), Token.lit
  * string parses), which is what keeps `parse` from throwing.
  */
 const RobotsTxtLines = ParserSchema.make(Parser.separated(line, lineEnd), {
-  encode: (lines) => Arr.map(lines, printLine).join("\n"),
+  encode: (lines) => Array.map(lines, printLine).join("\n"),
 });
 
 /** The accumulator the parser threads through the lines. */
@@ -202,7 +202,7 @@ interface ParserState {
 
 /** Closes the group being accumulated, if it has any directive. */
 const finishGroup = (state: ParserState): void => {
-  if (Arr.isReadonlyArrayNonEmpty(state.userAgents) && state.hasDirectives) {
+  if (Array.isReadonlyArrayNonEmpty(state.userAgents) && state.hasDirectives) {
     state.groups.push(
       new RobotGroup({
         userAgents: state.userAgents,
@@ -225,12 +225,12 @@ const applyDirective = (state: ParserState, { field: rawField, value }: Directiv
   if (field === "disallow" || field === "allow") {
     // An empty pattern is still a rule line (RFC 9309 §2.2): it ends the
     // group's run of `User-agent` lines, and matches nothing.
-    if (Str.isNonEmpty(value))
+    if (String.isNonEmpty(value))
       state.rules.push(new Rule({ path: value, allow: field === "allow" }));
     state.hasDirectives = true;
     return;
   }
-  if (Str.isEmpty(value)) return;
+  if (String.isEmpty(value)) return;
   if (field === "user-agent") {
     // A `User-agent` after any directive starts a new group.
     if (state.hasDirectives) finishGroup(state);
@@ -264,7 +264,7 @@ const groupLines = (lines: ReadonlyArray<Line>): RobotsTxt => {
     crawlDelay: Option.none(),
     hasDirectives: false,
   };
-  Arr.forEach(Arr.getSomes(lines), (parsed) => applyDirective(state, parsed));
+  Array.forEach(Array.getSomes(lines), (parsed) => applyDirective(state, parsed));
   finishGroup(state);
   return new RobotsTxt({ groups: state.groups, sitemaps: state.sitemaps });
 };
@@ -278,11 +278,13 @@ const directiveLine = (field: string, value: string): Line => Option.some({ fiel
  * with an empty `Disallow:`, so it still parses back as a group of its own.
  */
 const encodeGroup = (group: RobotGroup): Array<Line> => [
-  ...Arr.map(group.userAgents, (userAgent) => directiveLine("User-agent", userAgent)),
-  ...(Arr.isReadonlyArrayEmpty(group.rules) && Option.isNone(group.crawlDelay)
+  ...Array.map(group.userAgents, (userAgent) => directiveLine("User-agent", userAgent)),
+  ...(Array.isReadonlyArrayEmpty(group.rules) && Option.isNone(group.crawlDelay)
     ? [directiveLine("Disallow", "")]
-    : Arr.map(group.rules, (rule) => directiveLine(rule.allow ? "Allow" : "Disallow", rule.path))),
-  ...Arr.fromOption(
+    : Array.map(group.rules, (rule) =>
+        directiveLine(rule.allow ? "Allow" : "Disallow", rule.path),
+      )),
+  ...Array.fromOption(
     Option.map(group.crawlDelay, (delay) => directiveLine("Crawl-delay", `${delay}`)),
   ),
   Option.none(),
@@ -290,8 +292,8 @@ const encodeGroup = (group: RobotGroup): Array<Line> => [
 
 /** Encodes a `RobotsTxt` as lines: each group, a blank line, then the sitemaps. */
 const ungroupLines = (robotsTxt: RobotsTxt): Array<Line> => [
-  ...Arr.flatMap(robotsTxt.groups, encodeGroup),
-  ...Arr.map(robotsTxt.sitemaps, (sitemap) => directiveLine("Sitemap", sitemap)),
+  ...Array.flatMap(robotsTxt.groups, encodeGroup),
+  ...Array.map(robotsTxt.sitemaps, (sitemap) => directiveLine("Sitemap", sitemap)),
 ];
 
 /**
@@ -412,10 +414,10 @@ const normalizeEncoding = (value: string): string =>
   /[%\u0080-\uffff]/.test(value)
     ? value.replace(/%[0-9A-Fa-f]{2}|[\u0080-\uffff]+/g, (match: string) => {
         if (!match.startsWith("%")) {
-          return Arr.map(Arr.fromIterable(utf8.encode(match)), percentByte).join("");
+          return Array.map(Array.fromIterable(utf8.encode(match)), percentByte).join("");
         }
         const byte = Number.parseInt(match.slice(1), 16);
-        return isUnreserved(byte) ? String.fromCharCode(byte) : percentByte(byte);
+        return isUnreserved(byte) ? globalThis.String.fromCharCode(byte) : percentByte(byte);
       })
     : value;
 
@@ -429,7 +431,7 @@ const compilePattern = (rawPath: string): PathPattern => {
   return {
     length,
     prefix,
-    middle: Arr.filter(segments.slice(1, -1), Str.isNonEmpty),
+    middle: Array.filter(segments.slice(1, -1), String.isNonEmpty),
     suffix: Option.some(segments.at(-1) ?? ""),
     anchored,
   };
@@ -463,7 +465,7 @@ const matchesPath = (rule: Rule, urlPath: string): boolean => {
   const { prefix, middle, suffix, anchored } = patternOf(rule);
   if (!urlPath.startsWith(prefix)) return false;
   if (Option.isNone(suffix)) return anchored ? urlPath.length === prefix.length : true;
-  const end = Arr.reduce(middle, Option.some(prefix.length), (position, literal) =>
+  const end = Array.reduce(middle, Option.some(prefix.length), (position, literal) =>
     Option.flatMap(position, (from) => {
       const found = urlPath.indexOf(literal, from);
       return found === -1 ? Option.none() : Option.some(found + literal.length);
@@ -495,7 +497,7 @@ const productToken = (value: string): string =>
  * matches nothing.
  */
 const groupSpecificity = (group: RobotGroup, crawlerToken: string): number =>
-  Arr.reduce(group.userAgents, -1, (specificity, userAgent) => {
+  Array.reduce(group.userAgents, -1, (specificity, userAgent) => {
     if (userAgent.trim() === "*") return Math.max(specificity, 0);
     const pattern = productToken(userAgent);
     return pattern !== "" && pattern === crawlerToken ? 1 : specificity;
@@ -517,20 +519,20 @@ const matchingNone: Matching = { groups: [], specificity: -1 };
  */
 const findMatchingGroup = (robotsTxt: RobotsTxt, userAgent: string): Option.Option<RobotGroup> => {
   const crawlerToken = productToken(userAgent);
-  const { groups } = Arr.reduce(robotsTxt.groups, matchingNone, (best, group) => {
+  const { groups } = Array.reduce(robotsTxt.groups, matchingNone, (best, group) => {
     const specificity = groupSpecificity(group, crawlerToken);
     if (specificity < 0 || specificity < best.specificity) return best;
     return specificity > best.specificity
       ? { groups: [group], specificity }
       : { groups: [...best.groups, group], specificity };
   });
-  if (!Arr.isReadonlyArrayNonEmpty(groups)) return Option.none();
+  if (!Array.isReadonlyArrayNonEmpty(groups)) return Option.none();
   if (groups.length === 1) return Option.some(groups[0]);
   return Option.some(
     new RobotGroup({
-      userAgents: Arr.flatMap(groups, (group) => group.userAgents),
-      rules: Arr.flatMap(groups, (group) => group.rules),
-      crawlDelay: Arr.findFirst(groups, (group) => group.crawlDelay),
+      userAgents: Array.flatMap(groups, (group) => group.userAgents),
+      rules: Array.flatMap(groups, (group) => group.rules),
+      crawlDelay: Array.findFirst(groups, (group) => group.crawlDelay),
     }),
   );
 };
@@ -552,7 +554,7 @@ const outranks = (rule: Rule, incumbent: Option.Option<Rule>): boolean => {
  */
 const findMostSpecificRule = (rules: ReadonlyArray<Rule>, rawPath: string): Option.Option<Rule> => {
   const path = normalizeEncoding(rawPath);
-  return Arr.reduce(rules, Option.none<Rule>(), (best, rule) =>
+  return Array.reduce(rules, Option.none<Rule>(), (best, rule) =>
     matchesPath(rule, path) && outranks(rule, best) ? Option.some(rule) : best,
   );
 };
@@ -962,6 +964,7 @@ const fetchRobotsWithClient = <E, R>(
     if (response.status >= 200 && response.status < 300) {
       return yield* readCapped(response, options.maxBytes ?? MAX_ROBOTS_BYTES);
     }
+
     return response.status >= 500 ? ROBOTS_UNAVAILABLE_SENTINEL : ROBOTS_NO_RESTRICTIONS;
   }).pipe(
     // The caller's client refused the request: the origin was never asked.
@@ -1120,6 +1123,7 @@ const makeChecker = <E, RCache, RClient>(
           ? (options.unavailableTtlSeconds ?? ROBOTS_UNAVAILABLE_TTL_SECONDS)
           : (options.cacheTtlSeconds ?? ROBOTS_CACHE_TTL_SECONDS);
       yield* cache.put(origin, fetched, ttl);
+
       return fetched;
     });
 
@@ -1172,6 +1176,7 @@ const makeChecker = <E, RCache, RClient>(
   ): Effect.Effect<RobotsDecision, never, RCache | RClient> =>
     Effect.gen(function* () {
       const body = yield* loadShared(origin);
+
       if (body === ROBOTS_UNAVAILABLE_SENTINEL) {
         return { allowed: false, reason: ROBOTS_UNAVAILABLE_REASON } as const;
       }
@@ -1257,13 +1262,13 @@ export const NON_PRODUCTION_BODY = ["User-agent: *", "Disallow: /", ""].join("\n
  */
 export const productionBody = (policy: RobotsPolicy): string =>
   [
-    ...Arr.map(policy.comments ?? [], (comment) => `# ${comment}`),
+    ...Array.map(policy.comments ?? [], (comment) => `# ${comment}`),
     encode(
       new RobotsTxt({
         groups: [
           new RobotGroup({
             userAgents: ["*"],
-            rules: Arr.map(policy.disallow, (path) => new Rule({ path, allow: false })),
+            rules: Array.map(policy.disallow, (path) => new Rule({ path, allow: false })),
             crawlDelay: Option.none(),
           }),
         ],
@@ -1329,7 +1334,7 @@ export const LOW_CHURN_CACHE_CONTROL =
  * @category predicates
  */
 export const isRobotsBody = (value: string): boolean =>
-  P.isString(value) &&
+  Predicate.isString(value) &&
   value !== ROBOTS_NO_RESTRICTIONS &&
   value !== ROBOTS_UNAVAILABLE_SENTINEL &&
   value !== ROBOTS_REFUSED_SENTINEL;

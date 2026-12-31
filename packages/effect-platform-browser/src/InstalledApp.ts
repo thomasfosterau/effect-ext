@@ -11,12 +11,12 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
@@ -255,7 +255,9 @@ interface PromptEventLike extends InstallEventLike {
 }
 
 const isPromptEvent = (event: InstallEventLike): event is PromptEventLike =>
-  P.isFunction(event.prompt) && P.isFunction(event.preventDefault) && P.isPromise(event.userChoice);
+  Predicate.isFunction(event.prompt) &&
+  Predicate.isFunction(event.preventDefault) &&
+  Predicate.isPromise(event.userChoice);
 
 const toLaunch = (params: LaunchParamsLike): Launch => ({
   targetUrl: Option.flatMap(Option.fromNullishOr(params.targetURL), (url) =>
@@ -311,6 +313,7 @@ const holdPrompt = (window: Stream.EventListener<InstallEventLike>) =>
           window.removeEventListener("appinstalled", onInstalled);
         }),
     );
+
     const promptOf = (event: PromptEventLike): Effect.Effect<InstallOutcome, InstalledAppError> =>
       Effect.tryPromise({
         try: () => event.prompt(),
@@ -381,6 +384,7 @@ export const make = (
         }),
       onSome: holdPrompt,
     });
+
     const launchQueue = Option.fromUndefinedOr(environment?.launchQueue);
     const getRelatedApps = Option.fromUndefinedOr(environment?.getInstalledRelatedApps);
     return InstalledApp.of({
@@ -403,7 +407,7 @@ export const make = (
               catch: (cause) =>
                 failure("relatedApps", reasonOf(cause, REJECTION_REASONS, "Failed"), cause),
             }),
-            Arr.map(toRelatedApp),
+            Array.map(toRelatedApp),
           ),
       }),
     });
@@ -603,8 +607,8 @@ const DISPLAY_MODES: ReadonlyArray<DisplayMode> = [
 const firstMatching = (matches: ReadonlyArray<boolean>): DisplayMode =>
   Option.getOrElse(
     Option.flatMap(
-      Arr.findFirstIndex(matches, (match) => match),
-      (index) => Arr.get(DISPLAY_MODES, index),
+      Array.findFirstIndex(matches, (match) => match),
+      (index) => Array.get(DISPLAY_MODES, index),
     ),
     (): DisplayMode => "browser",
   );
@@ -663,7 +667,7 @@ export const displayMode: Effect.Effect<DisplayMode, never, MediaQuery> = Effect
 export const displayModeChanges: Stream.Stream<DisplayMode, never, MediaQuery> = Stream.unwrap(
   Effect.map(MediaQuery, (mediaQuery) =>
     Stream.zipLatestAll(
-      ...Arr.map(DISPLAY_MODES, (mode) => mediaQuery.changes(displayModeQuery(mode))),
+      ...Array.map(DISPLAY_MODES, (mode) => mediaQuery.changes(displayModeQuery(mode))),
     ).pipe(Stream.map(firstMatching), Stream.changes),
   ),
 );

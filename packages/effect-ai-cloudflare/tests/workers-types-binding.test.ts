@@ -143,7 +143,7 @@ const compile = () => {
         ...program.getSemanticDiagnostics(source),
       ],
       {
-        getCanonicalFileName: (f) => f,
+        getCanonicalFileName: (field) => field,
         getCurrentDirectory: () => packageDir,
         getNewLine: () => "\n",
       },

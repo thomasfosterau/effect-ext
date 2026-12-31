@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Column from "@thomasfosterau/effect-ext/Column";
 import * as DataFrame from "@thomasfosterau/effect-ext/DataFrame";
@@ -17,12 +17,12 @@ const none = Option.none();
 const bytes = (base64: string) => Result.getOrElse(Base64.decode(base64), () => new Uint8Array(0));
 
 const columnsOf = (frame: DataFrame.DataFrame) =>
-  Arr.map(frame.names, (name) => [name, Column.toArray(DataFrame.column(frame, name))] as const);
+  Array.map(frame.names, (name) => [name, Column.toArray(DataFrame.column(frame, name))] as const);
 
 const dtypes = (frame: DataFrame.DataFrame) =>
-  Arr.map(frame.names, (name) => {
-    const c = DataFrame.column(frame, name);
-    return P.isTagged(c, "Categorical") ? "categorical" : c.dtype.name;
+  Array.map(frame.names, (name) => {
+    const column = DataFrame.column(frame, name);
+    return Predicate.isTagged(column, "Categorical") ? "categorical" : column.dtype.name;
   });
 
 const frame = DataFrame.make({
@@ -78,7 +78,11 @@ describe("DataFrameArrow", () => {
       expect(columnsOf(back)).toEqual(columnsOf(frame));
       expect(dtypes(back)).toEqual(dtypes(frame));
       const party = DataFrame.column(back, "party");
-      expect(P.isTagged(party, "Categorical") && party.categories).toEqual(["", "ALP", "LIB"]);
+      expect(Predicate.isTagged(party, "Categorical") && party.categories).toEqual([
+        "",
+        "ALP",
+        "LIB",
+      ]);
       const empty = yield* DataFrameArrow.decode(
         DataFrameArrow.encode(DataFrame.take(frame, new Int32Array(0))),
       );

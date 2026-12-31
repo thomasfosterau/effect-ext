@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
@@ -47,7 +47,9 @@ describe("DomEvents.events", () => {
         Stream.runCollect(Stream.take(DomEvents.events(target, "tick"), 3)),
       );
       yield* Effect.yieldNow;
-      Arr.forEach([1, 1, 2], (detail) => target.dispatchEvent(new CustomEvent("tick", { detail })));
+      Array.forEach([1, 1, 2], (detail) =>
+        target.dispatchEvent(new CustomEvent("tick", { detail })),
+      );
       const seen = yield* Fiber.join(fiber);
       expect(
         seen.map((event) => (event instanceof CustomEvent ? event.detail : undefined)),

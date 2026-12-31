@@ -8,7 +8,7 @@ const ROUNDS = 60;
 
 const makeInput = (width: number) => {
   const bytes = new Uint8Array(COUNT * width);
-  for (let i = 0; i < bytes.length; i++) bytes[i] = 0x61 + ((i * 7) % 26);
+  for (let index = 0; index < bytes.length; index++) bytes[index] = 0x61 + ((index * 7) % 26);
   return bytes;
 };
 
@@ -16,8 +16,8 @@ const bestOf = (run: () => number): number => (timing.bestOf(ROUNDS, run) * 1e6)
 
 const views = (bytes: Uint8Array, width: number) => {
   const out: Array<Str.Str> = [];
-  for (let i = 0; i < COUNT; i++) {
-    out.push(Str.fromUtf8Unsafe(bytes.subarray(i * width, (i + 1) * width)));
+  for (let index = 0; index < COUNT; index++) {
+    out.push(Str.fromUtf8Unsafe(bytes.subarray(index * width, (index + 1) * width)));
   }
   return out;
 };
@@ -30,8 +30,8 @@ for (const width of [4, 8, 12, 16, 64]) {
     `${width} B: subarray + fromUtf8Unsafe + len`,
     bestOf(() => {
       let total = 0;
-      for (let i = 0; i < COUNT; i++) {
-        total += Str.len(Str.fromUtf8Unsafe(bytes.subarray(i * width, (i + 1) * width)));
+      for (let index = 0; index < COUNT; index++) {
+        total += Str.len(Str.fromUtf8Unsafe(bytes.subarray(index * width, (index + 1) * width)));
       }
       return total;
     }),
@@ -40,9 +40,9 @@ for (const width of [4, 8, 12, 16, 64]) {
     `${width} B: Str.Equivalence(view, key), equal`,
     bestOf(() => {
       let equal = 0;
-      for (let i = 0; i < COUNT; i++) {
-        const view = Str.fromUtf8Unsafe(bytes.subarray(i * width, (i + 1) * width));
-        if (Str.Equivalence(view, keys[i])) equal++;
+      for (let index = 0; index < COUNT; index++) {
+        const view = Str.fromUtf8Unsafe(bytes.subarray(index * width, (index + 1) * width));
+        if (Str.Equivalence(view, keys[index])) equal++;
       }
       return equal;
     }),
@@ -51,9 +51,9 @@ for (const width of [4, 8, 12, 16, 64]) {
     `${width} B: Str.Order(view, key), equal`,
     bestOf(() => {
       let sum = 0;
-      for (let i = 0; i < COUNT; i++) {
-        const view = Str.fromUtf8Unsafe(bytes.subarray(i * width, (i + 1) * width));
-        sum += Str.Order(view, keys[i]);
+      for (let index = 0; index < COUNT; index++) {
+        const view = Str.fromUtf8Unsafe(bytes.subarray(index * width, (index + 1) * width));
+        sum += Str.Order(view, keys[index]);
       }
       return sum;
     }),
@@ -62,8 +62,10 @@ for (const width of [4, 8, 12, 16, 64]) {
     `${width} B: String(view)`,
     bestOf(() => {
       let total = 0;
-      for (let i = 0; i < COUNT; i++) {
-        total += String(Str.fromUtf8Unsafe(bytes.subarray(i * width, (i + 1) * width))).length;
+      for (let index = 0; index < COUNT; index++) {
+        total += String(
+          Str.fromUtf8Unsafe(bytes.subarray(index * width, (index + 1) * width)),
+        ).length;
       }
       return total;
     }),
@@ -75,9 +77,9 @@ rows.push([
   `${multiWidth} B non-ASCII: String(view)`,
   bestOf(() => {
     let total = 0;
-    for (let i = 0; i < COUNT; i++) {
+    for (let index = 0; index < COUNT; index++) {
       total += String(
-        Str.fromUtf8Unsafe(multi.subarray(i * multiWidth, (i + 1) * multiWidth)),
+        Str.fromUtf8Unsafe(multi.subarray(index * multiWidth, (index + 1) * multiWidth)),
       ).length;
     }
     return total;

@@ -10,15 +10,15 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
 import { pipe } from "effect/Function";
 import * as Hash from "effect/Hash";
 import * as Option from "effect/Option";
 import { pipeArguments } from "effect/Pipeable";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Dataflow, Query } from "@thomasfosterau/effect-ext";
@@ -31,7 +31,7 @@ interface Item {
 
 const groups = ["a", "b", "c"] as const;
 
-const items: ReadonlyArray<Item> = Arr.map(Arr.range(0, 7), (id) => ({
+const items: ReadonlyArray<Item> = Array.map(Array.range(0, 7), (id) => ({
   id,
   group: groups[id % 3] ?? "a",
   score: (id * 37) % 10,
@@ -45,11 +45,11 @@ const item = Query.fields<Item>();
 type Bag<A> = ReadonlyArray<Dataflow.Update<A>>;
 
 const bagOf = <A>(records: Iterable<A>): Bag<A> =>
-  Arr.map(Arr.fromIterable(records), (record) => [record, 1] as const);
+  Array.map(Array.fromIterable(records), (record) => [record, 1] as const);
 
 // `count` copies of `record`; `Arr.replicate` never returns an empty array.
 const copies = <A>(record: A, count: number): Array<A> =>
-  Arr.take(Arr.replicate(record, Math.max(count, 1)), count);
+  Array.take(Array.replicate(record, Math.max(count, 1)), count);
 
 // The fixed point of growing `seeds` by `next`.
 const closure = (
@@ -57,10 +57,10 @@ const closure = (
   next: (n: number) => ReadonlyArray<number>,
 ): ReadonlyArray<number> => {
   const grow = (seen: ReadonlyArray<number>): ReadonlyArray<number> => {
-    const more = Arr.difference(Arr.dedupe(Arr.flatMap(seen, next)), seen);
-    return Arr.isReadonlyArrayNonEmpty(more) ? grow([...seen, ...more]) : seen;
+    const more = Array.difference(Array.dedupe(Array.flatMap(seen, next)), seen);
+    return Array.isReadonlyArrayNonEmpty(more) ? grow([...seen, ...more]) : seen;
   };
-  return grow(Arr.dedupe(seeds));
+  return grow(Array.dedupe(seeds));
 };
 
 // ---------------------------------------------------------------------------
@@ -95,30 +95,30 @@ const plan = (
   inputs: { readonly [S in Side]: Dataflow.Input<Item> },
   ops: ReadonlyArray<ReadonlyArray<Op>>,
 ): ReadonlyArray<Planned> =>
-  Arr.mapAccum(ops, empty, (state, batch) => {
-    const [next, changes] = Arr.mapAccum(
+  Array.mapAccum(ops, empty, (state, batch) => {
+    const [next, changes] = Array.mapAccum(
       batch,
       state,
       (current, { side, index, isInsert }): readonly [State, ReadonlyArray<Dataflow.Change>] => {
-        const record = Option.getOrElse(Arr.get(items, index), () => fallback);
+        const record = Option.getOrElse(Array.get(items, index), () => fallback);
         return isInsert
           ? [
               { ...current, [side]: [...current[side], record] },
               [Dataflow.insert(inputs[side], record)],
             ]
           : Option.match(
-              Arr.findFirstIndex(current[side], (held) => held === record),
+              Array.findFirstIndex(current[side], (held) => held === record),
               {
                 onNone: () => [current, []],
                 onSome: (at) => [
-                  { ...current, [side]: Arr.remove(current[side], at) },
+                  { ...current, [side]: Array.remove(current[side], at) },
                   [Dataflow.remove(inputs[side], record)],
                 ],
               },
             );
       },
     );
-    return [next, { changes: Arr.flatten(changes), state: next }];
+    return [next, { changes: Array.flatten(changes), state: next }];
   })[1];
 
 type Reference<O extends Dataflow.Outputs> = (
@@ -151,9 +151,9 @@ const law =
         { concurrency: 1 },
       );
       const snapshot = yield* Dataflow.snapshot(flow);
-      Arr.forEach(R.keys(outputs), (name) => {
+      Array.forEach(Record.keys(outputs), (name) => {
         const start: Bag<unknown> = [];
-        const summed = Arr.reduce(steps, start, (sum, { result, expected }) => {
+        const summed = Array.reduce(steps, start, (sum, { result, expected }) => {
           const next = [...sum, ...result[name]];
           expect(Dataflow.equivalent(next, expected[name])).toBe(true);
           return next;
@@ -162,20 +162,23 @@ const law =
       });
     });
 
-const groupsOf = <B>(records: ReadonlyArray<Item>, f: (group: Arr.NonEmptyArray<Item>) => B) =>
-  Arr.map(
-    R.toEntries(Arr.groupBy(records, (x) => x.group)),
-    ([key, group]) => [[key, f(group)], 1] as const,
+const groupsOf = <B>(
+  records: ReadonlyArray<Item>,
+  transform: (group: Array.NonEmptyArray<Item>) => B,
+) =>
+  Array.map(
+    Record.toEntries(Array.groupBy(records, (record) => record.group)),
+    ([key, group]) => [[key, transform(group)], 1] as const,
   );
 
 const edgeTarget = (edge: Item): number => edge.score % 8;
 
 const reachable = (edges: ReadonlyArray<Item>, roots: ReadonlyArray<Item>) =>
   closure(
-    Arr.map(roots, (root) => root.id),
+    Array.map(roots, (root) => root.id),
     (from) =>
-      Arr.map(
-        Arr.filter(edges, (edge) => edge.id === from),
+      Array.map(
+        Array.filter(edges, (edge) => edge.id === from),
         edgeTarget,
       ),
   );
@@ -203,25 +206,25 @@ describe("Dataflow laws: summed changes equal a fresh computation", () => {
       (left, right) => ({
         mapped: pipe(
           left,
-          Dataflow.map((x) => x.score),
+          Dataflow.map((value) => value.score),
         ),
         filtered: pipe(
           left,
-          Dataflow.filter((x) => x.score > 4),
+          Dataflow.filter((value) => value.score > 4),
         ),
         spread: pipe(
           left,
-          Dataflow.flatMap((x) => copies(x.group, x.id % 3)),
+          Dataflow.flatMap((value) => copies(value.group, value.id % 3)),
         ),
         both: pipe(left, Dataflow.concat(right)),
         difference: pipe(left, Dataflow.concat(Dataflow.negate(right))),
       }),
       (left, right) => ({
-        mapped: bagOf(Arr.map(left, (x) => x.score)),
-        filtered: bagOf(Arr.filter(left, (x) => x.score > 4)),
-        spread: bagOf(Arr.flatMap(left, (x) => copies(x.group, x.id % 3))),
+        mapped: bagOf(Array.map(left, (value) => value.score)),
+        filtered: bagOf(Array.filter(left, (value) => value.score > 4)),
+        spread: bagOf(Array.flatMap(left, (value) => copies(value.group, value.id % 3))),
         both: bagOf([...left, ...right]),
-        difference: [...bagOf(left), ...Arr.map(right, (x) => [x, -1] as const)],
+        difference: [...bagOf(left), ...Array.map(right, (value) => [value, -1] as const)],
       }),
     ),
   );
@@ -239,9 +242,9 @@ describe("Dataflow laws: summed changes equal a fresh computation", () => {
         tail: pipe(left, Dataflow.query(tail)),
       }),
       (left) => ({
-        where: bagOf(Arr.filter(left, Query.toPredicate(condition))),
+        where: bagOf(Array.filter(left, Query.toPredicate(condition))),
         all: bagOf(left),
-        unwindowed: bagOf(Arr.filter(left, Query.toPredicate(condition))),
+        unwindowed: bagOf(Array.filter(left, Query.toPredicate(condition))),
         window: bagOf(Query.run(window, left)),
         top: bagOf(Query.run(top, left)),
         tail: bagOf(Query.run(tail, left)),
@@ -257,35 +260,37 @@ describe("Dataflow laws: summed changes equal a fresh computation", () => {
         distinct: Dataflow.distinct(left),
         count: pipe(
           left,
-          Dataflow.count((x) => x.group),
+          Dataflow.count((value) => value.group),
         ),
         sum: pipe(
           left,
           Dataflow.sum(
-            (x) => x.group,
-            (x) => x.score,
+            (value) => value.group,
+            (value) => value.score,
           ),
         ),
         max: pipe(
           left,
           Dataflow.reduce(
-            (x) => x.group,
-            (group) => Math.max(...Arr.map(group, ([x]) => x.score)),
+            (accumulated) => accumulated.group,
+            (group) => Math.max(...Array.map(group, ([value]) => value.score)),
           ),
         ),
         copies: pipe(
           left,
           Dataflow.reduce(
-            (x) => x.group,
-            (group) => Arr.reduce(group, 0, (total, [, n]) => total + n),
+            (accumulated) => accumulated.group,
+            (group) => Array.reduce(group, 0, (total, [, count]) => total + count),
           ),
         ),
       }),
       (left) => ({
-        distinct: bagOf(Arr.dedupe(left)),
+        distinct: bagOf(Array.dedupe(left)),
         count: groupsOf(left, (group) => group.length),
-        sum: groupsOf(left, (group) => Arr.reduce(group, 0, (total, x) => total + x.score)),
-        max: groupsOf(left, (group) => Math.max(...Arr.map(group, (x) => x.score))),
+        sum: groupsOf(left, (group) =>
+          Array.reduce(group, 0, (total, value) => total + value.score),
+        ),
+        max: groupsOf(left, (group) => Math.max(...Array.map(group, (value) => value.score))),
         copies: groupsOf(left, (group) => group.length),
       }),
     ),
@@ -300,19 +305,19 @@ describe("Dataflow laws: summed changes equal a fresh computation", () => {
           left,
           Dataflow.join(
             right,
-            (x) => x.group,
-            (y) => y.group,
+            (value) => value.group,
+            (other) => other.group,
           ),
-          Dataflow.map(([x, y]) => [x.id, y.id]),
+          Dataflow.map(([firstItem, secondItem]) => [firstItem.id, secondItem.id]),
         ),
         semijoin: pipe(
           left,
           Dataflow.semijoin(
             pipe(
               right,
-              Dataflow.map((y) => y.score),
+              Dataflow.map((other) => other.score),
             ),
-            (x) => x.score,
+            (value) => value.score,
           ),
         ),
         antijoin: pipe(
@@ -320,20 +325,26 @@ describe("Dataflow laws: summed changes equal a fresh computation", () => {
           Dataflow.antijoin(
             pipe(
               right,
-              Dataflow.map((y) => y.group),
+              Dataflow.map((other) => other.group),
             ),
-            (x) => x.group,
+            (value) => value.group,
           ),
         ),
       }),
       (left, right) => ({
         join: bagOf(
-          Arr.flatMap(left, (x) =>
-            Arr.flatMap(right, (y) => (x.group === y.group ? [[x.id, y.id]] : [])),
+          Array.flatMap(left, (value) =>
+            Array.flatMap(right, (other) =>
+              value.group === other.group ? [[value.id, other.id]] : [],
+            ),
           ),
         ),
-        semijoin: bagOf(Arr.filter(left, (x) => Arr.some(right, (y) => y.score === x.score))),
-        antijoin: bagOf(Arr.filter(left, (x) => !Arr.some(right, (y) => y.group === x.group))),
+        semijoin: bagOf(
+          Array.filter(left, (value) => Array.some(right, (other) => other.score === value.score)),
+        ),
+        antijoin: bagOf(
+          Array.filter(left, (value) => !Array.some(right, (other) => other.group === value.group)),
+        ),
       }),
     ),
   );
@@ -399,7 +410,7 @@ describe("Dataflow steps", () => {
         [Dataflow.insert(people, seven)],
         [Dataflow.insert(people, four)],
       ]);
-      expect(Arr.map(steps, (s) => s.high)).toEqual([[[seven, 1]], []]);
+      expect(Array.map(steps, (step) => step.high)).toEqual([[[seven, 1]], []]);
     }),
   );
 
@@ -409,7 +420,7 @@ describe("Dataflow steps", () => {
       const steps = yield* run({ numbers }, [
         [Dataflow.insert(numbers, 1), Dataflow.remove(numbers, 1), Dataflow.update(numbers, 2, 3)],
       ]);
-      expect(Arr.map(steps, (s) => s.numbers)).toEqual([[[2, 3]]]);
+      expect(Array.map(steps, (step) => step.numbers)).toEqual([[[2, 3]]]);
     }),
   );
 
@@ -422,7 +433,11 @@ describe("Dataflow steps", () => {
         [Dataflow.remove(points, { x: 1 })],
         [Dataflow.remove(points, { x: 1 })],
       ]);
-      expect(Arr.map(steps, (s) => s.unique)).toEqual([[[{ x: 1 }, 1]], [], [[{ x: 1 }, -1]]]);
+      expect(Array.map(steps, (step) => step.unique)).toEqual([
+        [[{ x: 1 }, 1]],
+        [],
+        [[{ x: 1 }, -1]],
+      ]);
     }),
   );
 
@@ -445,7 +460,7 @@ describe("Dataflow steps", () => {
         [Dataflow.update(laps, cy, 2)],
         [],
       ]);
-      expect(Arr.map(steps, (s) => s.podium)).toEqual([
+      expect(Array.map(steps, (step) => step.podium)).toEqual([
         [
           [ada, 1],
           [bo, 1],
@@ -467,7 +482,7 @@ describe("Dataflow steps", () => {
       const numbers = Dataflow.input<number>();
       const both = pipe(Dataflow.fromIterable([1, 2, 2]), Dataflow.concat(numbers));
       const steps = yield* run({ both }, [[], [Dataflow.insert(numbers, 1)]]);
-      expect(Arr.map(steps, (s) => s.both)).toEqual([
+      expect(Array.map(steps, (step) => step.both)).toEqual([
         [
           [1, 1],
           [2, 2],
@@ -517,20 +532,20 @@ const reachGraph = () => {
 
 const limit = 12;
 
-const below = (c: Dataflow.Collection<number>) =>
+const below = (collection: Dataflow.Collection<number>) =>
   pipe(
-    c,
+    collection,
     Dataflow.join(
       Dataflow.fromIterable([limit]),
       () => 0,
       () => 0,
     ),
-    Dataflow.filter(([n, max]) => n < max),
-    Dataflow.map(([n]) => n),
+    Dataflow.filter(([count, max]) => count < max),
+    Dataflow.map(([count]) => count),
   );
 
 const doublingsAndIncrements = (from: ReadonlyArray<number>) =>
-  closure(from, (n) => Arr.filter([n * 2, n + 1], (m) => m < limit));
+  closure(from, (count) => Array.filter([count * 2, count + 1], (size) => size < limit));
 
 describe("Dataflow.iterate", () => {
   it.effect("handles cycles, and skips a step that changes none of its inputs", () =>
@@ -547,11 +562,11 @@ describe("Dataflow.iterate", () => {
         [Dataflow.insert(unrelated, "x")],
         [Dataflow.remove(edges, [2, 3])],
       ]);
-      const reachedSteps = Arr.map(steps, (s) => s.reached);
-      expect(Dataflow.equivalent(Arr.flatten(Arr.take(reachedSteps, 1)), bagOf([1, 2, 3]))).toBe(
-        true,
-      );
-      expect(Arr.drop(reachedSteps, 1)).toEqual([[], [[3, -1]]]);
+      const reachedSteps = Array.map(steps, (step) => step.reached);
+      expect(
+        Dataflow.equivalent(Array.flatten(Array.take(reachedSteps, 1)), bagOf([1, 2, 3])),
+      ).toBe(true);
+      expect(Array.drop(reachedSteps, 1)).toEqual([[], [[3, -1]]]);
     }),
   );
 
@@ -567,7 +582,7 @@ describe("Dataflow.iterate", () => {
         [Dataflow.insert(numbers, 1), Dataflow.insert(other, 2)],
         [Dataflow.insert(numbers, 3)],
       ]);
-      expect(Arr.map(steps, (s) => s.looped)).toEqual([[[2, 1]], []]);
+      expect(Array.map(steps, (step) => step.looped)).toEqual([[[2, 1]], []]);
     }),
   );
 
@@ -584,13 +599,13 @@ describe("Dataflow.iterate", () => {
             Dataflow.iterate((inner) =>
               pipe(
                 inner,
-                Dataflow.map((n) => n * 2),
+                Dataflow.map((count) => count * 2),
                 below,
                 Dataflow.concat(outer),
                 Dataflow.distinct,
               ),
             ),
-            Dataflow.map((n) => n + 1),
+            Dataflow.map((count) => count + 1),
             below,
             Dataflow.concat(seeds),
             Dataflow.distinct,
@@ -601,15 +616,15 @@ describe("Dataflow.iterate", () => {
         [Dataflow.insert(seeds, 5)],
         [Dataflow.insert(seeds, 1)],
       ]);
-      const reachedSteps = Arr.map(steps, (s) => s.reached);
+      const reachedSteps = Array.map(steps, (step) => step.reached);
       expect(
         Dataflow.equivalent(
-          Arr.flatten(Arr.take(reachedSteps, 1)),
+          Array.flatten(Array.take(reachedSteps, 1)),
           bagOf(doublingsAndIncrements([5])),
         ),
       ).toBe(true);
       expect(
-        Dataflow.equivalent(Arr.flatten(reachedSteps), bagOf(doublingsAndIncrements([1, 5]))),
+        Dataflow.equivalent(Array.flatten(reachedSteps), bagOf(doublingsAndIncrements([1, 5]))),
       ).toBe(true);
     }),
   );
@@ -625,7 +640,7 @@ describe("Dataflow.iterate", () => {
         }),
       );
       const exit = yield* Effect.exit(
-        Dataflow.make({ leaked: Option.getOrElse(Arr.head(leaked), () => Dataflow.input()) }),
+        Dataflow.make({ leaked: Option.getOrElse(Array.head(leaked), () => Dataflow.input()) }),
       );
       expect(Exit.isFailure(exit)).toBe(true);
     }),
@@ -638,12 +653,12 @@ describe("Dataflow.stream", () => {
       const numbers = Dataflow.input<number>();
       const evens = pipe(
         numbers,
-        Dataflow.filter((n) => n % 2 === 0),
+        Dataflow.filter((count) => count % 2 === 0),
       );
       const changes = pipe(
         Stream.make([Dataflow.insert(numbers, 2)], [Dataflow.insert(numbers, 3)]),
         Dataflow.stream({ evens }),
-        Stream.map((c) => c.evens),
+        Stream.map((current) => current.evens),
       );
       expect(yield* Stream.runCollect(changes)).toEqual([[[2, 1]], []]);
       expect(yield* Stream.runCollect(changes)).toEqual([[[2, 1]], []]);
@@ -655,12 +670,12 @@ describe("Dataflow.stream", () => {
 
 describe("Dataflow collections", () => {
   it("pipe as methods and compare by identity, not structure", () => {
-    const a = Dataflow.input<number>();
-    const b = Dataflow.input<number>();
-    expect(Dataflow.isCollection(a.pipe(Dataflow.map((n) => n + 1)))).toBe(true);
-    expect(Eq.equals(a, a)).toBe(true);
-    expect(Eq.equals(a, b)).toBe(false);
-    expect(Hash.hash(a)).toBe(Hash.hash(a));
+    const firstInput = Dataflow.input<number>();
+    const secondInput = Dataflow.input<number>();
+    expect(Dataflow.isCollection(firstInput.pipe(Dataflow.map((count) => count + 1)))).toBe(true);
+    expect(Equal.equals(firstInput, firstInput)).toBe(true);
+    expect(Equal.equals(firstInput, secondInput)).toBe(false);
+    expect(Hash.hash(firstInput)).toBe(Hash.hash(firstInput));
   });
 });
 
@@ -674,7 +689,7 @@ describe("Dataflow misuse", () => {
         },
       };
       expect(Dataflow.isCollection(fake)).toBe(false);
-      expect(() => Dataflow.map(fake, (n) => n)).toThrow(TypeError);
+      expect(() => Dataflow.map(fake, (count) => count)).toThrow(TypeError);
       const flow: Dataflow.Dataflow<Dataflow.Outputs> = {
         [Dataflow.DataflowTypeId]: { _O: (value: never) => value },
       };

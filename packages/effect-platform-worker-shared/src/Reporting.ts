@@ -15,9 +15,9 @@ import * as Layer from "effect/Layer";
 import type * as LogLevel from "effect/LogLevel";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { observer } from "./PlatformAdapter.ts";
 
 /**
@@ -204,7 +204,7 @@ export interface ReportingService {
 
 /** A field that says something: the platform has `""` where it has nothing to say. */
 const text = (value: string | null | undefined): Option.Option<string> =>
-  Option.filter(Option.fromNullishOr(value), Str.isNonEmpty);
+  Option.filter(Option.fromNullishOr(value), String.isNonEmpty);
 
 const location = (body: ReportBodyLike): SourceLocation => ({
   sourceFile: text(body.sourceFile),
@@ -334,11 +334,11 @@ export const reports = (
   Stream.unwrap(Reporting.useSync((reporting) => reporting.reports(types, options)));
 
 const place = ({ sourceFile, lineNumber, columnNumber }: SourceLocation) =>
-  R.getSomes<string, string | number>({ sourceFile, lineNumber, columnNumber });
+  Record.getSomes<string, string | number>({ sourceFile, lineNumber, columnNumber });
 
 const logNotice = ({ type, url, body }: DeprecationReport | InterventionReport) => ({
   message: Option.getOrElse(body.message, () => type),
-  annotations: { type, url, ...R.getSomes({ id: body.id }), ...place(body) },
+  annotations: { type, url, ...Record.getSomes({ id: body.id }), ...place(body) },
 });
 
 /** A report's log line, annotated with the body's fields that say something. */
@@ -350,7 +350,7 @@ const logLine = Match.typeTags<Report>()({
       annotations: {
         type,
         url,
-        ...R.getSomes({ blockedURL, effectiveDirective, disposition, sample }),
+        ...Record.getSomes({ blockedURL, effectiveDirective, disposition, sample }),
         ...place(body),
       },
     };

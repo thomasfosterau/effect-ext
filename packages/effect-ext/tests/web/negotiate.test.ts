@@ -13,7 +13,7 @@
  * fixed fixture list.
  */
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import type { MimeType } from "@thomasfosterau/effect-ext/Mime";
@@ -106,31 +106,31 @@ const write = (method: string, path: string, contentType?: string): Request =>
 const negotiate = (request: Request): Negotiation => negotiateWebRequest(request, options);
 
 /** Assert a verdict is the fall-through (serve the default, HTML). */
-const expectFallthrough = (n: Negotiation): void => {
-  expect(n._tag).toBe("Fallback");
+const expectFallthrough = (node: Negotiation): void => {
+  expect(node._tag).toBe("Fallback");
 };
 
 const expectHtmlFallthrough = expectFallthrough;
 
 /** Assert a verdict selects exactly this representation. */
-const expectSelected = (n: Negotiation, representation: Representation): void => {
-  expect(n._tag).toBe("Selected");
-  expect(Negotiation.$is("Selected")(n) && n.representation === representation).toBe(true);
+const expectSelected = (node: Negotiation, representation: Representation): void => {
+  expect(node._tag).toBe("Selected");
+  expect(Negotiation.$is("Selected")(node) && node.representation === representation).toBe(true);
 };
 
 /** Assert a verdict dispatches to the JSON API. */
-const expectWriteDispatch = (n: Negotiation): void => expectSelected(n, jsonApi);
+const expectWriteDispatch = (node: Negotiation): void => expectSelected(node, jsonApi);
 const expectDispatch = expectWriteDispatch;
 
 /** Assert a verdict serves the Markdown representation. */
-const expectMarkdown = (n: Negotiation): void => expectSelected(n, markdown);
+const expectMarkdown = (node: Negotiation): void => expectSelected(node, markdown);
 
 /** Assert a verdict is the given refusal, carrying the JSON API representation. */
-const expectRefusal = (n: Negotiation, tag: "NotAcceptable" | "UnsupportedMediaType"): void => {
-  expect(n._tag).toBe(tag);
+const expectRefusal = (node: Negotiation, tag: "NotAcceptable" | "UnsupportedMediaType"): void => {
+  expect(node._tag).toBe(tag);
   expect(
-    (Negotiation.$is("NotAcceptable")(n) || Negotiation.$is("UnsupportedMediaType")(n)) &&
-      n.representation === jsonApi,
+    (Negotiation.$is("NotAcceptable")(node) || Negotiation.$is("UnsupportedMediaType")(node)) &&
+      node.representation === jsonApi,
   ).toBe(true);
 };
 const expectWriteRefusal = expectRefusal;
@@ -213,11 +213,11 @@ describe("negotiateRepresentation — reads (Accept)", () => {
   });
 
   it("normalizes distinct browser Accept strings to one cache-key token", () => {
-    const a = negotiate(get("/posts", "text/html,*/*;q=0.8"));
-    const b = negotiate(get("/posts", "text/html,application/xml;q=0.9"));
-    expectHtmlFallthrough(a);
-    expectHtmlFallthrough(b);
-    expect(b._tag).toBe(a._tag);
+    const firstNegotiateResult = negotiate(get("/posts", "text/html,*/*;q=0.8"));
+    const secondNegotiateResult = negotiate(get("/posts", "text/html,application/xml;q=0.9"));
+    expectHtmlFallthrough(firstNegotiateResult);
+    expectHtmlFallthrough(secondNegotiateResult);
+    expect(secondNegotiateResult._tag).toBe(firstNegotiateResult._tag);
   });
 
   it("never matches application/json or the wildcard range", () => {
@@ -262,8 +262,8 @@ describe("negotiateRepresentation — reads (Accept)", () => {
   });
 
   it("treats a q=0 clean instance as a refusal (HTML), not a §6 parameterisation (406)", () => {
-    const n = negotiate(get("/posts", `${JSONAPI_MEDIA_TYPE};q=0, text/html`));
-    expectHtmlFallthrough(n);
+    const negotiateResult = negotiate(get("/posts", `${JSONAPI_MEDIA_TYPE};q=0, text/html`));
+    expectHtmlFallthrough(negotiateResult);
   });
 });
 
@@ -305,12 +305,12 @@ describe("negotiateRepresentation — writes (Content-Type)", () => {
 describe("isUnsafeMethod", () => {
   it("treats every method but the four safe ones as unsafe, case-sensitively", () => {
     expect(
-      Arr.map(
+      Array.map(
         ["POST", "PUT", "PATCH", "DELETE", "PROPFIND", "PURGE", "get", "Head"],
         isUnsafeMethod,
       ),
     ).toEqual([true, true, true, true, true, true, true, true]);
-    expect(Arr.map(["GET", "HEAD", "OPTIONS", "TRACE"], isUnsafeMethod)).toEqual([
+    expect(Array.map(["GET", "HEAD", "OPTIONS", "TRACE"], isUnsafeMethod)).toEqual([
       false,
       false,
       false,
@@ -400,12 +400,14 @@ describe("Markdown negotiation (DISC-009)", () => {
     expectHtmlFallthrough(html);
     expectMarkdown(md);
     expectDispatch(api);
-    expect(Arr.dedupe([html._tag, md._tag, api._tag])).toHaveLength(2);
+    expect(Array.dedupe([html._tag, md._tag, api._tag])).toHaveLength(2);
   });
 
   it("falls through to HTML for a browser Accept (html outranks markdown)", () => {
-    const n = negotiate(get(`/posts/${UUID}`, "text/html,application/xhtml+xml,*/*;q=0.8"));
-    expectHtmlFallthrough(n);
+    const negotiateResult = negotiate(
+      get(`/posts/${UUID}`, "text/html,application/xhtml+xml,*/*;q=0.8"),
+    );
+    expectHtmlFallthrough(negotiateResult);
   });
 
   it("falls through to HTML when markdown is offered below html", () => {
@@ -557,14 +559,17 @@ describe("Representation defaults and priority", () => {
   });
 
   it("picks the first write representation whose media type and path match", () => {
-    const a: Representation = { mediaType: "application/json", servesPath: () => false };
-    const b: Representation = { mediaType: "application/json" };
+    const firstRepresentation: Representation = {
+      mediaType: "application/json",
+      servesPath: () => false,
+    };
+    const secondRepresentation: Representation = { mediaType: "application/json" };
     expectSelected(
       negotiateWebRequest(write("PUT", "/x", "application/json"), {
         accept: [],
-        contentType: [a, b],
+        contentType: [firstRepresentation, secondRepresentation],
       }),
-      b,
+      secondRepresentation,
     );
   });
 

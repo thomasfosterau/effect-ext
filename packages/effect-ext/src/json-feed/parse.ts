@@ -7,10 +7,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type { JsonFeed, JsonFeedAttachment, JsonFeedAuthor, JsonFeedItem } from "../JsonFeed.ts";
@@ -73,8 +73,8 @@ const makeReader = (diagnostics: Array<JsonFeedDiagnostic>) => {
   /** A string member; `null` reads as absent, any other non-string is dropped. */
   const string = (members: Members, key: string, path: string): Option.Option<string> => {
     const value = members[key];
-    if (P.isNullish(value)) return Option.none();
-    if (P.isString(value)) return Option.some(value);
+    if (Predicate.isNullish(value)) return Option.none();
+    if (Predicate.isString(value)) return Option.some(value);
     report(`${path}.${key}`, "not a string; ignored");
     return Option.none();
   };
@@ -82,16 +82,17 @@ const makeReader = (diagnostics: Array<JsonFeedDiagnostic>) => {
   /** A finite, non-negative number member. */
   const count = (members: Members, key: string, path: string): Option.Option<number> => {
     const value = members[key];
-    if (P.isNullish(value)) return Option.none();
-    if (P.isNumber(value) && Number.isFinite(value) && value >= 0) return Option.some(value);
+    if (Predicate.isNullish(value)) return Option.none();
+    if (Predicate.isNumber(value) && Number.isFinite(value) && value >= 0)
+      return Option.some(value);
     report(`${path}.${key}`, "not a non-negative number; ignored");
     return Option.none();
   };
 
   const boolean = (members: Members, key: string, path: string): Option.Option<boolean> => {
     const value = members[key];
-    if (P.isNullish(value)) return Option.none();
-    if (P.isBoolean(value)) return Option.some(value);
+    if (Predicate.isNullish(value)) return Option.none();
+    if (Predicate.isBoolean(value)) return Option.some(value);
     report(`${path}.${key}`, "not a boolean; ignored");
     return Option.none();
   };
@@ -104,24 +105,26 @@ const makeReader = (diagnostics: Array<JsonFeedDiagnostic>) => {
     read: (value: unknown, path: string) => Option.Option<A>,
   ): Option.Option<ReadonlyArray<A>> => {
     const value = members[key];
-    if (P.isNullish(value)) return Option.none();
-    if (!Array.isArray(value)) {
+    if (Predicate.isNullish(value)) return Option.none();
+    if (!globalThis.Array.isArray(value)) {
       report(`${path}.${key}`, "not an array; ignored");
       return Option.none();
     }
     return Option.some(
-      Arr.getSomes(Arr.map(value, (element, index) => read(element, `${path}.${key}[${index}]`))),
+      Array.getSomes(
+        Array.map(value, (element, index) => read(element, `${path}.${key}[${index}]`)),
+      ),
     );
   };
 
   const object = (value: unknown, path: string): Option.Option<Members> => {
-    if (P.isObject(value)) return Option.some(value);
+    if (Predicate.isObject(value)) return Option.some(value);
     report(path, "not an object; dropped");
     return Option.none();
   };
 
   const tag = (value: unknown, path: string): Option.Option<string> => {
-    if (P.isString(value)) return Option.some(value);
+    if (Predicate.isString(value)) return Option.some(value);
     report(path, "not a string; dropped");
     return Option.none();
   };
@@ -141,7 +144,7 @@ const makeReader = (diagnostics: Array<JsonFeedDiagnostic>) => {
   /** `authors`, or a JSON Feed 1.0 `author` as a one-element `authors`. */
   const authors = (members: Members, path: string): Option.Option<ReadonlyArray<JsonFeedAuthor>> =>
     Option.orElse(list(members, "authors", path, author), () =>
-      P.isNullish(members["author"])
+      Predicate.isNullish(members["author"])
         ? Option.none()
         : Option.map(author(members["author"], `${path}.author`), (one) => [one]),
     );
@@ -168,13 +171,13 @@ const makeReader = (diagnostics: Array<JsonFeedDiagnostic>) => {
   /** An item's `id`: a string, a number as its decimal string, else the item's `url`. */
   const id = (members: Members, path: string): Option.Option<string> => {
     const value = members["id"];
-    if (P.isString(value) && value !== "") return Option.some(value);
-    if (P.isNumber(value) && Number.isFinite(value)) {
+    if (Predicate.isString(value) && value !== "") return Option.some(value);
+    if (Predicate.isNumber(value) && Number.isFinite(value)) {
       report(`${path}.id`, "a number; read as its string");
       return Option.some(String(value));
     }
     const url = members["url"];
-    if (P.isString(url) && url !== "") {
+    if (Predicate.isString(url) && url !== "") {
       report(`${path}.id`, "missing or invalid; the item's url used instead");
       return Option.some(url);
     }
@@ -249,11 +252,11 @@ const parseError = (reason: JsonFeedParseError["reason"], message: string): Json
 export const decodeJsonFeed = (
   input: unknown,
 ): Result.Result<ParsedJsonFeed, JsonFeedParseError> => {
-  if (!P.isObject(input)) {
+  if (!Predicate.isObject(input)) {
     return Result.fail(parseError("NotAnObject", "A JSON Feed is a JSON object"));
   }
   const version = input["version"];
-  if (!P.isString(version) || !VERSION.test(version)) {
+  if (!Predicate.isString(version) || !VERSION.test(version)) {
     return Result.fail(
       parseError("NotAJsonFeed", "No https://jsonfeed.org/version/… version: not a JSON Feed"),
     );

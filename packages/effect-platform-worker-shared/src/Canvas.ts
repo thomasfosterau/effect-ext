@@ -10,12 +10,12 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import type * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -163,7 +163,7 @@ const isMissing = (contextId: "2d" | "webgl2"): boolean =>
   );
 
 const isLost = (context: Context2D | WebGL2RenderingContext): boolean =>
-  P.hasProperty(context, "isContextLost") && context.isContextLost();
+  Predicate.hasProperty(context, "isContextLost") && context.isContextLost();
 
 const contextOf = <A extends Context2D | WebGL2RenderingContext>(
   contextId: "2d" | "webgl2",
@@ -171,7 +171,7 @@ const contextOf = <A extends Context2D | WebGL2RenderingContext>(
 ): Effect.Effect<A, CanvasError> => {
   const fail = failure(contextId);
   return attempt(contextId, read).pipe(
-    Effect.filterOrFail(P.isNotNull, () =>
+    Effect.filterOrFail(Predicate.isNotNull, () =>
       fail(isMissing(contextId) ? "Unsupported" : "ContextTaken"),
     ),
     Effect.filterOrFail(
@@ -260,7 +260,7 @@ const listenLoss = (
   onLoss: (type: "lost" | "restored") => void,
 ): Effect.Effect<Effect.Effect<void>> =>
   Effect.sync(() => {
-    const listeners = Arr.map(LOSS_TYPES, (type) => {
+    const listeners = Array.map(LOSS_TYPES, (type) => {
       const listener = (event: Event): void => {
         if (type === "webglcontextlost") event.preventDefault();
         onLoss(LOSS_EVENTS[type]);
@@ -269,7 +269,7 @@ const listenLoss = (
       return { type, listener };
     });
     return Effect.sync(() =>
-      Arr.forEach(listeners, ({ type, listener }) => canvas.removeEventListener(type, listener)),
+      Array.forEach(listeners, ({ type, listener }) => canvas.removeEventListener(type, listener)),
     );
   });
 
@@ -362,7 +362,7 @@ export const untilLost =
       ),
     );
 
-const isContextLost = P.compose(
+const isContextLost = Predicate.compose(
   Schema.is(CanvasError),
   (error: CanvasError): error is CanvasError => error.reason === "ContextLost",
 );

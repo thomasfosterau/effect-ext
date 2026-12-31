@@ -13,16 +13,16 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Order from "effect/Order";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { Metric, Ranking, Threshold } from "../../../src/evals/index.ts";
 
 /** Two relevant documents, graded 3 and 1, in a five-document corpus. */
-const evidence = (ranked: ReadonlyArray<string>, k = 5): Ranking.Evidence => ({
+const evidence = (ranked: ReadonlyArray<string>, position = 5): Ranking.Evidence => ({
   ranked,
   relevant: { a: 3, b: 1 },
-  k,
+  k: position,
 });
 
 describe("Ranking.ndcg", () => {
@@ -114,12 +114,9 @@ describe("Ranking.mrr", () => {
 
 describe("Ranking.scoreCase", () => {
   it("keys every score by metric and cutoff, so two page sizes never share a column", () => {
-    expect(Arr.sort(R.keys(Ranking.scoreCase(evidence(["a", "b"], 10))), Order.String)).toEqual([
-      "mrr@10",
-      "ndcg@10",
-      "precision@10",
-      "recall@10",
-    ]);
+    expect(
+      Array.sort(Record.keys(Ranking.scoreCase(evidence(["a", "b"], 10))), Order.String),
+    ).toEqual(["mrr@10", "ndcg@10", "precision@10", "recall@10"]);
     expect(Ranking.metricKey("ndcg", 20)).toBe("ndcg@20");
   });
 

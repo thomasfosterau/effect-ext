@@ -1,8 +1,8 @@
 /** The Trusted Types contract, held by the double, and what an agent without them does. */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import { TrustedTypes } from "@thomasfosterau/effect-platform-browser";
 import { TestTrustedTypes } from "@thomasfosterau/effect-platform-browser/BrowserTesting";
 import { trustedTypesContract } from "./contract/TrustedTypes.contract.ts";
@@ -15,7 +15,7 @@ trustedTypesContract("double", TestTrustedTypes.layer({ allowed: ["a"] }), () =>
     },
     // An element keeps the text of what it is given.
     set innerHTML(value) {
-      held.html = Arr.join([value], "");
+      held.html = Array.join([value], "");
     },
   };
 });
@@ -59,7 +59,7 @@ describe("TrustedTypes", () => {
     Effect.gen(function* () {
       const policy = yield* TrustedTypes.policy("any", RULES);
       const value = yield* TrustedTypes.html(policy, "hi");
-      expect(P.isString(value) ? "a plain string" : value.toJSON()).toBe("HI");
+      expect(Predicate.isString(value) ? "a plain string" : value.toJSON()).toBe("HI");
     }).pipe(Effect.provide(TestTrustedTypes.layer())),
   );
 });

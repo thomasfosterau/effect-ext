@@ -16,7 +16,7 @@
  * @copyright Thomas Foster
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -24,7 +24,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Random from "effect/Random";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -246,7 +246,9 @@ const jsonAs =
   (response: HttpClientResponse.HttpClientResponse): Effect.Effect<A, AiError.AiError> =>
     response.json.pipe(
       Effect.flatMap((body) =>
-        Schema.decodeUnknownEffect(schema)(P.hasProperty(body, "result") ? body.result : body),
+        Schema.decodeUnknownEffect(schema)(
+          Predicate.hasProperty(body, "result") ? body.result : body,
+        ),
       ),
       Effect.catchTags({
         HttpClientError: (error: HttpClientError.HttpClientError) =>
@@ -315,7 +317,7 @@ export const embeddingLayer = ({
         run({ model, input: { ...input, text: inputs }, method: "embedMany" }).pipe(
           Effect.flatMap(jsonAs(Embeddings, "embedMany")),
           Effect.map(({ data }) => ({
-            results: Arr.map(data, (vector) => [...vector]),
+            results: Array.map(data, (vector) => [...vector]),
             usage: { inputTokens: undefined },
           })),
         ),
@@ -357,13 +359,14 @@ export const rerankerLayer = ({
             input: {
               ...input,
               query,
-              contexts: Arr.map(documents, (text) => ({ text })),
+              contexts: Array.map(documents, (text) => ({ text })),
               ...fields({ top_k: topN }),
             },
             method: "rerank",
           }).pipe(Effect.flatMap(jsonAs(Ranking, "rerank")), withMetadata);
+
           return {
-            results: Arr.map(ranking.response, ({ id, score }) => ({
+            results: Array.map(ranking.response, ({ id, score }) => ({
               index: id,
               relevanceScore: score,
             })),
@@ -416,8 +419,8 @@ const Transcript = Schema.Struct({
 type Transcript = typeof Transcript.Type;
 
 const toSegments = ({ segments }: Transcript): ReadonlyArray<TranscriptionModel.Segment> =>
-  Arr.getSomes(
-    Arr.map(segments ?? [], ({ text, start, end }) =>
+  Array.getSomes(
+    Array.map(segments ?? [], ({ text, start, end }) =>
       Option.map(
         Option.all({ start: Option.fromNullishOr(start), end: Option.fromNullishOr(end) }),
         (offsets) => ({
@@ -432,8 +435,8 @@ const toSegments = ({ segments }: Transcript): ReadonlyArray<TranscriptionModel.
 /** The recording as base64, which is how the model takes it. */
 const audioOf = ({ data }: TranscriptionModel.Recording): Effect.Effect<string, AiError.AiError> =>
   Match.value(data).pipe(
-    Match.when(P.isString, (text) => Effect.succeed(text)),
-    Match.when(P.isUint8Array, (bytes) => Effect.succeed(Base64.encode(bytes))),
+    Match.when(Predicate.isString, (text) => Effect.succeed(text)),
+    Match.when(Predicate.isUint8Array, (bytes) => Effect.succeed(Base64.encode(bytes))),
     Match.orElse(() =>
       Effect.fail(
         failure(
@@ -470,6 +473,7 @@ export const transcriptionLayer = ({
             input: { ...input, audio, ...fields({ language: options.language }) },
             method: "transcribe",
           }).pipe(Effect.flatMap(jsonAs(Transcript, "transcribe")), withMetadata);
+
           const duration = Option.map(
             Option.fromNullishOr(transcript.transcription_info?.duration),
             Duration.seconds,
@@ -483,7 +487,7 @@ export const transcriptionLayer = ({
             ...optionalField("duration", duration),
             ...optionalField(
               "segments",
-              Option.liftPredicate(toSegments(transcript), Arr.isReadonlyArrayNonEmpty),
+              Option.liftPredicate(toSegments(transcript), Array.isReadonlyArrayNonEmpty),
             ),
             ...optionalField(
               "usage",
@@ -593,6 +597,7 @@ export const speechLayer = ({
             ),
             withMetadata,
           );
+
           return {
             audio,
             mediaType: Option.getOrElse(
@@ -657,6 +662,7 @@ const imageOf = (
         new AiError.InvalidOutputError({ description: "Workers AI returned no image" }),
       ),
     );
+
     return { data, mediaType };
   });
 
@@ -703,9 +709,9 @@ export const imageLayer = ({ model = FLUX_SCHNELL, input }: ImageOptions = {}): 
             count > 1 ? count : 0,
           );
           const [images, metadata] = yield* Effect.forEach(
-            Arr.match(seeds, {
+            Array.match(seeds, {
               onEmpty: () => [{}],
-              onNonEmpty: (several) => Arr.map(several, (seed) => ({ seed })),
+              onNonEmpty: (several) => Array.map(several, (seed) => ({ seed })),
             }),
             (seed) =>
               run({
@@ -720,6 +726,7 @@ export const imageLayer = ({ model = FLUX_SCHNELL, input }: ImageOptions = {}): 
               }).pipe(Effect.flatMap(imageOf)),
             { concurrency: "unbounded" },
           ).pipe(withMetadata);
+
           return {
             images,
             usage: { inputTokens: undefined },

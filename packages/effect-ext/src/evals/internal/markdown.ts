@@ -1,8 +1,8 @@
 /** Suite results and a baseline comparison as GitHub-flavoured Markdown. Not part of the public API. */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import type * as Baseline from "../Baseline.ts";
 import * as Result from "../Result.ts";
 import * as Usage from "../Usage.ts";
@@ -24,9 +24,9 @@ const table = (
   head: ReadonlyArray<string>,
   rows: ReadonlyArray<ReadonlyArray<string>>,
 ): ReadonlyArray<string> =>
-  Arr.isReadonlyArrayEmpty(rows)
+  Array.isReadonlyArrayEmpty(rows)
     ? []
-    : ["", row(head), row(Arr.map(head, () => "---")), ...Arr.map(rows, row)];
+    : ["", row(head), row(Array.map(head, () => "---")), ...Array.map(rows, row)];
 
 const icon = (passed: boolean): string => (passed ? "✅" : "❌");
 
@@ -36,19 +36,19 @@ const score = (value: Option.Option<number>): string =>
 const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 const failedCases = (result: Result.SuiteResult): ReadonlyArray<string> => {
-  const rows = Arr.flatMap(
-    Arr.filter(result.cases, (caseResult) => !caseResult.passed),
+  const rows = Array.flatMap(
+    Array.filter(result.cases, (caseResult) => !caseResult.passed),
     (caseResult: Result.CaseResult): ReadonlyArray<ReadonlyArray<string>> => {
       const label = escapeMarkdown(caseLabel(caseResult));
       return [
-        ...Arr.map(caseResult.taskFailures, (failure) => [
+        ...Array.map(caseResult.taskFailures, (failure) => [
           label,
           `task, trial ${failure.trial}`,
           "none",
           escapeMarkdown(String(failure.error)),
         ]),
-        ...Arr.map(
-          Arr.filter(caseResult.metrics, (metric) => !metric.passed),
+        ...Array.map(
+          Array.filter(caseResult.metrics, (metric) => !metric.passed),
           (metric) => [
             label,
             escapeMarkdown(metric.metric),
@@ -59,7 +59,7 @@ const failedCases = (result: Result.SuiteResult): ReadonlyArray<string> => {
       ];
     },
   );
-  return Arr.isReadonlyArrayEmpty(rows)
+  return Array.isReadonlyArrayEmpty(rows)
     ? []
     : [
         "",
@@ -71,19 +71,19 @@ const failedCases = (result: Result.SuiteResult): ReadonlyArray<string> => {
 };
 
 const renderSuite = (result: Result.SuiteResult): ReadonlyArray<string> => {
-  const passed = Arr.countBy(result.cases, (caseResult) => caseResult.passed);
+  const passed = Array.countBy(result.cases, (caseResult) => caseResult.passed);
   return [
     "",
     `### ${icon(result.passed)} ${escapeMarkdown(result.suite)}`,
     "",
     `${passed} of ${plural(result.cases.length, "case")} passed in ${(result.durationMillis / 1000).toFixed(1)} s.${
-      R.isEmptyReadonlyRecord(result.usage.models)
+      Record.isEmptyReadonlyRecord(result.usage.models)
         ? ""
         : ` Tokens: ${escapeMarkdown(Usage.format(result.usage))}.`
     }`,
     ...table(
       ["Metric", "Mean", "Cases"],
-      Arr.map(R.toEntries(Result.aggregate(result).metrics), ([metric, aggregate]) => [
+      Array.map(Record.toEntries(Result.aggregate(result).metrics), ([metric, aggregate]) => [
         escapeMarkdown(metric),
         aggregate.mean.toFixed(3),
         String(aggregate.cases),
@@ -100,7 +100,7 @@ const renderComparison = (comparison: Baseline.Comparison): ReadonlyArray<string
   `${plural(comparison.comparedCases, "case")} compared, ${comparison.newCases} new, ${comparison.missingCases} missing.`,
   ...table(
     ["Suite", "Metric", "Baseline", "Now", "Change"],
-    Arr.map(comparison.metrics, (metric) => [
+    Array.map(comparison.metrics, (metric) => [
       escapeMarkdown(metric.suite),
       escapeMarkdown(metric.metric),
       score(metric.baseline),
@@ -110,8 +110,8 @@ const renderComparison = (comparison: Baseline.Comparison): ReadonlyArray<string
   ),
   ...table(
     ["Regressed case", "Metric", "Baseline", "Now", "Newly failing"],
-    Arr.flatMap(comparison.metrics, (metric) =>
-      Arr.map(metric.regressions, (regression) => [
+    Array.flatMap(comparison.metrics, (metric) =>
+      Array.map(metric.regressions, (regression) => [
         escapeMarkdown(regression.label),
         escapeMarkdown(metric.metric),
         score(regression.baseline),
@@ -122,7 +122,7 @@ const renderComparison = (comparison: Baseline.Comparison): ReadonlyArray<string
   ),
   ...table(
     ["Suite", "Case whose task newly fails"],
-    Arr.map(comparison.taskRegressions, (found) => [
+    Array.map(comparison.taskRegressions, (found) => [
       escapeMarkdown(found.suite),
       escapeMarkdown(found.label),
     ]),
@@ -138,10 +138,10 @@ export const renderMarkdown = (
 ): string =>
   [
     "## Evals",
-    ...Arr.flatMap(results, renderSuite),
+    ...Array.flatMap(results, renderSuite),
     ...table(
       ["File", "Outcome", "Reason"],
-      Arr.map(options.files ?? [], (file) => [
+      Array.map(options.files ?? [], (file) => [
         escapeMarkdown(file.file),
         file.outcome === "error" ? "did not run" : "skipped",
         escapeMarkdown(file.message),

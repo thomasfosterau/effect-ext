@@ -13,11 +13,11 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -93,7 +93,7 @@ export class MessagingError extends Schema.TaggedError<
 }
 
 const isDataCloneError = (cause: unknown): boolean =>
-  P.hasProperty(cause, "name") && cause.name === "DataCloneError";
+  Predicate.hasProperty(cause, "name") && cause.name === "DataCloneError";
 
 /**
  * One side of a conversation: what it sends and what it receives.
@@ -131,7 +131,7 @@ const post = (
 const forwardData =
   (queue: Queue.Queue<unknown, Cause.Done>) =>
   (event: unknown): void => {
-    Queue.offerUnsafe(queue, P.hasProperty(event, "data") ? event.data : undefined);
+    Queue.offerUnsafe(queue, Predicate.hasProperty(event, "data") ? event.data : undefined);
   };
 
 /** A `messageerror` listener that offers the marker the stream drops. */
@@ -159,6 +159,7 @@ const listen = Effect.fnUntraced(function* (port: PortLike) {
         Queue.endUnsafe(queue);
       }),
   );
+
   return Stream.fromQueue(queue).pipe(
     Stream.tap((message) =>
       message === messageErrorMarker
@@ -217,7 +218,7 @@ export interface RawEndpoint {
  */
 export const raw = (port: PortLike): RawEndpoint => ({
   send: (message) => post(port, message, []),
-  sendTransfer: (message, transfer) => post(port, message, Arr.fromIterable(transfer)),
+  sendTransfer: (message, transfer) => post(port, message, Array.fromIterable(transfer)),
   subscribe: listen(port),
   messages: Stream.unwrap(listen(port)),
 });

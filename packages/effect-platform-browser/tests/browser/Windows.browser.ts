@@ -18,6 +18,7 @@ windowsContract(
     const frame = yield* Windows.frame("about:blank", document.body, {
       srcdoc: `<script type="module" src="${script}"></script>`,
     });
+
     return {
       self: window,
       origin: location.origin,

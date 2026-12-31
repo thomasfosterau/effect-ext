@@ -11,14 +11,14 @@
 
 import { describe, expect, it } from "vite-plus/test";
 import { pipe } from "effect/Function";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Chunk from "effect/Chunk";
 import * as DateTime from "effect/DateTime";
 import * as Exit from "effect/Exit";
-import * as It from "effect/Iterable";
+import * as Iterable from "effect/Iterable";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as fc from "fast-check";
 import { Edtf, Query } from "@thomasfosterau/effect-ext";
@@ -60,82 +60,91 @@ const di: Person = {
 };
 const people = [ada, bo, cy, di];
 
-const p = Query.fields<Person>();
-const names = (rows: ReadonlyArray<Person>) => Arr.map(rows, (row) => row.name);
+const firstFields = Query.fields<Person>();
+const names = (rows: ReadonlyArray<Person>) => Array.map(rows, (row) => row.name);
 const filtered = (filter: Query.Filter<Person>) =>
   names(Query.run(Query.where(Query.make<Person>(), filter), people));
 
 describe("combinators", () => {
   it("and drops All, flattens nested Ands and unwraps a single child", () => {
-    const a = p.gt("age", 1);
-    const b = p.lt("age", 50);
+    const firstFilter = firstFields.gt("age", 1);
+    const secondFilter = firstFields.lt("age", 50);
     expect(Query.and()).toStrictEqual(Query.all);
-    expect(Query.and(Query.all, a)).toStrictEqual(a);
-    expect(Query.and(Query.and(a, b), a)).toStrictEqual({ _tag: "And", filters: [a, b, a] });
+    expect(Query.and(Query.all, firstFilter)).toStrictEqual(firstFilter);
+    expect(Query.and(Query.and(firstFilter, secondFilter), firstFilter)).toStrictEqual({
+      _tag: "And",
+      filters: [firstFilter, secondFilter, firstFilter],
+    });
   });
 
   it("or flattens nested Ors; or() matches nothing", () => {
-    const a = p.eq("name", "Ada");
-    const b = p.eq("name", "Bo");
-    expect(Query.or(a)).toStrictEqual(a);
-    expect(Query.or(Query.or(a, b), a)).toStrictEqual({ _tag: "Or", filters: [a, b, a] });
+    const firstFilter = firstFields.eq("name", "Ada");
+    const secondFilter = firstFields.eq("name", "Bo");
+    expect(Query.or(firstFilter)).toStrictEqual(firstFilter);
+    expect(Query.or(Query.or(firstFilter, secondFilter), firstFilter)).toStrictEqual({
+      _tag: "Or",
+      filters: [firstFilter, secondFilter, firstFilter],
+    });
     expect(filtered(Query.or())).toStrictEqual([]);
   });
 
   it("not removes a double negation", () => {
-    const a = p.eq("name", "Ada");
-    expect(Query.not(Query.not(a))).toStrictEqual(a);
-    expect(filtered(Query.not(a))).toStrictEqual(["Bo", "Cy", "Di"]);
+    const filter = firstFields.eq("name", "Ada");
+    expect(Query.not(Query.not(filter))).toStrictEqual(filter);
+    expect(filtered(Query.not(filter))).toStrictEqual(["Bo", "Cy", "Di"]);
   });
 
   it("where ands onto the existing filter", () => {
-    const q = pipe(
+    const query = pipe(
       Query.make<Person>(),
-      Query.where(p.gte("age", 18)),
-      Query.where(p.lt("age", 50)),
+      Query.where(firstFields.gte("age", 18)),
+      Query.where(firstFields.lt("age", 50)),
     );
-    expect(names(Query.run(q, people))).toStrictEqual(["Ada", "Di"]);
+    expect(names(Query.run(query, people))).toStrictEqual(["Ada", "Di"]);
   });
 });
 
 describe("evaluation", () => {
   it("compares numbers with every ordering operator", () => {
-    expect(filtered(p.eq("age", 36))).toStrictEqual(["Ada", "Di"]);
-    expect(filtered(p.ne("age", 36))).toStrictEqual(["Bo", "Cy"]);
-    expect(filtered(p.lt("age", 36))).toStrictEqual(["Bo"]);
-    expect(filtered(p.lte("age", 36))).toStrictEqual(["Ada", "Bo", "Di"]);
-    expect(filtered(p.gt("age", 36))).toStrictEqual(["Cy"]);
-    expect(filtered(p.gte("age", 36))).toStrictEqual(["Ada", "Cy", "Di"]);
+    expect(filtered(firstFields.eq("age", 36))).toStrictEqual(["Ada", "Di"]);
+    expect(filtered(firstFields.ne("age", 36))).toStrictEqual(["Bo", "Cy"]);
+    expect(filtered(firstFields.lt("age", 36))).toStrictEqual(["Bo"]);
+    expect(filtered(firstFields.lte("age", 36))).toStrictEqual(["Ada", "Bo", "Di"]);
+    expect(filtered(firstFields.gt("age", 36))).toStrictEqual(["Cy"]);
+    expect(filtered(firstFields.gte("age", 36))).toStrictEqual(["Ada", "Cy", "Di"]);
   });
 
   it("matches membership with oneOf, by Equal.equals", () => {
-    expect(filtered(p.oneOf("name", ["Bo", "Cy", "Zed"]))).toStrictEqual(["Bo", "Cy"]);
-    expect(filtered(p.oneOf("name", []))).toStrictEqual([]);
-    expect(filtered(p.oneOf("nickname", ["Prof", "Zed"]))).toStrictEqual(["Cy"]);
+    expect(filtered(firstFields.oneOf("name", ["Bo", "Cy", "Zed"]))).toStrictEqual(["Bo", "Cy"]);
+    expect(filtered(firstFields.oneOf("name", []))).toStrictEqual([]);
+    expect(filtered(firstFields.oneOf("nickname", ["Prof", "Zed"]))).toStrictEqual(["Cy"]);
   });
 
   it("tests text, looking inside an Option and skipping None", () => {
-    expect(filtered(p.contains("name", "y"))).toStrictEqual(["Cy"]);
-    expect(filtered(p.startsWith("nickname", "Co"))).toStrictEqual(["Ada"]);
-    expect(filtered(p.endsWith("nickname", "f"))).toStrictEqual(["Cy"]);
+    expect(filtered(firstFields.contains("name", "y"))).toStrictEqual(["Cy"]);
+    expect(filtered(firstFields.startsWith("nickname", "Co"))).toStrictEqual(["Ada"]);
+    expect(filtered(firstFields.endsWith("nickname", "f"))).toStrictEqual(["Cy"]);
   });
 
   it("compares an Option field by its inner value, as SQL compares a nullable column", () => {
-    expect(filtered(p.gte("nickname", "P"))).toStrictEqual(["Cy"]);
-    expect(filtered(p.lt("nickname", "zzz"))).toStrictEqual(["Ada", "Cy"]);
-    expect(filtered(p.eq("nickname", "Prof"))).toStrictEqual(["Cy"]);
+    expect(filtered(firstFields.gte("nickname", "P"))).toStrictEqual(["Cy"]);
+    expect(filtered(firstFields.lt("nickname", "zzz"))).toStrictEqual(["Ada", "Cy"]);
+    expect(filtered(firstFields.eq("nickname", "Prof"))).toStrictEqual(["Cy"]);
     // None is NULL: not even `ne` matches it.
-    expect(filtered(p.ne("nickname", "Prof"))).toStrictEqual(["Ada"]);
+    expect(filtered(firstFields.ne("nickname", "Prof"))).toStrictEqual(["Ada"]);
   });
 
   it("tests presence with isSome / isNone", () => {
-    expect(filtered(p.isSome("nickname"))).toStrictEqual(["Ada", "Cy"]);
-    expect(filtered(p.isNone("nickname"))).toStrictEqual(["Bo", "Di"]);
+    expect(filtered(firstFields.isSome("nickname"))).toStrictEqual(["Ada", "Cy"]);
+    expect(filtered(firstFields.isNone("nickname"))).toStrictEqual(["Bo", "Di"]);
   });
 
   it("orders and equates DateTimes", () => {
-    expect(filtered(p.gte("joined", at("2022-01-01T00:00:00Z")))).toStrictEqual(["Bo", "Di"]);
-    expect(filtered(p.eq("joined", at("2020-01-01T00:00:00Z")))).toStrictEqual(["Ada"]);
+    expect(filtered(firstFields.gte("joined", at("2022-01-01T00:00:00Z")))).toStrictEqual([
+      "Bo",
+      "Di",
+    ]);
+    expect(filtered(firstFields.eq("joined", at("2020-01-01T00:00:00Z")))).toStrictEqual(["Ada"]);
   });
 
   it("orders and equates bigints and booleans", () => {
@@ -143,16 +152,16 @@ describe("evaluation", () => {
       readonly big: bigint;
       readonly flag: boolean;
     }
-    const r = Query.fields<Row>();
+    const fields = Query.fields<Row>();
     const rows: ReadonlyArray<Row> = [
       { big: 1n, flag: false },
       { big: 5n, flag: true },
     ];
     const count = (filter: Query.Filter<Row>) =>
       Query.run(Query.where(Query.make<Row>(), filter), rows).length;
-    expect(count(r.eq("big", 5n))).toBe(1);
-    expect(count(r.gte("big", 1n))).toBe(2);
-    expect(count(r.gt("flag", false))).toBe(1);
+    expect(count(fields.eq("big", 5n))).toBe(1);
+    expect(count(fields.gte("big", 1n))).toBe(2);
+    expect(count(fields.gt("flag", false))).toBe(1);
   });
 
   it("never matches an ordering between different kinds, or a missing field", () => {
@@ -183,7 +192,7 @@ describe("evaluation", () => {
       value: Object,
     };
     expect(filtered(viaPrototype)).toStrictEqual([]);
-    expect(Query.toPredicate(p.eq("age", 1))(Object.create({ age: 1 }))).toBe(false);
+    expect(Query.toPredicate(firstFields.eq("age", 1))(Object.create({ age: 1 }))).toBe(false);
   });
 });
 
@@ -219,34 +228,37 @@ const concepts: ReadonlyArray<Concept> = [
     broader: Option.some("cat"),
   },
 ];
-const c = Query.fields<Concept>();
-const n = Query.fields<Note>();
+const secondFields = Query.fields<Concept>();
+const thirdFields = Query.fields<Note>();
 const narrower: Query.Resolver = (relationship, record) =>
   relationship === "narrower"
-    ? Arr.filter(concepts, (each) =>
-        Option.exists(each.broader, (id) => P.hasProperty(record, "id") && record.id === id),
+    ? Array.filter(concepts, (each) =>
+        Option.exists(
+          each.broader,
+          (id) => Predicate.hasProperty(record, "id") && record.id === id,
+        ),
       )
     : Query.embedded(relationship, record);
 const narrowerThan = (filter: Query.Filter<Concept>) => Query.exists("narrower", filter);
 const ids = (filter: Query.Filter<Concept>) =>
-  Arr.map(
+  Array.map(
     Query.run(Query.where(Query.make<Concept>(), filter), concepts, { resolve: narrower }),
     (concept) => concept.id,
   );
 
 describe("paths and relationships", () => {
   it("reads a dotted path through nested structs and Options", () => {
-    expect(ids(c.eq("label.en", "Cat"))).toStrictEqual(["cat"]);
-    expect(ids(c.startsWith("label.alt.en", "Fel"))).toStrictEqual(["cat"]);
+    expect(ids(secondFields.eq("label.en", "Cat"))).toStrictEqual(["cat"]);
+    expect(ids(secondFields.startsWith("label.alt.en", "Fel"))).toStrictEqual(["cat"]);
     // A None on the way is NULL: nothing matches, not even `ne`.
-    expect(ids(c.ne("label.alt.en", "Feline"))).toStrictEqual([]);
-    expect(ids(c.isSome("label.alt"))).toStrictEqual(["cat"]);
-    expect(ids(c.oneOf("label.en", ["Cat", "Kitten"]))).toStrictEqual(["cat", "kitten"]);
+    expect(ids(secondFields.ne("label.alt.en", "Feline"))).toStrictEqual([]);
+    expect(ids(secondFields.isSome("label.alt"))).toStrictEqual(["cat"]);
+    expect(ids(secondFields.oneOf("label.en", ["Cat", "Kitten"]))).toStrictEqual(["cat", "kitten"]);
   });
 
   it("sorts by a dotted path", () => {
-    const q = pipe(Query.make<Concept>(), Query.orderBy(c.desc("label.en")));
-    expect(Arr.map(Query.run(q, concepts), (concept) => concept.id)).toStrictEqual([
+    const query = pipe(Query.make<Concept>(), Query.orderBy(secondFields.desc("label.en")));
+    expect(Array.map(Query.run(query, concepts), (concept) => concept.id)).toStrictEqual([
       "kitten",
       "cat",
       "animal",
@@ -254,38 +266,42 @@ describe("paths and relationships", () => {
   });
 
   it("matches Exists over embedded records when any one of them matches", () => {
-    expect(ids(c.exists("notes", n.contains("text", "cat")))).toStrictEqual(["kitten"]);
-    expect(ids(c.exists("notes", Query.all))).toStrictEqual(["animal", "kitten"]);
-    expect(ids(Query.not(c.exists("notes", Query.all)))).toStrictEqual(["cat"]);
-    expect(ids(c.exists("notes", n.eq("author.name", "Ada")))).toStrictEqual(["animal"]);
+    expect(ids(secondFields.exists("notes", thirdFields.contains("text", "cat")))).toStrictEqual([
+      "kitten",
+    ]);
+    expect(ids(secondFields.exists("notes", Query.all))).toStrictEqual(["animal", "kitten"]);
+    expect(ids(Query.not(secondFields.exists("notes", Query.all)))).toStrictEqual(["cat"]);
+    expect(ids(secondFields.exists("notes", thirdFields.eq("author.name", "Ada")))).toStrictEqual([
+      "animal",
+    ]);
   });
 
   it("reads an embedded Option or struct as at most one related record", () => {
     const label = Query.fields<Concept["label"]>();
     const alt = Query.fields<{ readonly en: string }>();
-    expect(ids(c.exists("label", label.exists("alt", alt.eq("en", "Feline"))))).toStrictEqual([
-      "cat",
-    ]);
+    expect(
+      ids(secondFields.exists("label", label.exists("alt", alt.eq("en", "Feline")))),
+    ).toStrictEqual(["cat"]);
     expect(ids(Query.exists("missing", Query.all))).toStrictEqual([]);
   });
 
   it("finds related records through a resolver, and nests across one relationship", () => {
-    expect(ids(narrowerThan(c.eq("id", "kitten")))).toStrictEqual(["cat"]);
+    expect(ids(narrowerThan(secondFields.eq("id", "kitten")))).toStrictEqual(["cat"]);
     // Two levels down: concepts with a narrower concept that has a narrower one.
     expect(ids(narrowerThan(narrowerThan(Query.all)))).toStrictEqual(["animal"]);
     // "This concept, or anything narrower, has a note mentioning a cat."
-    const mentionsCat = c.exists("notes", n.contains("text", "cat"));
+    const mentionsCat = secondFields.exists("notes", thirdFields.contains("text", "cat"));
     expect(ids(Query.or(mentionsCat, narrowerThan(mentionsCat)))).toStrictEqual(["cat", "kitten"]);
   });
 
   it("stops at the first related record that matches", () => {
     const seen: Array<string> = [];
     const resolve: Query.Resolver = () =>
-      It.map(["a", "b", "c"], (id) => {
+      Iterable.map(["a", "b", "c"], (id) => {
         seen.push(id);
         return { id };
       });
-    const hit = Query.toPredicate(Query.exists("rel", c.eq("id", "b")), { resolve });
+    const hit = Query.toPredicate(Query.exists("rel", secondFields.eq("id", "b")), { resolve });
     expect(hit({})).toBe(true);
     expect(seen).toStrictEqual(["a", "b"]);
   });
@@ -293,23 +309,23 @@ describe("paths and relationships", () => {
 
 describe("sorting and windowing", () => {
   it("sorts by keys in order, each breaking the ties of the ones before", () => {
-    const q = pipe(
+    const query = pipe(
       Query.make<Person>(),
-      Query.orderBy(p.desc("age")),
-      Query.orderBy(p.asc("name")),
+      Query.orderBy(firstFields.desc("age")),
+      Query.orderBy(firstFields.asc("name")),
     );
-    expect(names(Query.run(q, people))).toStrictEqual(["Cy", "Ada", "Di", "Bo"]);
+    expect(names(Query.run(query, people))).toStrictEqual(["Cy", "Ada", "Di", "Bo"]);
   });
 
   it("keeps input order when no key is given, and is stable on ties", () => {
     expect(names(Query.run(Query.make<Person>(), people))).toStrictEqual(["Ada", "Bo", "Cy", "Di"]);
-    const q = pipe(Query.make<Person>(), Query.orderBy(p.asc("age")));
-    expect(names(Query.run(q, people))).toStrictEqual(["Bo", "Ada", "Di", "Cy"]);
+    const query = pipe(Query.make<Person>(), Query.orderBy(firstFields.asc("age")));
+    expect(names(Query.run(query, people))).toStrictEqual(["Bo", "Ada", "Di", "Cy"]);
   });
 
   it("sorts None before Some ascending and after it descending", () => {
-    const asc = pipe(Query.make<Person>(), Query.orderBy(p.asc("nickname")));
-    const desc = pipe(Query.make<Person>(), Query.orderBy(p.desc("nickname")));
+    const asc = pipe(Query.make<Person>(), Query.orderBy(firstFields.asc("nickname")));
+    const desc = pipe(Query.make<Person>(), Query.orderBy(firstFields.desc("nickname")));
     expect(names(Query.run(asc, people))).toStrictEqual(["Bo", "Di", "Ada", "Cy"]);
     expect(names(Query.run(desc, people))).toStrictEqual(["Cy", "Ada", "Bo", "Di"]);
   });
@@ -317,21 +333,21 @@ describe("sorting and windowing", () => {
   it("ties values of different kinds, keeping their input order", () => {
     type Row = { readonly v: number | string };
     const rows: ReadonlyArray<Row> = [{ v: "a" }, { v: 1 }];
-    const v = Query.fields<Row>();
-    expect(Query.run(Query.orderBy(v.asc("v"))(Query.make<Row>()), rows)).toStrictEqual(rows);
-    expect(Query.run(Query.orderBy(v.desc("v"))(Query.make<Row>()), rows)).toStrictEqual(rows);
+    const fields = Query.fields<Row>();
+    expect(Query.run(Query.orderBy(fields.asc("v"))(Query.make<Row>()), rows)).toStrictEqual(rows);
+    expect(Query.run(Query.orderBy(fields.desc("v"))(Query.make<Row>()), rows)).toStrictEqual(rows);
   });
 
   it("sorts DateTimes", () => {
-    const q = pipe(Query.make<Person>(), Query.orderBy(p.asc("joined")));
-    expect(names(Query.run(q, people))).toStrictEqual(["Ada", "Cy", "Di", "Bo"]);
+    const query = pipe(Query.make<Person>(), Query.orderBy(firstFields.asc("joined")));
+    expect(names(Query.run(query, people))).toStrictEqual(["Ada", "Cy", "Di", "Bo"]);
   });
 
   it("composes skip and take the way chained LINQ Skip / Take do", () => {
     const xs = [1, 2, 3, 4, 5, 6];
     const run = (...steps: ReadonlyArray<(q: Query.Query<number>) => Query.Query<number>>) =>
       Query.run(
-        Arr.reduce(steps, Query.make<number>(), (q, step) => step(q)),
+        Array.reduce(steps, Query.make<number>(), (accumulated, step) => step(accumulated)),
         xs,
       );
     expect(run(Query.skip(2))).toStrictEqual([3, 4, 5, 6]);
@@ -350,8 +366,8 @@ describe("sorting and windowing", () => {
   });
 
   it("runs over any iterable, data-first or data-last", () => {
-    const q = Query.where(Query.make<Person>(), p.gt("age", 30));
-    expect(names(pipe(q, Query.run(Chunk.fromIterable(people))))).toStrictEqual([
+    const query = Query.where(Query.make<Person>(), firstFields.gt("age", 30));
+    expect(names(pipe(query, Query.run(Chunk.fromIterable(people))))).toStrictEqual([
       "Ada",
       "Cy",
       "Di",
@@ -396,8 +412,8 @@ describe("FilterFor", () => {
 
   it("round-trips a built filter through its wire form", () => {
     const filter = Query.and(
-      p.gte("joined", at("2021-01-01T00:00:00Z")),
-      Query.or(p.contains("name", "a"), p.isSome("nickname")),
+      firstFields.gte("joined", at("2021-01-01T00:00:00Z")),
+      Query.or(firstFields.contains("name", "a"), firstFields.isSome("nickname")),
       Query.all,
     );
     const text = Schema.encodeSync(Json)(filter);
@@ -422,9 +438,9 @@ describe("FilterFor with paths and relationships", () => {
 
   it("accepts every path into nested structs, Options of them included", () => {
     const filter = Query.and(
-      c.eq("label.en", "Cat"),
-      c.contains("label.alt.en", "e"),
-      c.isSome("label.alt"),
+      secondFields.eq("label.en", "Cat"),
+      secondFields.contains("label.alt.en", "e"),
+      secondFields.isSome("label.alt"),
     );
     expect(decode(filter)).toStrictEqual(Exit.succeed(filter));
     expect(
@@ -438,7 +454,10 @@ describe("FilterFor with paths and relationships", () => {
   it("checks an Exists's filter against the related schema, recursively", () => {
     const filter = Query.exists(
       "narrower",
-      Query.and(c.eq("id", "kitten"), Query.exists("notes", n.contains("text", "young"))),
+      Query.and(
+        secondFields.eq("id", "kitten"),
+        Query.exists("notes", thirdFields.contains("text", "young")),
+      ),
     );
     const Json = Schema.fromJsonString(ConceptFilter);
     expect(Schema.decodeSync(Json)(Schema.encodeSync(Json)(filter))).toStrictEqual(filter);
@@ -446,7 +465,9 @@ describe("FilterFor with paths and relationships", () => {
       "Success",
     );
     // `text` is a note's field, not a concept's; `parents` is no relationship.
-    expect(Exit.isFailure(decode(Query.exists("narrower", n.eq("text", "x"))))).toBe(true);
+    expect(Exit.isFailure(decode(Query.exists("narrower", thirdFields.eq("text", "x"))))).toBe(
+      true,
+    );
     expect(Exit.isFailure(decode(Query.exists("parents", Query.all)))).toBe(true);
     // Without declared relationships, no Exists decodes.
     expect(
@@ -468,8 +489,8 @@ describe("QueryFor", () => {
     const Json = Schema.fromJsonString(Query.QueryFor(Person));
     const query = pipe(
       Query.make<Person>(),
-      Query.where(p.isNone("nickname")),
-      Query.orderBy(p.desc("joined")),
+      Query.where(firstFields.isNone("nickname")),
+      Query.orderBy(firstFields.desc("joined")),
       Query.skip(1),
     );
     const text = Schema.encodeSync(Json)(query);
@@ -518,7 +539,7 @@ describe("a backend walks the same tree", () => {
       },
       In: (node) => {
         params.push(...node.values);
-        return `${node.field} IN (${Arr.map(node.values, () => "?").join(", ")})`;
+        return `${node.field} IN (${Array.map(node.values, () => "?").join(", ")})`;
       },
       Text: (node) => {
         params.push(node.value);
@@ -531,15 +552,15 @@ describe("a backend walks the same tree", () => {
       Present: (node) => `${node.field} IS NOT NULL`,
       Exists: (node) =>
         `EXISTS (SELECT 1 FROM ${node.relationship} WHERE ${toSql(node.filter, params)})`,
-      And: (node) => `(${Arr.map(node.filters, (child) => toSql(child, params)).join(" AND ")})`,
-      Or: (node) => `(${Arr.map(node.filters, (child) => toSql(child, params)).join(" OR ")})`,
+      And: (node) => `(${Array.map(node.filters, (child) => toSql(child, params)).join(" AND ")})`,
+      Or: (node) => `(${Array.map(node.filters, (child) => toSql(child, params)).join(" OR ")})`,
       Not: (node) => `NOT ${toSql(node.filter, params)}`,
     });
 
   it("compiles a filter to SQL", () => {
     const params: Array<unknown> = [];
     const sql = toSql(
-      Query.and(p.gte("age", 18), Query.not(p.oneOf("name", ["Bo", "Cy"]))),
+      Query.and(firstFields.gte("age", 18), Query.not(firstFields.oneOf("name", ["Bo", "Cy"]))),
       params,
     );
     expect(sql).toBe("(age >= ? AND NOT name IN (?, ?))");
@@ -548,7 +569,7 @@ describe("a backend walks the same tree", () => {
 
   it("compiles an Exists to a correlated subquery", () => {
     const params: Array<unknown> = [];
-    expect(toSql(c.exists("notes", n.contains("text", "cat")), params)).toBe(
+    expect(toSql(secondFields.exists("notes", thirdFields.contains("text", "cat")), params)).toBe(
       "EXISTS (SELECT 1 FROM notes WHERE text LIKE ?)",
     );
   });
@@ -557,7 +578,7 @@ describe("a backend walks the same tree", () => {
 describe("date relations", () => {
   const Term = Schema.Struct({ valid: Schema.Option(Edtf.DateOrPeriod) });
   type Term = typeof Term.Type;
-  const t = Query.fields<Term>();
+  const fields = Query.fields<Term>();
   const dateOrPeriod = Schema.decodeOption(Edtf.DateOrPeriod);
   // Some of the generated periods end before they start: those read as `None`.
   const term = nearbyText.map((text): Term => ({ valid: dateOrPeriod(text) }));
@@ -573,11 +594,14 @@ describe("date relations", () => {
         relation,
         certainty,
         operand,
-        (terms, r, mode, value) => {
-          const query = pipe(Query.make<Term>(), Query.where(t.relates("valid", r, mode, value)));
+        (terms, result, mode, value) => {
+          const query = pipe(
+            Query.make<Term>(),
+            Query.where(fields.relates("valid", result, mode, value)),
+          );
           expect(Query.run(query, terms)).toStrictEqual(
-            Arr.filter(terms, ({ valid }) =>
-              Option.exists(valid, (actual) => relatesByReadings(actual, r, mode, value)),
+            Array.filter(terms, ({ valid }) =>
+              Option.exists(valid, (actual) => relatesByReadings(actual, result, mode, value)),
             ),
           );
         },
@@ -599,7 +623,7 @@ describe("date relations", () => {
 
   it("travels as JSON, the value as its EDTF string", () => {
     const codec = Query.FilterFor(Term);
-    const filter = t.relates(
+    const filter = fields.relates(
       "valid",
       "overlaps",
       "possibly",

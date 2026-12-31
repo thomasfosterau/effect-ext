@@ -8,7 +8,7 @@
  */
 
 import * as Order from "effect/Order";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -36,11 +36,11 @@ const isLiteralSegment = (segment: string): boolean => !/[*?[\]{}!\\]/u.test(seg
 const rooted = (path: Path.Path, cwd: string, pattern: string) => {
   const absolute = path.resolve(cwd, pattern);
   const { root } = path.parse(absolute);
-  const segments = Arr.filter(absolute.slice(root.length).split(/[\\/]/u), (s) => s !== "");
-  const literal = Arr.takeWhile(Arr.dropRight(segments, 1), isLiteralSegment);
+  const segments = Array.filter(absolute.slice(root.length).split(/[\\/]/u), (part) => part !== "");
+  const literal = Array.takeWhile(Array.dropRight(segments, 1), isLiteralSegment);
   return {
     root: path.join(root, ...literal),
-    pattern: Arr.join(Arr.drop(segments, literal.length), "/"),
+    pattern: Array.join(Array.drop(segments, literal.length), "/"),
   };
 };
 
@@ -61,10 +61,11 @@ export const findEvalFiles = (
       (pattern) => {
         const at = rooted(path, cwd, pattern);
         return Effect.map(fs.glob([at.pattern, ...EXCLUDE], { root: at.root }), (found) =>
-          Arr.map(found, (match) => path.resolve(at.root, match)),
+          Array.map(found, (match) => path.resolve(at.root, match)),
         );
       },
       { concurrency: "unbounded" },
     ).pipe(Effect.mapError((cause) => new GlobError({ patterns: [...patterns], cause })));
-    return Arr.sort(Arr.dedupe(Arr.flatten(matches)), Order.String);
+
+    return Array.sort(Array.dedupe(Array.flatten(matches)), Order.String);
   });

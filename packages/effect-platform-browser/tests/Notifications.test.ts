@@ -28,6 +28,7 @@ describe("Notifications.permission", () => {
           const control = yield* TestNotifications.Control;
           const before = yield* Notifications.permission;
           yield* control.setPermission("denied");
+
           return { before, after: yield* Notifications.permission };
         }),
       );
@@ -48,6 +49,7 @@ describe("Notifications.requestPermission", () => {
       const result = yield* run(
         Effect.gen(function* () {
           const answer = yield* Notifications.requestPermission;
+
           return { answer, permission: yield* Notifications.permission };
         }),
         { answer: "denied" },
@@ -65,6 +67,7 @@ describe("Notifications.requestPermission", () => {
           const kept = yield* Notifications.requestPermission;
           yield* control.setPermission("default");
           const asked = yield* Notifications.requestPermission;
+
           return { kept, asked, requests: yield* control.requests };
         }),
         { permission: "granted" },
@@ -81,6 +84,7 @@ describe("Notifications.requestPermission", () => {
           const refused = yield* Effect.flip(Notifications.requestPermission);
           yield* control.setUserActivation(true);
           const answer = yield* Notifications.requestPermission;
+
           return { reason: refused.reason, answer, requests: yield* control.requests };
         }),
         { userActivation: false },
@@ -136,6 +140,7 @@ describe("Notifications.show", () => {
             ),
           );
           const after = yield* control.shown;
+
           return {
             titles: after.map((entry) => entry.title),
             options: after[0]?.options,
@@ -166,6 +171,7 @@ describe("Notifications.show", () => {
             yield* control.click(0);
             yield* control.dismiss(0);
             yield* control.click(0);
+
             return {
               clicks: (yield* Fiber.join(live)).length,
               late: (yield* Stream.runCollect(shown.clicks)).length,
@@ -188,6 +194,7 @@ describe("Notifications.show", () => {
             const shown = yield* Notifications.show("Uploading");
             yield* shown.close;
             yield* shown.close;
+
             return {
               closes: (yield* Stream.runCollect(shown.closes)).length,
               closed: (yield* control.shown).map((entry) => entry.closed),
@@ -228,6 +235,7 @@ describe("Notifications.show", () => {
             yield* control.click(0);
             yield* control.fail(0);
             const clicks = yield* Effect.flip(Stream.runCollect(shown.clicks));
+
             return clicks.reason;
           }),
         ),
@@ -245,6 +253,7 @@ describe("Notifications.show", () => {
           const pending = yield* Effect.flip(Effect.scoped(Notifications.show("x")));
           yield* control.setPermission("denied");
           const denied = yield* Effect.flip(Effect.scoped(Notifications.show("x")));
+
           return { pending: pending.reason, denied: denied.reason, shown: yield* control.shown };
         }),
       );

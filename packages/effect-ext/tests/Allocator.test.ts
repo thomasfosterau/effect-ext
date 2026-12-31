@@ -11,7 +11,7 @@ describe("Allocator", () => {
       expect(allocator.name).toBe("heap");
       const block = yield* Allocator.allocate(16);
       expect(block.byteLength).toBe(16);
-      expect(Allocator.bytes(block).every((b) => b === 0)).toBe(true);
+      expect(Allocator.bytes(block).every((byte) => byte === 0)).toBe(true);
     }),
   );
 
@@ -42,10 +42,10 @@ describe("Allocator", () => {
     it.effect("bumps with alignment", () =>
       Effect.gen(function* () {
         const arena = Allocator.makeArenaUnsafe(64);
-        const a = yield* Effect.fromResult(arena.allocate(3, 1));
-        const b = yield* Effect.fromResult(arena.allocate(8, 8));
-        expect(a.byteOffset).toBe(0);
-        expect(b.byteOffset).toBe(8);
+        const firstResult = yield* Effect.fromResult(arena.allocate(3, 1));
+        const secondResult = yield* Effect.fromResult(arena.allocate(8, 8));
+        expect(firstResult.byteOffset).toBe(0);
+        expect(secondResult.byteOffset).toBe(8);
         expect(arena.used).toBe(16);
       }),
     );
@@ -60,10 +60,10 @@ describe("Allocator", () => {
     it.effect("grows the last block in place", () =>
       Effect.gen(function* () {
         const arena = Allocator.makeArenaUnsafe(64);
-        const a = yield* Effect.fromResult(arena.allocate(8, 8));
-        Allocator.bytes(a).fill(7);
-        const grown = yield* Effect.fromResult(arena.reallocate(a, 16, 8));
-        expect(grown.byteOffset).toBe(a.byteOffset);
+        const result = yield* Effect.fromResult(arena.allocate(8, 8));
+        Allocator.bytes(result).fill(7);
+        const grown = yield* Effect.fromResult(arena.reallocate(result, 16, 8));
+        expect(grown.byteOffset).toBe(result.byteOffset);
         expect(Array.from(Allocator.bytes(grown))).toEqual([
           ...Array(8).fill(7),
           ...Array(8).fill(0),
@@ -74,10 +74,10 @@ describe("Allocator", () => {
     it.effect("moves non-last blocks when growing", () =>
       Effect.gen(function* () {
         const arena = Allocator.makeArenaUnsafe(64);
-        const a = yield* Effect.fromResult(arena.allocate(4, 4));
-        Allocator.bytes(a).set([1, 2, 3, 4]);
+        const result = yield* Effect.fromResult(arena.allocate(4, 4));
+        Allocator.bytes(result).set([1, 2, 3, 4]);
         yield* Effect.fromResult(arena.allocate(4, 4));
-        const grown = yield* Effect.fromResult(arena.reallocate(a, 8, 4));
+        const grown = yield* Effect.fromResult(arena.reallocate(result, 8, 4));
         expect(grown.byteOffset).toBe(8);
         expect(Array.from(Allocator.bytes(grown))).toEqual([1, 2, 3, 4, 0, 0, 0, 0]);
       }),
@@ -86,8 +86,8 @@ describe("Allocator", () => {
     it.effect("pops the last block and resets", () =>
       Effect.gen(function* () {
         const arena = Allocator.makeArenaUnsafe(64);
-        const a = yield* Effect.fromResult(arena.allocate(8, 8));
-        arena.deallocate(a);
+        const result = yield* Effect.fromResult(arena.allocate(8, 8));
+        arena.deallocate(result);
         expect(arena.used).toBe(0);
         yield* Effect.fromResult(arena.allocate(8, 8));
         yield* Effect.fromResult(arena.allocate(8, 8));
@@ -129,11 +129,11 @@ describe("Allocator", () => {
     it.effect("tracks several blocks and a reallocated one by identity", () =>
       Effect.gen(function* () {
         const tracked = Allocator.tracked(Allocator.heap);
-        const a = yield* Effect.fromResult(tracked.allocate(8, 8));
-        const b = yield* Effect.fromResult(tracked.allocate(16, 8));
-        const grown = yield* Effect.fromResult(tracked.reallocate(a, 32, 8));
+        const firstResult = yield* Effect.fromResult(tracked.allocate(8, 8));
+        const secondResult = yield* Effect.fromResult(tracked.allocate(16, 8));
+        const grown = yield* Effect.fromResult(tracked.reallocate(firstResult, 32, 8));
         // The block `reallocate` replaced is no longer live.
-        tracked.deallocate(a);
+        tracked.deallocate(firstResult);
         expect(tracked.stats()).toMatchObject({
           liveBlocks: 2,
           liveBytes: 48,
@@ -141,7 +141,7 @@ describe("Allocator", () => {
           invalidDeallocations: 1,
         });
         tracked.deallocate(grown);
-        tracked.deallocate(b);
+        tracked.deallocate(secondResult);
         expect(tracked.stats()).toMatchObject({ liveBlocks: 0, liveBytes: 0, deallocations: 2 });
       }),
     );

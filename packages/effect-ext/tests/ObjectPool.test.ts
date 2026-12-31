@@ -61,24 +61,26 @@ describe("ObjectPool", () => {
 
   it("tells a stale instance from a current one when checked", () => {
     const pool = ObjectPool.makeUnsafe(() => ({ x: 0 }), { checked: true });
-    const a = pool.take();
-    const b = pool.take();
+    const firstTakeResult = pool.take();
+    const secondTakeResult = pool.take();
     pool.reset();
-    expect(pool.isCurrent(a)).toBe(false);
-    expect(pool.take()).toBe(a);
-    expect(pool.isCurrent(a)).toBe(true);
-    expect(pool.isCurrent(b)).toBe(false);
+    expect(pool.isCurrent(firstTakeResult)).toBe(false);
+    expect(pool.take()).toBe(firstTakeResult);
+    expect(pool.isCurrent(firstTakeResult)).toBe(true);
+    expect(pool.isCurrent(secondTakeResult)).toBe(false);
     expect(pool.isCurrent({ x: 0 })).toBe(false);
-    expect(ObjectPool.checkUnsafe(pool, a)).toBe(a);
-    expect(() => ObjectPool.checkUnsafe(pool, b)).toThrow(Panic.InvalidArgumentError);
+    expect(ObjectPool.checkUnsafe(pool, firstTakeResult)).toBe(firstTakeResult);
+    expect(() => ObjectPool.checkUnsafe(pool, secondTakeResult)).toThrow(
+      Panic.InvalidArgumentError,
+    );
   });
 
   it("treats every instance as current when unchecked", () => {
     const pool = ObjectPool.makeUnsafe(() => ({ x: 0 }));
-    const a = pool.take();
+    const takeResult = pool.take();
     pool.reset();
-    expect(pool.isCurrent(a)).toBe(true);
-    expect(ObjectPool.checkUnsafe(pool, a)).toBe(a);
+    expect(pool.isCurrent(takeResult)).toBe(true);
+    expect(ObjectPool.checkUnsafe(pool, takeResult)).toBe(takeResult);
   });
 
   it.effect("resets when the scope closes, even on failure", () =>
@@ -119,6 +121,7 @@ describe("ObjectPool", () => {
       const pool = yield* Effect.scoped(
         Effect.gen(function* () {
           const scoped = yield* ObjectPool.makeScoped(() => new Hit());
+
           scoped.take();
           scoped.take();
           expect(scoped.capacity).toBe(2);

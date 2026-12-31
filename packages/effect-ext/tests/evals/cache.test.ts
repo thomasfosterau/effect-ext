@@ -139,8 +139,8 @@ describe("Cache.hashKey", () => {
 });
 
 describe("Cache.layerMemory", () => {
-  layerPerTest(Cache.layerMemory)((t) => {
-    t.effect("round-trips a set value through get", () =>
+  layerPerTest(Cache.layerMemory)((test) => {
+    test.effect("round-trips a set value through get", () =>
       Effect.gen(function* () {
         const kv = yield* Cache.KeyValueStore.KeyValueStore;
         yield* kv.set("key", "value");
@@ -148,7 +148,7 @@ describe("Cache.layerMemory", () => {
       }),
     );
 
-    t.effect("returns undefined for a missing key", () =>
+    test.effect("returns undefined for a missing key", () =>
       Effect.gen(function* () {
         const kv = yield* Cache.KeyValueStore.KeyValueStore;
         expect(yield* kv.get("missing")).toBeUndefined();

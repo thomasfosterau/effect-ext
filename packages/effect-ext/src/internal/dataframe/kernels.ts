@@ -31,14 +31,14 @@ export const gather = (
   indices: Int32Array,
   out: Values,
 ): Uint8Array | undefined => {
-  const n = indices.length;
-  const validity = Bitmap.make(n);
+  const count = indices.length;
+  const validity = Bitmap.make(count);
   let nulls = 0;
-  for (let i = 0; i < n; i++) {
-    const j = indices[i];
-    if (j >= 0 && (all || Bitmap.get(bits, j))) {
-      out[i] = values[j]!;
-      Bitmap.set(validity, i);
+  for (let index = 0; index < count; index++) {
+    const innerIndex = indices[index];
+    if (innerIndex >= 0 && (all || Bitmap.get(bits, innerIndex))) {
+      out[index] = values[innerIndex]!;
+      Bitmap.set(validity, index);
     } else nulls++;
   }
   return nulls === 0 ? undefined : validity;
@@ -60,40 +60,40 @@ export const factorizeValues = (
     // Small-range integers: a table indexed by value, not a map.
     let lo = Number.POSITIVE_INFINITY;
     let hi = Number.NEGATIVE_INFINITY;
-    for (let i = 0; i < length; i++) {
-      if (!all && !Bitmap.get(bits, i)) continue;
-      const v = values[i];
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
+    for (let index = 0; index < length; index++) {
+      if (!all && !Bitmap.get(bits, index)) continue;
+      const value = values[index];
+      if (value < lo) lo = value;
+      if (value > hi) hi = value;
     }
     if (hi - lo < 1 << 22) {
       const ids = new Int32Array(Math.max(0, hi - lo + 1)).fill(-1);
       let seen = 0;
-      for (let i = 0; i < length; i++) {
-        if (!all && !Bitmap.get(bits, i)) {
-          codes[i] = -1;
+      for (let index = 0; index < length; index++) {
+        if (!all && !Bitmap.get(bits, index)) {
+          codes[index] = -1;
           continue;
         }
-        const k = values[i] - lo;
-        let id = ids[k];
-        if (id < 0) id = ids[k] = seen++;
-        codes[i] = id;
+        const difference = values[index] - lo;
+        let id = ids[difference];
+        if (id < 0) id = ids[difference] = seen++;
+        codes[index] = id;
       }
       return { codes, cardinality: seen };
     }
   }
   const seen = new Map<number, number>();
-  for (let i = 0; i < length; i++) {
-    if (!all && !Bitmap.get(bits, i)) {
-      codes[i] = -1;
+  for (let index = 0; index < length; index++) {
+    if (!all && !Bitmap.get(bits, index)) {
+      codes[index] = -1;
       continue;
     }
-    const v = values[i];
-    const code = seen.get(v);
+    const value = values[index];
+    const code = seen.get(value);
     if (code === undefined) {
-      codes[i] = seen.size;
-      seen.set(v, seen.size);
-    } else codes[i] = code;
+      codes[index] = seen.size;
+      seen.set(value, seen.size);
+    } else codes[index] = code;
   }
   return { codes, cardinality: seen.size };
 };
@@ -106,7 +106,8 @@ export const categoricalCodes = (
   length: number,
 ): Int32Array => {
   const out = new Int32Array(length);
-  for (let i = 0; i < length; i++) out[i] = all || Bitmap.get(bits, i) ? codes[i] : -1;
+  for (let index = 0; index < length; index++)
+    out[index] = all || Bitmap.get(bits, index) ? codes[index] : -1;
   return out;
 };
 
@@ -131,44 +132,44 @@ export const combine = (
     if (keys <= 1 << 22) {
       const ids = new Int32Array(keys).fill(-1);
       let seen = 0;
-      for (let i = 0; i < length; i++) {
-        const g = groups[i];
-        const code = column.codes[i];
-        if (g < 0 || (code < 0 && dropNulls)) {
-          next[i] = -1;
+      for (let index = 0; index < length; index++) {
+        const group = groups[index];
+        const code = column.codes[index];
+        if (group < 0 || (code < 0 && dropNulls)) {
+          next[index] = -1;
           continue;
         }
-        const key = g * width + (code < 0 ? column.cardinality : code);
+        const key = group * width + (code < 0 ? column.cardinality : code);
         let id = ids[key];
         if (id < 0) id = ids[key] = seen++;
-        next[i] = id;
+        next[index] = id;
       }
       groups = next;
       count = seen;
       continue;
     }
     const seen = new Map<number, number>();
-    for (let i = 0; i < length; i++) {
-      const g = groups[i];
-      const code = column.codes[i];
-      if (g < 0 || (code < 0 && dropNulls)) {
-        next[i] = -1;
+    for (let index = 0; index < length; index++) {
+      const group = groups[index];
+      const code = column.codes[index];
+      if (group < 0 || (code < 0 && dropNulls)) {
+        next[index] = -1;
         continue;
       }
-      const key = g * width + (code < 0 ? column.cardinality : code);
+      const key = group * width + (code < 0 ? column.cardinality : code);
       const id = seen.get(key);
       if (id === undefined) {
-        next[i] = seen.size;
+        next[index] = seen.size;
         seen.set(key, seen.size);
-      } else next[i] = id;
+      } else next[index] = id;
     }
     groups = next;
     count = seen.size;
   }
   const first = new Int32Array(count).fill(-1);
-  for (let i = 0; i < length; i++) {
-    const g = groups[i];
-    if (g >= 0 && first[g] < 0) first[g] = i;
+  for (let index = 0; index < length; index++) {
+    const group = groups[index];
+    if (group >= 0 && first[group] < 0) first[group] = index;
   }
   return { groups, count: length === 0 ? 0 : count, first };
 };
@@ -179,16 +180,16 @@ export const buckets = (
   count: number,
 ): { readonly offsets: Int32Array; readonly rows: Int32Array } => {
   const offsets = new Int32Array(count + 1);
-  for (let i = 0; i < groups.length; i++) {
-    const g = groups[i];
-    if (g >= 0) offsets[g + 1]++;
+  for (let index = 0; index < groups.length; index++) {
+    const group = groups[index];
+    if (group >= 0) offsets[group + 1]++;
   }
-  for (let g = 0; g < count; g++) offsets[g + 1] += offsets[g];
+  for (let gain = 0; gain < count; gain++) offsets[gain + 1] += offsets[gain];
   const cursor = offsets.slice(0, count);
   const rows = new Int32Array(offsets[count]);
-  for (let i = 0; i < groups.length; i++) {
-    const g = groups[i];
-    if (g >= 0) rows[cursor[g]++] = i;
+  for (let index = 0; index < groups.length; index++) {
+    const group = groups[index];
+    if (group >= 0) rows[cursor[group]++] = index;
   }
   return { offsets, rows };
 };
@@ -216,42 +217,43 @@ export const moments = (
   count: number,
   spread: boolean,
 ): Moments => {
-  const n = new Uint32Array(count);
+  const normals = new Uint32Array(count);
   const sum = new Float64Array(count);
   const min = new Float64Array(count).fill(Number.POSITIVE_INFINITY);
   const max = new Float64Array(count).fill(Number.NEGATIVE_INFINITY);
   const first = new Int32Array(count).fill(-1);
   const last = new Int32Array(count).fill(-1);
-  for (let i = 0; i < groups.length; i++) {
-    const g = groups[i];
-    if (g < 0 || (!all && !Bitmap.get(bits, i))) continue;
-    const v = values[i];
-    n[g]++;
-    sum[g] += v;
-    if (v < min[g]) min[g] = v;
-    if (v > max[g]) max[g] = v;
-    if (first[g] < 0) first[g] = i;
-    last[g] = i;
+  for (let index = 0; index < groups.length; index++) {
+    const group = groups[index];
+    if (group < 0 || (!all && !Bitmap.get(bits, index))) continue;
+    const value = values[index];
+    normals[group]++;
+    sum[group] += value;
+    if (value < min[group]) min[group] = value;
+    if (value > max[group]) max[group] = value;
+    if (first[group] < 0) first[group] = index;
+    last[group] = index;
   }
   const mean = new Float64Array(count);
-  for (let g = 0; g < count; g++) mean[g] = n[g] > 0 ? sum[g] / n[g] : Number.NaN;
+  for (let gain = 0; gain < count; gain++)
+    mean[gain] = normals[gain] > 0 ? sum[gain] / normals[gain] : Number.NaN;
   const m2 = new Float64Array(count);
   if (spread)
-    for (let i = 0; i < groups.length; i++) {
-      const g = groups[i];
-      if (g < 0 || (!all && !Bitmap.get(bits, i))) continue;
-      const d = values[i] - mean[g];
-      m2[g] += d * d;
+    for (let index = 0; index < groups.length; index++) {
+      const group = groups[index];
+      if (group < 0 || (!all && !Bitmap.get(bits, index))) continue;
+      const difference = values[index] - mean[group];
+      m2[group] += difference * difference;
     }
-  return { count: n, sum, mean, m2, min, max, first, last };
+  return { count: normals, sum, mean, m2, min, max, first, last };
 };
 
 /** Rows per group, nulls included. */
 export const sizes = (groups: Int32Array, count: number): Uint32Array => {
   const out = new Uint32Array(count);
-  for (let i = 0; i < groups.length; i++) {
-    const g = groups[i];
-    if (g >= 0) out[g]++;
+  for (let index = 0; index < groups.length; index++) {
+    const group = groups[index];
+    if (group >= 0) out[group]++;
   }
   return out;
 };
@@ -264,14 +266,15 @@ export const maskIndices = (
   length: number,
 ): Int32Array => {
   const out: Array<number> = [];
-  for (let i = 0; i < length; i++) if (mask[i] !== 0 && (all || Bitmap.get(bits, i))) out.push(i);
+  for (let index = 0; index < length; index++)
+    if (mask[index] !== 0 && (all || Bitmap.get(bits, index))) out.push(index);
   return Int32Array.from(out);
 };
 
 /** `0, 1, …, length - 1`. */
 export const iota = (length: number): Int32Array => {
   const out = new Int32Array(length);
-  for (let i = 0; i < length; i++) out[i] = i;
+  for (let index = 0; index < length; index++) out[index] = index;
   return out;
 };
 
@@ -284,35 +287,35 @@ export const joinPairs = (
 ): { readonly left: Int32Array; readonly right: Int32Array } => {
   const { offsets, rows } = buckets(right, count);
   const matched = new Uint8Array(right.length);
-  const l: Array<number> = [];
-  const r: Array<number> = [];
-  for (let i = 0; i < left.length; i++) {
-    const g = left[i];
-    const start = g >= 0 ? offsets[g] : 0;
-    const end = g >= 0 ? offsets[g + 1] : 0;
+  const length: Array<number> = [];
+  const radius: Array<number> = [];
+  for (let index = 0; index < left.length; index++) {
+    const leftEntry = left[index];
+    const start = leftEntry >= 0 ? offsets[leftEntry] : 0;
+    const end = leftEntry >= 0 ? offsets[leftEntry + 1] : 0;
     if (start === end && how !== "inner") {
-      l.push(i);
-      r.push(-1);
+      length.push(index);
+      radius.push(-1);
     }
-    for (let k = start; k < end; k++) {
-      l.push(i);
-      r.push(rows[k]);
-      matched[rows[k]] = 1;
+    for (let position = start; position < end; position++) {
+      length.push(index);
+      radius.push(rows[position]);
+      matched[rows[position]] = 1;
     }
   }
   if (how === "full") {
-    for (let j = 0; j < right.length; j++) {
-      if (matched[j] === 0) {
-        l.push(-1);
-        r.push(j);
+    for (let innerIndex = 0; innerIndex < right.length; innerIndex++) {
+      if (matched[innerIndex] === 0) {
+        length.push(-1);
+        radius.push(innerIndex);
       }
     }
   }
-  return { left: Int32Array.from(l), right: Int32Array.from(r) };
+  return { left: Int32Array.from(length), right: Int32Array.from(radius) };
 };
 
 /**
- * Compares rows `i` and `j` of one sort key: nulls first or last, NaN after
+ * Compares rows `index` and `innerIndex` of one sort key: nulls first or last, NaN after
  * every other number, then by value in the key's direction.
  */
 export const compareAt = (
@@ -321,17 +324,18 @@ export const compareAt = (
   all: boolean,
   sign: number,
   nullsFirst: boolean,
-  i: number,
-  j: number,
+  index: number,
+  innerIndex: number,
 ): number => {
-  const a = all || Bitmap.get(bits, i);
-  const b = all || Bitmap.get(bits, j);
-  if (!a || !b) return a === b ? 0 : (a ? 1 : -1) * (nullsFirst ? 1 : -1);
-  const x = values[i];
-  const y = values[j];
-  if (Number.isNaN(x) || Number.isNaN(y))
-    return Number.isNaN(x) === Number.isNaN(y) ? 0 : Number.isNaN(x) ? 1 : -1;
-  return x < y ? -sign : x > y ? sign : 0;
+  const firstFlag = all || Bitmap.get(bits, index);
+  const secondFlag = all || Bitmap.get(bits, innerIndex);
+  if (!firstFlag || !secondFlag)
+    return firstFlag === secondFlag ? 0 : (firstFlag ? 1 : -1) * (nullsFirst ? 1 : -1);
+  const value = values[index];
+  const yValue = values[innerIndex];
+  if (Number.isNaN(value) || Number.isNaN(yValue))
+    return Number.isNaN(value) === Number.isNaN(yValue) ? 0 : Number.isNaN(value) ? 1 : -1;
+  return value < yValue ? -sign : value > yValue ? sign : 0;
 };
 
 /** `rows` stably sorted by the comparisons, the first deciding most. */
@@ -339,10 +343,10 @@ export const order = (
   compares: ReadonlyArray<(i: number, j: number) => number>,
   rows: Int32Array,
 ): Int32Array =>
-  rows.slice().sort((i, j) => {
+  rows.slice().sort((index, right) => {
     for (const compare of compares) {
-      const c = compare(i, j);
-      if (c !== 0) return c;
+      const compareValue = compare(index, right);
+      if (compareValue !== 0) return compareValue;
     }
     return 0;
   });
@@ -350,9 +354,9 @@ export const order = (
 /** `rank[groups[i]]` for each row, keeping `-1`. */
 export const relabel = (groups: Int32Array, rank: Int32Array): Int32Array => {
   const out = new Int32Array(groups.length);
-  for (let i = 0; i < groups.length; i++) {
-    const g = groups[i];
-    out[i] = g < 0 ? -1 : rank[g];
+  for (let index = 0; index < groups.length; index++) {
+    const group = groups[index];
+    out[index] = group < 0 ? -1 : rank[group];
   }
   return out;
 };

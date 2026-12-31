@@ -5,7 +5,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -140,7 +140,7 @@ const fetched = ({ registration }: BackgroundFetchEventLike): Fetched => ({
     registration.failureReason === "" ? Option.none() : Option.some(registration.failureReason),
   records: Effect.map(
     attempt("records", () => registration.matchAll()),
-    Arr.map(({ request, responseReady }) => ({
+    Array.map(({ request, responseReady }) => ({
       request,
       response: Effect.option(attempt("records", () => responseReady)),
     })),

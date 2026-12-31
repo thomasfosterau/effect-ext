@@ -15,7 +15,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
@@ -209,7 +209,7 @@ const authors = (
   people?: ReadonlyArray<JsonFeedAuthor>,
 ): Option.Option<ReadonlyArray<JsonFeedAuthor>> =>
   Option.map(Option.fromUndefinedOr(people), (list) =>
-    Arr.map(list, (person) =>
+    Array.map(list, (person) =>
       compact<JsonFeedAuthor>({
         name: Option.fromUndefinedOr(person.name),
         url: optionalUrl(base, person.url),
@@ -261,7 +261,7 @@ export const buildJsonFeedItem = (base: Origin.Origin, entry: JsonFeedEntry): Js
     tags: Option.fromUndefinedOr(entry.tags),
     language: Option.fromUndefinedOr(entry.language),
     attachments: Option.map(Option.fromUndefinedOr(entry.attachments), (list) =>
-      Arr.map(list, (attachment) =>
+      Array.map(list, (attachment) =>
         compact<JsonFeedAttachment>({
           url: absolute(base, attachment.url),
           mime_type: attachment.mime_type,
@@ -316,7 +316,7 @@ export const buildJsonFeed = (
     authors: authors(base, options.authors),
     language: Option.fromUndefinedOr(options.language),
     expired: Option.fromUndefinedOr(options.expired),
-    items: Arr.map(Arr.fromIterable(entries), (entry) => buildJsonFeedItem(base, entry)),
+    items: Array.map(Array.fromIterable(entries), (entry) => buildJsonFeedItem(base, entry)),
   });
 };
 

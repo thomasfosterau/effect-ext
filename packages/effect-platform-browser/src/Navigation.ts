@@ -7,10 +7,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import { constVoid } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -397,7 +397,7 @@ const overNavigation = (navigation: NavigationLike): NavigationService => {
   return {
     supported: { navigation: true, history: true },
     current: Effect.sync(() => Option.flatMap(href(), toUrl)),
-    changes: watch(navigation, ["currententrychange"], href, Eq.equals).pipe(
+    changes: watch(navigation, ["currententrychange"], href, Equal.equals).pipe(
       Stream.filterMap((entry) => Result.fromOption(Option.flatMap(entry, toUrl), constVoid)),
     ),
     navigate: (url, options) =>
@@ -479,7 +479,7 @@ const overHistory = (
               }
               if (replace) history.replaceState(options?.state, "", target.href);
               else history.pushState(options?.state, "", target.href);
-              Arr.forEach([...pushed], (listener) => listener(undefined));
+              Array.forEach([...pushed], (listener) => listener(undefined));
             },
             catch: failure("navigate"),
           }),

@@ -89,6 +89,7 @@ export const layerAdapter = (
       if (adapter === null) {
         return yield* new AdapterUnavailable({ reason: "requestAdapter gave null" });
       }
+
       return adapter;
     }),
   );
@@ -154,8 +155,9 @@ export const layerDevice = (
           try: () => adapter.requestDevice(descriptor),
           catch: (cause) => new DeviceRequestFailed({ cause }),
         }),
-        (d) => Effect.sync(() => d.destroy()),
+        (data) => Effect.sync(() => data.destroy()),
       );
+
       return fromDevice(device);
     }),
   );
@@ -310,6 +312,7 @@ export const withErrorScopes = <A>(
       onSuccess: Effect.succeed,
       onFailure: Effect.die,
     });
+
     return { value, error: caught(label, scopes[0], scopes[1]) };
   });
 

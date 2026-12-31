@@ -18,7 +18,7 @@ const Person = Schema.Struct({
 });
 type Person = typeof Person.Type;
 
-const p = Query.fields<Person>();
+const fields = Query.fields<Person>();
 const options = { maxLimit: 50 };
 
 const name = fc.string({ maxLength: 8 });
@@ -35,18 +35,20 @@ const operand = fc
   .map((some) => some.value);
 
 const leaf: fc.Arbitrary<Query.Filter<Person>> = fc.oneof(
-  name.map((v) => p.eq("name", v)),
-  name.map((v) => p.ne("name", v)),
-  fc.array(name, { minLength: 1, maxLength: 3 }).map((vs) => p.oneOf("name", vs)),
-  name.map((v) => p.contains("name", v)),
-  name.map((v) => p.startsWith("name", v)),
-  age.map((v) => p.gt("age", v)),
-  age.map((v) => p.lte("age", v)),
-  joined.map((v) => p.gte("joined", v)),
-  joined.map((v) => p.lt("joined", v)),
-  fc.tuple(relation, certainty, operand).map(([r, c, value]) => p.relates("valid", r, c, value)),
-  fc.constant(p.isSome("nickname")),
-  fc.constant(p.isNone("nickname")),
+  name.map((value) => fields.eq("name", value)),
+  name.map((value) => fields.ne("name", value)),
+  fc.array(name, { minLength: 1, maxLength: 3 }).map((vs) => fields.oneOf("name", vs)),
+  name.map((value) => fields.contains("name", value)),
+  name.map((value) => fields.startsWith("name", value)),
+  age.map((value) => fields.gt("age", value)),
+  age.map((value) => fields.lte("age", value)),
+  joined.map((utc) => fields.gte("joined", utc)),
+  joined.map((utc) => fields.lt("joined", utc)),
+  fc
+    .tuple(relation, certainty, operand)
+    .map(([result, current, value]) => fields.relates("valid", result, current, value)),
+  fc.constant(fields.isSome("nickname")),
+  fc.constant(fields.isNone("nickname")),
 );
 
 const { tree } = fc.letrec<{ tree: Query.Filter<Person> }>((self) => ({
@@ -55,25 +57,25 @@ const { tree } = fc.letrec<{ tree: Query.Filter<Person> }>((self) => ({
     leaf,
     fc.array(self("tree"), { minLength: 2, maxLength: 3 }).map((fs) => Query.and(...fs)),
     fc.array(self("tree"), { minLength: 2, maxLength: 3 }).map((fs) => Query.or(...fs)),
-    self("tree").map((f) => Query.not(f)),
+    self("tree").map((filter) => Query.not(filter)),
   ),
 }));
 
 const window = fc.record({
-  sort: fc.subarray([p.asc("name"), p.desc("age"), p.asc("joined")]),
+  sort: fc.subarray([fields.asc("name"), fields.desc("age"), fields.asc("joined")]),
   skip: fc.nat(100),
   take: fc.integer({ min: 0, max: 50 }),
 });
 
 const query = (
   filters: ReadonlyArray<Query.Filter<Person>>,
-  w: typeof window extends fc.Arbitrary<infer W> ? W : never,
+  writer: typeof window extends fc.Arbitrary<infer W> ? W : never,
 ) =>
   pipe(
-    filters.reduce((q, f) => Query.where(q, f), Query.make<Person>()),
-    Query.orderBy(...w.sort),
-    Query.skip(w.skip),
-    Query.take(w.take),
+    filters.reduce((accumulated, filter) => Query.where(accumulated, filter), Query.make<Person>()),
+    Query.orderBy(...writer.sort),
+    Query.skip(writer.skip),
+    Query.take(writer.take),
   );
 
 const RUNS = { numRuns: 300, seed: 366 };
@@ -83,14 +85,14 @@ const RUNS = { numRuns: 300, seed: 366 };
  * dialect refuses to print it (a documented refusal, such as a bracket
  * in-list value containing `,`).
  */
-const roundTrip = (dialect: QueryParams.Dialect, q: Query.Query<Person>) =>
+const roundTrip = (dialect: QueryParams.Dialect, value: Query.Query<Person>) =>
   QueryParams.encode(
     Person,
     dialect,
     options,
-  )(q).pipe(
+  )(value).pipe(
     Effect.matchEffect({
-      onFailure: () => Effect.succeed(q),
+      onFailure: () => Effect.succeed(value),
       onSuccess: (params) => QueryParams.decode(Person, dialect, options)(params),
     }),
   );
@@ -100,13 +102,17 @@ describe("QueryParams properties", () => {
   it.effect("round-trips any query through OData, which spells every one", () =>
     Effect.forEach(
       fc.sample(fc.tuple(fc.array(tree, { maxLength: 3 }), window), RUNS),
-      ([filters, w]) =>
+      ([filters, writer]) =>
         Effect.gen(function* () {
-          const q = query(filters, w);
-          const params = yield* QueryParams.encode(Person, QueryParams.odata(), options)(q);
+          const queryResult = query(filters, writer);
+          const params = yield* QueryParams.encode(
+            Person,
+            QueryParams.odata(),
+            options,
+          )(queryResult);
           expect(
             yield* QueryParams.decode(Person, QueryParams.odata(), options)(params),
-          ).toStrictEqual(q);
+          ).toStrictEqual(queryResult);
         }),
       { concurrency: 1, discard: true },
     ),
@@ -115,10 +121,10 @@ describe("QueryParams properties", () => {
   it.effect("round-trips any conjunction of tests that brackets can spell", () =>
     Effect.forEach(
       fc.sample(fc.tuple(fc.array(leaf, { maxLength: 4 }), window), RUNS),
-      ([filters, w]) =>
+      ([filters, writer]) =>
         Effect.gen(function* () {
-          const q = query(filters, w);
-          expect(yield* roundTrip(QueryParams.brackets(), q)).toStrictEqual(q);
+          const queryResult = query(filters, writer);
+          expect(yield* roundTrip(QueryParams.brackets(), queryResult)).toStrictEqual(queryResult);
         }),
       { concurrency: 1, discard: true },
     ),

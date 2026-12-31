@@ -34,9 +34,11 @@ describe("WakeLock.acquire", () => {
             const before = yield* held.isReleased;
             yield* control.releaseAll;
             yield* held.released;
+
             return { count, before, after: yield* held.isReleased };
           }),
         );
+
         return { during, heldAfterScope: yield* control.held, requests: yield* control.requests };
       });
       expect(result).toStrictEqual({
@@ -53,6 +55,7 @@ describe("WakeLock.acquire", () => {
       const result = yield* Effect.gen(function* () {
         const held = yield* Effect.scoped(wakeLock.acquire);
         yield* held.released;
+
         return { held: yield* control.held, released: yield* held.isReleased };
       });
       expect(result).toStrictEqual({ held: 0, released: true });
@@ -118,6 +121,7 @@ describe("WakeLock.keepAwake", () => {
         Effect.gen(function* () {
           const control = yield* TestWakeLock.Control;
           const during = yield* WakeLock.keepAwake(control.held);
+
           return { during, after: yield* control.held };
         }),
         TestWakeLock.layer(),
@@ -156,6 +160,7 @@ describe("WakeLock.keepAwakeWhileVisible", () => {
           yield* until(wakeLock.held, (held) => held === 1);
           const requests = yield* wakeLock.requests;
           yield* Fiber.interrupt(fiber);
+
           return { requests, after: yield* wakeLock.held };
         }),
         Layer.merge(TestWakeLock.layer(), TestPageVisibility.layer()),
@@ -185,6 +190,7 @@ describe("WakeLock.keepAwakeWhileVisible", () => {
           yield* until(wakeLock.held, (held) => held === 1);
           const requests = yield* wakeLock.requests;
           yield* Fiber.interrupt(fiber);
+
           return { requests, warnings };
         }),
         Layer.mergeAll(

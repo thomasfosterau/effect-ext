@@ -13,13 +13,13 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Equivalence from "effect/Equivalence";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
@@ -200,9 +200,10 @@ const ERROR_CODES: ReadonlyArray<readonly [string, SpeechSynthesisErrorReason]> 
 ];
 
 const reasonOfEvent = (event: unknown): SpeechSynthesisErrorReason => {
-  const code = P.hasProperty(event, "error") && P.isString(event.error) ? event.error : "";
+  const code =
+    Predicate.hasProperty(event, "error") && Predicate.isString(event.error) ? event.error : "";
   return Option.match(
-    Arr.findFirst(ERROR_CODES, ([known]) => known === code),
+    Array.findFirst(ERROR_CODES, ([known]) => known === code),
     { onNone: () => "Failed", onSome: ([, reason]) => reason },
   );
 };
@@ -215,23 +216,25 @@ const toVoice = (voice: VoiceLike): Voice => ({
   default: voice.default,
 });
 
-const sameVoices: Equivalence.Equivalence<ReadonlyArray<Voice>> = Arr.makeEquivalence(
+const sameVoices: Equivalence.Equivalence<ReadonlyArray<Voice>> = Array.makeEquivalence(
   Equivalence.mapInput(Equivalence.String, (voice: Voice) => voice.voiceURI),
 );
 
 /** A boundary event's position, read structurally. */
 const boundaryOf = (event: unknown): Option.Option<Boundary> =>
-  P.hasProperty(event, "name") &&
+  Predicate.hasProperty(event, "name") &&
   (event.name === "word" || event.name === "sentence") &&
-  P.hasProperty(event, "charIndex") &&
-  P.isNumber(event.charIndex)
+  Predicate.hasProperty(event, "charIndex") &&
+  Predicate.isNumber(event.charIndex)
     ? Option.some({
         name: event.name,
         charIndex: event.charIndex,
         charLength:
-          P.hasProperty(event, "charLength") && P.isNumber(event.charLength) ? event.charLength : 0,
+          Predicate.hasProperty(event, "charLength") && Predicate.isNumber(event.charLength)
+            ? event.charLength
+            : 0,
         elapsedTime:
-          P.hasProperty(event, "elapsedTime") && P.isNumber(event.elapsedTime)
+          Predicate.hasProperty(event, "elapsedTime") && Predicate.isNumber(event.elapsedTime)
             ? event.elapsedTime
             : 0,
       })
@@ -312,14 +315,14 @@ export const make = (platform?: {
   }
   const { synthesis, utterance: makeUtterance } = platform;
   const turn = Semaphore.makeUnsafe(1);
-  const read = () => Arr.map(synthesis.getVoices(), toVoice);
+  const read = () => Array.map(synthesis.getVoices(), toVoice);
   const voiceChanges = watch(synthesis, ["voiceschanged"], read, sameVoices);
   const voices = Effect.suspend(() => {
     const now = read();
-    return Arr.isReadonlyArrayNonEmpty(now)
+    return Array.isReadonlyArrayNonEmpty(now)
       ? Effect.succeed(now)
       : voiceChanges.pipe(
-          Stream.filter(Arr.isReadonlyArrayNonEmpty),
+          Stream.filter(Array.isReadonlyArrayNonEmpty),
           Stream.runHead,
           Effect.timeoutOption(VOICES_GRACE),
           Effect.map((found) => Option.getOrElse(Option.flatten(found), () => now)),
@@ -336,7 +339,7 @@ export const make = (platform?: {
       const wanted = options?.voice;
       if (wanted === undefined) return Effect.succeed(utterance);
       return Option.match(
-        Arr.findFirst(
+        Array.findFirst(
           synthesis.getVoices(),
           (voice) => voice.voiceURI === wanted || voice.name === wanted,
         ),
@@ -380,12 +383,16 @@ export const make = (platform?: {
         ];
         yield* Effect.acquireRelease(
           Effect.sync(() => {
-            Arr.forEach(listeners, ([type, f]) => utterance.addEventListener(type, f));
+            Array.forEach(listeners, ([type, transform]) =>
+              utterance.addEventListener(type, transform),
+            );
             synthesis.speak(utterance);
           }),
           () =>
             Effect.sync(() => {
-              Arr.forEach(listeners, ([type, f]) => utterance.removeEventListener(type, f));
+              Array.forEach(listeners, ([type, transform]) =>
+                utterance.removeEventListener(type, transform),
+              );
               // Ours is the only utterance queued (the turn is held), so
               // cancelling the queue stops just this one.
               if (!state.done) synthesis.cancel();

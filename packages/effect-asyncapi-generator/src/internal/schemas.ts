@@ -1,7 +1,7 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as JsonSchema from "effect/JsonSchema";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaRepresentation from "effect/SchemaRepresentation";
@@ -21,7 +21,7 @@ const toDefinitionsRefs = (schema: JsonSchema.JsonSchema): unknown =>
 
 const toDraft2020 = (schema: JsonSchema.JsonSchema): JsonSchema.Document<"draft-2020-12"> => {
   const converted = toDefinitionsRefs(schema);
-  return JsonSchema.fromSchemaDraft07(P.isObject(converted) ? converted : {});
+  return JsonSchema.fromSchemaDraft07(Predicate.isObject(converted) ? converted : {});
 };
 
 /**
@@ -36,13 +36,13 @@ export const toRepresentations = (
   readonly schemas: Readonly<Record<string, SchemaRepresentation.Representation>>;
   readonly references: SchemaRepresentation.References;
 } =>
-  Arr.match(roots, {
+  Array.match(roots, {
     onEmpty: () => ({ schemas: {}, references: {} }),
     onNonEmpty: (nonEmpty) => {
-      const documents = Arr.map(nonEmpty, ([, schema]) => toDraft2020(schema));
-      const definitions = Arr.reduce(
-        R.toEntries(components),
-        Arr.reduce(documents, R.empty<string, JsonSchema.JsonSchema>(), (all, document) => ({
+      const documents = Array.map(nonEmpty, ([, schema]) => toDraft2020(schema));
+      const definitions = Array.reduce(
+        Record.toEntries(components),
+        Array.reduce(documents, Record.empty<string, JsonSchema.JsonSchema>(), (all, document) => ({
           ...all,
           ...document.definitions,
         })),
@@ -59,21 +59,21 @@ export const toRepresentations = (
             SchemaRepresentation.fromJsonSchemaMultiDocument(
               {
                 dialect: "draft-2020-12",
-                schemas: Arr.map(documents, (document) => document.schema),
+                schemas: Array.map(documents, (document) => document.schema),
                 definitions,
               },
               { patterns: "apply", closeObjects: true },
             ),
-          catch: (cause) => (P.isError(cause) ? cause.message : String(cause)),
+          catch: (cause) => (Predicate.isError(cause) ? cause.message : String(cause)),
         }),
         (message) => fail(`a payload or component schema cannot be read: ${message}`),
       );
       const representation = SchemaRepresentation.toRepresentations(
-        Arr.map(imported, (schema) => schema.ast),
+        Array.map(imported, (schema) => schema.ast),
       );
       return {
-        schemas: R.fromEntries(
-          Arr.zipWith(
+        schemas: Record.fromEntries(
+          Array.zipWith(
             nonEmpty,
             representation.representations,
             ([name], rep) => [name, rep] as const,

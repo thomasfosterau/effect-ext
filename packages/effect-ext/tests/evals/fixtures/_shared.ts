@@ -23,6 +23,7 @@ export const languageModelTask = (
       Effect.gen(function* () {
         const model = yield* LanguageModel.LanguageModel;
         const response = yield* model.generateText({ prompt: golden });
+
         return response.text;
       }),
   });

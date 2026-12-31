@@ -8,13 +8,13 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import {
   DomObservers,
   type IntersectionEntryLike,
@@ -162,7 +162,10 @@ const rectOf = (size: Size): Rect => ({ x: 0, y: 0, ...size });
 const ROOT_MARGIN = /^\s*(?:-?\d+(?:\.\d+)?(?:px|%)?\s*){1,4}$/;
 
 const validThreshold = (threshold: number | ReadonlyArray<number>): boolean =>
-  Arr.every(P.isNumber(threshold) ? [threshold] : threshold, (value) => value >= 0 && value <= 1);
+  Array.every(
+    Predicate.isNumber(threshold) ? [threshold] : threshold,
+    (value) => value >= 0 && value <= 1,
+  );
 
 /** Whether `options` observe anything at all, as `MutationObserver.observe` requires. */
 const observesSomething = (options: MutationObserverInit): boolean =>
@@ -188,7 +191,7 @@ const KEEPS = {
 const passesFilter = (options: MutationObserverInit, init: MutationInit): boolean =>
   options.attributeFilter === undefined ||
   init.type !== "attributes" ||
-  Arr.contains(options.attributeFilter, init.attributeName);
+  Array.contains(options.attributeFilter, init.attributeName);
 
 /** Whether options keep a record's old value: a child-list record has none. */
 const KEEPS_OLD_VALUE = {
@@ -263,7 +266,7 @@ export const make = (options?: Options): Fixture => {
   };
 
   const watching = (target: NodeLike, kind: Kind): ReadonlyArray<Registration<never>> =>
-    Arr.filter<Registration<never>>(
+    Array.filter<Registration<never>>(
       registries[kind],
       (registration) => registration.target === target,
     );
@@ -276,13 +279,13 @@ export const make = (options?: Options): Fixture => {
     registry.push(registration);
     const matches = (waiter: Waiter) =>
       waiter.kind === kind && waiter.target === registration.target;
-    const ready = Arr.filter(waiters, matches);
-    waiters.splice(0, waiters.length, ...Arr.filter(waiters, (waiter) => !matches(waiter)));
-    Arr.forEach(ready, (waiter) => waiter.resume());
+    const ready = Array.filter(waiters, matches);
+    waiters.splice(0, waiters.length, ...Array.filter(waiters, (waiter) => !matches(waiter)));
+    Array.forEach(ready, (waiter) => waiter.resume());
   };
 
   const unregister = (registry: Array<Registration<never>>, key: symbol): void => {
-    const kept = Arr.filter(registry, (registration) => registration.key !== key);
+    const kept = Array.filter(registry, (registration) => registration.key !== key);
     registry.splice(0, registry.length, ...kept);
   };
 
@@ -353,11 +356,11 @@ export const make = (options?: Options): Fixture => {
   }
 
   const deliverMutations = (target: NodeLike, records: ReadonlyArray<MutationInit>): void =>
-    Arr.forEach(
-      Arr.filter(mutations, (registration) => registration.target === target),
+    Array.forEach(
+      Array.filter(mutations, (registration) => registration.target === target),
       (registration) => {
-        const kept = Arr.map(
-          Arr.filter(
+        const kept = Array.map(
+          Array.filter(
             records,
             (init) =>
               KEEPS[init.type ?? "childList"](registration.options) &&
@@ -377,7 +380,7 @@ export const make = (options?: Options): Fixture => {
             };
           },
         );
-        if (Arr.isReadonlyArrayNonEmpty(kept)) registration.deliver(kept);
+        if (Array.isReadonlyArrayNonEmpty(kept)) registration.deliver(kept);
       },
     );
 
@@ -407,8 +410,8 @@ export const make = (options?: Options): Fixture => {
           if (placement.intersecting === isIntersecting && placement.ratio === nextRatio) return;
           placement.intersecting = isIntersecting;
           placement.ratio = nextRatio;
-          Arr.forEach(
-            Arr.filter(intersections, (registration) => registration.target === target),
+          Array.forEach(
+            Array.filter(intersections, (registration) => registration.target === target),
             (registration) => registration.deliver([intersectionEntry(target)]),
           );
         }),
@@ -417,8 +420,8 @@ export const make = (options?: Options): Fixture => {
           const placement = placementOf(target);
           if (placement.size.width === size.width && placement.size.height === size.height) return;
           placement.size = size;
-          Arr.forEach(
-            Arr.filter(resizes, (registration) => registration.target === target),
+          Array.forEach(
+            Array.filter(resizes, (registration) => registration.target === target),
             (registration) => registration.deliver([resizeEntry(target)]),
           );
         }),
@@ -426,7 +429,7 @@ export const make = (options?: Options): Fixture => {
       observers: (target, kind) => Effect.sync(() => watching(target, kind).length),
       awaitObserved: (target, kind) =>
         Effect.callback<void>((resume) => {
-          if (Arr.isReadonlyArrayNonEmpty(watching(target, kind))) {
+          if (Array.isReadonlyArrayNonEmpty(watching(target, kind))) {
             resume(Effect.void);
             return Effect.void;
           }

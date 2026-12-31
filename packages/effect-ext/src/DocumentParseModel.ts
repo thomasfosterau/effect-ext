@@ -18,12 +18,12 @@
  * @since 0.15.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AiError, Response } from "effect/ai";
 import { DataUrl } from "./Mime.ts";
@@ -165,7 +165,7 @@ export interface ParseOptions {
  */
 export interface ProviderOptions {
   readonly document: Document;
-  readonly pages?: Arr.NonEmptyReadonlyArray<number>;
+  readonly pages?: Array.NonEmptyReadonlyArray<number>;
   readonly includeImages: boolean;
 }
 
@@ -258,11 +258,12 @@ const checkDocument = (
       if (data.protocol !== "https:" && data.protocol !== "http:") {
         return yield* invalidInput(`A ${data.protocol} URL is not one to fetch`);
       }
-    } else if (P.isNotUndefined(accepts.maxBytes) && data.byteLength > accepts.maxBytes) {
+    } else if (Predicate.isNotUndefined(accepts.maxBytes) && data.byteLength > accepts.maxBytes) {
       return yield* invalidInput(
         `The document is ${data.byteLength} bytes, over this model's ${accepts.maxBytes}`,
       );
     }
+
     return { ...document, data, mediaType };
   });
 
@@ -271,12 +272,12 @@ const isPageIndex = (page: number): boolean => Number.isInteger(page) && page >=
 const checkPages = (
   pages: ReadonlyArray<number>,
   accepts: Accepts,
-): Effect.Effect<Arr.NonEmptyReadonlyArray<number>, AiError.AiError> => {
+): Effect.Effect<Array.NonEmptyReadonlyArray<number>, AiError.AiError> => {
   if (!accepts.selectsPages) {
     return Effect.fail(invalidInput("This model cannot select pages; it parses whole documents"));
   }
-  const selected = Arr.sort(Arr.dedupe(pages), Order.Number);
-  if (!Arr.isReadonlyArrayNonEmpty(selected)) {
+  const selected = Array.sort(Array.dedupe(pages), Order.Number);
+  if (!Array.isReadonlyArrayNonEmpty(selected)) {
     return Effect.fail(invalidInput("No pages were selected; omit `pages` to parse them all"));
   }
   return selected.every(isPageIndex)
@@ -294,7 +295,8 @@ const normalise = (
       return yield* invalidInput("This model does not return the images on a page");
     }
     const document = yield* checkDocument(options.document, accepts);
-    return P.isUndefined(options.pages)
+
+    return Predicate.isUndefined(options.pages)
       ? { document, includeImages }
       : { document, includeImages, pages: yield* checkPages(options.pages, accepts) };
   });
@@ -304,11 +306,11 @@ const mapProviderResponse = (
   response: ProviderResponse,
 ): Effect.Effect<ParseResponse, AiError.AiError> => {
   const indices = response.pages.map(({ index }) => index);
-  const unexpected = Arr.findFirst(
+  const unexpected = Array.findFirst(
     indices,
-    (index) => !isPageIndex(index) || (P.isNotUndefined(pages) && !pages.includes(index)),
+    (index) => !isPageIndex(index) || (Predicate.isNotUndefined(pages) && !pages.includes(index)),
   );
-  if (Option.isSome(unexpected) || Arr.dedupe(indices).length !== indices.length) {
+  if (Option.isSome(unexpected) || Array.dedupe(indices).length !== indices.length) {
     return Effect.fail(
       failure(
         new AiError.InvalidOutputError({
@@ -319,7 +321,7 @@ const mapProviderResponse = (
   }
   return Effect.succeed(
     new ParseResponse({
-      pages: Arr.sort(
+      pages: Array.sort(
         response.pages.map(
           ({ images, index, markdown }) =>
             new ParsedPage({
@@ -400,7 +402,7 @@ export const make = (params: {
   );
 
 /**
- * Whether `u` is a `DocumentParseModel` service built with {@link make}.
+ * Whether `input` is a `DocumentParseModel` service built with {@link make}.
  *
  * @example
  * ```ts
@@ -414,7 +416,8 @@ export const make = (params: {
  *
  * @since 0.15.0
  */
-export const isDocumentParseModel = (u: unknown): u is Service => P.hasProperty(u, TypeId);
+export const isDocumentParseModel = (input: unknown): input is Service =>
+  Predicate.hasProperty(input, TypeId);
 
 /**
  * Parses a document with the current `DocumentParseModel` service.

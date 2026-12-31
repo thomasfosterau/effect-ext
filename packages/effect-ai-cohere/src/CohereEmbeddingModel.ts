@@ -20,7 +20,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as AiError from "effect/ai/AiError";
 import * as EmbeddingModel from "effect/ai/EmbeddingModel";
 import { annotateCurrentSpan } from "@thomasfosterau/effect-ext/AiProvider";
@@ -173,9 +173,10 @@ export const embedQuantized = (
       usage: { inputTokens: response.meta?.billed_units?.input_tokens },
     });
     const vectors = response.embeddings[type];
-    if (P.isNullish(vectors)) {
+    if (Predicate.isNullish(vectors)) {
       return yield* missingEmbeddings("embedQuantized", type);
     }
+
     const signed = type === "int8" || type === "binary";
     return vectors.map((vector) => (signed ? Int8Array.from(vector) : Uint8Array.from(vector)));
   });

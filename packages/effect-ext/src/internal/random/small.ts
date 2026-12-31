@@ -2,10 +2,10 @@
 
 /** mulberry32's output word for a state it has already advanced to. @internal */
 export const mulberry32 = (state: number): number => {
-  let t = state;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return (t ^ (t >>> 14)) >>> 0;
+  let currentState = state;
+  currentState = Math.imul(currentState ^ (currentState >>> 15), currentState | 1);
+  currentState ^= currentState + Math.imul(currentState ^ (currentState >>> 7), currentState | 61);
+  return (currentState ^ (currentState >>> 14)) >>> 0;
 };
 
 /** mulberry32's state increment. @internal */
@@ -16,13 +16,15 @@ export const MULBERRY32_INCREMENT = 0x6d2b79f5;
  * compatibility contract: changing it changes every result derived from it.
  * @internal
  */
-export const mix = (seed: number, a: number, b: number, c: number): number => {
-  let h = (seed ^ Math.imul(a + 0x9e3779b9, 0x85ebca6b)) >>> 0;
-  h = Math.imul(h ^ (h >>> 16), 0x7feb352d) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);
-  h = Math.imul(h ^ (h >>> 15), 0x846ca68b) ^ Math.imul(c + 0x2545f491, 0x27d4eb2f);
-  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
-  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
-  return (h ^ (h >>> 16)) >>> 0;
+export const mix = (seed: number, first: number, second: number, third: number): number => {
+  let shifted = (seed ^ Math.imul(first + 0x9e3779b9, 0x85ebca6b)) >>> 0;
+  shifted =
+    Math.imul(shifted ^ (shifted >>> 16), 0x7feb352d) ^ Math.imul(second + 0x632be5ab, 0xc2b2ae35);
+  shifted =
+    Math.imul(shifted ^ (shifted >>> 15), 0x846ca68b) ^ Math.imul(third + 0x2545f491, 0x27d4eb2f);
+  shifted = Math.imul(shifted ^ (shifted >>> 16), 0x7feb352d);
+  shifted = Math.imul(shifted ^ (shifted >>> 15), 0x846ca68b);
+  return (shifted ^ (shifted >>> 16)) >>> 0;
 };
 
 /** Fills `out[from, to)` with mulberry32 words from `state`, returning the final state. @internal */
@@ -32,10 +34,10 @@ export const mulberry32Fill = (
   from: number,
   to: number,
 ): number => {
-  let s = state;
-  for (let i = from; i < to; i++) {
-    s = (s + MULBERRY32_INCREMENT) >>> 0;
-    out[i] = mulberry32(s);
+  let currentState = state;
+  for (let index = from; index < to; index++) {
+    currentState = (currentState + MULBERRY32_INCREMENT) >>> 0;
+    out[index] = mulberry32(currentState);
   }
-  return s;
+  return currentState;
 };

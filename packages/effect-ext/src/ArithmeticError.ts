@@ -141,10 +141,10 @@ export type ArithmeticError = OverflowError | DivisionByZeroError | DomainError;
  * @since 0.1.0
  */
 export const isArithmeticError = (
-  u: unknown,
-): u is ArithmeticError | OutOfRangeError | ParseError =>
-  u instanceof OverflowError ||
-  u instanceof DivisionByZeroError ||
-  u instanceof DomainError ||
-  u instanceof OutOfRangeError ||
-  u instanceof ParseError;
+  input: unknown,
+): input is ArithmeticError | OutOfRangeError | ParseError =>
+  input instanceof OverflowError ||
+  input instanceof DivisionByZeroError ||
+  input instanceof DomainError ||
+  input instanceof OutOfRangeError ||
+  input instanceof ParseError;

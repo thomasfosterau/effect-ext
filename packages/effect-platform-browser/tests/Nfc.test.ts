@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -25,9 +25,9 @@ describe("Nfc.scan", () => {
         ],
       });
       yield* control.tap({ records: [{ recordType: "empty" }] });
-      const readings = Arr.map(yield* Fiber.join(reading), ({ serialNumber, records }) => ({
+      const readings = Array.map(yield* Fiber.join(reading), ({ serialNumber, records }) => ({
         serialNumber,
-        records: Arr.map(records, (record) => ({
+        records: Array.map(records, (record) => ({
           ...record,
           data: Option.map(record.data, text),
         })),

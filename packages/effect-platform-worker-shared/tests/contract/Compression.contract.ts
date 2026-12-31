@@ -3,7 +3,7 @@
  * Node, and in each browser.
  */
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -48,7 +48,7 @@ export const compressionContract = (label: string): void => {
             Compression.decompress("gzip"),
             Stream.mkUint8Array,
           );
-          expect(Arr.fromIterable(back)).toStrictEqual(Arr.flatMap(chunks, Arr.fromIterable));
+          expect(Array.fromIterable(back)).toStrictEqual(Array.flatMap(chunks, Array.fromIterable));
         }),
       { arbitrary: { runs: 25 } },
     );
@@ -66,7 +66,7 @@ export const compressionContract = (label: string): void => {
           (chunks) => reasonOf(Compression.decompress("gzip")(Stream.fromIterable(chunks))),
           { concurrency: 1 },
         );
-        expect(Arr.map(errors, (error) => error.reason)).toStrictEqual([
+        expect(Array.map(errors, (error) => error.reason)).toStrictEqual([
           "Corrupt",
           "Corrupt",
           "Corrupt",
@@ -97,7 +97,7 @@ export const compressionContract = (label: string): void => {
 
     it.live("supported knows the three formats and refuses others", () =>
       Effect.sync(() => {
-        expect(Arr.map(formats, ([format]) => Compression.supported(format))).toStrictEqual([
+        expect(Array.map(formats, ([format]) => Compression.supported(format))).toStrictEqual([
           true,
           true,
           true,

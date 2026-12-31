@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Logger from "effect/Logger";
@@ -56,7 +56,7 @@ const eventually = (check: () => boolean, tries = 100): Effect.Effect<void> =>
 const logged = <A, E>(effect: Effect.Effect<A, E>) => {
   const messages: Array<string> = [];
   const logger = Logger.make(({ message }) => {
-    messages.push(...Arr.map(Arr.ensure(message), String));
+    messages.push(...Array.map(Array.ensure(message), String));
   });
   return Effect.map(Effect.provide(effect, Logger.layer([logger])), (value) => ({
     value,
@@ -144,7 +144,7 @@ describe("EventSource.make", () => {
       source?.error(2);
       const { value: error, messages } = yield* Fiber.join(fiber);
       expect([error.reason, error.url]).toEqual(["Closed", "/events"]);
-      expect(Arr.sort(messages, Order.String)).toEqual([
+      expect(Array.sort(messages, Order.String)).toEqual([
         "EventSource /events: connection lost, reconnecting",
         "received first",
         "received second",
@@ -178,7 +178,7 @@ describe("EventSource.events", () => {
         { symbol: "ACME", price: 1 },
         { symbol: "ACME", price: 2 },
       ]);
-      expect(Arr.filter(messages, (message) => message.endsWith("dropped an event"))).toEqual([
+      expect(Array.filter(messages, (message) => message.endsWith("dropped an event"))).toEqual([
         "EventSource /prices: dropped an event",
         "EventSource /prices: dropped an event",
       ]);

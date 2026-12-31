@@ -33,6 +33,7 @@ const opening = (cause: Error) =>
       transport({ createBidirectionalStream: () => Promise.reject(cause) }),
     );
     const { reason, code } = yield* Effect.flip(session.openBidirectional);
+
     return [reason, code];
   }).pipe(Effect.scoped);
 
@@ -128,6 +129,7 @@ describe("WebTransport", () => {
             { concurrency: 2 },
           );
           const opened = yield* Stream.runCount(session.incomingBidirectional);
+
           expect(closes).toBe(0);
           return [echoed.length, news.length, opened];
         }),

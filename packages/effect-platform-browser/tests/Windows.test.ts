@@ -1,6 +1,6 @@
 /** `Windows` where the browser refuses, the iframe's lifetime, and the double's own rules. */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -77,7 +77,7 @@ describe("Windows.popup", () => {
         (windows) => Effect.flip(windows.popup("/")),
         { concurrency: 1 },
       );
-      expect(Arr.map(errors, (error) => error.message)).toStrictEqual([
+      expect(Array.map(errors, (error) => error.message)).toStrictEqual([
         "open: NotAllowed",
         "open: Failed",
         "open: Unsupported",
@@ -157,7 +157,7 @@ describe("Windows messages", () => {
         yield* Effect.flip(windows.connect(self.peer, options)),
         yield* Effect.flip(windows.accept(self.peer, options)),
       ];
-      expect(Arr.map(errors, (error) => error.message)).toStrictEqual([
+      expect(Array.map(errors, (error) => error.message)).toStrictEqual([
         "connect: Unsupported",
         "accept: Unsupported",
       ]);

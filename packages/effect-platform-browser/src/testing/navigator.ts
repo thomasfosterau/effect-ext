@@ -11,7 +11,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -274,7 +274,7 @@ export const make = (options?: Options): Fixture => {
   const fake: NavigatorLike = {
     userAgent: init.userAgent ?? "TestNavigator",
     get language() {
-      return Option.getOrElse(Arr.head(state.languages), () => "");
+      return Option.getOrElse(Array.head(state.languages), () => "");
     },
     get languages() {
       return state.languages;

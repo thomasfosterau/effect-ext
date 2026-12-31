@@ -20,20 +20,20 @@ export abstract class Base {
   /** Lemire's nearly-divisionless method: unbiased in `[0, bound)` for `1 <= bound <= 2^32`. */
   nextBelow(bound: number): number {
     if (bound === 0x100000000) return this.nextU32();
-    let x = this.nextU32();
-    let lo = Math.imul(x, bound) >>> 0;
+    let u32 = this.nextU32();
+    let lo = Math.imul(u32, bound) >>> 0;
     if (lo < bound) {
       const threshold = (0x100000000 - bound) % bound;
       while (lo < threshold) {
-        x = this.nextU32();
-        lo = Math.imul(x, bound) >>> 0;
+        u32 = this.nextU32();
+        lo = Math.imul(u32, bound) >>> 0;
       }
     }
-    return mulhi32(x, bound);
+    return mulhi32(u32, bound);
   }
 
   fillDouble<A extends Float64Array | Float32Array>(out: A): A {
-    for (let i = 0; i < out.length; i++) out[i] = this.nextDouble();
+    for (let index = 0; index < out.length; index++) out[index] = this.nextDouble();
     return out;
   }
 }
@@ -68,9 +68,9 @@ export class Philox extends Base {
   }
 
   fillU32(out: Uint32Array): Uint32Array {
-    let i = 0;
-    while (this.index < 4 && i < out.length) out[i++] = this.buffer[this.index++]!;
-    const whole = i + Math.floor((out.length - i) / 4) * 4;
+    let index = 0;
+    while (this.index < 4 && index < out.length) out[index++] = this.buffer[this.index++]!;
+    const whole = index + Math.floor((out.length - index) / 4) * 4;
     const [lo, hi] = philoxFill(
       this.k0,
       this.k1,
@@ -79,12 +79,12 @@ export class Philox extends Base {
       this.s0,
       this.s1,
       out,
-      i,
+      index,
       whole,
     );
     this.ctrLo = lo;
     this.ctrHi = hi;
-    for (i = whole; i < out.length; i++) out[i] = this.nextU32();
+    for (index = whole; index < out.length; index++) out[index] = this.nextU32();
     return out;
   }
 

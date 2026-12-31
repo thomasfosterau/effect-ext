@@ -6,7 +6,7 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as HttpClient from "effect/http/HttpClient";
 import type {
   CrawlTask,
@@ -51,7 +51,7 @@ export const bucket = () => {
       );
     },
     put: (key, value, options) => {
-      const bytes = P.isString(value)
+      const bytes = Predicate.isString(value)
         ? new TextEncoder().encode(value)
         : new Uint8Array(value instanceof Uint8Array ? value : new Uint8Array(value));
       objects.set(key, { bytes, customMetadata: { ...options?.customMetadata } });

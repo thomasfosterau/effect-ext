@@ -11,7 +11,7 @@
  * instead, which the polyfill does not filter.
  */
 import { assert, describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Headers from "effect/http/Headers";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -104,7 +104,7 @@ describe("crossOriginMutationRejectionWeb", () => {
     const evil = Option.some("https://evil.example");
     // The guard fails closed: an allow-list of write methods would let any
     // other method a router accepts skip the check.
-    Arr.forEach(["MKCOL", "LOCK", "PROPPATCH", "PURGE", "QUERY"], (method) => {
+    Array.forEach(["MKCOL", "LOCK", "PROPPATCH", "PURGE", "QUERY"], (method) => {
       expect(
         Option.isSome(crossOriginMutationRejectionWeb(requestWithOrigin(method, evil), ORIGIN)),
         method,
@@ -119,7 +119,7 @@ describe("crossOriginMutationRejectionWeb", () => {
         method,
       ).toBe(true);
     });
-    Arr.forEach(["GET", "HEAD", "OPTIONS"], (method) => {
+    Array.forEach(["GET", "HEAD", "OPTIONS"], (method) => {
       expect(
         crossOriginMutationRejectionWeb(requestWithOrigin(method, evil), ORIGIN),
       ).toStrictEqual(Option.none());

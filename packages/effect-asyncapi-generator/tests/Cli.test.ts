@@ -7,7 +7,7 @@
 
 import { NodeServices } from "@effect/platform-node";
 import { expect, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -19,6 +19,7 @@ const fixture = (name: string) => new URL(`./fixtures/${name}`, import.meta.url)
 
 const asyncapigen = Effect.fn(function* (...args: ReadonlyArray<string>) {
   const exit = yield* Effect.exit(Command.runWith(Cli.command, { version: "test" })(args));
+
   return {
     exit,
     stdout: yield* TestConsole.logLines,
@@ -31,7 +32,7 @@ layer(NodeServices.layer, { buildPerTest: true })("asyncapigen", (it) => {
     Effect.gen(function* () {
       const { exit, stdout, stderr } = yield* asyncapigen("--spec", fixture("echo.asyncapi.yaml"));
       expect(Exit.isSuccess(exit)).toBe(true);
-      expect(String(Arr.last(stdout).pipe(Option.getOrUndefined))).toContain(
+      expect(String(Array.last(stdout).pipe(Option.getOrUndefined))).toContain(
         'export const Echo = SocketApi.make("echo"',
       );
       expect(stderr).toEqual([
@@ -51,7 +52,7 @@ layer(NodeServices.layer, { buildPerTest: true })("asyncapigen", (it) => {
         "schema",
       );
       expect(Exit.isSuccess(exit)).toBe(true);
-      expect(String(Arr.last(stdout).pipe(Option.getOrUndefined))).not.toContain("SocketApi");
+      expect(String(Array.last(stdout).pipe(Option.getOrUndefined))).not.toContain("SocketApi");
 
       const rpc = yield* asyncapigen(
         "-s",

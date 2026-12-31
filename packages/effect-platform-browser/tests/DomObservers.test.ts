@@ -28,6 +28,7 @@ const collect = <A, E>(
     const control = yield* TestDomObservers.Control;
     const fiber = yield* Effect.forkChild(Stream.runCollect(Stream.take(stream, count)));
     yield* control.awaitObserved(target, kind);
+
     return fiber;
   });
 
@@ -44,6 +45,7 @@ describe("DomObservers.intersection", () => {
           yield* control.setIntersecting(card, true, 0.5);
           yield* control.setIntersecting(card, false);
           const seen = yield* Fiber.join(fiber);
+
           return {
             seen: seen.map(({ isIntersecting, ratio, intersectionRect }) => ({
               isIntersecting,
@@ -197,6 +199,7 @@ describe("DomObservers.mutation", () => {
                 );
                 yield* control.mutate(node, records);
                 const [first = []] = yield* Fiber.join(fiber);
+
                 return first.map((record) => [record.type, record.attributeName, record.oldValue]);
               });
             return yield* Effect.all(
@@ -259,6 +262,7 @@ describe("DomObservers.awaitVisible / whileVisible", () => {
           yield* control.awaitObserved(footer, "intersection");
           yield* control.setIntersecting(footer, true);
           yield* Fiber.join(fiber);
+
           return "seen";
         }),
       );
@@ -273,6 +277,7 @@ describe("DomObservers.awaitVisible / whileVisible", () => {
           const control = yield* TestDomObservers.Control;
           const video = control.element("video");
           yield* control.setIntersecting(video, true);
+
           return [
             yield* DomObservers.whileVisible(Effect.succeed("played"), video),
             yield* Effect.succeed("again").pipe(DomObservers.whileVisible(video, { threshold: 0 })),
@@ -311,13 +316,14 @@ describe("TestDomObservers.Control", () => {
         Effect.gen(function* () {
           const control = yield* TestDomObservers.Control;
           const same = control.element("a") === control.element("a");
-          const a = control.element("a");
+          const nodeLike = control.element("a");
           return yield* Effect.scoped(
             Effect.gen(function* () {
-              yield* Effect.forkScoped(Stream.runDrain(DomObservers.resize(a)));
-              yield* control.awaitObserved(a, "resize");
-              yield* control.awaitObserved(a, "resize");
-              return { same, observers: yield* control.observers(a, "resize") };
+              yield* Effect.forkScoped(Stream.runDrain(DomObservers.resize(nodeLike)));
+              yield* control.awaitObserved(nodeLike, "resize");
+              yield* control.awaitObserved(nodeLike, "resize");
+
+              return { same, observers: yield* control.observers(nodeLike, "resize") };
             }),
           );
         }),
@@ -331,17 +337,18 @@ describe("TestDomObservers.Control", () => {
       const result = yield* run(
         Effect.gen(function* () {
           const control = yield* TestDomObservers.Control;
-          const a = control.element("a");
-          const waiting = yield* Effect.forkChild(control.awaitObserved(a, "mutation"));
+          const nodeLike = control.element("a");
+          const waiting = yield* Effect.forkChild(control.awaitObserved(nodeLike, "mutation"));
           yield* Effect.yieldNow;
           yield* Fiber.interrupt(waiting);
           const fiber = yield* collect(
-            DomObservers.mutation(a, { childList: true }),
-            a,
+            DomObservers.mutation(nodeLike, { childList: true }),
+            nodeLike,
             "mutation",
             1,
           );
-          yield* control.mutate(a, [{}]);
+          yield* control.mutate(nodeLike, [{}]);
+
           return (yield* Fiber.join(fiber)).length;
         }),
       );
@@ -370,6 +377,7 @@ describe("DomObservers without observers", () => {
             (stream) => Effect.map(Effect.flip(Stream.runDrain(stream)), (error) => error.message),
             { concurrency: 1 },
           );
+
           return { supported: observers.supported, reasons };
         }),
         { supported: false },

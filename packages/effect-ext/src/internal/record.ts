@@ -32,8 +32,8 @@ export const read = <F extends Layout.Fields>(
   index: number,
 ): Layout.StructType<F> => {
   const out: Partial<Layout.StructType<F>> = {};
-  for (let i = 0; i < slots.length; i++) {
-    const slot = slots[i];
+  for (let position = 0; position < slots.length; position++) {
+    const slot = slots[position];
     out[slot.key] = slot.layout.read(view, base + slot.offset + index * slot.stride);
   }
   // SAFETY: the loop above set every key of `F`, each through its own layout.
@@ -48,8 +48,8 @@ export const write = <F extends Layout.Fields>(
   index: number,
   value: Layout.StructType<F>,
 ): void => {
-  for (let i = 0; i < slots.length; i++) {
-    const slot = slots[i];
+  for (let position = 0; position < slots.length; position++) {
+    const slot = slots[position];
     slot.layout.write(view, base + slot.offset + index * slot.stride, value[slot.key]);
   }
 };

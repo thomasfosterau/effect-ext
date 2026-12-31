@@ -145,7 +145,9 @@ describe("sitemapStream / sitemapResponse", () => {
 describe("chunkSitemap / renderSitemapIndex", () => {
   it("splits at the protocol cap by default and renders the index", () => {
     expect(SITEMAP_MAX_URLS).toBe(50_000);
-    const entries = Array.from({ length: 5 }, (_, i) => ({ path: UrlPath.make(`/p/${i}`) }));
+    const entries = Array.from({ length: 5 }, (_, index) => ({
+      path: UrlPath.make(`/p/${index}`),
+    }));
     expect(chunkSitemap(entries, 2).map((chunk) => chunk.length)).toEqual([2, 2, 1]);
     expect(chunkSitemap([])).toEqual([]);
     expect(chunkSitemap(entries)).toHaveLength(1);

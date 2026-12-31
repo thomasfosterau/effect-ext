@@ -17,20 +17,20 @@
  * @since 0.5.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import { dual, identity } from "effect/Function";
 import * as Hash from "effect/Hash";
-import * as It from "effect/Iterable";
+import * as Iterable from "effect/Iterable";
 import * as Match from "effect/Match";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
 import type * as Order from "effect/Order";
 import { pipeArguments, type Pipeable } from "effect/Pipeable";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
 import * as Z from "./internal/dataflow/zset.ts";
@@ -179,7 +179,7 @@ type Op =
       readonly _tag: "Reduce";
       readonly input: Node;
       readonly key: Fn;
-      readonly reduce: (group: Arr.NonEmptyReadonlyArray<Z.Update>, key: unknown) => unknown;
+      readonly reduce: (group: Array.NonEmptyReadonlyArray<Z.Update>, key: unknown) => unknown;
     }
   | { readonly _tag: "Sum"; readonly input: Node; readonly key: Fn; readonly value: Fn }
   | {
@@ -214,14 +214,14 @@ interface Body {
 const covariant = { _A: identity };
 
 // Nodes are compared by identity, so they key `MutableHashMap`s.
-class Node implements Collection<never>, Eq.Equal {
+class Node implements Collection<never>, Equal.Equal {
   readonly [TypeId] = covariant;
   readonly op: Op;
   body: Option.Option<Body> = Option.none();
   constructor(op: Op) {
     this.op = op;
   }
-  [Eq.symbol](that: Eq.Equal): boolean {
+  [Equal.symbol](that: Equal.Equal): boolean {
     return this === that;
   }
   [Hash.symbol](): number {
@@ -255,7 +255,7 @@ class InputNode<A> extends Node implements Input<A> {
  * @since 0.5.0
  * @category guards
  */
-export const isCollection = (u: unknown): u is Collection<unknown> => u instanceof Node;
+export const isCollection = (value: unknown): value is Collection<unknown> => value instanceof Node;
 
 // Every collection is a `Node`: the interfaces only add phantom types.
 const node = (collection: Collection<unknown>): Node => {
@@ -268,7 +268,7 @@ const collection = (op: Op): Node => new Node(op);
 // The graph erases record types; the typed constructors restore them, so a
 // function only ever receives the records of the collection it was given for.
 // SAFETY: see above.
-const erase = (f: (a: never) => unknown): Fn => f as Fn;
+const erase = (transform: (a: never) => unknown): Fn => transform as Fn;
 
 const isCollectionArg = (args: IArguments) => isCollection(args[0]);
 
@@ -319,18 +319,20 @@ export const input = <A>(): Input<A> => new InputNode<A>();
 export const fromIterable = <A>(records: Iterable<A>): Collection<A> =>
   collection({
     _tag: "Const",
-    updates: Z.consolidate(Arr.map(Arr.fromIterable(records), (record) => [record, 1] as const)),
+    updates: Z.consolidate(
+      Array.map(Array.fromIterable(records), (record) => [record, 1] as const),
+    ),
   });
 
 const linear = <A, B>(
   self: Collection<A>,
-  f: (update: Update<A>) => ReadonlyArray<Update<B>>,
+  transform: (update: Update<A>) => ReadonlyArray<Update<B>>,
 ): Collection<B> =>
   collection({
     _tag: "Linear",
     input: node(self),
     // SAFETY: the graph erases record types (see `erase`).
-    f: f as (update: Z.Update) => ReadonlyArray<Z.Update>,
+    f: transform as (update: Z.Update) => ReadonlyArray<Z.Update>,
   });
 
 // ---------------------------------------------------------------------------
@@ -361,8 +363,8 @@ const linear = <A, B>(
 export const map: {
   <A, B>(f: (a: A) => B): (self: Collection<A>) => Collection<B>;
   <A, B>(self: Collection<A>, f: (a: A) => B): Collection<B>;
-} = dual(2, <A, B>(self: Collection<A>, f: (a: A) => B): Collection<B> =>
-  linear(self, ([record, diff]) => [[f(record), diff]]),
+} = dual(2, <A, B>(self: Collection<A>, transform: (a: A) => B): Collection<B> =>
+  linear(self, ([record, diff]) => [[transform(record), diff]]),
 );
 
 /**
@@ -389,8 +391,10 @@ export const map: {
 export const flatMap: {
   <A, B>(f: (a: A) => Iterable<B>): (self: Collection<A>) => Collection<B>;
   <A, B>(self: Collection<A>, f: (a: A) => Iterable<B>): Collection<B>;
-} = dual(2, <A, B>(self: Collection<A>, f: (a: A) => Iterable<B>): Collection<B> =>
-  linear(self, ([record, diff]) => Arr.map(Arr.fromIterable(f(record)), (b) => [b, diff])),
+} = dual(2, <A, B>(self: Collection<A>, transform: (a: A) => Iterable<B>): Collection<B> =>
+  linear(self, ([record, diff]) =>
+    Array.map(Array.fromIterable(transform(record)), (other) => [other, diff]),
+  ),
 );
 
 /**
@@ -416,11 +420,11 @@ export const flatMap: {
  * @category operators
  */
 export const filter: {
-  <A, B extends A>(refinement: P.Refinement<A, B>): (self: Collection<A>) => Collection<B>;
-  <A>(predicate: P.Predicate<A>): (self: Collection<A>) => Collection<A>;
-  <A, B extends A>(self: Collection<A>, refinement: P.Refinement<A, B>): Collection<B>;
-  <A>(self: Collection<A>, predicate: P.Predicate<A>): Collection<A>;
-} = dual(2, <A>(self: Collection<A>, predicate: P.Predicate<A>): Collection<A> =>
+  <A, B extends A>(refinement: Predicate.Refinement<A, B>): (self: Collection<A>) => Collection<B>;
+  <A>(predicate: Predicate.Predicate<A>): (self: Collection<A>) => Collection<A>;
+  <A, B extends A>(self: Collection<A>, refinement: Predicate.Refinement<A, B>): Collection<B>;
+  <A>(self: Collection<A>, predicate: Predicate.Predicate<A>): Collection<A>;
+} = dual(2, <A>(self: Collection<A>, predicate: Predicate.Predicate<A>): Collection<A> =>
   linear(self, (update) => (predicate(update[0]) ? [update] : [])),
 );
 
@@ -470,7 +474,7 @@ export const where: {
     options?: Query.EvaluateOptions,
   ): Collection<A> => {
     const predicate = Query.toPredicate(condition, options);
-    return P.isTagged(condition, "All")
+    return Predicate.isTagged(condition, "All")
       ? self
       : linear(self, (update) => (predicate(update[0]) ? [update] : []));
   },
@@ -520,17 +524,21 @@ export const query: {
   <A>(self: Collection<A>, query: Query.Query<A>, options?: Query.EvaluateOptions): Collection<A>;
 } = dual(
   isCollectionArg,
-  <A>(self: Collection<A>, q: Query.Query<A>, options?: Query.EvaluateOptions): Collection<A> => {
-    const filtered = where(self, q.filter, options);
-    const limit = Option.getOrElse(q.limit, () => Infinity);
-    return q.offset === 0 && limit === Infinity
+  <A>(
+    self: Collection<A>,
+    value: Query.Query<A>,
+    options?: Query.EvaluateOptions,
+  ): Collection<A> => {
+    const filtered = where(self, value.filter, options);
+    const limit = Option.getOrElse(value.limit, () => Infinity);
+    return value.offset === 0 && limit === Infinity
       ? filtered
       : collection({
           _tag: "Window",
           input: node(filtered),
           // SAFETY: the graph erases record types (see `erase`).
-          order: Query.toOrder(q.sort) as Order.Order<unknown>,
-          offset: q.offset,
+          order: Query.toOrder(value.sort) as Order.Order<unknown>,
+          offset: value.offset,
           limit,
         });
   },
@@ -619,8 +627,8 @@ export const distinct = <A>(self: Collection<A>): Collection<A> =>
 /**
  * Groups records by key and reduces each group to one value (LINQ's
  * `GroupBy` with an aggregate), as `[key, value]` pairs. A change to a group
- * re-runs `f` over that group alone, retracting its old pair and inserting
- * the new one; `f` receives the group's records with their multiplicities
+ * re-runs `transform` over that group alone, retracting its old pair and inserting
+ * the new one; `transform` receives the group's records with their multiplicities
  * (all positive). A group that empties disappears.
  *
  * @example
@@ -649,26 +657,26 @@ export const distinct = <A>(self: Collection<A>): Collection<A> =>
 export const reduce: {
   <A, K, B>(
     key: (a: A) => K,
-    f: (group: Arr.NonEmptyReadonlyArray<Update<A>>, key: K) => B,
+    f: (group: Array.NonEmptyReadonlyArray<Update<A>>, key: K) => B,
   ): (self: Collection<A>) => Collection<readonly [K, B]>;
   <A, K, B>(
     self: Collection<A>,
     key: (a: A) => K,
-    f: (group: Arr.NonEmptyReadonlyArray<Update<A>>, key: K) => B,
+    f: (group: Array.NonEmptyReadonlyArray<Update<A>>, key: K) => B,
   ): Collection<readonly [K, B]>;
 } = dual(
   3,
   <A, K, B>(
     self: Collection<A>,
     key: (a: A) => K,
-    f: (group: Arr.NonEmptyReadonlyArray<Update<A>>, key: K) => B,
+    transform: (group: Array.NonEmptyReadonlyArray<Update<A>>, key: K) => B,
   ): Collection<readonly [K, B]> =>
     collection({
       _tag: "Reduce",
       input: node(self),
       key: erase(key),
       // SAFETY: the graph erases record types (see `erase`).
-      reduce: f as (group: Arr.NonEmptyReadonlyArray<Z.Update>, key: unknown) => unknown,
+      reduce: transform as (group: Array.NonEmptyReadonlyArray<Z.Update>, key: unknown) => unknown,
     }),
 );
 
@@ -839,7 +847,7 @@ export const semijoin: {
   <A, K>(self: Collection<A>, keys: Collection<K>, key: (a: A) => K): Collection<A>;
 } = dual(3, <A, K>(self: Collection<A>, keys: Collection<K>, key: (a: A) => K): Collection<A> =>
   map(
-    join(self, distinct(keys), key, (k: K) => k),
+    join(self, distinct(keys), key, (value: K) => value),
     ([record]) => record,
   ),
 );
@@ -1007,11 +1015,11 @@ type Read = (n: Node) => ReadonlyArray<Z.Update>;
 type Run = (read: Read) => ReadonlyArray<Z.Update>;
 type Index = MutableHashMap.MutableHashMap<unknown, Z.ZSet>;
 
-const lookup = (deltas: Deltas, n: Node): ReadonlyArray<Z.Update> =>
-  Option.getOrElse(MutableHashMap.get(deltas, n), () => []);
+const lookup = (deltas: Deltas, value: Node): ReadonlyArray<Z.Update> =>
+  Option.getOrElse(MutableHashMap.get(deltas, value), () => []);
 
-const inputsOf = (n: Node): ReadonlyArray<Node> =>
-  Match.valueTags(n.op, {
+const inputsOf = (value: Node): ReadonlyArray<Node> =>
+  Match.valueTags(value.op, {
     Input: () => [],
     Const: () => [],
     Variable: () => [],
@@ -1022,38 +1030,38 @@ const inputsOf = (n: Node): ReadonlyArray<Node> =>
     Sum: (op) => [op.input],
     Join: (op) => [op.left, op.right],
     Window: (op) => [op.input],
-    Iterate: (op) => [op.input, ...bodyOf(n, op).free],
+    Iterate: (op) => [op.input, ...bodyOf(value, op).free],
   });
 
-const isVariable = (n: Node): boolean => P.isTagged(n.op, "Variable");
+const isVariable = (value: Node): boolean => Predicate.isTagged(value.op, "Variable");
 
 const splitBody = (op: Extract<Op, { readonly _tag: "Iterate" }>): Body => {
   const depends = MutableHashMap.empty<Node, boolean>();
-  const dependsOn = (m: Node): boolean =>
-    Option.getOrElse(MutableHashMap.get(depends, m), () => {
-      const result = m === op.variable || Arr.some(inputsOf(m), dependsOn);
-      MutableHashMap.set(depends, m, result);
+  const dependsOn = (match: Node): boolean =>
+    Option.getOrElse(MutableHashMap.get(depends, match), () => {
+      const result = match === op.variable || Array.some(inputsOf(match), dependsOn);
+      MutableHashMap.set(depends, match, result);
       return result;
     });
   const inner: Array<Node> = [];
   const free: Array<Node> = [];
   const seen = MutableHashSet.empty<Node>();
-  const visit = (m: Node): void => {
-    if (MutableHashSet.has(seen, m)) return;
-    MutableHashSet.add(seen, m);
-    if (dependsOn(m)) {
-      Arr.forEach(inputsOf(m), visit);
-      inner.push(m);
-    } else free.push(m);
+  const visit = (match: Node): void => {
+    if (MutableHashSet.has(seen, match)) return;
+    MutableHashSet.add(seen, match);
+    if (dependsOn(match)) {
+      Array.forEach(inputsOf(match), visit);
+      inner.push(match);
+    } else free.push(match);
   };
   visit(op.result);
   return { inner, free };
 };
 
-const bodyOf = (n: Node, op: Extract<Op, { readonly _tag: "Iterate" }>): Body =>
-  Option.getOrElse(n.body, () => {
+const bodyOf = (value: Node, op: Extract<Op, { readonly _tag: "Iterate" }>): Body =>
+  Option.getOrElse(value.body, () => {
     const body = splitBody(op);
-    n.body = Option.some(body);
+    value.body = Option.some(body);
     return body;
   });
 
@@ -1061,30 +1069,30 @@ const bodyOf = (n: Node, op: Extract<Op, { readonly _tag: "Iterate" }>): Body =>
 const schedule = (roots: ReadonlyArray<Node>): ReadonlyArray<Node> => {
   const order: Array<Node> = [];
   const seen = MutableHashSet.empty<Node>();
-  const visit = (n: Node): void => {
-    if (MutableHashSet.has(seen, n)) return;
-    MutableHashSet.add(seen, n);
-    if (isVariable(n)) {
+  const visit = (value: Node): void => {
+    if (MutableHashSet.has(seen, value)) return;
+    MutableHashSet.add(seen, value);
+    if (isVariable(value)) {
       throw new TypeError("Dataflow: an iterate's variable was used outside its body");
     }
-    Arr.forEach(inputsOf(n), visit);
-    order.push(n);
+    Array.forEach(inputsOf(value), visit);
+    order.push(value);
   };
-  Arr.forEach(roots, visit);
+  Array.forEach(roots, visit);
   return order;
 };
 
 type Circuit = ReadonlyArray<readonly [Node, Run]>;
 
 const instantiate = (nodes: ReadonlyArray<Node>): Circuit =>
-  Arr.map(nodes, (n) => [n, operator(n)] as const);
+  Array.map(nodes, (value) => [value, operator(value)] as const);
 
 const tick = (circuit: Circuit, external: Deltas): Deltas => {
   const deltas: Deltas = MutableHashMap.empty();
-  const read: Read = (n) =>
-    Option.getOrElse(MutableHashMap.get(deltas, n), () => lookup(external, n));
-  Arr.forEach(circuit, ([n, run]) => {
-    MutableHashMap.set(deltas, n, run(read));
+  const read: Read = (value) =>
+    Option.getOrElse(MutableHashMap.get(deltas, value), () => lookup(external, value));
+  Array.forEach(circuit, ([value, run]) => {
+    MutableHashMap.set(deltas, value, run(read));
   });
   return deltas;
 };
@@ -1105,7 +1113,7 @@ const groupOf = (index: Index, key: unknown): ReadonlyArray<Z.Update> =>
 const runDistinct = (source: Node): Run => {
   const totals: Z.ZSet = MutableHashMap.empty();
   return (read) =>
-    Arr.flatMap(Z.consolidate(read(source)), ([record, diff]) => {
+    Array.flatMap(Z.consolidate(read(source)), ([record, diff]) => {
       const old = Z.add(totals, record, diff);
       const change = (old + diff > 0 ? 1 : 0) - (old > 0 ? 1 : 0);
       return change === 0 ? [] : [[record, change] as const];
@@ -1122,22 +1130,22 @@ const keyed = (
   outputs: MutableHashMap.MutableHashMap<unknown, unknown>,
 ): ReadonlyArray<Z.Update> => {
   const touched = MutableHashSet.empty<unknown>();
-  Arr.forEach(delta, ([record, diff]) => {
-    const k = key(record);
-    apply(record, diff, k);
-    MutableHashSet.add(touched, k);
+  Array.forEach(delta, ([record, diff]) => {
+    const keyResult = key(record);
+    apply(record, diff, keyResult);
+    MutableHashSet.add(touched, keyResult);
   });
   return Z.consolidate(
-    Arr.flatMap(Arr.fromIterable(touched), (k) => {
-      const before = MutableHashMap.get(outputs, k);
-      const after = output(k);
+    Array.flatMap(Array.fromIterable(touched), (innerKey) => {
+      const before = MutableHashMap.get(outputs, innerKey);
+      const after = output(innerKey);
       Option.match(after, {
-        onNone: () => MutableHashMap.remove(outputs, k),
-        onSome: (value) => MutableHashMap.set(outputs, k, value),
+        onNone: () => MutableHashMap.remove(outputs, innerKey),
+        onSome: (value) => MutableHashMap.set(outputs, innerKey, value),
       });
       return [
-        ...Arr.map(Arr.fromOption(before), (value) => [[k, value], -1] as const),
-        ...Arr.map(Arr.fromOption(after), (value) => [[k, value], 1] as const),
+        ...Array.map(Array.fromOption(before), (value) => [[innerKey, value], -1] as const),
+        ...Array.map(Array.fromOption(after), (value) => [[innerKey, value], 1] as const),
       ];
     }),
   );
@@ -1150,13 +1158,13 @@ const runReduce = (op: Extract<Op, { readonly _tag: "Reduce" }>): Run => {
     keyed(
       op.key,
       read(op.input),
-      (record, diff, k) => groupedAdd(groups, k, record, diff),
-      (k) =>
-        Arr.match(
-          Arr.filter(groupOf(groups, k), ([, diff]) => diff > 0),
+      (record, diff, key) => groupedAdd(groups, key, record, diff),
+      (key) =>
+        Array.match(
+          Array.filter(groupOf(groups, key), ([, diff]) => diff > 0),
           {
             onEmpty: () => Option.none(),
-            onNonEmpty: (group) => Option.some(op.reduce(group, k)),
+            onNonEmpty: (group) => Option.some(op.reduce(group, key)),
           },
         ),
       outputs,
@@ -1175,8 +1183,8 @@ const runSum = (op: Extract<Op, { readonly _tag: "Sum" }>): Run => {
     keyed(
       op.key,
       read(op.input),
-      (record, diff, k) => {
-        const old = Option.getOrElse(MutableHashMap.get(tallies, k), () => ({
+      (record, diff, key) => {
+        const old = Option.getOrElse(MutableHashMap.get(tallies, key), () => ({
           count: 0,
           total: 0,
         }));
@@ -1184,12 +1192,12 @@ const runSum = (op: Extract<Op, { readonly _tag: "Sum" }>): Run => {
           count: old.count + diff,
           total: old.total + diff * Number(op.value(record)),
         };
-        if (next.count === 0) MutableHashMap.remove(tallies, k);
-        else MutableHashMap.set(tallies, k, next);
+        if (next.count === 0) MutableHashMap.remove(tallies, key);
+        else MutableHashMap.set(tallies, key, next);
       },
-      (k) =>
+      (key) =>
         Option.map(
-          Option.filter(MutableHashMap.get(tallies, k), (tally) => tally.count > 0),
+          Option.filter(MutableHashMap.get(tallies, key), (tally) => tally.count > 0),
           (tally) => tally.total,
         ),
       outputs,
@@ -1203,15 +1211,15 @@ const probe = (
   index: Index,
   pair: (mine: unknown, theirs: unknown) => readonly [unknown, unknown],
 ): Array<Z.Update> =>
-  Arr.flatMap(delta, ([record, diff]) =>
-    Arr.map(
+  Array.flatMap(delta, ([record, diff]) =>
+    Array.map(
       groupOf(index, key(record)),
       ([other, otherDiff]) => [pair(record, other), diff * otherDiff] as const,
     ),
   );
 
 const insertInto = (delta: ReadonlyArray<Z.Update>, key: Fn, index: Index): void =>
-  Arr.forEach(delta, ([record, diff]) => groupedAdd(index, key(record), record, diff));
+  Array.forEach(delta, ([record, diff]) => groupedAdd(index, key(record), record, diff));
 
 const leftFirst = (mine: unknown, theirs: unknown) => [mine, theirs] as const;
 const rightFirst = (mine: unknown, theirs: unknown) => [theirs, mine] as const;
@@ -1234,12 +1242,12 @@ const runJoin = (op: Extract<Op, { readonly _tag: "Join" }>): Run => {
 const runWindow = (op: Extract<Op, { readonly _tag: "Window" }>): Run => {
   const sorted: Array<unknown> = [];
   const visible = (): ReadonlyArray<Z.Update> =>
-    Arr.map(sorted.slice(op.offset, op.offset + op.limit), (record) => [record, 1] as const);
+    Array.map(sorted.slice(op.offset, op.offset + op.limit), (record) => [record, 1] as const);
   return (read) => {
     const delta = Z.consolidate(read(op.input));
-    if (!Arr.isReadonlyArrayNonEmpty(delta)) return [];
+    if (!Array.isReadonlyArrayNonEmpty(delta)) return [];
     const before = visible();
-    Arr.forEach(delta, ([record, diff]) =>
+    Array.forEach(delta, ([record, diff]) =>
       diff > 0
         ? Z.insertSorted(sorted, op.order, record, diff)
         : Z.removeSorted(sorted, op.order, record, -diff),
@@ -1251,31 +1259,33 @@ const runWindow = (op: Extract<Op, { readonly _tag: "Window" }>): Run => {
 // Per step: integrate the loop's inputs; if any changed, run the body from
 // scratch to its fixed point, one round per change of the variable, and emit
 // the difference from the last fixed point.
-const runIterate = (n: Node, op: Extract<Op, { readonly _tag: "Iterate" }>): Run => {
-  const body = bodyOf(n, op);
+const runIterate = (value: Node, op: Extract<Op, { readonly _tag: "Iterate" }>): Run => {
+  const body = bodyOf(value, op);
   // Each input to the loop with its contents so far; the iterated one first.
-  const sources = Arr.map(
-    Arr.dedupeWith([op.input, ...body.free], (a, b) => a === b),
+  const sources = Array.map(
+    Array.dedupeWith([op.input, ...body.free], (left, right) => left === right),
     (source) => ({ source, total: MutableHashMap.empty<unknown, number>() }),
   );
   const fixpoint: Z.ZSet = MutableHashMap.empty();
   const resultOf = (deltas: Deltas, external: Deltas): ReadonlyArray<Z.Update> =>
     Option.getOrElse(MutableHashMap.get(deltas, op.result), () => lookup(external, op.result));
   return (read) => {
-    const changed = Arr.filter(sources, ({ source }) => Arr.isReadonlyArrayNonEmpty(read(source)));
-    if (!Arr.isReadonlyArrayNonEmpty(changed)) return [];
-    Arr.forEach(changed, ({ source, total }) => Z.addAll(total, read(source)));
-    const start = Z.entries(Arr.headNonEmpty(sources).total);
+    const changed = Array.filter(sources, ({ source }) =>
+      Array.isReadonlyArrayNonEmpty(read(source)),
+    );
+    if (!Array.isReadonlyArrayNonEmpty(changed)) return [];
+    Array.forEach(changed, ({ source, total }) => Z.addAll(total, read(source)));
+    const start = Z.entries(Array.headNonEmpty(sources).total);
     const circuit = instantiate(body.inner);
     const current: Z.ZSet = MutableHashMap.fromIterable(start);
     const rounds = (delta: ReadonlyArray<Z.Update>): void => {
-      if (!Arr.isReadonlyArrayNonEmpty(delta)) return;
+      if (!Array.isReadonlyArrayNonEmpty(delta)) return;
       Z.addAll(current, delta);
       const external: Deltas = MutableHashMap.make([op.variable, delta]);
       rounds(Z.consolidate(resultOf(tick(circuit, external), external)));
     };
     const first: Deltas = MutableHashMap.fromIterable([
-      ...Arr.map(sources, ({ source, total }) => [source, Z.entries(total)] as const),
+      ...Array.map(sources, ({ source, total }) => [source, Z.entries(total)] as const),
       [op.variable, start] as const,
     ]);
     rounds(Z.consolidate([...resultOf(tick(circuit, first), first), ...Z.negate(start)]));
@@ -1285,10 +1295,10 @@ const runIterate = (n: Node, op: Extract<Op, { readonly _tag: "Iterate" }>): Run
   };
 };
 
-const operator = (n: Node): Run =>
-  Match.valueTags(n.op, {
-    Input: (): Run => (read) => read(n),
-    Variable: (): Run => (read) => read(n),
+const operator = (value: Node): Run =>
+  Match.valueTags(value.op, {
+    Input: (): Run => (read) => read(value),
+    Variable: (): Run => (read) => read(value),
     Const: (op): Run => {
       const pending = { updates: op.updates };
       return () => {
@@ -1300,17 +1310,17 @@ const operator = (n: Node): Run =>
     Linear:
       (op): Run =>
       (read) =>
-        Arr.flatMap(read(op.input), op.f),
+        Array.flatMap(read(op.input), op.f),
     Concat:
       (op): Run =>
       (read) =>
-        Arr.flatMap(op.inputs, read),
+        Array.flatMap(op.inputs, read),
     Distinct: (op) => runDistinct(op.input),
     Reduce: runReduce,
     Sum: runSum,
     Join: runJoin,
     Window: runWindow,
-    Iterate: (op) => runIterate(n, op),
+    Iterate: (op) => runIterate(value, op),
   });
 
 class DataflowImpl<O extends Outputs> implements Dataflow<O> {
@@ -1319,11 +1329,11 @@ class DataflowImpl<O extends Outputs> implements Dataflow<O> {
   // Each output's name, node and contents so far.
   readonly views: ReadonlyArray<readonly [string, Node, Z.ZSet]>;
   constructor(outputs: O) {
-    this.views = Arr.map(
-      R.toEntries(outputs),
+    this.views = Array.map(
+      Record.toEntries(outputs),
       ([name, output]) => [name, node(output), MutableHashMap.empty<unknown, number>()] as const,
     );
-    this.circuit = instantiate(schedule(Arr.map(this.views, ([, n]) => n)));
+    this.circuit = instantiate(schedule(Array.map(this.views, ([, value]) => value)));
   }
 }
 
@@ -1333,8 +1343,9 @@ const impl = <O extends Outputs>(flow: Dataflow<O>): DataflowImpl<O> => {
 };
 
 // SAFETY: each output's updates are records of that output's collection.
-const typed = <O extends Outputs>(changes: R.ReadonlyRecord<string, ReadonlyArray<Z.Update>>) =>
-  changes as Changes<O>;
+const typed = <O extends Outputs>(
+  changes: Record.ReadonlyRecord<string, ReadonlyArray<Z.Update>>,
+) => changes as Changes<O>;
 
 /**
  * Builds a running dataflow over named output collections, with every
@@ -1396,18 +1407,18 @@ export const step: {
     Effect.sync(() => {
       const flow = impl(self);
       const external: MutableHashMap.MutableHashMap<Node, Array<Z.Update>> = MutableHashMap.empty();
-      It.forEach(changes, (change) => {
-        const n = node(change.input);
-        Option.match(MutableHashMap.get(external, n), {
-          onNone: () => MutableHashMap.set(external, n, [[change.record, change.diff]]),
+      Iterable.forEach(changes, (change) => {
+        const nodeResult = node(change.input);
+        Option.match(MutableHashMap.get(external, nodeResult), {
+          onNone: () => MutableHashMap.set(external, nodeResult, [[change.record, change.diff]]),
           onSome: (pending) => pending.push([change.record, change.diff]),
         });
       });
       const deltas = tick(flow.circuit, external);
       return typed<O>(
-        R.fromEntries(
-          Arr.map(flow.views, ([name, n, view]) => {
-            const delta = Z.consolidate(lookup(deltas, n));
+        Record.fromEntries(
+          Array.map(flow.views, ([name, value, view]) => {
+            const delta = Z.consolidate(lookup(deltas, value));
             Z.addAll(view, delta);
             return [name, delta] as const;
           }),
@@ -1443,7 +1454,9 @@ export const snapshot = <O extends Outputs>(self: Dataflow<O>): Effect.Effect<Ch
   Effect.sync(() => {
     const flow = impl(self);
     return typed<O>(
-      R.fromEntries(Arr.map(flow.views, ([name, , view]) => [name, Z.entries(view)] as const)),
+      Record.fromEntries(
+        Array.map(flow.views, ([name, , view]) => [name, Z.entries(view)] as const),
+      ),
     );
   });
 
@@ -1511,4 +1524,4 @@ export const stream: {
 export const equivalent = <A>(
   self: ReadonlyArray<Update<A>>,
   that: ReadonlyArray<Update<A>>,
-): boolean => !Arr.isReadonlyArrayNonEmpty(Z.consolidate([...self, ...Z.negate(that)]));
+): boolean => !Array.isReadonlyArrayNonEmpty(Z.consolidate([...self, ...Z.negate(that)]));

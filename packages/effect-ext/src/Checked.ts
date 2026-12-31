@@ -83,9 +83,9 @@ export interface Checked<A> {
  * @since 0.1.0
  */
 export const sum =
-  <A>(T: CheckedOps<A> & Zero<A>) =>
+  <A>(target: CheckedOps<A> & Zero<A>) =>
   (values: Iterable<A>): Option.Option<A> =>
-    foldWhileSome(values, T.zero, (acc, a) => T.checkedAdd(acc, a));
+    foldWhileSome(values, target.zero, (acc, value) => target.checkedAdd(acc, value));
 
 /**
  * Multiplies an iterable with checked multiplication, short-circuiting on
@@ -95,9 +95,9 @@ export const sum =
  * @since 0.1.0
  */
 export const product =
-  <A>(T: CheckedOps<A> & One<A>) =>
+  <A>(target: CheckedOps<A> & One<A>) =>
   (values: Iterable<A>): Option.Option<A> =>
-    foldWhileSome(values, T.one, (acc, a) => T.checkedMul(acc, a));
+    foldWhileSome(values, target.one, (acc, value) => target.checkedMul(acc, value));
 
 /**
  * Builds a {@link Checked} instance from a fixed-width integer module.
@@ -105,19 +105,21 @@ export const product =
  * @category constructors
  * @since 0.1.0
  */
-export const make = <A extends number | bigint>(T: FixedInt.FixedInt<A, any>): Checked<A> => ({
-  add: T.checkedAdd,
-  sub: T.checkedSub,
-  mul: T.checkedMul,
-  div: T.checkedDiv,
-  rem: T.checkedRem,
-  neg: T.checkedNeg,
-  abs: T.checkedAbs,
-  pow: T.checkedPow,
-  shl: T.checkedShl,
-  shr: T.checkedShr,
-  sum: sum(T),
-  product: product(T),
+export const make = <A extends number | bigint>(
+  fixedInt: FixedInt.FixedInt<A, any>,
+): Checked<A> => ({
+  add: fixedInt.checkedAdd,
+  sub: fixedInt.checkedSub,
+  mul: fixedInt.checkedMul,
+  div: fixedInt.checkedDiv,
+  rem: fixedInt.checkedRem,
+  neg: fixedInt.checkedNeg,
+  abs: fixedInt.checkedAbs,
+  pow: fixedInt.checkedPow,
+  shl: fixedInt.checkedShl,
+  shr: fixedInt.checkedShr,
+  sum: sum(fixedInt),
+  product: product(fixedInt),
 });
 
 /**

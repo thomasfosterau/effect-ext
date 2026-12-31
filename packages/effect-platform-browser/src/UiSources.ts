@@ -10,7 +10,7 @@
  *
  * @since 0.11.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import type * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -35,10 +35,11 @@ const bridge = <R>() =>
     const live = MutableHashSet.empty<Fiber.Fiber<void>>();
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
-        Arr.forEach(Arr.fromIterable(live), (fiber) => fiber.interruptUnsafe());
+        Array.forEach(Array.fromIterable(live), (fiber) => fiber.interruptUnsafe());
         MutableHashSet.clear(live);
       }),
     );
+
     const read = <A>(effect: Effect.Effect<A, never, R>): A => Effect.runSyncWith(context)(effect);
     /** Forks `stream` into `listener`; the returned function detaches it. */
     const listen = <A>(stream: Stream.Stream<A, never, R>, listener: (value: A) => void) => {
@@ -100,6 +101,7 @@ export const layerMediaQueries: Layer.Layer<never, never, MediaQuery.MediaQuery>
   HtmlSubscription.MediaQueries,
   Effect.gen(function* () {
     const { read, signal } = yield* bridge<MediaQuery.MediaQuery>();
+
     return {
       matches: (query) => read(MediaQuery.matches(query)),
       listen: (query, listener) =>
@@ -204,6 +206,7 @@ export const layerAnimationFrames: Layer.Layer<never, never, Frames.Frames> = La
   HtmlSubscription.AnimationFrames,
   Effect.gen(function* () {
     const { read, listen } = yield* bridge<Frames.Frames>();
+
     const latest = { time: read(Performance.now) };
     const ticks = Stream.catchCause(Frames.ticks, () => Stream.empty);
     return {

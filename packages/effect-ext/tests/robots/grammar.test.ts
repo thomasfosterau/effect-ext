@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Schema from "effect/Schema";
 import {
   encode,
@@ -92,29 +92,33 @@ describe("line grammar", () => {
   });
 
   it("decodes any string without a schema issue", () => {
-    Arr.forEach(["\u0000", "#", "\n\n\n", ":::", "\uD800", "\r\r\n#\n:"], (input) => {
+    Array.forEach(["\u0000", "#", "\n\n\n", ":::", "\uD800", "\r\r\n#\n:"], (input) => {
       expect(Schema.decodeSync(RobotsTxtFromString)(input)).toBeInstanceOf(RobotsTxt);
     });
   });
 
   it("matches the hand-written line splitter it replaced on every pair and triple of tricky lines", () => {
-    const contents = Arr.flatMap(separators, (separator) =>
-      Arr.flatMap(fragments, (a) =>
-        Arr.flatMap(fragments, (b) =>
-          Arr.map(["User-agent: z", "Disallow: /q", "#", ""], (c) => [a, b, c].join(separator)),
+    const contents = Array.flatMap(separators, (separator) =>
+      Array.flatMap(fragments, (fragment) =>
+        Array.flatMap(fragments, (right) =>
+          Array.map(["User-agent: z", "Disallow: /q", "#", ""], (character) =>
+            [fragment, right, character].join(separator),
+          ),
         ),
       ),
     );
-    Arr.forEach(contents, (content) => {
+    Array.forEach(contents, (content) => {
       expect(parse(content), quoted(content)).toEqual(parse(referenceLines(content)));
     });
   });
 
   it("round-trips through encode", () => {
-    const contents = Arr.flatMap(separators, (separator) =>
-      Arr.map(fragments, (a) => ["User-agent: a", a, "Disallow: /q", a].join(separator)),
+    const contents = Array.flatMap(separators, (separator) =>
+      Array.map(fragments, (fragment) =>
+        ["User-agent: a", fragment, "Disallow: /q", fragment].join(separator),
+      ),
     );
-    Arr.forEach(contents, (content) => {
+    Array.forEach(contents, (content) => {
       const parsed = parse(content);
       expect(parse(encode(parsed))).toEqual(parsed);
     });

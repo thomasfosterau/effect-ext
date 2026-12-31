@@ -15,15 +15,15 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Tracer from "effect/Tracer";
 
 /**
@@ -62,7 +62,7 @@ const encodeJsonLine = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
  * scope is not a per-request construction.
  */
 const jsonLogger: Logger.Logger<unknown, void> = Logger.make(({ message }) => {
-  const payload = Arr.isArray(message) ? message[0] : message;
+  const payload = Array.isArray(message) ? message[0] : message;
   // oxlint-disable-next-line effect/use-console-service -- `console.log` IS the output contract: Cloudflare Workers observability captures a Worker's console output as the queryable invocation log, with no exporter and no binding. This function is itself the `Logger` sink, so routing it through the `Console` service would be circular.
   console.log(encodeJsonLine(payload));
 });
@@ -304,12 +304,14 @@ export const logErrorEvent = (event: string, fields: LogFields = {}): Effect.Eff
  * @category logging
  */
 export const describeError = (cause: unknown): string => {
-  if (!P.isObjectOrArray(cause)) return String(cause);
+  if (!Predicate.isObjectOrArray(cause)) return globalThis.String(cause);
   const member = (key: string): Option.Option<string> =>
-    P.hasProperty(cause, key) && P.isString(cause[key]) ? Option.some(cause[key]) : Option.none();
+    Predicate.hasProperty(cause, key) && Predicate.isString(cause[key])
+      ? Option.some(cause[key])
+      : Option.none();
   const tag = member("_tag");
   const rawMessage = member("message");
-  const message = Option.filter(rawMessage, Str.isNonEmpty);
+  const message = Option.filter(rawMessage, String.isNonEmpty);
   if (Option.isSome(tag)) {
     return Option.match(message, {
       onNone: () => tag.value,
@@ -320,7 +322,7 @@ export const describeError = (cause: unknown): string => {
   if (Option.isSome(rawMessage)) {
     return Option.getOrElse(member("name"), () => "");
   }
-  return String(cause);
+  return globalThis.String(cause);
 };
 
 /**

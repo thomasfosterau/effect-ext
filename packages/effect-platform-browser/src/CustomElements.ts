@@ -12,7 +12,7 @@
  *
  * @since 0.2.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Fiber from "effect/Fiber";
@@ -202,7 +202,7 @@ export const make = (environment?: CustomElementsEnvironment): CustomElements["S
         const sharedSheets: Array<ReadonlyArray<CSSStyleSheet>> = [];
         const attachShadow = (element: HTMLElement, init: ShadowDom.AttachOptions) =>
           Effect.gen(function* () {
-            const sheets = yield* Option.match(Arr.head(sharedSheets), {
+            const sheets = yield* Option.match(Array.head(sharedSheets), {
               onNone: () => ShadowDom.resolveStyles(element.ownerDocument, init.styles ?? []),
               onSome: Effect.succeed,
             });

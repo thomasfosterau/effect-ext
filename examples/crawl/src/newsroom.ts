@@ -4,7 +4,7 @@
  * the feeds leave out. effect-ext has no crawl frontier yet, so this one is
  * built here from `Effect.forEach` and a `HashSet`, one depth at a time.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
@@ -12,7 +12,7 @@ import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type { PoliteClient } from "@thomasfosterau/effect-ext/Crawl";
 import {
   type CrawlerIdentity,
@@ -67,7 +67,7 @@ const ARTICLE_TYPES = HashSet.make(
 
 /** A page is a release when its JSON-LD calls it an article, or Open Graph does and gives a date. */
 export const looksLikeRelease = (metadata: PageMetadata): boolean =>
-  Arr.some(metadata.schemaTypes, (type) => HashSet.has(ARTICLE_TYPES, type)) ||
+  Array.some(metadata.schemaTypes, (type) => HashSet.has(ARTICLE_TYPES, type)) ||
   (Option.contains(metadata.type, "article") && Option.isSome(metadata.published));
 
 /** Files a newsroom links that are not pages to crawl. */
@@ -76,12 +76,12 @@ const NOT_A_PAGE = /\.(pdf|jpe?g|png|gif|webp|svg|mp[34]|zip|docx?|xlsx?|pptx?)$
 /** The newsroom's scope: its origin, under its path (`/newsroom` covers `/newsroom/…`). */
 export const newsroomScope = (start: string) => {
   const url = new URL(start);
-  const prefix = Str.endsWith("/")(url.pathname) ? url.pathname : `${url.pathname}/`;
+  const prefix = String.endsWith("/")(url.pathname) ? url.pathname : `${url.pathname}/`;
   return (candidate: string) => {
     const other = new URL(candidate);
     return (
       other.origin === url.origin &&
-      (other.pathname === url.pathname || Str.startsWith(prefix)(other.pathname)) &&
+      (other.pathname === url.pathname || String.startsWith(prefix)(other.pathname)) &&
       !NOT_A_PAGE.test(other.pathname)
     );
   };
@@ -91,7 +91,7 @@ export const newsroomScope = (start: string) => {
 export const linksOf = (html: HtmlPage): ReadonlyArray<string> =>
   html.directives.nofollow
     ? []
-    : hrefs(html, "a", (a) => !hasToken(a.attribute("rel"), "nofollow"));
+    : hrefs(html, "a", (htmlElement) => !hasToken(htmlElement.attribute("rel"), "nofollow"));
 
 /** The page's publication date, if it parses. */
 export const publishedOf = (metadata: PageMetadata): Option.Option<DateTime.Utc> =>
@@ -142,9 +142,9 @@ export const crawlNewsroom = (start: string, options: NewsroomOptions = {}) =>
     // A newsroom that cannot be fetched at all has no feeds either: that is
     // the crawl's first page to report, not a failure of the whole run.
     const feeds = yield* discoverFeeds(start).pipe(Effect.orElseSucceed(() => []));
-    const fromFeeds = Arr.getSomes(
-      Arr.flatMap(feeds, (feed) =>
-        Arr.map(feed.entries, (entry) =>
+    const fromFeeds = Array.getSomes(
+      Array.flatMap(feeds, (feed) =>
+        Array.map(feed.entries, (entry) =>
           Option.map(entry.url, (url): Release => ({
             url,
             title: entry.title,
@@ -160,6 +160,7 @@ export const crawlNewsroom = (start: string, options: NewsroomOptions = {}) =>
         const page = yield* fetchPage(url);
         if (!isHtml(page)) return { release: Option.none(), links: [] } satisfies Visited;
         const html = yield* readHtml(page);
+
         const metadata = extractMetadata(html);
         const release =
           url !== start && !html.directives.noindex && isRelease(metadata)
@@ -175,34 +176,35 @@ export const crawlNewsroom = (start: string, options: NewsroomOptions = {}) =>
 
     const step = (crawl: Crawl): Effect.Effect<Crawl, never, Requirements> =>
       Effect.gen(function* () {
-        const batch = Arr.take(crawl.frontier, maxPages - crawl.pagesFetched);
+        const batch = Array.take(crawl.frontier, maxPages - crawl.pagesFetched);
         const results = yield* Effect.forEach(batch, visit, {
           concurrency: options.concurrency ?? 2,
         });
-        const visited = Arr.zip(batch, results);
-        const found = Arr.getSomes(
-          Arr.map(visited, ([, result]) =>
+
+        const visited = Array.zip(batch, results);
+        const found = Array.getSomes(
+          Array.map(visited, ([, result]) =>
             Option.flatMap(Result.getSuccess(result), (page) => page.release),
           ),
         );
-        const skipped = Arr.getSomes(
-          Arr.map(visited, ([url, result]) =>
+        const skipped = Array.getSomes(
+          Array.map(visited, ([url, result]) =>
             Option.map(Result.getFailure(result), (error) => ({ url, reason: error._tag })),
           ),
         );
-        const links = Arr.dedupe(
-          Arr.flatMap(visited, ([, result]) =>
+        const links = Array.dedupe(
+          Array.flatMap(visited, ([, result]) =>
             Option.match(Result.getSuccess(result), {
               onNone: () => [],
               onSome: (page) => page.links,
             }),
           ),
         );
-        const next = Arr.filter(links, (link) => inScope(link) && !HashSet.has(crawl.seen, link));
+        const next = Array.filter(links, (link) => inScope(link) && !HashSet.has(crawl.seen, link));
         return {
           frontier: crawl.depth < maxDepth ? next : [],
           depth: crawl.depth + 1,
-          seen: Arr.reduce(next, crawl.seen, (seen, link) => HashSet.add(seen, link)),
+          seen: Array.reduce(next, crawl.seen, (seen, link) => HashSet.add(seen, link)),
           releases: [...crawl.releases, ...found],
           pagesFetched: crawl.pagesFetched + batch.length,
           skipped: [...crawl.skipped, ...skipped],
@@ -210,7 +212,7 @@ export const crawlNewsroom = (start: string, options: NewsroomOptions = {}) =>
       });
 
     const run = (crawl: Crawl): Effect.Effect<Crawl, never, Requirements> =>
-      Arr.isReadonlyArrayEmpty(crawl.frontier) || crawl.pagesFetched >= maxPages
+      Array.isReadonlyArrayEmpty(crawl.frontier) || crawl.pagesFetched >= maxPages
         ? Effect.succeed(crawl)
         : Effect.flatMap(step(crawl), run);
 
@@ -225,8 +227,10 @@ export const crawlNewsroom = (start: string, options: NewsroomOptions = {}) =>
 
     // A release in a feed and on a page is reported once, from the feed (its
     // dates are the more reliable), filling in what the page knew.
-    const pages = HashMap.fromIterable(Arr.map(done.releases, (release) => [release.url, release]));
-    const merged = Arr.map(fromFeeds, (release) =>
+    const pages = HashMap.fromIterable(
+      Array.map(done.releases, (release) => [release.url, release]),
+    );
+    const merged = Array.map(fromFeeds, (release) =>
       Option.match(HashMap.get(pages, release.url), {
         onNone: () => release,
         onSome: (page) => ({
@@ -236,11 +240,11 @@ export const crawlNewsroom = (start: string, options: NewsroomOptions = {}) =>
         }),
       }),
     );
-    const feedUrls = HashSet.fromIterable(Arr.map(fromFeeds, (release) => release.url));
-    const pageOnly = Arr.filter(done.releases, (release) => !HashSet.has(feedUrls, release.url));
+    const feedUrls = HashSet.fromIterable(Array.map(fromFeeds, (release) => release.url));
+    const pageOnly = Array.filter(done.releases, (release) => !HashSet.has(feedUrls, release.url));
     return {
-      releases: Arr.sort(
-        Arr.dedupeWith([...merged, ...pageOnly], (a, b) => a.url === b.url),
+      releases: Array.sort(
+        Array.dedupeWith([...merged, ...pageOnly], (left, right) => left.url === right.url),
         newestFirst,
       ),
       pagesFetched: done.pagesFetched,

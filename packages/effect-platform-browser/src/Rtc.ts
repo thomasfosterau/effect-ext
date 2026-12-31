@@ -6,7 +6,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -351,10 +351,10 @@ const writeError = (cause: unknown): Socket.SocketError =>
 type Listeners = ReadonlyArray<readonly [type: string, onEvent: (event: any) => void]>;
 
 const attach = (target: EventTargetLike, listeners: Listeners) =>
-  Arr.forEach(listeners, ([type, onEvent]) => target.addEventListener(type, onEvent));
+  Array.forEach(listeners, ([type, onEvent]) => target.addEventListener(type, onEvent));
 
 const detach = (target: EventTargetLike, listeners: Listeners) =>
-  Arr.forEach(listeners, ([type, onEvent]) => target.removeEventListener(type, onEvent));
+  Array.forEach(listeners, ([type, onEvent]) => target.removeEventListener(type, onEvent));
 
 /** Ends a channel's socket: how the peer closes those its connection takes down. */
 type End = (error: Socket.SocketError) => void;
@@ -424,6 +424,7 @@ const socketOf = Effect.fnUntraced(function* (
       reader: Effect.gen(function* () {
         yield* Effect.addFinalizer(() => release);
         yield* Deferred.await(opened);
+
         return { pull: Queue.takeAll(inbox), upgrade: Socket.SocketUpgradeError.unsupported };
       }),
       writer: Effect.succeed({
@@ -502,10 +503,11 @@ const open = Effect.fnUntraced(function* (
         Queue.endUnsafe(channels);
         Queue.endUnsafe(tracks);
         // The browser closes the channels without telling them.
-        Arr.forEach(Arr.fromIterable(live), (end) => end(closeError(1006)));
+        Array.forEach(Array.fromIterable(live), (end) => end(closeError(1006)));
         Deferred.doneUnsafe(closed, Effect.void);
       }),
   );
+
   const describe = (operation: RtcOperation) =>
     Effect.andThen(
       call(operation, () => connection.setLocalDescription()),

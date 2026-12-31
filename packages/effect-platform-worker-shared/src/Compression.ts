@@ -102,6 +102,7 @@ const through =
         const attempt = (run: () => Promise<void>) =>
           Effect.tryPromise({ try: () => run().catch(() => writer.closed), catch: onError });
         yield* Effect.addFinalizer(() => Effect.ignore(attempt(() => writer.abort())));
+
         const feed = Effect.andThen(
           Stream.runForEach(self, (chunk) => attempt(() => writer.write(unshared(chunk)))),
           attempt(() => writer.close()),

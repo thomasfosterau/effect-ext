@@ -10,7 +10,7 @@
 
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type { AiError } from "effect/ai";
 import type * as LanguageTag from "./langtag/language-tag.ts";
 
@@ -114,7 +114,7 @@ export const make = (params: {
   Effect.sync(() =>
     Speaker.of({
       say: (options) =>
-        Str.isEmpty(Str.trim(options.text))
+        String.isEmpty(String.trim(options.text))
           ? Effect.void
           : params.say(options).pipe(Effect.withSpan("Speaker.say")),
     }),

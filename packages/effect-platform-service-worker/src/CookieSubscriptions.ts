@@ -13,11 +13,11 @@
  *
  * @since 0.2.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type {
   Cookie,
@@ -116,17 +116,17 @@ export class CookieSubscriptionError extends Schema.TaggedError<
 }
 
 const isManager = (value: unknown): value is CookieStoreManagerLike =>
-  P.hasProperty(value, "subscribe") &&
-  P.isFunction(value.subscribe) &&
-  P.hasProperty(value, "getSubscriptions") &&
-  P.isFunction(value.getSubscriptions);
+  Predicate.hasProperty(value, "subscribe") &&
+  Predicate.isFunction(value.subscribe) &&
+  Predicate.hasProperty(value, "getSubscriptions") &&
+  Predicate.isFunction(value.getSubscriptions);
 
 /** `self.registration.cookies` in a service worker; `None` anywhere else. */
 const ambient = (): Option.Option<CookieStoreManagerLike> => {
   const self: unknown = globalThis;
   return isInstanceOfGlobal(self, "ServiceWorkerGlobalScope") &&
-    P.hasProperty(self, "registration") &&
-    P.hasProperty(self.registration, "cookies") &&
+    Predicate.hasProperty(self, "registration") &&
+    Predicate.hasProperty(self.registration, "cookies") &&
     isManager(self.registration.cookies)
     ? Option.some(self.registration.cookies)
     : Option.none();
@@ -165,7 +165,7 @@ const REJECTIONS = {
 
 const call = <A>(
   operation: CookieSubscriptionOperation,
-  f: (manager: CookieStoreManagerLike) => Promise<A>,
+  transform: (manager: CookieStoreManagerLike) => Promise<A>,
 ): Effect.Effect<A, CookieSubscriptionError> =>
   CookieSubscriptions.use((manager) =>
     Option.match(manager, {
@@ -175,7 +175,7 @@ const call = <A>(
         ),
       onSome: (present) =>
         Effect.tryPromise({
-          try: () => f(present),
+          try: () => transform(present),
           catch: (cause) =>
             new CookieSubscriptionError({
               operation,
@@ -262,7 +262,7 @@ export const subscriptions: Effect.Effect<
   CookieSubscriptionError
 > = Effect.map(
   call("subscriptions", (manager) => manager.getSubscriptions()),
-  Arr.map((subscription) => ({
+  Array.map((subscription) => ({
     name: Option.fromUndefinedOr(subscription.name),
     url: subscription.url ?? "",
   })),
@@ -325,15 +325,15 @@ export const onCookieChange = <Event extends CookieChangeEventLike, E, R>(
   internal.extendableHandler("cookiechange", (event: Event) =>
     handle(
       {
-        changed: Arr.map(event.changed ?? [], toCookie),
-        deleted: Arr.map(event.deleted ?? [], toCookie),
+        changed: Array.map(event.changed ?? [], toCookie),
+        deleted: Array.map(event.deleted ?? [], toCookie),
       },
       event,
     ),
   );
 
-const sameSubscription = (a: CookieSubscription, b: CookieSubscription): boolean =>
-  a.url === b.url && a.name === b.name;
+const sameSubscription = (left: CookieSubscription, right: CookieSubscription): boolean =>
+  left.url === right.url && left.name === right.name;
 
 /**
  * An in-memory `CookieStoreManager` for tests: subscriptions are kept in
@@ -355,17 +355,20 @@ export const memoryCookieSubscriptions = (): CookieStoreManagerLike => {
   let current: ReadonlyArray<CookieSubscription> = [];
   return {
     subscribe: (added) => {
-      current = Arr.appendAll(
+      current = Array.appendAll(
         current,
-        Arr.dedupeWith(
-          Arr.filter(added, (one) => !Arr.some(current, (it) => sameSubscription(it, one))),
+        Array.dedupeWith(
+          Array.filter(added, (one) => !Array.some(current, (it) => sameSubscription(it, one))),
           sameSubscription,
         ),
       );
       return Promise.resolve();
     },
     unsubscribe: (removed) => {
-      current = Arr.filter(current, (it) => !Arr.some(removed, (one) => sameSubscription(it, one)));
+      current = Array.filter(
+        current,
+        (it) => !Array.some(removed, (one) => sameSubscription(it, one)),
+      );
       return Promise.resolve();
     },
     getSubscriptions: () => Promise.resolve(current),

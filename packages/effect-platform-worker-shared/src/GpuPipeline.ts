@@ -5,10 +5,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import type { Labelled } from "./GpuBuffer.ts";
 import { type CreateError, PipelineError, ShaderCompileError, ShaderMessage } from "./GpuError.ts";
 import { GpuDevice, withErrorScopes } from "./Gpu.ts";
@@ -39,32 +39,38 @@ export const shaderModule = (
           ],
         }),
     });
-    const errors = Arr.filter(info.messages, (m) => m.type === "error");
-    if (Arr.isReadonlyArrayNonEmpty(errors)) {
+    const errors = Array.filter(info.messages, (message) => message.type === "error");
+    if (Array.isReadonlyArrayNonEmpty(errors)) {
       return yield* new ShaderCompileError({
         label,
-        messages: Arr.map(
+        messages: Array.map(
           errors,
-          (m) =>
+          (match) =>
             new ShaderMessage({
-              type: m.type,
-              line: m.lineNum,
-              column: m.linePos,
-              message: m.message,
+              type: match.type,
+              line: match.lineNum,
+              column: match.linePos,
+              message: match.message,
             }),
         ),
       });
     }
     if (Option.isSome(error)) return yield* error.value;
+
     return module;
   });
 
 const pipelineError = (label: string) => (cause: unknown) =>
   new PipelineError({
     label,
-    reason: P.hasProperty(cause, "reason") && P.isString(cause.reason) ? cause.reason : "unknown",
+    reason:
+      Predicate.hasProperty(cause, "reason") && Predicate.isString(cause.reason)
+        ? cause.reason
+        : "unknown",
     message:
-      P.hasProperty(cause, "message") && P.isString(cause.message) ? cause.message : String(cause),
+      Predicate.hasProperty(cause, "message") && Predicate.isString(cause.message)
+        ? cause.message
+        : String(cause),
   });
 
 /**

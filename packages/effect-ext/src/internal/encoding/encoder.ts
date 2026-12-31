@@ -8,7 +8,7 @@
  */
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type { Name as EncodingName } from "./labels.ts";
 import { type CodePointHandler, cjkEncoder, EMPTY, hasCjkEncoder, type CjkTables } from "./cjk.ts";
 import { singleByteHigh } from "./tables.ts";
@@ -45,7 +45,7 @@ const singleByteHandler =
   (codePoint) => {
     if (isAscii(codePoint)) return Option.some([codePoint]);
     if (codePoint === 0xfffd || codePoint > 0xffff) return Option.none();
-    const pointer = high.indexOf(String.fromCharCode(codePoint));
+    const pointer = high.indexOf(globalThis.String.fromCharCode(codePoint));
     return pointer < 0 ? Option.none() : Option.some([pointer + 0x80]);
   };
 
@@ -61,7 +61,7 @@ const utf8 = new TextEncoder();
 
 /** UTF-8, which represents every code point. */
 const utf8Handler: Handler = (codePoint) =>
-  Option.some(Array.from(utf8.encode(String.fromCodePoint(codePoint))));
+  Option.some(Array.from(utf8.encode(globalThis.String.fromCodePoint(codePoint))));
 
 /** A stateless handler as a code-point handler: no state to finish. */
 const stateless = (handler: Handler): CodePointHandler => ({
@@ -157,7 +157,7 @@ export const makeEncoder = (options: {
         push: (chunk) => {
           const text = pending + chunk;
           const keep =
-            Str.isNonEmpty(text) && isHighSurrogate(text.charCodeAt(text.length - 1)) ? 1 : 0;
+            String.isNonEmpty(text) && isHighSurrogate(text.charCodeAt(text.length - 1)) ? 1 : 0;
           pending = text.slice(text.length - keep);
           return run(text.slice(0, text.length - keep));
         },
