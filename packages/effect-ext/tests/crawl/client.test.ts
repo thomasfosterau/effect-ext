@@ -5,6 +5,7 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as TestClock from "effect/testing/TestClock";
+import { EmailAddress } from "@thomasfosterau/effect-ext/EmailAddress";
 import { PoliteClient } from "@thomasfosterau/effect-ext/Crawl";
 import { HostResolver } from "@thomasfosterau/effect-ext/Net";
 import { pathsOf, scripted, settled, withStores } from "./support.ts";
@@ -12,7 +13,7 @@ import { pathsOf, scripted, settled, withStores } from "./support.ts";
 const identity = {
   token: "ExampleBot",
   userAgent: "ExampleBot/1.0 (+https://example.com/bot)",
-  from: Option.some("bots@example.com"),
+  from: Option.some(EmailAddress.make("bots@example.com")),
 };
 
 type Respond = (

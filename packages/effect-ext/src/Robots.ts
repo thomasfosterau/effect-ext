@@ -41,6 +41,7 @@ import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as ParserSchema from "@thomasfosterau/effect-parse/ParserSchema";
 import * as Token from "@thomasfosterau/effect-parse/Token";
 import { parseUrl } from "./internal/url.ts";
+import * as Origin from "./Origin.ts";
 
 // ── Types (Effect Data structures) ─────────────────────────────────────
 
@@ -777,10 +778,10 @@ export const ROBOTS_NO_RESTRICTIONS = "";
  */
 export interface RobotsCache<R = never> {
   /** The cached value for an origin (`https://host`), or `None`. */
-  readonly get: (origin: string) => Effect.Effect<Option.Option<string>, never, R>;
+  readonly get: (origin: Origin.Origin) => Effect.Effect<Option.Option<string>, never, R>;
   /** Stores the value with a TTL in seconds. */
   readonly put: (
-    origin: string,
+    origin: Origin.Origin,
     value: string,
     ttlSeconds: number,
   ) => Effect.Effect<void, never, R>;
@@ -794,10 +795,12 @@ export interface RobotsCache<R = never> {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Option from "effect/Option"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  * import { noRobotsCache } from "@thomasfosterau/effect-ext/Robots"
  *
- * await Effect.runPromise(noRobotsCache.put("https://example.com", "User-agent: *", 60))
- * Option.isNone(await Effect.runPromise(noRobotsCache.get("https://example.com"))) // true
+ * const origin = Origin.make("https://example.com")
+ * await Effect.runPromise(noRobotsCache.put(origin, "User-agent: *", 60))
+ * Option.isNone(await Effect.runPromise(noRobotsCache.get(origin))) // true
  * ```
  *
  * @since 0.1.0
@@ -815,10 +818,11 @@ export const noRobotsCache: RobotsCache = {
  * @example
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  * import { memoryRobotsCache } from "@thomasfosterau/effect-ext/Robots"
  *
  * const cache = memoryRobotsCache()
- * await Effect.runPromise(cache.put("https://example.com", "User-agent: *\nDisallow: /", 60))
+ * await Effect.runPromise(cache.put(Origin.make("https://example.com"), "User-agent: *\nDisallow: /", 60))
  * cache.entries.get("https://example.com")?.ttlSeconds // 60
  * ```
  *
@@ -923,13 +927,14 @@ const readCapped = (
  * import * as Effect from "effect/Effect"
  * import * as HttpClient from "effect/http/HttpClient"
  * import * as HttpClientResponse from "effect/http/HttpClientResponse"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  * import { fetchRobots, ROBOTS_NO_RESTRICTIONS } from "@thomasfosterau/effect-ext/Robots"
  *
  * const notFound = HttpClient.make((request) =>
  *   Effect.succeed(HttpClientResponse.fromWeb(request, new Response("nope", { status: 404 }))),
  * )
  * await Effect.runPromise(
- *   fetchRobots("https://example.com", { userAgent: "mybot/1.0" }).pipe(
+ *   fetchRobots(Origin.make("https://example.com"), { userAgent: "mybot/1.0" }).pipe(
  *     Effect.provideService(HttpClient.HttpClient, notFound),
  *   ),
  * ) === ROBOTS_NO_RESTRICTIONS // true
@@ -939,14 +944,14 @@ const readCapped = (
  * @category fetching
  */
 export const fetchRobots = (
-  origin: string,
+  origin: Origin.Origin,
   options: FetchRobotsOptions,
 ): Effect.Effect<string, never, HttpClient.HttpClient> =>
   Effect.flatMap(HttpClient.HttpClient, (client) => fetchRobotsWithClient(client, origin, options));
 
 const fetchRobotsWithClient = <E, R>(
   client: HttpClient.HttpClient.With<E, R>,
-  origin: string,
+  origin: Origin.Origin,
   options: FetchOptions<E>,
 ): Effect.Effect<string, never, R> =>
   Effect.gen(function* () {
@@ -1097,10 +1102,13 @@ export const makeRobotsChecker = <R = never>(
 
 const makeChecker = <E, RCache, RClient>(
   options: CheckerOptions<E, RCache>,
-  fetchOrigin: (origin: string, options: FetchOptions<E>) => Effect.Effect<string, never, RClient>,
+  fetchOrigin: (
+    origin: Origin.Origin,
+    options: FetchOptions<E>,
+  ) => Effect.Effect<string, never, RClient>,
 ): ((url: string) => Effect.Effect<RobotsDecision, never, RCache | RClient>) => {
   const cache: RobotsCache<RCache> = options.cache ?? noRobotsCache;
-  const loadRobots = (origin: string): Effect.Effect<string, never, RCache | RClient> =>
+  const loadRobots = (origin: Origin.Origin): Effect.Effect<string, never, RCache | RClient> =>
     Effect.gen(function* () {
       const cached = yield* cache.get(origin);
       if (Option.isSome(cached)) return cached.value;
@@ -1119,7 +1127,7 @@ const makeChecker = <E, RCache, RClient>(
   // wait for its result. The entry goes once the load ends, so a refusal,
   // which is never cached, is asked again by the next check.
   const inFlight = MutableHashMap.empty<string, Deferred.Deferred<string>>();
-  const loadShared = (origin: string): Effect.Effect<string, never, RCache | RClient> =>
+  const loadShared = (origin: Origin.Origin): Effect.Effect<string, never, RCache | RClient> =>
     Effect.suspend(() => {
       const existing = MutableHashMap.get(inFlight, origin);
       if (Option.isSome(existing)) return Deferred.await(existing.value);
@@ -1157,9 +1165,12 @@ const makeChecker = <E, RCache, RClient>(
     return robots;
   };
 
-  const decide = (parsed: URL): Effect.Effect<RobotsDecision, never, RCache | RClient> =>
+  const decide = (
+    parsed: URL,
+    origin: Origin.Origin,
+  ): Effect.Effect<RobotsDecision, never, RCache | RClient> =>
     Effect.gen(function* () {
-      const body = yield* loadShared(parsed.origin);
+      const body = yield* loadShared(origin);
       if (body === ROBOTS_UNAVAILABLE_SENTINEL) {
         return { allowed: false, reason: ROBOTS_UNAVAILABLE_REASON } as const;
       }
@@ -1181,9 +1192,9 @@ const makeChecker = <E, RCache, RClient>(
     });
 
   return (url) =>
-    Option.match(parseUrl(url), {
+    Option.match(Option.all([parseUrl(url), Origin.of(url)]), {
       onNone: () => Effect.succeed({ allowed: false, reason: ROBOTS_INVALID_URL_REASON } as const),
-      onSome: decide,
+      onSome: ([parsed, origin]) => decide(parsed, origin),
     });
 };
 

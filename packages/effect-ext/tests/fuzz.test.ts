@@ -9,13 +9,18 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as CronExpression from "@thomasfosterau/effect-ext/CronExpression";
 import { Color, Font, Syntax } from "@thomasfosterau/effect-ext/Css";
 import * as Edtf from "@thomasfosterau/effect-ext/Edtf";
+import * as EmailAddress from "@thomasfosterau/effect-ext/EmailAddress";
+import * as EncodedBytes from "@thomasfosterau/effect-ext/EncodedBytes";
 import * as Feed from "@thomasfosterau/effect-ext/Feed";
 import { AcceptLanguage } from "@thomasfosterau/effect-ext/Langtag";
-import { DataUrl, MimeType } from "@thomasfosterau/effect-ext/Mime";
+import { DataUrl, MediaType, MimeType } from "@thomasfosterau/effect-ext/Mime";
 import * as Opml from "@thomasfosterau/effect-ext/Opml";
+import * as Origin from "@thomasfosterau/effect-ext/Origin";
+import * as PhoneNumber from "@thomasfosterau/effect-ext/PhoneNumber";
 import * as PosixTz from "@thomasfosterau/effect-ext/PosixTz";
 import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt";
 import * as Rfc9557 from "@thomasfosterau/effect-ext/Rfc9557";
@@ -125,6 +130,11 @@ const ROBOTS: Samples = [
   "User-agent: a*\nDisallow: /x*y$\nAllow: /%7ez\nCrawl-delay: 1.5\n# c\nSitemap: http://x\n\nuser-agent:*\ndisallow:",
 ];
 
+const EMAILS: Samples = ["Ada.L+x@Exa-mple.com", "a@bücher.example", `${"a".repeat(64)}@b.co`];
+const ORIGINS: Samples = ["https://Example.com:443/", "http://[::1]:80", "wss://bücher.example"];
+const PHONES: Samples = ["+1 (202) 555-0123", "+61 491 570 006"];
+const BASE64: Samples = ["aGVs bG8=", "+/8", "-_8="];
+
 /** Image headers, a byte a character: PNG, JPEG (an APP0 segment, then the frame), GIF and lossy WebP. */
 const IMAGES: Samples = [
   "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x02\0\0\0\x03",
@@ -150,6 +160,20 @@ describe("mutated input", () => {
   );
   it.effect("MIME types", () =>
     fuzz(MIME_TYPES, readsBack(fromOption(MimeType.parse), MimeType.serialize)),
+  );
+  it.effect("media types", () => fuzz(MIME_TYPES, readsBack(fromOption(MediaType.parse), String)));
+  it.effect("email addresses", () =>
+    fuzz(EMAILS, readsBack(fromOption(EmailAddress.parse), String)),
+  );
+  it.effect("origins", () => fuzz(ORIGINS, readsBack(fromOption(Origin.parse), String)));
+  it.effect("phone numbers", () => fuzz(PHONES, readsBack(fromOption(PhoneNumber.parse), String)));
+  it.effect("base64", () =>
+    fuzz(
+      BASE64,
+      readsBack(Schema.decodeEffect(EncodedBytes.Base64StringFromString), (value) =>
+        EncodedBytes.encodeBase64(EncodedBytes.decodeBase64(value)),
+      ),
+    ),
   );
   it.effect("data URLs", () => fuzz(DATA_URLS, returns(DataUrl.process)));
   it.effect("style sheets", () => fuzz(STYLES, returns(Syntax.parseStylesheet)));

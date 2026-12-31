@@ -9,6 +9,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Str from "effect/String";
+import { parse as parseMediaType, type MediaType } from "./media-type.ts";
 
 /**
  * An extension table: lower-case extensions, without the dot, to a MIME
@@ -112,7 +113,8 @@ const extensionOf = (nameOrExtension: string): string => {
 
 /**
  * The MIME type for a file name, path or bare extension, matched
- * case-insensitively; `None` for one the table does not know.
+ * case-insensitively; `None` for one the table does not know, or maps to
+ * something that is not a media type.
  *
  * @example
  * ```ts
@@ -129,7 +131,8 @@ const extensionOf = (nameOrExtension: string): string => {
 export const mimeTypeFor = (
   nameOrExtension: string,
   table: ExtensionTable = DEFAULT_EXTENSIONS,
-): Option.Option<string> => R.get(table, extensionOf(nameOrExtension));
+): Option.Option<MediaType> =>
+  Option.flatMap(R.get(table, extensionOf(nameOrExtension)), parseMediaType);
 
 /**
  * The preferred extension (without the dot) for a MIME type essence: the

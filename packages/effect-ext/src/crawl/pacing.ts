@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
+import type * as Origin from "../Origin.ts";
 
 /**
  * The shared per-origin schedule. Both operations must be atomic per origin.
@@ -31,12 +32,12 @@ export class PacingStore extends Context.Service<
      * `intervalMillis` later.
      */
     readonly reserve: (
-      origin: string,
+      origin: Origin.Origin,
       intervalMillis: number,
       nowMillis: number,
     ) => Effect.Effect<number>;
     /** Moves `origin`'s next slot to no sooner than `notBeforeMillis`. */
-    readonly defer: (origin: string, notBeforeMillis: number) => Effect.Effect<void>;
+    readonly defer: (origin: Origin.Origin, notBeforeMillis: number) => Effect.Effect<void>;
   }
 >()("@thomasfosterau/effect-ext/Crawl/PacingStore") {}
 
@@ -50,11 +51,13 @@ const PRUNE_ABOVE = 10_000;
  * ```ts
  * import * as Effect from "effect/Effect"
  * import { Pacing } from "@thomasfosterau/effect-ext/Crawl"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  *
+ * const origin = Origin.make("https://example.com")
  * const program = Effect.gen(function* () {
  *   const store = yield* Pacing.makeMemory
- *   const first = yield* store.reserve("https://example.com", 1000, 0)
- *   const second = yield* store.reserve("https://example.com", 1000, 0)
+ *   const first = yield* store.reserve(origin, 1000, 0)
+ *   const second = yield* store.reserve(origin, 1000, 0)
  *   return [first, second]
  * })
  * console.log(Effect.runSync(program)) // [0, 1000]
@@ -97,8 +100,9 @@ export const makeMemory: Effect.Effect<PacingStore["Service"]> = Effect.sync(() 
  * ```ts
  * import * as Effect from "effect/Effect"
  * import { Pacing } from "@thomasfosterau/effect-ext/Crawl"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  *
- * const program = Pacing.paced("https://example.com", "1 second")(Effect.succeed("fetched"))
+ * const program = Pacing.paced(Origin.make("https://example.com"), "1 second")(Effect.succeed("fetched"))
  * Effect.runPromise(Effect.provide(program, Pacing.layerMemory)).then(console.log) // "fetched"
  * ```
  *
@@ -120,11 +124,13 @@ export const layerMemory: Layer.Layer<PacingStore> = Layer.effect(PacingStore, m
  * ```ts
  * import * as Effect from "effect/Effect"
  * import { Pacing } from "@thomasfosterau/effect-ext/Crawl"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  *
+ * const origin = Origin.make("https://example.com")
  * const fetchPage = Effect.succeed("page")
  * const program = Effect.all([
- *   Pacing.paced("https://example.com", "1 second")(fetchPage),
- *   Pacing.paced("https://example.com", "1 second")(fetchPage),
+ *   Pacing.paced(origin, "1 second")(fetchPage),
+ *   Pacing.paced(origin, "1 second")(fetchPage),
  * ])
  * Effect.runPromise(Effect.provide(program, Pacing.layerMemory)).then(console.log) // ["page", "page"], a second apart
  * ```
@@ -133,7 +139,7 @@ export const layerMemory: Layer.Layer<PacingStore> = Layer.effect(PacingStore, m
  * @category combinators
  */
 export const paced =
-  (origin: string, interval: Duration.Input) =>
+  (origin: Origin.Origin, interval: Duration.Input) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R | PacingStore> =>
     Effect.gen(function* () {
       const store = yield* PacingStore;
@@ -159,8 +165,9 @@ export const paced =
  * ```ts
  * import * as Effect from "effect/Effect"
  * import { Pacing } from "@thomasfosterau/effect-ext/Crawl"
+ * import { Origin } from "@thomasfosterau/effect-ext/Origin"
  *
- * const program = Pacing.pause("https://example.com", "30 seconds")
+ * const program = Pacing.pause(Origin.make("https://example.com"), "30 seconds")
  * Effect.runSync(Effect.provide(program, Pacing.layerMemory))
  * ```
  *
@@ -168,7 +175,7 @@ export const paced =
  * @category combinators
  */
 export const pause = (
-  origin: string,
+  origin: Origin.Origin,
   duration: Duration.Input,
 ): Effect.Effect<void, never, PacingStore> =>
   Effect.gen(function* () {

@@ -13,6 +13,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as fc from "fast-check";
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
 import {
   encode,
   evaluateRobots,
@@ -367,7 +368,7 @@ describe("fetchRobots", () => {
         cases,
         ([answer, expected]) => {
           const site = siteFrom({ "/robots.txt": answer });
-          return fetchRobots("https://feed.test", { userAgent: "bot/1.0" }).pipe(
+          return fetchRobots(Origin.make("https://feed.test"), { userAgent: "bot/1.0" }).pipe(
             Effect.provideService(HttpClient.HttpClient, site.client),
             Effect.tap((got) =>
               Effect.sync(() => {
@@ -391,7 +392,7 @@ describe("fetchRobots", () => {
       yield* Effect.forEach(
         cases,
         ([answer, expected]) =>
-          fetchRobots("https://feed.test", { userAgent: "bot/1.0", isRefusal }).pipe(
+          fetchRobots(Origin.make("https://feed.test"), { userAgent: "bot/1.0", isRefusal }).pipe(
             Effect.provideService(
               HttpClient.HttpClient,
               siteFrom({ "/robots.txt": () => answer }).client,
@@ -405,7 +406,9 @@ describe("fetchRobots", () => {
 
   it.effect("treats a refusal as unavailability without the isRefusal option", () =>
     Effect.gen(function* () {
-      const got = yield* fetchRobots("https://feed.test", { userAgent: "bot/1.0" }).pipe(
+      const got = yield* fetchRobots(Origin.make("https://feed.test"), {
+        userAgent: "bot/1.0",
+      }).pipe(
         Effect.provideService(
           HttpClient.HttpClient,
           siteFrom({ "/robots.txt": () => "refused" }).client,
@@ -422,7 +425,7 @@ describe("fetchRobots", () => {
         userAgent = request.headers["user-agent"] ?? "";
         return Effect.succeed(HttpClientResponse.fromWeb(request, new Response("x".repeat(100))));
       });
-      const got = yield* fetchRobots("https://feed.test", {
+      const got = yield* fetchRobots(Origin.make("https://feed.test"), {
         userAgent: "bot/1.0",
         maxBytes: 10,
       }).pipe(Effect.provideService(HttpClient.HttpClient, client));
@@ -443,7 +446,7 @@ describe("fetchRobots", () => {
       const client = HttpClient.make((request) =>
         Effect.succeed(HttpClientResponse.fromWeb(request, new Response(endless))),
       );
-      const got = yield* fetchRobots("https://feed.test", {
+      const got = yield* fetchRobots(Origin.make("https://feed.test"), {
         userAgent: "bot/1.0",
         maxBytes: 4096,
       }).pipe(Effect.provideService(HttpClient.HttpClient, client));
@@ -457,9 +460,9 @@ describe("fetchRobots", () => {
       const client = HttpClient.make((request) =>
         Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))),
       );
-      const got = yield* fetchRobots("https://feed.test", { userAgent: "bot/1.0" }).pipe(
-        Effect.provideService(HttpClient.HttpClient, client),
-      );
+      const got = yield* fetchRobots(Origin.make("https://feed.test"), {
+        userAgent: "bot/1.0",
+      }).pipe(Effect.provideService(HttpClient.HttpClient, client));
       expect(got).toBe(ROBOTS_NO_RESTRICTIONS);
     }),
   );
@@ -476,7 +479,7 @@ describe("makeRobotsChecker", () => {
   it.effect("serves the decision from the cache without touching the origin", () =>
     Effect.gen(function* () {
       const cache = memoryRobotsCache();
-      yield* cache.put("https://feed.test", `User-agent: ${UA}\nDisallow: /27966/`, 1);
+      yield* cache.put(Origin.make("https://feed.test"), `User-agent: ${UA}\nDisallow: /27966/`, 1);
       const site = siteFrom({});
       const decision = yield* checker(cache)("https://feed.test/27966/Standard/").pipe(
         Effect.provideService(HttpClient.HttpClient, site.client),
@@ -625,6 +628,11 @@ describe("makeRobotsChecker", () => {
         Effect.provideService(HttpClient.HttpClient, site.client),
       );
       expect(decision).toEqual({ allowed: false, reason: ROBOTS_INVALID_URL_REASON });
+      // A URL whose origin is opaque has nowhere to fetch a robots.txt from.
+      const opaque = yield* checker(memoryRobotsCache())("mailto:ada@example.com").pipe(
+        Effect.provideService(HttpClient.HttpClient, site.client),
+      );
+      expect(opaque).toEqual({ allowed: false, reason: ROBOTS_INVALID_URL_REASON });
       expect(site.requests).toEqual([]);
     }),
   );

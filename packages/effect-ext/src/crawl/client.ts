@@ -33,6 +33,7 @@ import {
   withSafeRedirects,
 } from "../Net.ts";
 import { fields } from "../OptionalKey.ts";
+import * as Origin from "../Origin.ts";
 import * as Robots from "../Robots.ts";
 import { cached, HttpCacheStore, layerMemory as cacheLayerMemory } from "./cache.ts";
 import type { Identity } from "./identity.ts";
@@ -285,7 +286,7 @@ const pacedClient = <E, R>(
     { readonly semaphore: Semaphore.Semaphore; users: number }
   >();
   const withOriginPermit =
-    (origin: string) =>
+    (origin: Origin.Origin) =>
     <A, E2, R2>(effect: Effect.Effect<A, E2, R2>): Effect.Effect<A, E2, R2> =>
       Effect.suspend(() => {
         const slot = Option.getOrElse(MutableHashMap.get(semaphores, origin), () => {
@@ -306,7 +307,8 @@ const pacedClient = <E, R>(
       });
   return around(client, (request, execute) =>
     Effect.gen(function* () {
-      const origin = new URL(request.url).origin;
+      // The client checks a request's URL is http(s) before pacing it, so it has an origin.
+      const origin = yield* Effect.orDie(Effect.fromOption(Origin.of(request.url)));
       const interval = yield* CurrentInterval;
       const store = yield* PacingStore;
       // The origin's permit and its pacing come first; the global permit is

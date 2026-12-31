@@ -349,6 +349,10 @@ DataUrl.process("data:,Hello%2C%20World").pipe(
 | `essence`, `parameter(mimeType, name)`, `isXml` | `type/subtype`; a parameter by case-insensitive name; whether it is an XML MIME type (`+xml`, `text/xml`, `application/xml`). |
 | `MimeType`, `MimeTypeFromString` | The record's `Schema` (`{ type, subtype, parameters: ReadonlyArray<[name, value]> }`) and the string codec (decode by `parse`, encode by `serialize`). |
 
+### `MediaType`
+
+A MIME type kept as a string, for a field that stores or sends one: `MediaType` is branded and in the spelling `MimeType.serialize` writes, `MediaTypeFromString` and `parse` decode any other, `toMimeType` gives the record and `essence` drops the parameters. See [Branded strings](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/effect-ext/guides/schema.md#branded-strings).
+
 ### `Sniff`
 
 | Export | What it does |
@@ -359,7 +363,7 @@ DataUrl.process("data:,Hello%2C%20World").pipe(
 
 ### `Extension`
 
-`DEFAULT_EXTENSIONS` is a curated table of web formats, images, audio and video, fonts, documents (PDF, RTF, EPUB, OOXML, ODF) and archives, not a mime-db copy. `mimeTypeFor(nameOrExtension, table?)`, `extensionFor(mimeType, table?)` (the preferred extension: `jpg` for `image/jpeg`) and `extend(entries, base?)` for custom entries.
+`DEFAULT_EXTENSIONS` is a curated table of web formats, images, audio and video, fonts, documents (PDF, RTF, EPUB, OOXML, ODF) and archives, not a mime-db copy. `mimeTypeFor(nameOrExtension, table?)` (a `MediaType`), `extensionFor(mimeType, table?)` (the preferred extension: `jpg` for `image/jpeg`) and `extend(entries, base?)` for custom entries.
 
 ### `DataUrl`
 

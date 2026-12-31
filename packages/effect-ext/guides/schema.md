@@ -1,6 +1,6 @@
 # Schema
 
-URLs whose scheme, host, port, credentials and path are part of their type, the update tri-state reader, Schema issue to RFC 6901 JSON Pointer walk, bounded pagination and id-list codecs, branded UUID ids and slugs, exact literal-union tuples, and AST / decode-probe introspection. No JSON:API, Drizzle or application vocabulary: the prefixes, caps and reserved words an application needs are parameters, never defaults. `OptionalKey` (optional keys under `exactOptionalPropertyTypes`) is here too.
+URLs whose scheme, host, port, credentials and path are part of their type, the update tri-state reader, Schema issue to RFC 6901 JSON Pointer walk, bounded pagination and id-list codecs, branded UUID ids and slugs, exact literal-union tuples, branded strings (email addresses, origins, base64, phone numbers), and AST / decode-probe introspection. No JSON:API, Drizzle or application vocabulary: the prefixes, caps and reserved words an application needs are parameters, never defaults. `OptionalKey` (optional keys under `exactOptionalPropertyTypes`) is here too.
 
 ## TriState
 
@@ -160,6 +160,47 @@ fetchSecure("https://example.com/"); // type error
 Url.resolve(url, "/v2"); // Option.some("https://api.example.com/v2"), keeping the authority's types
 Url.resolve(url, "//evil.test/"); // Option.none()
 ```
+
+## Branded strings
+
+`EmailAddress`, `Origin`, `EncodedBytes`, `PhoneNumber` and `Mime`'s `MediaType` stand in for a `string` that has to be one of those things. Each is a string with a brand: assignable wherever a `string` is, serialised as it is, and never made by assigning a plain one.
+
+Every type has one canonical spelling, and the brand says a value is in it, so two values are the same exactly when they are `===`. Each comes as a pair of schemas and a parser:
+
+- `X` checks that a string is already canonical. `X.make("…")` brands a literal, and throws if it is not.
+- `XFromString` decodes any accepted spelling to the canonical one. Use it for a form field, a config value or a payload.
+- `parse(string)` is the same decoder as an `Option`. `EncodedBytes`, which holds three types, has no `parse`.
+
+| Type | Canonical | Also decodes |
+| --- | --- | --- |
+| `EmailAddress.EmailAddress` | `Ada.L@example.com` | an upper-case or internationalised domain, surrounding whitespace |
+| `Origin.Origin` | `https://example.com` | a trailing slash, an upper-case host, a default port |
+| `EncodedBytes.Base64String` | `+/8=` | missing padding, whitespace |
+| `EncodedBytes.Base64UrlString` | `-_8` | padding, whitespace |
+| `EncodedBytes.HexString` | `fbff` | upper case |
+| `PhoneNumber.PhoneNumber` | `+61491570006` | spaces, dashes, dots, parentheses |
+| `Mime.MediaType.MediaType` | `text/html;charset=utf-8` | what a `Content-Type` header may hold |
+
+```ts
+import { Schema } from "effect";
+import { EmailAddress, EncodedBytes, Origin } from "@thomasfosterau/effect-ext";
+
+const SignUp = Schema.Struct({
+  email: EmailAddress.EmailAddressFromString,
+  returnTo: Origin.OriginFromString,
+});
+Schema.decodeUnknownSync(SignUp)({ email: "Ada@Example.com", returnTo: "https://example.com/" });
+// { email: "Ada@example.com", returnTo: "https://example.com" }
+
+EncodedBytes.decodeBase64Url(EncodedBytes.encodeBase64Url(Uint8Array.of(1, 2))); // Uint8Array [1, 2]
+```
+
+- **`EmailAddress`** takes the addresses mail servers do: no quoted local part, address literal, single-label host or non-ASCII local part. `localPart` and `domain` take one apart; `foldCase` is the key to look an account up by, since the local part keeps its case. Only a message shows that an address exists.
+- **`Origin`** refuses a URL with a path, and the opaque origin `null`. `Origin.of(url)` is the origin of any URL, and `Origin.toUrl` the root `Url` to resolve paths on. `Web`'s cross-origin guard and `siteBase`, `Robots` and `Crawl` take and return it.
+- **`EncodedBytes`** decodes without a failure channel, because the check has been made. A last character with stray bits (`AB==`) is refused, so no two strings hold the same bytes. Large strings are fine.
+- **`PhoneNumber`** checks the form, not the numbering plan. It refuses a national number, and a `(0)`, which is not dialled from abroad.
+
+Effect has more: `DomainName`, IP addresses and networks (`effect/net`), `SemVer`, and `DateTime`'s zones. For a language tag use `Langtag`, for a time zone `IanaTimeZone`, for a UUID or slug `Ids`, for a whole URL `Url`. A lenient reader (`Feed`, `Opml`, `Har`) keeps plain strings, since it reports what a document says, valid or not; parse the field you need.
 
 ## OptionalKey
 

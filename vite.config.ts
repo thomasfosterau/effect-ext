@@ -1057,6 +1057,12 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // `effect/net/Host` is experimental, and holds Effect's only domain name
+      // type: an email address's domain is one rather than a second brand.
+      {
+        files: ["packages/effect-ext/src/EmailAddress.ts"],
+        rules: { "effecttsgo/experimental-api-usage": "off" },
+      },
       // `effect/encoding/Zip` is experimental throughout Effect 4; WACZ writes
       // its archives with it rather than with a second ZIP encoder.
       {

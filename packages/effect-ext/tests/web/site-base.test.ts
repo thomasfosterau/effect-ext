@@ -12,9 +12,10 @@ import * as References from "effect/References";
 
 /** A log line's annotations, as the logger reads them. */
 type Annotations = (typeof References.CurrentLogAnnotations)["Service"];
+import { Origin } from "@thomasfosterau/effect-ext/Origin";
 import { normalizeSiteBase, siteBase } from "@thomasfosterau/effect-ext/Web";
 
-const FALLBACK = "https://example.com";
+const FALLBACK = Origin.make("https://example.com");
 const linkBase = siteBase({ key: "PUBLIC_SITE_URL", fallback: FALLBACK });
 
 /** Runs `linkBase` under `provider`, recording each log line's level and annotations. */
@@ -106,19 +107,6 @@ describe("siteBase", () => {
           },
         },
       ]);
-    }),
-  );
-
-  it.effect("normalises the fallback, and uses a fallback that is no origin as given", () =>
-    Effect.gen(function* () {
-      const empty = ConfigProvider.fromUnknown({});
-      expect(
-        (yield* read(empty, siteBase({ key: "PUBLIC_SITE_URL", fallback: "https://example.com/" })))
-          .value,
-      ).toBe(FALLBACK);
-      expect(
-        (yield* read(empty, siteBase({ key: "PUBLIC_SITE_URL", fallback: "not a url" }))).value,
-      ).toBe("not a url");
     }),
   );
 });

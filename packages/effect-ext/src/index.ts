@@ -137,6 +137,20 @@ export * as Dictation from "./Dictation.ts";
 export * as DocumentParseModel from "./DocumentParseModel.ts";
 
 /**
+ * Email addresses as a branded string in one spelling.
+ *
+ * @since 0.18.0
+ */
+export * as EmailAddress from "./EmailAddress.ts";
+
+/**
+ * Base64, base64url and hexadecimal text as branded strings that always decode.
+ *
+ * @since 0.18.0
+ */
+export * as EncodedBytes from "./EncodedBytes.ts";
+
+/**
  * The WHATWG Encoding Standard: labels, BOM sniffing, fatal decoding and encoding.
  *
  * @since 0.1.0
@@ -382,6 +396,13 @@ export * as Observability from "./Observability.ts";
 export * as OptionalKey from "./OptionalKey.ts";
 
 /**
+ * Web origins as a branded string, compared with `===`.
+ *
+ * @since 0.18.0
+ */
+export * as Origin from "./Origin.ts";
+
+/**
  * Overflowing arithmetic type class and instances.
  *
  * @since 0.1.0
@@ -402,6 +423,13 @@ export * as Panic from "./Panic.ts";
  * @since 0.6.0
  */
 export * as Parallel from "./Parallel.ts";
+
+/**
+ * International phone numbers as a branded E.164 string.
+ *
+ * @since 0.18.0
+ */
+export * as PhoneNumber from "./PhoneNumber.ts";
 
 /**
  * The old name of `ObjectPool`, kept for one minor release.

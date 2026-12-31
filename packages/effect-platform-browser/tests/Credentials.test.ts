@@ -8,14 +8,17 @@ import { TestCredentials } from "@thomasfosterau/effect-platform-browser/Browser
 
 const control = Effect.service(TestCredentials.Control);
 
-const creation: Credentials.CreationOptionsJson = {
+const creation = Schema.decodeSync(Credentials.CreationOptionsJson)({
   rp: { id: "example.com", name: "Example" },
   user: { id: "dXNlci0x", name: "ada@example.com", displayName: "Ada" },
   challenge: "Y2hhbGxlbmdl",
   pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-};
+});
 
-const request: Credentials.RequestOptionsJson = { challenge: "c2lnbiBpbg", rpId: "example.com" };
+const request = Schema.decodeSync(Credentials.RequestOptionsJson)({
+  challenge: "c2lnbiBpbg",
+  rpId: "example.com",
+});
 
 /** Yields until `check` holds: a forked ceremony needs a few turns to start. */
 const eventually = <R>(
@@ -45,6 +48,11 @@ interface Resolution {
 const resolving = ({ credential }: Resolution): Credentials.WebAuthnLike => {
   const settle = () => Promise.resolve(Option.getOrNull(credential));
   return { container: { create: settle, get: settle }, statics: {} };
+};
+
+/** A platform parser that refuses whatever it is given. */
+const parser = () => {
+  throw new TypeError("not base64url");
 };
 
 /** A rejection the platform would give: a `DOMException`. */
@@ -202,6 +210,17 @@ describe("Credentials.make", () => {
     }),
   );
 
+  it.effect("fails Encoding where the platform's parser refuses the options", () =>
+    Effect.gen(function* () {
+      const credentials = Credentials.make({
+        container: resolving({ credential: Option.none() }).container,
+        statics: { parseCreationOptionsFromJSON: parser, parseRequestOptionsFromJSON: parser },
+      });
+      expect(yield* reason(credentials.register(creation))).toBe("Encoding");
+      expect(yield* reason(credentials.authenticate(request))).toBe("Encoding");
+    }),
+  );
+
   it.effect("maps a signal's rejection onto a reason", () =>
     Effect.gen(function* () {
       const credentials = Credentials.make({
@@ -266,22 +285,6 @@ describe.each([
           displayName: "Ada",
         },
       ]);
-    }).pipe(Effect.provide(layer)),
-  );
-
-  it.effect("fails Encoding for a malformed base64url field", () =>
-    Effect.gen(function* () {
-      expect(yield* reason(Credentials.register({ ...creation, challenge: "not*base64" }))).toBe(
-        "Encoding",
-      );
-      expect(
-        yield* reason(
-          Credentials.authenticate({
-            ...request,
-            allowCredentials: [{ id: "a", type: "public-key" }],
-          }),
-        ),
-      ).toBe("Encoding");
     }).pipe(Effect.provide(layer)),
   );
 
