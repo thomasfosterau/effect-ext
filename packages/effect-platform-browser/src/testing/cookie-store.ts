@@ -126,12 +126,9 @@ export const make = (options?: Options): Fixture => {
   const find = (name: string) => Arr.findFirst(jar, (cookie) => cookie.name === name);
   /** Removes `name` from the jar; whether it was there. */
   const drop = (name: string): boolean =>
-    Option.match(
+    Option.exists(
       Arr.findFirstIndex(jar, (cookie) => cookie.name === name),
-      {
-        onNone: () => false,
-        onSome: (index) => jar.splice(index, 1).length === 1,
-      },
+      (index) => jar.splice(index, 1).length === 1,
     );
   const failures: Array<string> = [];
 

@@ -40,7 +40,7 @@ const empty: JsonObject = {};
  */
 export const apply = (target: Schema.Json, patch: Schema.Json): Schema.Json =>
   isObject(patch)
-    ? R.reduce(patch, isObject(target) ? target : empty, (result, value, key) =>
+    ? R.reduce(patch, isObject(target) ? target : empty, (result: JsonObject, value, key: string) =>
         value === null
           ? R.remove(result, key)
           : R.set(result, key, apply(Option.getOrNull(R.get(result, key)), value)),

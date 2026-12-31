@@ -54,19 +54,25 @@
     "@enfect/oxlint"
   ],
   "rules": {
-    "unused-files": "error",
-    "unused-exports": "error",
-    "unused-types": "error",
-    "unused-dependencies": "error",
-    "unused-dev-dependencies": "warn",
-    "unused-enum-members": "error",
-    "unused-class-members": "warn",
-    "unresolved-imports": "error",
-    "unlisted-dependencies": "error",
-    "duplicate-exports": "error",
-    "circular-dependencies": "error",
+    "unused-file": "error",
+    "unused-export": "error",
+    "unused-type": "error",
+    "unused-dependency": "error",
+    "unused-dev-dependency": "warn",
+    "unused-enum-member": "error",
+    "unused-class-member": "warn",
+    "unresolved-import": "error",
+    "unlisted-dependency": "error",
+    "duplicate-export": "error",
+    "circular-dependency": "error",
     "boundary-violation": "error",
-    "stale-suppressions": "warn"
+    "stale-suppression": "warn",
+    "boundary-coverage": "error",
+    "boundary-call-violation": "error",
+    // Fallow 4 only warns on these by default; here they fail the audit.
+    "complexity": "error",
+    "unresolved-catalog-reference": "error",
+    "misconfigured-dependency-override": "error"
   },
   "boundaries": {
     "zones": [
@@ -191,7 +197,7 @@
   // `Complex`, consumers call it through the public interfaces
   // (tests/numeric/Pipeable.test.ts), which fallow does not trace.
   "usedClassMembers": ["pipe"],
-  "duplicates": {
+  "duplication": {
     // Reviewed clones; a content change makes the group reportable again.
     // - The per-type instance lists (`I8` … `U128`, one documented export
     //   each) that `Saturating` / `Wrapping` and `Checked` / `Overflowing`
@@ -204,15 +210,13 @@
     // - The test-clock loop that lets the polite client's pacing pass, in
     //   effect-ext's crawl suites and the crawl examples' (a package reaches
     //   another only through its `exports`, which hold no test helpers).
-    "ignoredClones": [
-      "dup:1e2ca146:2",
-      "dup:b85a7ed1:2",
-      "dup:d06606dc:2",
-      "dup:bb9236f0:2",
-      "dup:b815bbe5:2",
-      "dup:29f2ae2c:2",
-      "dup:9105c1d2:2"
-    ]
+    "ignoredClones": ["dup:43a11bd01e2ca146:2", "dup:67a87c909105c1d2:2"],
+    "mode": "exact",
+    "ignoreSymlinks": false,
+    "tests": {
+      "ignore": false
+    },
+    "ignore": ["**/*.test.*"]
   },
   "health": {
     "maxCyclomatic": 20,

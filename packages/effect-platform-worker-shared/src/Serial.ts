@@ -13,6 +13,7 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -390,13 +391,17 @@ export const make = (serial?: SerialLike): SerialService =>
     }),
   });
 
+/** TypeScript's own `Serial` types its events' target no closer than `EventTarget`. */
+const isSerial = (value: unknown): value is SerialLike => P.hasProperty(value, "getPorts");
+
 /** The ambient `navigator.serial` (a window's or a dedicated worker's), where it has one. */
 const ambient = (): SerialService => {
-  // The `onLine` member only stops the annotation reading as a weak type.
-  const scope: {
-    readonly navigator?: { readonly serial?: SerialLike } & Pick<Navigator, "onLine">;
-  } = globalThis;
-  return make(scope.navigator?.serial);
+  const scope: unknown = globalThis;
+  const serial =
+    P.hasProperty(scope, "navigator") && P.hasProperty(scope.navigator, "serial")
+      ? scope.navigator.serial
+      : undefined;
+  return make(isSerial(serial) ? serial : undefined);
 };
 
 /**

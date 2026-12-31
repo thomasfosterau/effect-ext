@@ -334,11 +334,7 @@ export const direction = (tag: LanguageTag): "ltr" | "rtl" => {
   const parts = subtags(tag);
   const rtl = Option.match(parts.script, {
     onSome: (code) => HashSet.has(RTL_SCRIPTS, code.toLowerCase()),
-    onNone: () =>
-      Option.match(parts.language, {
-        onSome: (language) => HashSet.has(RTL_LANGUAGES, language),
-        onNone: () => false,
-      }),
+    onNone: () => Option.exists(parts.language, (language) => HashSet.has(RTL_LANGUAGES, language)),
   });
   return rtl ? "rtl" : "ltr";
 };

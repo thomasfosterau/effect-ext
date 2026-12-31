@@ -130,8 +130,7 @@ const isBlockedIp = (ip: NetAddress.IpAddress): boolean =>
   NetAddress.isMulticast(ip) ||
   (NetAddress.isIpv4Address(ip)
     ? NetAddress.isPrivate(ip) || NetAddress.isBroadcast(ip)
-    : NetAddress.isUniqueLocal(ip) ||
-      Option.match(embeddedIpv4(ip), { onNone: () => false, onSome: isBlockedIp })) ||
+    : NetAddress.isUniqueLocal(ip) || Option.exists(embeddedIpv4(ip), isBlockedIp)) ||
   Arr.some(RESERVED_NETWORKS, (network) => IpNetwork.contains(network, ip));
 
 /** Whether a name (an IP literal already ruled out) is reserved for internal resolution. */

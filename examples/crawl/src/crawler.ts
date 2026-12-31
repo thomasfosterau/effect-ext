@@ -157,7 +157,4 @@ export const hrefs = (
 
 /** Whether an attribute holding a space-separated token list (`rel`) has `token`. */
 export const hasToken = (value: Option.Option<string>, token: string): boolean =>
-  Option.match(value, {
-    onNone: () => false,
-    onSome: (tokens) => Str.toLowerCase(tokens).split(/\s+/).includes(token),
-  });
+  Option.exists(value, (tokens) => Str.toLowerCase(tokens).split(/\s+/).includes(token));

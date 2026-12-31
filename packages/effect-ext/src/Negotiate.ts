@@ -322,10 +322,10 @@ const winsAccept = (
 ): boolean => {
   const targets = instances.filter((instance) => predicate(instance) && instance.weight > 0);
   const others = instances.filter((instance) => !predicate(instance));
-  return Option.match(maxWeight(targets), {
-    onNone: () => false,
-    onSome: (target) => target >= Option.getOrElse(maxWeight(others), () => 0),
-  });
+  return Option.exists(
+    maxWeight(targets),
+    (target) => target >= Option.getOrElse(maxWeight(others), () => 0),
+  );
 };
 
 // ── The negotiator ──────────────────────────────────────────────────

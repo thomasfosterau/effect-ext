@@ -314,10 +314,7 @@ export const is =
   <const S extends Spec>(spec: S) =>
   (value: unknown): value is Url<FromSpec<S>> =>
     P.isString(value) &&
-    Option.match(parseURL(value), {
-      onNone: () => false,
-      onSome: (url) => url.href === value && check(spec, url),
-    });
+    Option.exists(parseURL(value), (url) => url.href === value && check(spec, url));
 
 const isUrl = is({});
 
@@ -410,16 +407,16 @@ const onAuthorityOf =
   <C extends Constraints>(base: Url<C>) =>
   (href: string): href is Url<SameAuthority<C>> => {
     const from = new globalThis.URL(base);
-    return Option.match(parseURL(href), {
-      onNone: () => false,
-      onSome: (to) =>
+    return Option.exists(
+      parseURL(href),
+      (to) =>
         to.href === href &&
         to.protocol === from.protocol &&
         to.username === from.username &&
         to.password === from.password &&
         to.hostname === from.hostname &&
         to.port === from.port,
-    });
+    );
   };
 
 /**
