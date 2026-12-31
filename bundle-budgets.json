@@ -1,0 +1,1218 @@
+{
+  "@thomasfosterau/effect-ai-cloudflare": {
+    "gzip": 10300,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-cloudflare/Anthropic": {
+    "gzip": 2000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ai-cloudflare/Binding": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ai-cloudflare/Cohere": {
+    "gzip": 2500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ai-cloudflare/Gateway": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ai-cloudflare/OpenAiModeration": {
+    "gzip": 3900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ai-cloudflare/Url": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ai-cloudflare/WorkersAi": {
+    "gzip": 3300,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ai-cloudflare/WorkersAiDocumentParseModel": {
+    "gzip": 2000,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ai-cloudflare/WorkersAiRun": {
+    "gzip": 5700,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ai-cohere": {
+    "gzip": 7800,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-ai-cohere/CohereClassifierModel": {
+    "gzip": 4700,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-ai-cohere/CohereClient": {
+    "gzip": 1900,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-ai-cohere/CohereDocumentParseModel": {
+    "gzip": 800,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-ai-cohere/CohereEmbeddingModel": {
+    "gzip": 1000,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-ai-cohere/CohereMultimodalEmbeddingModel": {
+    "gzip": 1400,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-ai-cohere/CohereLanguageModel": {
+    "gzip": 4700,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-ai-cohere/CohereRerankerModel": {
+    "gzip": 700,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-ai-elevenlabs": {
+    "gzip": 6400,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-elevenlabs/ElevenLabsClient": {
+    "gzip": 1600,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-elevenlabs/ElevenLabsSpeechModel": {
+    "gzip": 1200,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-elevenlabs/ElevenLabsTranscriptionModel": {
+    "gzip": 4300,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-elevenlabs/ElevenLabsVoiceConversionModel": {
+    "gzip": 1200,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-mistral": {
+    "gzip": 6200,
+    "unused": 1200
+  },
+  "@thomasfosterau/effect-ai-mistral/MistralClient": {
+    "gzip": 1700,
+    "unused": 1200
+  },
+  "@thomasfosterau/effect-ai-mistral/MistralDocumentParseModel": {
+    "gzip": 1400,
+    "unused": 1200
+  },
+  "@thomasfosterau/effect-ai-mistral/MistralLanguageModel": {
+    "gzip": 4300,
+    "unused": 1200
+  },
+  "@thomasfosterau/effect-ai-voyage": {
+    "gzip": 4100,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-voyage/VoyageClient": {
+    "gzip": 1200,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-voyage/VoyageEmbeddingModel": {
+    "gzip": 1800,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-voyage/VoyageMultimodalEmbeddingModel": {
+    "gzip": 1900,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ai-voyage/VoyageRerankerModel": {
+    "gzip": 700,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-asyncapi-generator": {
+    "gzip": 4400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-asyncapi-generator/AsyncApiGenerator": {
+    "gzip": 3800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-asyncapi-generator/Cli": {
+    "gzip": 4200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext": {
+    "gzip": 391800,
+    "unused": 29300
+  },
+  "@thomasfosterau/effect-ext/AiProvider": {
+    "gzip": 1500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Allocator": {
+    "gzip": 1800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/ArithmeticError": {
+    "gzip": 500,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Ast": {
+    "gzip": 400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/AsyncApi": {
+    "gzip": 3800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/AtomFeed": {
+    "gzip": 2300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Bounded": {
+    "gzip": 800,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/BufferStruct": {
+    "gzip": 2000,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Checked": {
+    "gzip": 5100,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/Clamped": {
+    "gzip": 1600,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/ClassifierModel": {
+    "gzip": 2100,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Complex": {
+    "gzip": 1900,
+    "unused": 400
+  },
+  "@thomasfosterau/effect-ext/CronExpression": {
+    "gzip": 1700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Crawl": {
+    "gzip": 11800,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/Css": {
+    "gzip": 19500,
+    "unused": 21500
+  },
+  "@thomasfosterau/effect-ext/Dataflow": {
+    "gzip": 8200,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Dictation": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/DocumentParseModel": {
+    "gzip": 3500,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Edtf": {
+    "gzip": 6400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/Encoding": {
+    "gzip": 12100,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/EncodingBig5": {
+    "gzip": 52800,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/EncodingEucKr": {
+    "gzip": 41200,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/EncodingGb18030": {
+    "gzip": 57300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/EncodingJapanese": {
+    "gzip": 32700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/F32": {
+    "gzip": 1600,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/FixedInt": {
+    "gzip": 4600,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/Float": {
+    "gzip": 1700,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/GeoJson": {
+    "gzip": 800,
+    "unused": 1800
+  },
+  "@thomasfosterau/effect-ext/I8": {
+    "gzip": 4500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/I16": {
+    "gzip": 4500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/I32": {
+    "gzip": 4500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/I64": {
+    "gzip": 4400,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/I128": {
+    "gzip": 4400,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/IanaTimeZone": {
+    "gzip": 800,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Ids": {
+    "gzip": 700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/ImageModel": {
+    "gzip": 1900,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Integer": {
+    "gzip": 2000,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/IsoDuration": {
+    "gzip": 1600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Har": {
+    "gzip": 3200,
+    "unused": 800
+  },
+  "@thomasfosterau/effect-ext/Issues": {
+    "gzip": 800,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/JsonFeed": {
+    "gzip": 3600,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/Langtag": {
+    "gzip": 2800,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/LangtagRegistry": {
+    "gzip": 29000,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Layout": {
+    "gzip": 2300,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/LiteralExact": {
+    "gzip": 200,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/MergePatch": {
+    "gzip": 900,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Mime": {
+    "gzip": 6200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/ModerationModel": {
+    "gzip": 1800,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/MultimodalEmbeddingModel": {
+    "gzip": 4000,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Negotiate": {
+    "gzip": 2300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/Net": {
+    "gzip": 3300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/NetNode": {
+    "gzip": 500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/Num": {
+    "gzip": 1100,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/Observability": {
+    "gzip": 1600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/OptionalKey": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Overflowing": {
+    "gzip": 5000,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/Panic": {
+    "gzip": 500,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Parallel": {
+    "gzip": 2500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/ObjectPool": {
+    "gzip": 1000,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Pool": {
+    "gzip": 1000,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/PosixTz": {
+    "gzip": 1700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Query": {
+    "gzip": 6700,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/QueryParams": {
+    "gzip": 9400,
+    "unused": 1000
+  },
+  "@thomasfosterau/effect-ext/Random": {
+    "gzip": 2600,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/DType": {
+    "gzip": 1200,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/NdArray": {
+    "gzip": 7000,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Column": {
+    "gzip": 2200,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/DataFrame": {
+    "gzip": 5800,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/DataFrameWindow": {
+    "gzip": 4200,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/DataFrameStack": {
+    "gzip": 5200,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/DataFrameCsv": {
+    "gzip": 3400,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/DataFrameArrow": {
+    "gzip": 6700,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/LazyFrame": {
+    "gzip": 8400,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Range": {
+    "gzip": 600,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/RationalExt": {
+    "gzip": 1800,
+    "unused": 400
+  },
+  "@thomasfosterau/effect-ext/Recyclable": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/RerankerModel": {
+    "gzip": 1200,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Rfc3339": {
+    "gzip": 1100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Rfc9557": {
+    "gzip": 2000,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Feed": {
+    "gzip": 6900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/Opml": {
+    "gzip": 2000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/Robots": {
+    "gzip": 4500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/RRule": {
+    "gzip": 2700,
+    "unused": 4100
+  },
+  "@thomasfosterau/effect-ext/RssFeed": {
+    "gzip": 2200,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Saturating": {
+    "gzip": 5000,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/Sitemap": {
+    "gzip": 3500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/SocketApi": {
+    "gzip": 800,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Speaker": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/SpeechModel": {
+    "gzip": 800,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Str": {
+    "gzip": 4800,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/StringBuf": {
+    "gzip": 5100,
+    "unused": 400
+  },
+  "@thomasfosterau/effect-ext/StructOfArrays": {
+    "gzip": 3500,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/StructuredField": {
+    "gzip": 3900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/TextAnchor": {
+    "gzip": 3000,
+    "unused": 1700
+  },
+  "@thomasfosterau/effect-ext/TriState": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Ufunc": {
+    "gzip": 8500,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Kernel": {
+    "gzip": 3000,
+    "unused": 600
+  },
+  "@thomasfosterau/effect-ext/ComputeBackend": {
+    "gzip": 10700,
+    "unused": 600
+  },
+  "@thomasfosterau/effect-ext/ComputeConformance": {
+    "gzip": 12800,
+    "unused": 600
+  },
+  "@thomasfosterau/effect-ext/Tzif": {
+    "gzip": 2700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/U8": {
+    "gzip": 4500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/U16": {
+    "gzip": 4500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/U32": {
+    "gzip": 4500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/U64": {
+    "gzip": 4400,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/U128": {
+    "gzip": 4400,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/UriTemplate": {
+    "gzip": 5900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/EmailAddress": {
+    "gzip": 900,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/EncodedBytes": {
+    "gzip": 1100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Origin": {
+    "gzip": 1300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/PhoneNumber": {
+    "gzip": 700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/UrlPath": {
+    "gzip": 1400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Locale": {
+    "gzip": 2600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Integrity": {
+    "gzip": 1500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/HeaderName": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/EntityTag": {
+    "gzip": 900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/Url": {
+    "gzip": 1300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Vec": {
+    "gzip": 3600,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/VoiceConversionModel": {
+    "gzip": 1800,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/Wacz": {
+    "gzip": 6900,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ext/Warc": {
+    "gzip": 4100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/Web": {
+    "gzip": 3400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/Wrapping": {
+    "gzip": 5000,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/evals": {
+    "gzip": 14500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ext/evals/Baseline": {
+    "gzip": 1900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/evals/Cache": {
+    "gzip": 800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/evals/Dataset": {
+    "gzip": 200,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/EvalCase": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/EvalFile": {
+    "gzip": 100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/Golden": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/Metadata": {
+    "gzip": 200,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/Metric": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/Reporter": {
+    "gzip": 3500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/Result": {
+    "gzip": 900,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/Runner": {
+    "gzip": 4200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/evals/Score": {
+    "gzip": 300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/evals/Scorer": {
+    "gzip": 200,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/Threshold": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/Usage": {
+    "gzip": 1200,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/metrics/GEval": {
+    "gzip": 2200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/evals/metrics/Ranking": {
+    "gzip": 1000,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/metrics/rag/AnswerRelevancy": {
+    "gzip": 1600,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/evals/metrics/rag/ContextualPrecision": {
+    "gzip": 1600,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/evals/metrics/rag/ContextualRecall": {
+    "gzip": 1600,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/evals/metrics/rag/ContextualRelevancy": {
+    "gzip": 1700,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/evals/metrics/rag/ExtractThenClassify": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/evals/metrics/rag/Faithfulness": {
+    "gzip": 1700,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ext/evals/metrics/rag/RagCase": {
+    "gzip": 600,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ext/evals/scorers/EmbeddingSimilarity": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/scorers/ExactMatch": {
+    "gzip": 400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/scorers/JsonValidity": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/scorers/Levenshtein": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/scorers/SchemaMatch": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ext/evals/scorers/ToolCallCorrectness": {
+    "gzip": 900,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser": {
+    "gzip": 49300,
+    "unused": 2100
+  },
+  "@thomasfosterau/effect-platform-browser/Animations": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/AppTabs": {
+    "gzip": 2900,
+    "unused": 400
+  },
+  "@thomasfosterau/effect-platform-browser/AudioOutput": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Battery": {
+    "gzip": 900,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser/Bluetooth": {
+    "gzip": 2100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Broadcast": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Browser": {
+    "gzip": 26700,
+    "unused": 1600
+  },
+  "@thomasfosterau/effect-platform-browser/BrowserTesting": {
+    "gzip": 56000,
+    "unused": 1500
+  },
+  "@thomasfosterau/effect-platform-browser/CanvasElement": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/ContactPicker": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Credentials": {
+    "gzip": 3100,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-platform-browser/CustomElements": {
+    "gzip": 1900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/DataTransfer": {
+    "gzip": 1000,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser/Dialog": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Document": {
+    "gzip": 1800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/DomEvents": {
+    "gzip": 1800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/DomObservers": {
+    "gzip": 1400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Element": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/EyeDropper": {
+    "gzip": 800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/FileDrop": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser/FilePicker": {
+    "gzip": 1300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Frames": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Fullscreen": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/HtmlDocument": {
+    "gzip": 1300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/HtmlElement": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Gamepads": {
+    "gzip": 1600,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/IdleDetection": {
+    "gzip": 1200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/InstalledApp": {
+    "gzip": 2000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/LiveSpeech": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Keyboard": {
+    "gzip": 900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/LocalFonts": {
+    "gzip": 800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Locks": {
+    "gzip": 1600,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/MediaDevices": {
+    "gzip": 2200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/MediaSession": {
+    "gzip": 1400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/MediaQuery": {
+    "gzip": 700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser/Motion": {
+    "gzip": 1400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Navigation": {
+    "gzip": 2500,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-platform-browser/Navigator": {
+    "gzip": 1800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Nfc": {
+    "gzip": 1300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Notifications": {
+    "gzip": 1400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/PageLifecycle": {
+    "gzip": 1100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser/PageVisibility": {
+    "gzip": 700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser/Payments": {
+    "gzip": 1500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/PermissionStatus": {
+    "gzip": 400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser/PictureInPicture": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Popover": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/BackgroundFetch": {
+    "gzip": 1300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/PushManager": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/PointerLock": {
+    "gzip": 1200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Rtc": {
+    "gzip": 2800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/ScreenOrientation": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/Screens": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/ServiceWorkerContainer": {
+    "gzip": 1700,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/ShadowDom": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/SpeechRecognition": {
+    "gzip": 1600,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/SpeechSynthesis": {
+    "gzip": 1900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/StorageEvents": {
+    "gzip": 800,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser/TextSelection": {
+    "gzip": 3100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-browser/ViewTransitions": {
+    "gzip": 1600,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-platform-browser/Windows": {
+    "gzip": 2200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/WakeLock": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/TrustedTypes": {
+    "gzip": 900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/UiSources": {
+    "gzip": 1100,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-platform-browser/WebAudio": {
+    "gzip": 1900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-browser/WebVitals": {
+    "gzip": 1400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-service-worker": {
+    "gzip": 7000,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-platform-service-worker/Caches": {
+    "gzip": 100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-service-worker/Clients": {
+    "gzip": 1300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-service-worker/CookieSubscriptions": {
+    "gzip": 1400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-service-worker/Events": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-service-worker/Fetch": {
+    "gzip": 2300,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-platform-service-worker/Lifecycle": {
+    "gzip": 1300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-service-worker/NavigationPreload": {
+    "gzip": 900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-service-worker/BackgroundFetch": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-service-worker/Notifications": {
+    "gzip": 1400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-service-worker/ServiceWorker": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-service-worker/ServiceWorkerRunner": {
+    "gzip": 1700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-worker": {
+    "gzip": 1100,
+    "unused": 1300
+  },
+  "@thomasfosterau/effect-platform-worker/DedicatedWorker": {
+    "gzip": 600,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-platform-worker/SharedWorker": {
+    "gzip": 800,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-platform-worker-shared": {
+    "gzip": 22200,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-platform-worker-shared/AppBadge": {
+    "gzip": 800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Serial": {
+    "gzip": 1800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Usb": {
+    "gzip": 1700,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Reporting": {
+    "gzip": 1300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-worker-shared/ComputePressure": {
+    "gzip": 900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Hid": {
+    "gzip": 1500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Sensors": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/WorkerScope": {
+    "gzip": 900,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-worker-shared/WorkerRuntime": {
+    "gzip": 700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-worker-shared/WebTransport": {
+    "gzip": 1300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/WorkerMessaging": {
+    "gzip": 1200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Compression": {
+    "gzip": 900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Canvas": {
+    "gzip": 1900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/CanvasTesting": {
+    "gzip": 1300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/CookieStore": {
+    "gzip": 1900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/EventSource": {
+    "gzip": 1200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Performance": {
+    "gzip": 1900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/PlatformAdapter": {
+    "gzip": 900,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Caches": {
+    "gzip": 1700,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/StorageBuckets": {
+    "gzip": 1200,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/TaskScheduler": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Blobs": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-worker-shared/BrowserFileSystem": {
+    "gzip": 3600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-worker-shared/MediaCapabilities": {
+    "gzip": 800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-platform-worker-shared/MemoryFileSystemHandle": {
+    "gzip": 1500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-platform-worker-shared/Gpu": {
+    "gzip": 1500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-platform-worker-shared/GpuBuffer": {
+    "gzip": 1500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-platform-worker-shared/GpuCanvas": {
+    "gzip": 900,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-platform-worker-shared/GpuCommands": {
+    "gzip": 400,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-platform-worker-shared/GpuError": {
+    "gzip": 500,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-platform-worker-shared/GpuPipeline": {
+    "gzip": 1200,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-platform-worker-shared/GpuResource": {
+    "gzip": 1100,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-platform-worker-shared/GpuTesting": {
+    "gzip": 2500,
+    "unused": 300
+  }
+}

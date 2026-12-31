@@ -221,7 +221,11 @@ export default defineConfig({
         rules: { "typescript/no-unsafe-class-instance-assignment": "off" },
       },
       {
-        files: ["scripts/verify-release-artifact.ts"],
+        files: [
+          "scripts/bundle-budgets.ts",
+          "scripts/pure-calls.ts",
+          "scripts/verify-release-artifact.ts",
+        ],
         rules: {
           "effect/avoid-direct-json": "off",
           "effect/avoid-native-fetch": "off",
@@ -1324,6 +1328,7 @@ export default defineConfig({
           "vp run -r test:coverage",
           "vp run -r build",
           "vp run check:dist",
+          "vp run bundle:budgets",
           "vp run docgen",
           "pnpm audit --audit-level high",
         ],
@@ -1375,6 +1380,14 @@ export default defineConfig({
       // Checks the built entries as a consumer sees them (scripts/check-dist.mjs).
       "check:dist": {
         command: "node scripts/check-dist.mjs",
+        dependsOn: packageNames.map((name) => `${name}#build`),
+        cache: false,
+      },
+      // What each public entry costs an app, against bundle-budgets.json:
+      // fails when one outgrows its budget or stops tree-shaking. `-- --write`
+      // resets the budgets to today's sizes plus 10%.
+      "bundle:budgets": {
+        command: "node scripts/bundle-budgets.ts",
         dependsOn: packageNames.map((name) => `${name}#build`),
         cache: false,
       },
