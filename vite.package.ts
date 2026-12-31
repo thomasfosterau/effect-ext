@@ -168,21 +168,52 @@ export const effectExtAlias = [
 ];
 
 /**
- * Fails `vp pack` when an entry has no `.d.ts`. The declaration bundler can
- * miss an entry that another entry imports, if that import resolves first, and
- * still exit 0; the task cache would then keep the incomplete `dist/`.
+ * Makes `vp pack` write every entry's `.d.ts`. The declaration bundler writes
+ * one only for a module already known to be an entry when it is transformed, so
+ * it misses an entry that another entry imports first and still exits 0. Hold
+ * back every import until all the entries have started loading, and fail the
+ * build if a declaration file is missing anyway, so the task cache never keeps
+ * an incomplete `dist/`.
  */
-const requireEntryDeclarations = (entries: ReadonlyArray<string>): Rolldown.Plugin => ({
-  name: "require-entry-declarations",
-  generateBundle(_options, bundle) {
-    const missing = Array.filter(entries, (one) => bundle[`${one}.d.ts`] === undefined);
-    if (Array.isReadonlyArrayNonEmpty(missing)) {
-      this.error(
-        `no declaration file for ${missing.join(", ")}: the declaration bundler missed the entry; run the build again`,
+const entryDeclarations = (entry: Readonly<Record<string, string>>): Rolldown.Plugin => {
+  const waiting = new Set<string>();
+  // Never reset: a watch rebuild doesn't load unchanged entries again.
+  const entriesLoading = Promise.withResolvers<void>();
+  return {
+    name: "entry-declarations",
+    async buildStart() {
+      const resolved = await Promise.all(
+        Array.map(Record.values(entry), (file) => this.resolve(file, undefined, { isEntry: true })),
       );
-    }
-  },
-});
+      // An entry that never loads would hold the imports back for ever.
+      Array.forEach(resolved, (one, index) => {
+        if (one === null) this.error(`no file for entry ${Record.keys(entry)[index]}`);
+        waiting.add(one.id);
+      });
+    },
+    resolveId: {
+      order: "pre",
+      handler: (_id, importer) =>
+        importer === undefined ? null : entriesLoading.promise.then(() => null),
+    },
+    load: {
+      order: "pre",
+      handler(id) {
+        if (waiting.delete(id) && waiting.size === 0) entriesLoading.resolve();
+        return null;
+      },
+    },
+    generateBundle(_options, bundle) {
+      const missing = Array.filter(
+        Record.keys(entry),
+        (one) => bundle[`${one}.d.ts`] === undefined,
+      );
+      if (Array.isReadonlyArrayNonEmpty(missing)) {
+        this.error(`no declaration file for ${missing.join(", ")}`);
+      }
+    },
+  };
+};
 
 /** A package whose development `exports` point at `src/` (see the header). */
 export const packageConfig = ({
@@ -233,7 +264,7 @@ export const packageConfig = ({
     },
     pack: {
       entry: { ...entry },
-      plugins: [requireEntryDeclarations(Record.keys(entry))],
+      plugins: [entryDeclarations(entry)],
       format: "esm",
       platform: "neutral",
       // Otherwise tsdown lowers syntax to `engines.node`.
@@ -349,7 +380,7 @@ export const distExportsPackageConfig = ({
     },
     pack: {
       entry,
-      plugins: [requireEntryDeclarations(entries)],
+      plugins: [entryDeclarations(entry)],
       format: "esm",
       platform: "neutral",
       dts: true,
