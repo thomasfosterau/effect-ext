@@ -1,5 +1,19 @@
 # @thomasfosterau/effect-ai-mistral
 
+## 0.18.0
+
+### Minor Changes
+
+- [#469](https://github.com/thomasfosterau/effect-ext/pull/469) [`df5fb7b`](https://github.com/thomasfosterau/effect-ext/commit/df5fb7b19661f3d8efc106c3faef49642ee8e3b2) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - **Breaking:** media types are effect-ext's `Mime` `MediaType`, not `string`, following its document parsing, multimodal embedding, image and voice conversion models. Wrap a literal in `MediaType.make("application/pdf")`. ElevenLabs' `AudioResult.contentType` is an `Option<MediaType>`, and `None` for a header that is not a media type.
+
+### Patch Changes
+
+- [#467](https://github.com/thomasfosterau/effect-ext/pull/467) [`291cf2f`](https://github.com/thomasfosterau/effect-ext/commit/291cf2f324dde2c3a6f1399bb3b9e8e54b49f6bb) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Spell out the one-letter parameter names in the declarations and doc comments, so an editor shows what each argument is. Behaviour is unchanged.
+
+- [#473](https://github.com/thomasfosterau/effect-ext/pull/473) [`7a70a58`](https://github.com/thomasfosterau/effect-ext/commit/7a70a5849b8df8ad9cf9f4afe06c18a3f1eed602) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Bundlers now drop the parts of the library an app doesn't use. Importing one module from the root entry kept all of it, and all it reached. `dist/` has one file per module, and the calls each makes while loading are marked pure.
+- Updated dependencies [[`4048f55`](https://github.com/thomasfosterau/effect-ext/commit/4048f55a0b712d00ecd1907f3e3d89b5b4cc082d), [`230bddf`](https://github.com/thomasfosterau/effect-ext/commit/230bddfb243fa0a9a2acc6a435c54dba47a188da), [`291cf2f`](https://github.com/thomasfosterau/effect-ext/commit/291cf2f324dde2c3a6f1399bb3b9e8e54b49f6bb), [`7a70a58`](https://github.com/thomasfosterau/effect-ext/commit/7a70a5849b8df8ad9cf9f4afe06c18a3f1eed602)]:
+  - @thomasfosterau/effect-ext@0.18.0
+
 ## 0.17.0
 
 ### Patch Changes
