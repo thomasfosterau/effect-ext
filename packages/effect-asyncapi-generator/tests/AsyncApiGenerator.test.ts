@@ -160,6 +160,18 @@ describe("generate", () => {
     }),
   );
 
+  it.effect("keeps a title with Unicode line separators inside the comment", () =>
+    Effect.gen(function* () {
+      const title = "Chat\u2028globalThis.injected = 1;\u2029//";
+      const document = AsyncApi.fromSocketApi([Chat], { info: { ...info, title } });
+      const { source } = yield* generate(asJson(document));
+      const plain = yield* generate(chatDoc);
+      const lines = source.split(/[\n\r\u2028\u2029]/u);
+      expect(lines[0]).toContain("globalThis.injected");
+      expect(lines.slice(1)).toEqual(plain.source.split("\n").slice(1));
+    }),
+  );
+
   it.effect("generates schemas alone", () =>
     Effect.gen(function* () {
       const { source } = yield* generate(usersDoc, { format: "schema" });
