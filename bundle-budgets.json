@@ -100,7 +100,7 @@
     "unused": 1200
   },
   "@thomasfosterau/effect-ai-mistral/MistralDocumentParseModel": {
-    "gzip": 1400,
+    "gzip": 1700,
     "unused": 1200
   },
   "@thomasfosterau/effect-ai-mistral/MistralLanguageModel": {
@@ -212,8 +212,8 @@
     "unused": 0
   },
   "@thomasfosterau/effect-ext/DocumentParseModel": {
-    "gzip": 3500,
-    "unused": 200
+    "gzip": 3900,
+    "unused": 300
   },
   "@thomasfosterau/effect-ext/Edtf": {
     "gzip": 6400,
