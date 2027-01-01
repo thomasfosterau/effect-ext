@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-asyncapi-generator
 
+## 0.18.1
+
+### Patch Changes
+
+- [#477](https://github.com/thomasfosterau/effect-ext/pull/477) [`9f1635b`](https://github.com/thomasfosterau/effect-ext/commit/9f1635b4d06a5e7d51dda6a24ca8a368fccc2764) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - A document title that contains U+2028 or U+2029 can't end the comment at the top of the generated module, and so can't add code to it.
+
 ## 0.18.0
 
 ### Patch Changes

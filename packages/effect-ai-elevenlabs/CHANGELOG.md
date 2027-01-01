@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-ai-elevenlabs
 
+## 0.18.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @thomasfosterau/effect-ext@0.18.1
+
 ## 0.18.0
 
 ### Minor Changes
