@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-ext
 
+## 0.19.0
+
+### Minor Changes
+
+- [#479](https://github.com/thomasfosterau/effect-ext/pull/479) [`9290869`](https://github.com/thomasfosterau/effect-ext/commit/92908695d408663dd12840663642924fd8609537) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `DocumentParseModel` can return where the text is on a page. Pass `includeLayout: true` and each page has a `layout`: its blocks (paragraphs, tables, headings) with their positions as fractions of the page, and its words with how sure the model is of each. `MistralDocumentParseModel` supports it. A provider that does says so with `returnsLayout` in `accepts`; the others refuse the option.
+
 ## 0.18.1
 
 No changes in this release.

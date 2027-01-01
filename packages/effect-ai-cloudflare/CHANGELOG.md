@@ -4,6 +4,14 @@
 
 This package was published as `@thomasfosterau/effect-ai-gateway` until 0.5.1 and renamed before its first release under this name (0.1.0). The entries below are that package's.
 
+## 0.19.0
+
+### Patch Changes
+
+- Updated dependencies [[`9290869`](https://github.com/thomasfosterau/effect-ext/commit/92908695d408663dd12840663642924fd8609537)]:
+  - @thomasfosterau/effect-ext@0.19.0
+  - @thomasfosterau/effect-ai-cohere@0.19.0
+
 ## 0.18.1
 
 ### Patch Changes
