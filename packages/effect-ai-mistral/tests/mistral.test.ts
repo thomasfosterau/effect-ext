@@ -1870,6 +1870,55 @@ layer(
     }),
   );
 
+  test.effect("gives where the text is on a page, as fractions of it, and each word's score", () =>
+    Effect.gen(function* () {
+      const { calls, outcome } = yield* parseWith({ document: pdf, includeLayout: true }, () =>
+        jsonResponse({
+          pages: [
+            {
+              index: 0,
+              markdown: "Call me Ishmael.",
+              dimensions: { dpi: 200, height: 2000, width: 1000 },
+              blocks: [
+                {
+                  type: "text",
+                  content: "Call me Ishmael.",
+                  top_left_x: 100,
+                  top_left_y: 500,
+                  bottom_right_x: 1001,
+                  bottom_right_y: 1000,
+                },
+              ],
+              confidence_scores: {
+                word_confidence_scores: [{ text: "Ishmael.", confidence: 0.5, start_index: 8 }],
+                average_page_confidence_score: 0.5,
+                minimum_page_confidence_score: 0.5,
+              },
+            },
+            { index: 1, markdown: "No size", dimensions: null },
+          ],
+        }),
+      );
+      const response = yield* Effect.fromResult(outcome);
+
+      expect(calls[0]?.body).toMatchObject({
+        include_blocks: true,
+        confidence_scores_granularity: "word",
+      });
+      expect(response.pages[0]?.layout).toMatchObject({
+        blocks: [
+          {
+            kind: "text",
+            markdown: "Call me Ishmael.",
+            box: { left: 0.1, top: 0.25, right: 1, bottom: 0.5 },
+          },
+        ],
+        words: [{ text: "Ishmael.", confidence: 0.5 }],
+      });
+      expect(response.pages[1]?.layout).toBeUndefined();
+    }),
+  );
+
   test.effect("sends an image as an image URL, and asks for every page by default", () =>
     Effect.gen(function* () {
       const { calls, outcome } = yield* parseWith(
