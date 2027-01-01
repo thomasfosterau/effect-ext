@@ -15,10 +15,17 @@ const everything: DocumentParseModel.Accepts = {
   acceptsUrls: true,
   selectsPages: true,
   returnsImages: true,
+  returnsLayout: true,
   maxBytes: 4,
 };
 
 const page = (index: number) => ({ index, markdown: `Page ${index}`, images: [] });
+
+const block = (box: Partial<DocumentParseModel.PageBox> = {}) => ({
+  kind: "text",
+  markdown: "a",
+  box: { left: 0.1, top: 0.1, right: 0.5, bottom: 0.2, ...box },
+});
 
 const pdf: DocumentParseModel.Document = {
   data: new Uint8Array([1, 2]),
@@ -70,6 +77,7 @@ const REFUSED: ReadonlyArray<
   ["whole numbers from 0", { pages: [0, -1] }],
   ["whole numbers from 0", { pages: [0.5] }],
   ["does not return the images", { includeImages: true }, { returnsImages: false }],
+  ["does not return where the text is", { includeLayout: true }, { returnsLayout: false }],
 ];
 
 describe("DocumentParseModel", () => {
@@ -121,6 +129,7 @@ describe("DocumentParseModel", () => {
           },
           pages: [0, 2],
           includeImages: false,
+          includeLayout: false,
         },
       ]);
     }),
@@ -137,6 +146,44 @@ describe("DocumentParseModel", () => {
           expect(error.reason._tag).toBe("InvalidUserInputError");
           expect(error.message).toContain(message);
           expect(calls).toEqual([]);
+        }),
+      { concurrency: 1 },
+    ),
+  );
+
+  it.effect("keeps each layout with its page when the pages are sorted", () =>
+    Effect.gen(function* () {
+      const layout = { blocks: [block()], words: [{ text: "a", confidence: 0.9 }] };
+      const { outcome } = yield* run({ document: pdf, includeLayout: true }, {}, [
+        { ...page(1), layout },
+        page(0),
+      ]);
+      const response = yield* Effect.fromResult(outcome);
+
+      expect(response.pages.map(({ layout: placed }) => placed?.blocks.length)).toEqual([
+        undefined,
+        1,
+      ]);
+      expect(response.pages[1]?.layout).toMatchObject(layout);
+    }),
+  );
+
+  it.effect("fails on a position off the page and a score outside 0 to 1", () =>
+    Effect.forEach(
+      [
+        { blocks: [block({ right: 1.5 })], words: [] },
+        { blocks: [block({ left: 0.9 })], words: [] },
+        { blocks: [block({ top: Number.NaN })], words: [] },
+        { blocks: [block()], words: [{ text: "a", confidence: 97 }] },
+      ],
+      (layout) =>
+        Effect.gen(function* () {
+          const { outcome } = yield* run({ document: pdf, includeLayout: true }, {}, [
+            { ...page(0), layout },
+          ]);
+          const error = yield* Effect.flip(Effect.fromResult(outcome));
+
+          expect(error.reason._tag).toBe("InvalidOutputError");
         }),
       { concurrency: 1 },
     ),

@@ -91,6 +91,71 @@ export class ParsedImage extends Schema.Class<ParsedImage, { readonly brand: uni
 }) {}
 
 /**
+ * A rectangle on a page, in fractions of the page's width and height from its
+ * top left corner, so it fits the page at any size.
+ *
+ * @category models
+ *
+ * @since 0.19.0
+ */
+export class PageBox extends Schema.Class<PageBox, { readonly brand: unique symbol }>(
+  "@thomasfosterau/effect-ext/DocumentParseModel/PageBox",
+)({
+  left: Schema.Finite,
+  top: Schema.Finite,
+  right: Schema.Finite,
+  bottom: Schema.Finite,
+}) {}
+
+/**
+ * A part of a page set apart in its layout, such as a paragraph, a heading or
+ * a table, and where it is.
+ *
+ * @category models
+ *
+ * @since 0.19.0
+ */
+export class LayoutBlock extends Schema.Class<LayoutBlock, { readonly brand: unique symbol }>(
+  "@thomasfosterau/effect-ext/DocumentParseModel/LayoutBlock",
+)({
+  /** The provider's name for the kind of block, such as `title` or `table`. */
+  kind: Schema.String,
+  markdown: Schema.String,
+  box: PageBox,
+}) {}
+
+/**
+ * A word the provider read, and how sure it is of it.
+ *
+ * @category models
+ *
+ * @since 0.19.0
+ */
+export class LayoutWord extends Schema.Class<LayoutWord, { readonly brand: unique symbol }>(
+  "@thomasfosterau/effect-ext/DocumentParseModel/LayoutWord",
+)({
+  text: Schema.String,
+  /** From 0 to 1. */
+  confidence: Schema.Finite,
+}) {}
+
+/**
+ * Where the text of a page is, and how well it was read.
+ *
+ * @category models
+ *
+ * @since 0.19.0
+ */
+export class PageLayout extends Schema.Class<PageLayout, { readonly brand: unique symbol }>(
+  "@thomasfosterau/effect-ext/DocumentParseModel/PageLayout",
+)({
+  /** In reading order. */
+  blocks: Schema.Array(LayoutBlock),
+  /** In the order of the page's Markdown. Empty when the provider does not score words. */
+  words: Schema.Array(LayoutWord),
+}) {}
+
+/**
  * One page of a document.
  *
  * @category models
@@ -105,6 +170,11 @@ export class ParsedPage extends Schema.Class<ParsedPage, { readonly brand: uniqu
   markdown: Schema.String,
   /** Empty unless the call asked for images. */
   images: Schema.Array(ParsedImage),
+  /**
+   * Only when the call asked for the layout, and the provider could place the
+   * page's text: a page it was given as text has no positions.
+   */
+  layout: Schema.optional(PageLayout),
 }) {}
 
 /**
@@ -152,6 +222,8 @@ export interface ParseOptions {
   readonly pages?: ReadonlyArray<number>;
   /** Whether to return the images found on each page. Off by default. */
   readonly includeImages?: boolean;
+  /** Whether to return where the text is on each page. Off by default. */
+  readonly includeLayout?: boolean;
 }
 
 /**
@@ -167,6 +239,7 @@ export interface ProviderOptions {
   readonly document: Document;
   readonly pages?: Array.NonEmptyReadonlyArray<number>;
   readonly includeImages: boolean;
+  readonly includeLayout: boolean;
 }
 
 /**
@@ -185,6 +258,21 @@ export interface ProviderResponse {
       readonly data: Uint8Array;
       readonly mediaType: MediaType.MediaType;
     }>;
+    /** Left out when the page has none, or the call did not ask for it. */
+    readonly layout?: {
+      readonly blocks: ReadonlyArray<{
+        readonly kind: string;
+        readonly markdown: string;
+        /** In fractions of the page, from its top left corner. */
+        readonly box: {
+          readonly left: number;
+          readonly top: number;
+          readonly right: number;
+          readonly bottom: number;
+        };
+      }>;
+      readonly words: ReadonlyArray<{ readonly text: string; readonly confidence: number }>;
+    };
   }>;
   readonly usage: { readonly pages: number | undefined };
   readonly metadata?: Response.ProviderMetadata | undefined;
@@ -207,6 +295,8 @@ export interface Accepts {
   readonly selectsPages: boolean;
   /** Whether the provider can return the images on a page. */
   readonly returnsImages: boolean;
+  /** Whether the provider can return where the text is on a page. It can't when omitted. */
+  readonly returnsLayout?: boolean;
   /** The largest document, checked when it is given as bytes. */
   readonly maxBytes?: number;
 }
@@ -294,11 +384,36 @@ const normalise = (
     if (includeImages && !accepts.returnsImages) {
       return yield* invalidInput("This model does not return the images on a page");
     }
+    const includeLayout = options.includeLayout ?? false;
+    if (includeLayout && accepts.returnsLayout !== true) {
+      return yield* invalidInput("This model does not return where the text is on a page");
+    }
     const document = yield* checkDocument(options.document, accepts);
+    const request = { document, includeImages, includeLayout };
 
     return Predicate.isUndefined(options.pages)
-      ? { document, includeImages }
-      : { document, includeImages, pages: yield* checkPages(options.pages, accepts) };
+      ? request
+      : { ...request, pages: yield* checkPages(options.pages, accepts) };
+  });
+
+type ProviderLayout = NonNullable<ProviderResponse["pages"][number]["layout"]>;
+
+const isFraction = (value: number): boolean => value >= 0 && value <= 1;
+
+const isLayout = ({ blocks, words }: ProviderLayout): boolean =>
+  blocks.every(
+    ({ box }) =>
+      [box.left, box.top, box.right, box.bottom].every(isFraction) &&
+      box.left <= box.right &&
+      box.top <= box.bottom,
+  ) && words.every(({ confidence }) => isFraction(confidence));
+
+const toLayout = ({ blocks, words }: ProviderLayout): PageLayout =>
+  new PageLayout({
+    blocks: blocks.map(
+      ({ box, kind, markdown }) => new LayoutBlock({ kind, markdown, box: new PageBox(box) }),
+    ),
+    words: words.map((word) => new LayoutWord(word)),
   });
 
 const mapProviderResponse = (
@@ -319,15 +434,25 @@ const mapProviderResponse = (
       ),
     );
   }
+  if (!response.pages.every(({ layout }) => Predicate.isUndefined(layout) || isLayout(layout))) {
+    return Effect.fail(
+      failure(
+        new AiError.InvalidOutputError({
+          description: "Provider returned a position off the page, or a confidence outside 0 to 1",
+        }),
+      ),
+    );
+  }
   return Effect.succeed(
     new ParseResponse({
       pages: Array.sort(
         response.pages.map(
-          ({ images, index, markdown }) =>
+          ({ images, index, layout, markdown }) =>
             new ParsedPage({
               index,
               markdown,
               images: images.map((image) => new ParsedImage(image)),
+              layout: Predicate.isUndefined(layout) ? undefined : toLayout(layout),
             }),
         ),
         Order.mapInput(Order.Number, (page: ParsedPage) => page.index),
@@ -346,7 +471,8 @@ const mapProviderResponse = (
  *
  * A call outside `accepts` fails with `AiError.InvalidUserInputError` before
  * the provider is called. The provider's pages must be distinct and among
- * those asked for, or the call fails with `AiError.InvalidOutputError`.
+ * those asked for, with every position on the page and every confidence from 0
+ * to 1, or the call fails with `AiError.InvalidOutputError`.
  *
  * @example
  * ```ts

@@ -4,8 +4,9 @@
  * `/v1/ocr` (via {@link MistralClient}).
  *
  * It parses PDFs, office documents and images page by page, takes a selection
- * of pages, and can return the images on each. Mistral's 50 MB limit is
- * checked before the request.
+ * of pages, and can return the images on each, and where its text is: a
+ * position for each block and a confidence for each word. Mistral's 50 MB
+ * limit is checked before the request.
  *
  * @module MistralDocumentParseModel
  *
@@ -15,6 +16,7 @@
 import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as AiError from "effect/ai/AiError";
 import {
@@ -110,6 +112,31 @@ const toImage = (image: WireImage) =>
       ),
   });
 
+type WirePage = Wire.OcrResponse["pages"][number];
+
+/** `pixels` as a fraction of `size`, kept on the page: a block may run a pixel over its edge. */
+const fraction = (pixels: number, size: number): number =>
+  Number.clamp(pixels / size, { minimum: 0, maximum: 1 });
+
+/** Where a page's text is, or `None` for a page Mistral gives no size for, such as plain text. */
+const toLayout = ({ blocks, confidence_scores, dimensions }: WirePage) =>
+  Option.fromNullishOr(dimensions).pipe(
+    Option.filter(({ height, width }) => height > 0 && width > 0),
+    Option.map(({ height, width }) => ({
+      blocks: (blocks ?? []).map((block) => ({
+        kind: block.type,
+        markdown: block.content ?? "",
+        box: {
+          left: fraction(block.top_left_x, width),
+          top: fraction(block.top_left_y, height),
+          right: fraction(block.bottom_right_x, width),
+          bottom: fraction(block.bottom_right_y, height),
+        },
+      })),
+      words: confidence_scores?.word_confidence_scores ?? [],
+    })),
+  );
+
 /**
  * Constructs a `DocumentParseModel` service backed by {@link MistralClient}.
  *
@@ -127,9 +154,10 @@ export const make = (
         acceptsUrls: true,
         selectsPages: true,
         returnsImages: true,
+        returnsLayout: true,
         maxBytes: MAX_BYTES,
       },
-      parse: ({ document, includeImages, pages }) =>
+      parse: ({ document, includeImages, includeLayout, pages }) =>
         Effect.gen(function* () {
           yield* annotateCurrentSpan({
             provider: { name: "mistral_ai" },
@@ -140,15 +168,20 @@ export const make = (
             model,
             document: toWireDocument(document),
             include_image_base64: includeImages,
+            ...(includeLayout && {
+              include_blocks: true,
+              confidence_scores_granularity: "word" as const,
+            }),
             ...optionalField("pages", Option.fromUndefinedOr(pages)),
           });
           const parsed = yield* Effect.forEach(
             response.pages,
-            ({ images, index, markdown }) =>
-              Effect.map(Effect.forEach(images, toImage, { concurrency: 1 }), (found) => ({
-                index,
-                markdown,
+            (page) =>
+              Effect.map(Effect.forEach(page.images, toImage, { concurrency: 1 }), (found) => ({
+                index: page.index,
+                markdown: page.markdown,
                 images: Array.getSomes(found),
+                ...optionalField("layout", includeLayout ? toLayout(page) : Option.none()),
               })),
             { concurrency: 1 },
           );

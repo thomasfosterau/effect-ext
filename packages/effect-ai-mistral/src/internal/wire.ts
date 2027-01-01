@@ -311,6 +311,9 @@ export interface OcrRequest {
   /** Counted from 0. */
   readonly pages?: ReadonlyArray<number>;
   readonly include_image_base64?: boolean;
+  /** Returns each paragraph, table and the like with its position. */
+  readonly include_blocks?: boolean;
+  readonly confidence_scores_granularity?: "word" | "block" | "page";
 }
 
 /** The decoded body of a `/v1/ocr` response. */
@@ -327,6 +330,35 @@ export const OcrResponse = Schema.Struct({
           image_base64: Schema.optional(Schema.NullOr(Schema.String)),
         }),
       ).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+      /** The size in pixels of the page image the positions are on. */
+      dimensions: Schema.optional(
+        Schema.NullOr(Schema.Struct({ width: Schema.Finite, height: Schema.Finite })),
+      ),
+      blocks: Schema.optional(
+        Schema.NullOr(
+          Schema.Array(
+            Schema.Struct({
+              type: Schema.String,
+              content: Schema.optional(Schema.NullOr(Schema.String)),
+              top_left_x: Schema.Finite,
+              top_left_y: Schema.Finite,
+              bottom_right_x: Schema.Finite,
+              bottom_right_y: Schema.Finite,
+            }),
+          ),
+        ),
+      ),
+      confidence_scores: Schema.optional(
+        Schema.NullOr(
+          Schema.Struct({
+            word_confidence_scores: Schema.optional(
+              Schema.NullOr(
+                Schema.Array(Schema.Struct({ text: Schema.String, confidence: Schema.Finite })),
+              ),
+            ),
+          }),
+        ),
+      ),
     }),
   ),
   usage_info: Schema.optional(
