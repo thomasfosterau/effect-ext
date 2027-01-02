@@ -16,8 +16,10 @@ jobs:
     if: github.repository == 'thomasfosterau/effect-ext' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Per commit, not per branch: a merge just after the version PR's must not
+    # cancel its release, which no later commit can publish.
     concurrency:
-      group: release-select-${{ github.ref }}
+      group: release-select-${{ github.sha }}
       cancel-in-progress: true
     permissions:
       contents: read
@@ -86,9 +88,11 @@ jobs:
     if: needs.select.outputs.mode == 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Per commit: in the publishing group, a later commit's build, which the
+    # version PR check refuses, could replace a release's queued publish.
     concurrency:
-      group: release-publish-${{ github.ref }}
-      cancel-in-progress: false
+      group: release-build-${{ github.sha }}
+      cancel-in-progress: true
     permissions:
       contents: read
       pull-requests: read
