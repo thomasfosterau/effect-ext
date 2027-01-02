@@ -18,6 +18,16 @@ Imports nothing from this workspace (`.fallowrc.json` zone `effect-ext`, no outb
 - **Misuse is a tagged panic from `Panic`**: `IndexOutOfBoundsError`, `CapacityError`, `CharBoundaryError` or `InvalidArgumentError`, thrown by the `*Unsafe` and plain forms and died with by the `Effect` forms, never a bare `RangeError` / `TypeError`, so a defect can be matched by `_tag` and read by field. `Panic` imports only `effect`; the binary-data modules share it.
 - **`Str.Order` is byte-wise**, which is Unicode code-point order (not JavaScript's UTF-16 order).
 
+## SSH server invariants
+
+`SshServer` is the protocol and no cryptography: that is `effect/crypto`'s. Its internals in `internal/ssh/` are layers, each importing only those before it: `wire.ts` (codecs), `messages.ts`, `protection.ts` (sealing and opening packets), `negotiation.ts`, `transport.ts` (versions, packets, key exchange), then `authentication.ts` and `connection.ts` side by side. It imports only `effect`, and nothing of Node's.
+
+- **One fiber reads, any may write.** The reading fiber answers with `Transport.reply`, which never waits for a key exchange, since only that fiber can finish one. Every other fiber uses `Transport.send`, which does wait.
+- **A packet once sealed is written.** Sealing takes a sequence number and a nonce, so a send cannot be interrupted from there on; `Transport.close` is what frees a write that is stuck.
+- **What a client can make the server hold is bounded**: unread input by the channel window, replies held back during a key exchange, channels, and the environment. A new message that stores something needs a bound too.
+- **Nothing the client sends is a defect.** Malformed input is a `ProtocolError` or, for a channel request, a refusal. A new message goes in `tests/fuzz.test.ts`.
+- **A check in `Authenticator` sees a key as signing in only after its signature has been verified.** `none` is offered only by an `Authenticator` that has it.
+
 ## Numeric invariants
 
 Rust's documented semantics are the spec, and `tests/numeric/examples.test.ts` pins the numeric guide's examples.

@@ -7,9 +7,14 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Equal from "effect/Equal";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as Signature from "effect/crypto/Signature";
 import * as Etag from "effect/http/Etag";
 import * as CronExpression from "@thomasfosterau/effect-ext/CronExpression";
 import { Color, Font, Syntax } from "@thomasfosterau/effect-ext/Css";
@@ -30,11 +35,15 @@ import * as RationalExt from "@thomasfosterau/effect-ext/RationalExt";
 import * as Rfc9557 from "@thomasfosterau/effect-ext/Rfc9557";
 import * as Robots from "@thomasfosterau/effect-ext/Robots";
 import * as RRule from "@thomasfosterau/effect-ext/RRule";
+import * as SshServer from "@thomasfosterau/effect-ext/SshServer";
 import * as StructuredField from "@thomasfosterau/effect-ext/StructuredField";
 import * as UrlPath from "@thomasfosterau/effect-ext/UrlPath";
 import { LinkHeader, UriTemplate } from "@thomasfosterau/effect-ext/UriTemplate";
 import { imagePixels } from "../src/internal/image-size.ts";
+import * as Messages from "../src/internal/ssh/messages.ts";
+import * as Wire from "../src/internal/ssh/wire.ts";
 import { mutate } from "./mutate.ts";
+import { type Client, connect, defaultOffer } from "./ssh/client.ts";
 
 /** Inputs per parser; set `FUZZ_RUNS` for a longer run. */
 const fuzzRuns = Config.Int("FUZZ_RUNS").pipe(Config.withDefault(400));
@@ -48,7 +57,7 @@ type Samples = Array.NonEmptyReadonlyArray<string>;
  * Runs `check` on mutations of `samples` and fails with the seeds it returns
  * `false` for or takes too long on. A defect fails the test by itself.
  */
-const fuzz = <E>(samples: Samples, check: (text: string) => Effect.Effect<boolean, E>) =>
+const fuzz = <E, R>(samples: Samples, check: (text: string) => Effect.Effect<boolean, E, R>) =>
   Effect.gen(function* () {
     const seeds = Array.range(1, yield* fuzzRuns);
     const failing = yield* Effect.filter(seeds, (seed) =>
@@ -156,7 +165,147 @@ const IMAGES: Samples = [
   "RIFF\0\0\0\0WEBPVP8 \0\0\0\0\0\0\0\x9d\x01\x2a\x02\0\x03\0",
 ];
 
+const bytesOf = (text: string): Uint8Array =>
+  Uint8Array.from(text, (character) => character.charCodeAt(0));
+const textOf = (bytes: Uint8Array): string => String.fromCharCode(...bytes);
+
+const noBytes = new Uint8Array(0);
+
+/** SSH messages a client sends, a byte a character. */
+const SSH_MESSAGES: Samples = Array.map(
+  Array.make(
+    Messages.encode(Messages.KexInit, defaultOffer),
+    Messages.encode(Messages.ServiceRequest, { service: "ssh-userauth" }),
+    Messages.encode(Messages.UserAuthRequest, {
+      username: "alice",
+      service: "ssh-connection",
+      method: "none",
+      fields: noBytes,
+    }),
+    Messages.encode(Messages.GlobalRequest, {
+      name: Wire.encodeText("x"),
+      wantReply: true,
+      fields: noBytes,
+    }),
+    Messages.encode(Messages.ChannelOpen, {
+      type: "session",
+      sender: 1,
+      window: 9,
+      maxPacket: 5,
+      fields: noBytes,
+    }),
+    Messages.encode(Messages.ChannelWindowAdjust, { recipient: 0, bytes: 9 }),
+    Messages.encode(Messages.ChannelData, { recipient: 0, data: Wire.encodeText("hello") }),
+    Messages.encode(Messages.ChannelEof, { recipient: 0 }),
+    Messages.encode(Messages.ChannelClose, { recipient: 0 }),
+    Messages.encode(Messages.ChannelRequest, {
+      recipient: 0,
+      type: "pty-req",
+      wantReply: true,
+      fields: Wire.encode(Messages.PtyFields, {
+        type: "xterm",
+        columns: 80,
+        rows: 24,
+        width: 0,
+        height: 0,
+        modes: Uint8Array.of(0),
+      }),
+    }),
+    Messages.encode(Messages.ChannelRequest, {
+      recipient: 0,
+      type: "exec",
+      wantReply: false,
+      fields: Wire.encode(Messages.ExecFields, { command: "cat" }),
+    }),
+  ),
+  textOf,
+);
+
+/** A packet as it is before there are keys. */
+const plainPacket = (payload: Uint8Array): string => {
+  const padding = 16 - ((5 + payload.length) % 8);
+  const size = Wire.uint32Bytes(1 + payload.length + padding);
+  return textOf(Wire.concat([size, Uint8Array.of(padding), payload, new Uint8Array(padding)]));
+};
+
+/** What a client sends before its packets are encrypted. */
+const SSH_GREETING: Samples = [
+  `SSH-2.0-x\r\n${plainPacket(Messages.encode(Messages.KexInit, defaultOffer))}${plainPacket(
+    Messages.encode(Messages.KexEcdhInit, { publicKey: new Uint8Array(32).fill(9) }),
+  )}`,
+];
+
+/** Whether what decodes encodes to what decodes the same. */
+const keepsMessage =
+  <A>(type: Messages.Message<A>) =>
+  (payload: Uint8Array): boolean => {
+    const value = Messages.decode(type, payload);
+    return Equal.equals(
+      value,
+      Option.flatMap(value, (decoded) => Messages.decode(type, Messages.encode(type, decoded))),
+    );
+  };
+const KEEPS_MESSAGE = [
+  keepsMessage(Messages.KexInit),
+  keepsMessage(Messages.ServiceRequest),
+  keepsMessage(Messages.UserAuthRequest),
+  keepsMessage(Messages.GlobalRequest),
+  keepsMessage(Messages.ChannelOpen),
+  keepsMessage(Messages.ChannelWindowAdjust),
+  keepsMessage(Messages.ChannelData),
+  keepsMessage(Messages.ChannelRequest),
+];
+
+/** Lets `attack` loose on an SSH server, which must then end by itself or when the client hangs up. */
+const attackSsh = <E, R>(attack: (client: Client) => Effect.Effect<unknown, E, R>) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const hostKey = yield* Signature.privateKey(Signature.ed25519, new Uint8Array(32));
+      const server = yield* SshServer.make({ hostKey });
+      const client = yield* connect(server, (session) =>
+        Effect.as(Stream.runForEach(session.input, session.write), 0),
+      );
+      yield* attack(client);
+      yield* client.hangUp;
+      yield* Fiber.join(client.served);
+
+      return true;
+    }),
+  );
+
+/** A connection takes milliseconds, so a longer run of them needs longer than a test usually gets. */
+const CONNECTIONS_TIMEOUT = 600_000;
+
 describe("mutated input", () => {
+  it.effect("SSH messages", () =>
+    fuzz(SSH_MESSAGES, (text) =>
+      Effect.sync(() => KEEPS_MESSAGE.every((keeps) => keeps(bytesOf(text)))),
+    ),
+  );
+  it.effect(
+    "an SSH connection before it is encrypted",
+    () =>
+      fuzz(SSH_GREETING, (text) => attackSsh((client) => client.raw(bytesOf(text)))).pipe(
+        Effect.provide(Layer.merge(SshServer.layerWebCrypto, SshServer.layerAnonymous)),
+      ),
+    CONNECTIONS_TIMEOUT,
+  );
+  it.effect(
+    "an SSH connection once it is",
+    () =>
+      fuzz(SSH_MESSAGES, (text) =>
+        attackSsh((client) =>
+          Effect.gen(function* () {
+            yield* client.login();
+            const id = yield* client.openChannel();
+            yield* client.exec(id, "cat");
+            yield* client.sendPayload(bytesOf(text || "\0"));
+            yield* client.data(id, "x");
+          }),
+        ),
+      ).pipe(Effect.provide(Layer.merge(SshServer.layerWebCrypto, SshServer.layerAnonymous))),
+    CONNECTIONS_TIMEOUT,
+  );
   it.effect("feeds", () => fuzz(FEEDS, (text) => Effect.as(Feed.parse(text), true)));
   it.effect("OPML", () => fuzz(OUTLINES, (text) => Effect.as(Opml.parse(text), true)));
   it.effect("EDTF", () =>

@@ -499,6 +499,10 @@
     "gzip": 800,
     "unused": 200
   },
+  "@thomasfosterau/effect-ext/SshServer": {
+    "gzip": 10800,
+    "unused": 100
+  },
   "@thomasfosterau/effect-ext/Str": {
     "gzip": 4800,
     "unused": 300

@@ -1060,6 +1060,56 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // `SshServer` reads a protocol: each side is a loop that reads one message
+      // and acts on it before the next, and its codecs are loops over bytes.
+      // `effect/crypto` and `effect/socket`, which it is made of, are marked
+      // unstable throughout Effect 4. The tests are a client that does the
+      // same, step by step.
+      {
+        files: [
+          "packages/effect-ext/src/SshServer.ts",
+          "packages/effect-ext/src/internal/ssh/**",
+          "packages/effect-ext/tests/ssh/**",
+        ],
+        rules: {
+          "effect/imperative-loops": "off",
+          "effect/yield-in-for-loop": "off",
+          // Messages are dispatched on their number, an open set.
+          "effect/prefer-match-over-switch": "off",
+          // `return yield*` on a failure, which never returns, is how the
+          // compiler learns that; the function itself returns nothing.
+          "typescript/consistent-return": "off",
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
+      // The test client reads what the test has just had the server send, so a
+      // missing or unexpected message is a defect that fails the test. Helpers
+      // named for what they expect hold some of the assertions.
+      {
+        files: ["packages/effect-ext/tests/ssh/**"],
+        rules: {
+          "effect/avoid-option-getorthrow": "off",
+          "effect/avoid-untagged-errors": "off",
+          "vitest/no-standalone-expect": "off",
+          // What the types refuse, a JavaScript caller can still pass.
+          "effect/avoid-ts-ignore": "off",
+        },
+      },
+      // `struct` builds a record field by field, and the test client takes the
+      // algorithms a test names: one assertion each, with its reason.
+      {
+        files: [
+          "packages/effect-ext/src/internal/ssh/wire.ts",
+          "packages/effect-ext/tests/ssh/client.ts",
+        ],
+        rules: { "effect/casting-awareness": "off" },
+      },
+      // Each fuzz test of `SshServer` is an entry point that provides its own
+      // layer: the other parsers in the file need none.
+      {
+        files: ["packages/effect-ext/tests/fuzz.test.ts"],
+        rules: { "effecttsgo/strict-effect-provide": "off" },
+      },
       // `effect/net/Host` is experimental, and holds Effect's only domain name
       // type: an email address's domain is one rather than a second brand.
       {

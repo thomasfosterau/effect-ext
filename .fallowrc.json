@@ -247,6 +247,12 @@
       "file": "packages/effect-ext/src/{ClassifierModel,Dictation,DocumentParseModel,ImageModel,ModerationModel,MultimodalEmbeddingModel,RerankerModel,Speaker,SpeechModel,VoiceConversionModel}.ts",
       "exports": ["make", "layer", "Options", "contramap"]
     },
+    // `SshServer`'s layers are imported as namespaces (`Wire.decode`,
+    // `Messages.decode`), which is how each reads at its call sites.
+    {
+      "file": "packages/effect-ext/src/internal/ssh/*.ts",
+      "exports": ["make", "Options", "decode", "encode"]
+    },
     {
       "file": "packages/effect-ext/src/evals/**/*.ts",
       "exports": ["make", "layer", "Options", "contramap"]
