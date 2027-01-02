@@ -46,7 +46,12 @@ export const browserTestConfig = (
       browser: {
         enabled: true,
         headless: true,
-        provider: playwright(),
+        // Vitest turns this preference on for its module mocks, which no suite
+        // uses. With it on, Firefox 159 sometimes crashes while loading modules:
+        // `MOZ_RELEASE_ASSERT(!ModuleIsLinked(module))`.
+        provider: playwright({
+          launchOptions: { firefoxUserPrefs: { "dom.multiple_import_maps.enabled": false } },
+        }),
         instances: Array.map(selected, (browser) => ({ browser })),
         screenshotFailures: false,
       },
