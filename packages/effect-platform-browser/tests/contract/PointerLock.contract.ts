@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import type * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import { PointerLock } from "@thomasfosterau/effect-platform-browser";
 
@@ -26,6 +27,13 @@ export const pointerLockContract = <R>(
         const moves = yield* Effect.scoped(
           Effect.gen(function* () {
             yield* fromClick(PointerLock.lock(target)).pipe(
+              // The suites' files run in several pages of one browser, and
+              // Firefox refuses the lock while another has the focus: click again.
+              Effect.retry({
+                while: (error) => String(error.cause).includes("document is not focused"),
+                schedule: Schedule.spaced("100 millis"),
+                times: 50,
+              }),
               // Playwright's WebKit refuses the lock because its window has no focus.
               Effect.catchIf(
                 (error) => String(error.cause).includes("window to have focus"),
