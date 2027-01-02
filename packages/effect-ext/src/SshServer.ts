@@ -406,6 +406,9 @@ export interface Server {
    *
    * A limit on a client's address goes around this call, where the address is
    * known: on Node, `NodeSocket.NetSocket` in `SocketServer.run`'s handler.
+   *
+   * On Node, give `NodeSocketServer.make` the option `noDelay: true`. Without
+   * it, small writes such as the echo of each key can wait 40 ms for the last.
    */
   readonly serve: <R>(
     socket: Socket.Socket,
