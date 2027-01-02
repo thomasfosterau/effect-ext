@@ -206,21 +206,28 @@ export const make = Effect.fnUntraced(function* (options: Options) {
       Deferred.await(closed),
     ).pipe(Effect.catch((error) => options.fail(disconnected(error))));
 
-  /** Seals and writes one packet. The caller holds the lock, and cannot be interrupted. */
-  const put = (payload: Uint8Array): Effect.Effect<void> =>
+  /** The next packet to write. The caller holds the lock, and cannot be interrupted. */
+  const seal = (payload: Uint8Array): Effect.Effect<Uint8Array> =>
     Effect.suspend(() => {
       const sequence = sequenceOut;
       sequenceOut = (sequenceOut + 1) >>> 0;
       packets++;
       bytes += payload.length;
-      return Effect.flatMap(sealer.seal(sequence, payload), write);
+      return sealer.seal(sequence, payload);
     });
+
+  /** Seals and writes one packet, as {@link seal}'s caller. */
+  const put = (payload: Uint8Array): Effect.Effect<void> => Effect.flatMap(seal(payload), write);
 
   const locked = <A>(effect: Effect.Effect<A>): Effect.Effect<A> =>
     lock.withPermits(1)(Effect.uninterruptible(effect));
 
-  /** Sends the server's `KEXINIT` and holds everything else back. The caller holds the lock. */
+  /**
+   * Sends the server's `KEXINIT` and holds everything else back, unless that
+   * was done while the caller waited for the lock, which it holds.
+   */
   const begin = Effect.gen(function* () {
+    if (Option.isSome(exchange)) return exchange.value;
     gate.closeUnsafe();
     const cookie = yield* Effect.orDie(random.randomBytes(16));
     const ours = Messages.encode(Messages.KexInit, Negotiation.offer(cookie, !receivedNewKeys));
@@ -242,9 +249,7 @@ export const make = Effect.fnUntraced(function* (options: Options) {
   /** Begins a key exchange once the keys have protected enough. */
   const rekey: Effect.Effect<void> = Effect.suspend(() =>
     !isExchanging() && (bytes >= options.rekeyAfter || packets >= MAX_PACKETS_PER_KEY)
-      ? locked(
-          Effect.suspend(() => (isExchanging() || isClosed ? Effect.void : Effect.asVoid(begin))),
-        )
+      ? locked(Effect.suspend(() => (isClosed ? Effect.void : Effect.asVoid(begin))))
       : Effect.void,
   );
 
@@ -279,7 +284,7 @@ export const make = Effect.fnUntraced(function* (options: Options) {
     );
 
   const onKexInit = Effect.fnUntraced(function* (payload: Uint8Array) {
-    const current = Option.isSome(exchange) ? exchange.value : yield* locked(begin);
+    const current = yield* locked(begin);
     if (Option.isSome(current.theirs)) {
       return yield* protocolError("a second key exchange before the first finished");
     }
@@ -355,18 +360,23 @@ export const make = Effect.fnUntraced(function* (options: Options) {
 
     yield* locked(
       Effect.gen(function* () {
-        yield* put(
-          Messages.encode(Messages.KexEcdhReply, {
-            hostKey: options.hostKey.blob,
-            publicKey: serverPublicKey,
-            signature,
-          }),
-        );
-        yield* put(Messages.encode(Messages.NewKeys, {}));
+        const answer = [
+          yield* seal(
+            Messages.encode(Messages.KexEcdhReply, {
+              hostKey: options.hostKey.blob,
+              publicKey: serverPublicKey,
+              signature,
+            }),
+          ),
+          yield* seal(Messages.encode(Messages.NewKeys, {})),
+        ];
         sealer = nextSealer;
         if (strict) sequenceOut = 0;
-        if (first && theirs.agreement.extInfo) yield* put(SIGNATURE_ALGORITHMS);
-        for (const held of deferred.splice(0)) yield* put(held);
+        if (first && theirs.agreement.extInfo) answer.push(yield* seal(SIGNATURE_ALGORITHMS));
+        for (const held of deferred.splice(0)) answer.push(yield* seal(held));
+        // In one write: Nagle's algorithm would hold a second one back until
+        // the client's delayed acknowledgement of the first.
+        yield* write(Wire.concat(answer));
         gate.openUnsafe();
       }),
     );

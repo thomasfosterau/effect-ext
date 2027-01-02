@@ -5,10 +5,14 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
+import * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
+import * as KeyAgreement from "effect/crypto/KeyAgreement";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Signature from "effect/crypto/Signature";
 import * as TestClock from "effect/testing/TestClock";
 import * as SshServer from "@thomasfosterau/effect-ext/SshServer";
@@ -501,6 +505,63 @@ layer(Layer.merge(SshServer.layerWebCrypto, SshServer.layerAnonymous))("SshServe
         expect(HashSet.fromIterable(answers)).toStrictEqual(
           HashSet.fromIterable([Messages.ChannelFailure.id, Messages.ChannelData.id]),
         );
+      }),
+    );
+
+    it.effect("asks once when the client asks at the same moment", () =>
+      Effect.gen(function* () {
+        const random = yield* SecureRandom.SecureRandom;
+        const ready = Latch.makeUnsafe(true);
+        // Only a `KEXINIT`'s cookie is 16 bytes: hold the server while it makes one.
+        const slow: typeof random = {
+          ...random,
+          randomBytes: (size) =>
+            size === 16
+              ? Effect.andThen(ready.await, random.randomBytes(size))
+              : random.randomBytes(size),
+        };
+        const server = yield* Effect.provideService(
+          makeServer({ rekeyAfter: 20_000 }),
+          SecureRandom.SecureRandom,
+          slow,
+        );
+        const go = yield* Deferred.make<void>();
+        const client = yield* connect(server, (session) =>
+          Effect.andThen(
+            Deferred.await(go),
+            Effect.andThen(session.write("x".repeat(20_000)), echo(session)),
+          ),
+        );
+        yield* client.login();
+        const id = yield* client.openChannel();
+        yield* client.exec(id, "cat");
+        ready.closeUnsafe();
+        yield* Deferred.succeed(go, undefined);
+        yield* client.expect(Messages.ChannelData);
+        const clientInit = Messages.encode(Messages.KexInit, defaultOffer);
+        yield* client.sendPayload(clientInit);
+        // Decrypting it takes real time.
+        yield* TestClock.withLive(Effect.sleep("50 millis"));
+        ready.openUnsafe();
+        client.serverInit = yield* client.receive;
+        yield* client.finishExchange(clientInit);
+        yield* client.data(id, "after");
+        expect(textOf((yield* client.expect(Messages.ChannelData)).data)).toBe("after");
+      }),
+    );
+
+    it.effect("answers a key exchange in one write", () =>
+      Effect.gen(function* () {
+        const client = yield* start();
+        yield* client.greet;
+        yield* client.send(Messages.KexInit, defaultOffer);
+        const agreement = yield* KeyAgreement.KeyAgreement;
+        const pair = yield* agreement.generateKeyPair(KeyAgreement.x25519);
+        yield* client.sendPayload(point(yield* KeyAgreement.toBytes(pair.publicKey)));
+        // In two, Nagle's algorithm holds the second back for the client's delayed ACK.
+        const written = yield* Queue.take(client.incoming);
+        const reply = new DataView(written.buffer, written.byteOffset).getUint32(0) + 4;
+        expect(written.length).toBeGreaterThan(reply);
       }),
     );
 
