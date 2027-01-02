@@ -225,8 +225,8 @@ catalogs:
       specifier: ^0.11.0
       version: 0.11.0
     '@thomasfosterau/effect-xml':
-      specifier: ^0.6.0
-      version: 0.6.0
+      specifier: ^0.9.1
+      version: 0.9.1
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.11
@@ -357,7 +357,7 @@ importers:
         version: 0.11.0(effect@4.2.0)
       '@thomasfosterau/effect-xml':
         specifier: 'catalog:'
-        version: 0.6.0(@thomasfosterau/effect-parse@0.11.0(effect@4.2.0))(effect@4.2.0)
+        version: 0.9.1(@thomasfosterau/effect-parse@0.11.0(effect@4.2.0))(effect@4.2.0)
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -561,7 +561,7 @@ importers:
         version: 0.11.0(effect@4.2.0)
       '@thomasfosterau/effect-xml':
         specifier: 'catalog:'
-        version: 0.6.0(@thomasfosterau/effect-parse@0.11.0(effect@4.2.0))(effect@4.2.0)
+        version: 0.9.1(@thomasfosterau/effect-parse@0.11.0(effect@4.2.0))(effect@4.2.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1945,11 +1945,11 @@ packages:
     peerDependencies:
       effect: 4.2.0
 
-  '@thomasfosterau/effect-xml@0.6.0':
-    resolution: {integrity: sha512-+TVGatwOcJneAUHJE0Kj0GN+i/7So8EVYKJeNuX/teKkuqzrYElbty8x+Bq8aFujeBdhdvSiMwLRLMl6n+5CGw==}
+  '@thomasfosterau/effect-xml@0.9.1':
+    resolution: {integrity: sha512-F1nhah/kFLu8UnDPPx0BVsvbXGShtr+pGRbpcdbilPEcMzSxiZAtqIhSfsnUdcjazoiiigTPIDnSyGgfCpSUkg==}
     engines: {node: '>=22'}
     peerDependencies:
-      '@thomasfosterau/effect-parse': ^0.4.1 || ^0.5.0 || ^0.6.2
+      '@thomasfosterau/effect-parse': ^0.7.0 || ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0
       effect: 4.2.0
 
   '@ts-morph/common@0.29.0':
@@ -4184,7 +4184,7 @@ snapshots:
     dependencies:
       effect: 4.2.0
 
-  '@thomasfosterau/effect-xml@0.6.0(@thomasfosterau/effect-parse@0.11.0(effect@4.2.0))(effect@4.2.0)':
+  '@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.0(effect@4.2.0))(effect@4.2.0)':
     dependencies:
       '@thomasfosterau/effect-parse': 0.11.0(effect@4.2.0)
       effect: 4.2.0

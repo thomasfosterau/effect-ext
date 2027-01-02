@@ -9,12 +9,13 @@
  * installs for itself move to that floor too.
  *
  * Each group is one run, except that a `||` union in a peer range is one run
- * per alternative's floor, over the packages that name that peer. Runs with
- * the same floors are merged, and a run whose floors are all the default
- * catalog's is dropped, since the main CI job already tests those. A run
- * rewrites the default `catalog` to its floors, installs, checks that the
- * floors are what got installed, and runs each package's `check` and
- * `test:unit`.
+ * per alternative's floor, over the packages that name that peer. The other
+ * peers stay on their lowest floors, unless `pairedFloors` says that
+ * alternative needs a later one. Runs with the same floors are merged, and a
+ * run whose floors are all the default catalog's is dropped, since the main CI
+ * job already tests those. A run rewrites the default `catalog` to its floors,
+ * installs, checks that the floors are what got installed, and runs each
+ * package's `check` and `test:unit`.
  *
  * With no argument every run goes in turn; `--list` only prints the runs and
  * their floors, and `--list --json` prints their ids (the CI matrix). Outside
@@ -188,6 +189,15 @@ for (const [group, { packages, floors }] of groups) {
   }
 }
 
+/**
+ * An alternative's floor whose own peer ranges exclude another peer's lowest
+ * floor, and the lowest floor of that peer it accepts.
+ */
+const pairedFloors = new Map([
+  // effect-xml 0.9 dropped effect-parse 0.4 to 0.6.
+  ["@thomasfosterau/effect-xml@0.9.0", [["@thomasfosterau/effect-parse", "0.7.0"]]],
+]);
+
 /** The floor of each alternative of a `||` union. */
 const alternatives = (range) => range.split("||").map((part) => lowest(part));
 
@@ -211,7 +221,11 @@ for (const [group, { packages, floors, unions }] of groups) {
           alternatives(range).map((floor) => ({
             id: `${group}+${name.replace(/^@[^/]+\//, "")}@${floor}`,
             packages: users,
-            floors: new Map([...floors, [name, floor]]),
+            floors: new Map([
+              ...floors,
+              [name, floor],
+              ...(pairedFloors.get(`${name}@${floor}`) ?? []),
+            ]),
           })),
         );
   for (const variant of variants) {

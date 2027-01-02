@@ -40,7 +40,7 @@ catalog:
   "@enfect/oxlint": 0.15.0
   "@thomasfosterau/effect-parse": ^0.11.0
   # The HTML and XML parsers the crawl examples (examples/crawl) read pages and feeds with.
-  "@thomasfosterau/effect-xml": ^0.6.0
+  "@thomasfosterau/effect-xml": ^0.9.1
   "@types/node": ^26.6.11
   # The real-browser contract suites' Vitest provider; pins `vitest` exactly,
   # so it follows the `vitest` entry below.
@@ -84,8 +84,10 @@ catalogs:
     # with the effect-xml peer below (effect-xml's range still names 0.4.1;
     # drop this note once it does not).
     "@thomasfosterau/effect-parse": ^0.5.0 || ^0.6.2 || ^0.7.0 || ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0
-    # Feed and Opml read XML through effect-xml's `Xml` tree (0.6.0).
-    "@thomasfosterau/effect-xml": ^0.6.0
+    # Feed and Opml read XML through effect-xml's `Xml` tree (0.6.0). Each 0.x
+    # minor in the union passed the gates. 0.9 dropped effect-parse below 0.7,
+    # so scripts/peer-floors.mjs pairs its floor with effect-parse 0.7.0.
+    "@thomasfosterau/effect-xml": ^0.6.0 || ^0.7.0 || ^0.8.0 || ^0.9.0
     effect: ^4.2.0
   # effect-ai-cloudflare: AI Gateway routing (`gatewayId`) first shipped in
   # @effect/ai-cloudflare 4.0.6.
@@ -133,8 +135,6 @@ peerDependencyRules:
   allowedVersions:
     # docgen's `tsconfck` never calls the API that needs this optional peer.
     "tsconfck>typescript": "6"
-    # effect-xml 0.6.0's peer range stops at effect-parse 0.6.
-    "@thomasfosterau/effect-xml>@thomasfosterau/effect-parse": "0.11"
 
 # Hold new versions for 24 hours (minutes); Dependabot's cooldown matches it.
 minimumReleaseAge: 1440

@@ -13,8 +13,8 @@ pnpm add @thomasfosterau/effect-ext effect
 `effect` (`^4.2.0`) is a peer dependency: it must be a single copy across your app. Optional peers, each needed only by the subpaths that import it (those subpaths are not on the root barrel, so importing it never needs a peer you did not install):
 
 - `@thomasfosterau/effect-parse` `^0.5.0 || ^0.6.2 || ^0.7.0 || ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0`: `Robots`, `Crawl` and the eight time modules.
-- `@thomasfosterau/effect-xml` `^0.6.0`: `Feed` and `Opml`.
-- `@effect/platform-node` `^4.0.0`: the `effect-evals` CLI only.
+- `@thomasfosterau/effect-xml` `^0.6.0 || ^0.7.0 || ^0.8.0 || ^0.9.0`: `Feed` and `Opml`. 0.9 needs effect-parse 0.7 or later; 0.6 to 0.8 need 0.5 or 0.6.
+- `@effect/platform-node` `^4.2.0`: the `effect-evals` CLI only.
 
 Node.js 22 or later for the library; the CLI needs 22.18 or later. ESM only, `"sideEffects": false`.
 
