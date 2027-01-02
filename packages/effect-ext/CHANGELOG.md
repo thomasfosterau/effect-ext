@@ -1,5 +1,15 @@
 # @thomasfosterau/effect-ext
 
+## 0.20.0
+
+### Minor Changes
+
+- [#492](https://github.com/thomasfosterau/effect-ext/pull/492) [`f15c6ae`](https://github.com/thomasfosterau/effect-ext/commit/f15c6aed747fc0e1bc36f873f76d3eca06fe5e78) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `SshServer`: an SSH 2.0 server over any Effect `Socket`, for terminals and commands, with no runtime-specific code. It has not been reviewed for public use yet.
+
+### Patch Changes
+
+- [#485](https://github.com/thomasfosterau/effect-ext/pull/485) [`df9fa53`](https://github.com/thomasfosterau/effect-ext/commit/df9fa53114f080a7d5c80da4f63227d902ab8dde) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Accept `@thomasfosterau/effect-xml` 0.7, 0.8 and 0.9 as the optional peer of `Feed` and `Opml`, as well as 0.6. effect-xml 0.9 needs effect-parse 0.7 or later.
+
 ## 0.19.0
 
 ### Minor Changes
