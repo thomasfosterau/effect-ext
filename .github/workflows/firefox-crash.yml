@@ -1,0 +1,48 @@
+# Temporary: finds the cause of a PointerLock failure. Never merge.
+name: firefox crash
+on:
+  push:
+    branches: [claude/project-thread-nbbjyn-486-repro]
+permissions: {}
+jobs:
+  compare:
+    name: ${{ matrix.variant }} ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [pref]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    env:
+      BROWSERS: firefox
+      PLAYWRIGHT_INSTALL_DEPS: 1
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
+        with:
+          node-version: lts
+          version-file: pnpm-workspace.yaml
+          cache: true
+          run-install: |
+            - args: ["--frozen-lockfile"]
+      - run: vp run browser:install
+      - name: Loop all three suites
+        run: |
+          crashes=0; fails=0; runs=0; end=$((SECONDS + 1080))
+          while [ $SECONDS -lt $end ]; do
+            runs=$((runs + 1))
+            if ! vp run test:browser > log 2>&1; then
+              fails=$((fails + 1))
+              if grep -q 'page crashed' log; then crashes=$((crashes + 1)); else grep -aE 'PLCAUSE|FAIL|❯|Error' log | head -30; fi
+            fi
+            refused=$((${refused:-0} + $(grep -ac PLCAUSE log || true)))
+          done
+          echo "REFUSED $refused"
+          sudo dmesg | grep -o 'libxul.so\[[0-9a-f]*' | sort | uniq -c
+          echo "RESULT $VARIANT runs=$runs fails=$fails crashes=$crashes"

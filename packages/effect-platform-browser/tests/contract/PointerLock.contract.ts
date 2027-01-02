@@ -27,6 +27,7 @@ export const pointerLockContract = <R>(
         const moves = yield* Effect.scoped(
           Effect.gen(function* () {
             yield* fromClick(PointerLock.lock(target)).pipe(
+              Effect.tapError((error) => Effect.sync(() => globalThis.console.log("PLCAUSE", String(error.cause)))),
               // The suites' files run in several pages of one browser, and
               // Firefox refuses the lock while another has the focus: click again.
               Effect.retry({
