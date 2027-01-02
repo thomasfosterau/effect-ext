@@ -1,5 +1,14 @@
 # @thomasfosterau/effect-platform-browser
 
+## 0.20.0
+
+### Patch Changes
+
+- [#490](https://github.com/thomasfosterau/effect-ext/pull/490) [`dc9945a`](https://github.com/thomasfosterau/effect-ext/commit/dc9945aa6c13a3a5e2396fe665ab8815332cfadc) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Document that `PointerLock.lock` also fails with `InvalidState` in Firefox when the page does not have the focus.
+- Updated dependencies [[`df9fa53`](https://github.com/thomasfosterau/effect-ext/commit/df9fa53114f080a7d5c80da4f63227d902ab8dde), [`f15c6ae`](https://github.com/thomasfosterau/effect-ext/commit/f15c6aed747fc0e1bc36f873f76d3eca06fe5e78)]:
+  - @thomasfosterau/effect-ext@0.20.0
+  - @thomasfosterau/effect-platform-worker-shared@0.20.0
+
 ## 0.19.0
 
 ### Patch Changes
