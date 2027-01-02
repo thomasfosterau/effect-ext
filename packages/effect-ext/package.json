@@ -453,6 +453,10 @@
       "types": "./dist/SpeechModel.d.ts",
       "default": "./dist/SpeechModel.js"
     },
+    "./SshServer": {
+      "types": "./dist/SshServer.d.ts",
+      "default": "./dist/SshServer.js"
+    },
     "./Str": {
       "types": "./dist/Str.d.ts",
       "default": "./dist/Str.js"

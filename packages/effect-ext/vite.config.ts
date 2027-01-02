@@ -175,6 +175,7 @@ export default distExportsPackageConfig({
     "Saturating",
     "Sitemap",
     "SocketApi",
+    "SshServer",
     "Str",
     "StringBuf",
     "StructOfArrays",

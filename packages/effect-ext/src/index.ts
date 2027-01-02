@@ -671,6 +671,13 @@ export * as SocketApi from "./SocketApi.ts";
 export * as SpeechModel from "./SpeechModel.ts";
 
 /**
+ * An SSH 2.0 server over any Effect `Socket`.
+ *
+ * @since 0.20.0
+ */
+export * as SshServer from "./SshServer.ts";
+
+/**
  * An immutable UTF-8 string slice, like Rust's `str`.
  *
  * @since 0.1.0

@@ -104,6 +104,7 @@ Guide: [web](https://github.com/thomasfosterau/effect-ext/blob/trunk/packages/ef
 | `Warc` | Web ARChive (WARC 1.0 / 1.1) files: a strict reader and a streaming decoder, a writer, `warcinfo` and record constructors, and a recorder that writes `HttpClient` and server exchanges as request and response records (secrets redacted). |
 | `AsyncApi` | AsyncAPI 3 documents for an `RpcGroup` served over a socket and for `SocketApi` endpoints, as `OpenApi` is for `HttpApi`. |
 | `SocketApi` | Typed message contracts for socket endpoints, and typed client and server connections over an Effect `Socket`. |
+| `SshServer` | An SSH 2.0 server over any Effect `Socket`: your handler runs each shell or command, and your `Authenticator` decides who signs in. Not yet reviewed for public use. |
 | `Har` | HTTP Archive (HAR 1.2) documents: the schema and reader, a recorder for `HttpClient` and server exchanges (secrets redacted), and a client that replays a document. |
 
 ### Sitemaps and feeds
