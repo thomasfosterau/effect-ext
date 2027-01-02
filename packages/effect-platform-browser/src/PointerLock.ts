@@ -72,8 +72,8 @@ export interface Movement {
  *   `unadjustedMovement`.
  * - `NotAllowed` — no user gesture, too soon after the user pressed Esc, or a
  *   sandboxed frame without `allow-pointer-lock`.
- * - `InvalidState` — the element is not in the document, or another document
- *   has the pointer.
+ * - `InvalidState` — the element is not in the document, another document has
+ *   the pointer, or (in Firefox) the page does not have the focus.
  * - `Failed` — any other rejection; `cause` carries it.
  *
  * @since 0.15.0
